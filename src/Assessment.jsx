@@ -24,21 +24,7 @@ const lbl = (extra = {}) => ({ display: "block", fontSize: 10, fontWeight: 700, 
 const primaryBtn = (extra = {}) => ({ background: C.green, color: "#061A0C", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
 
 import CREFITO_REGIOES from "./data/crefito";
-
-const CIF = {
-  b280: "Sensação de dor", b28010: "Dor em cabeça e pescoço", b28013: "Dor nas costas",
-  b28014: "Dor em membro superior", b28015: "Dor em membro inferior",
-  b7300: "Força de grupos musculares isolados", b7350: "Tônus de grupos musculares isolados",
-  b7400: "Resistência de grupos musculares isolados", b710: "Mobilidade das articulações",
-  b715: "Estabilidade das articulações", b730: "Força muscular",
-  b770: "Padrão de marcha", b780: "Sensações relacionadas aos músculos e funções do movimento",
-  d410: "Mudar posição corporal básica", d415: "Manter posição corporal",
-  d430: "Levantar e transportar objetos", d445: "Uso da mão e do braço",
-  d450: "Andar", d455: "Deslocar-se", d4551: "Subir/descer escadas",
-  d640: "Realizar tarefas domésticas", d850: "Trabalho remunerado",
-  d4401: "Uso fino da mão (preensão de precisão)", d920: "Recreação e lazer",
-  e1101: "Medicamentos", e355: "Profissionais de saúde",
-};
+import { CIF } from "./data/cif";
 
 const cardStyle = (extra = {}) => ({ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14, ...extra });
 
@@ -254,10 +240,10 @@ export default function Assessment({
           <AudioField value={queixa} onChange={v => { const t = typeof v === "function" ? v(queixa) : v; setQueixa(t); setQueixaKey(detectKB(t)); const regions = detectLocalDor(t); if (regions.length > 0) setLocalDor(regions); const { painChars } = extractClinicalEntities(t); if (painChars.length > 0) setCaraterDor(prev => { const toAdd = painChars.filter(c => !prev.includes(c)); return toAdd.length > 0 ? [...prev, ...toAdd] : prev; }); }} placeholder="Ex: Lombalgia com irradiação para MMII há 3 semanas após queda…" rows={2} />
         </div>
 
-        {queixa && (entities.muscles.length > 0 || entities.laterality || entities.painChars.length > 0) && (
+        {queixa && (entities.muscles.length > 0 || entities.laterality || entities.painChars.length > 0 || (entities.acronyms && entities.acronyms.length > 0)) && (
           <div style={{ background: C.blueBg, border: `1px solid ${C.blue}40`, borderRadius: 10, padding: "10px 14px", margin: "12px 0" }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: C.blue, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>🔍 Varredura Semântica</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 12 }}>
               {entities.muscles.length > 0 && (
                 <span style={{ color: C.textSub }}>Músculos: <strong style={{ color: C.text }}>{entities.muscles.join(", ")}</strong></span>
               )}
@@ -268,6 +254,15 @@ export default function Assessment({
                 <span style={{ color: C.textSub }}>Caráter: <strong style={{ color: C.text }}>{entities.painChars.join(", ")}</strong></span>
               )}
             </div>
+            {entities.acronyms?.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
+                {entities.acronyms.map(a => (
+                  <span key={a.acronym} style={{ fontSize: 10, background: C.surface, border: `1px solid ${C.blue}35`, color: C.textSub, borderRadius: 6, padding: "2px 8px" }}>
+                    <strong style={{ color: C.blue }}>{a.acronym}</strong>: {a.meaning}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -281,7 +276,7 @@ export default function Assessment({
               <div style={{ background: C.card, borderRadius: 8, padding: "12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF sugeridos pela condição</div>
                 <div style={{ fontSize: 12, color: C.textMuted, display:"flex", alignItems:"center", gap:8 }}>
-                  🔒 Sugestão CIF disponível nos planos <strong style={{color:C.green}}>Evidência</strong> e <strong style={{color:C.green}}>Clínica</strong>.
+                  🔒 Sugestão CIF disponível nos planos <strong style={{color:C.green}}>1 Especialidade</strong>, <strong style={{color:C.green}}>Combo 2</strong> e <strong style={{color:C.green}}>All Access</strong>.
                   <button onClick={() => onUpgrade?.()}
                     style={{ background:"transparent", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:12, fontFamily:F, textDecoration:"underline" }}>
                     Desbloquear
@@ -305,7 +300,7 @@ export default function Assessment({
               <div style={{ background: C.surface, borderRadius: 8, padding: "12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF identificados automaticamente (baseados nos dados preenchidos)</div>
                 <div style={{ fontSize: 12, color: C.textMuted, display:"flex", alignItems:"center", gap:8 }}>
-                  🔒 CIF automática com qualificadores disponível nos planos <strong style={{color:C.green}}>Evidência</strong> e <strong style={{color:C.green}}>Clínica</strong>.
+                  🔒 CIF automática com qualificadores disponível nos planos <strong style={{color:C.green}}>1 Especialidade</strong>, <strong style={{color:C.green}}>Combo 2</strong> e <strong style={{color:C.green}}>All Access</strong>.
                   <button onClick={() => onUpgrade?.()}
                     style={{ background:"transparent", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:12, fontFamily:F, textDecoration:"underline" }}>
                     Desbloquear
@@ -651,7 +646,7 @@ export default function Assessment({
                   <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                     <span style={{ fontSize:16 }}>🧪</span>
                     <span style={{ fontWeight:700, fontSize:14, color:C.text }}>
-                      Testes Especiais — {kbItem.label}
+                      Testes Especiais — {kbItem.label}{entities.laterality ? ` (${entities.laterality})` : ""}
                     </span>
                     <span style={{ fontSize:10, color:C.textMuted, background:C.surface, borderRadius:4, padding:"1px 6px" }}>
                       {kbItem.tests?.length || 0} testes

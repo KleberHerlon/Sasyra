@@ -265,7 +265,9 @@ export function TestCard({ test, result, onResult }) {
   const [showVideo, setShowVideo] = useState(false);
   const playerRef = useRef(null);
   const borderColor = result==="Positivo"?`${C.red}60`:result==="Negativo"?`${C.green}50`:C.border;
-  const videoId = test.video ? test.video.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/)?.[1] : null;
+  const rawMatch = test.video ? test.video.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[&?#]|$)/) : null;
+  const videoId = test.videoStatus === "broken" ? null : (rawMatch?.[1] || null);
+  const searchFallbackUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`fisioterapia teste ${test.name || ""}`)}`;
   useEffect(()=>()=>{try{playerRef.current?.pauseVideo?.()}catch{}},[playerRef]);
   return (
     <div style={{ background:C.surface, border:`1px solid ${borderColor}`, borderRadius:10, padding:"12px 14px", marginBottom:8 }}>
@@ -275,8 +277,13 @@ export function TestCard({ test, result, onResult }) {
           <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}>{test.desc}</div>
         </div>
         <div style={{ display:"flex", gap:6, flexShrink:0 }}>
-          {videoId && <button onClick={()=>setShowVideo(s=>!s)}
-            style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.green, cursor:"pointer", fontWeight:700 }}>{showVideo?"▽ Fechar":"▶ Vídeo"}</button>}
+          {videoId ? (
+            <button onClick={()=>setShowVideo(s=>!s)}
+              style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.green, cursor:"pointer", fontWeight:700 }}>{showVideo?"▽ Fechar":"▶ Vídeo"}</button>
+          ) : (
+            <a href={searchFallbackUrl} target="_blank" rel="noopener noreferrer"
+              style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.textSub, textDecoration:"none", fontWeight:600 }}>🔍 Buscar vídeo</a>
+          )}
           <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer", fontSize:16, padding:"0 4px" }}>{open?"▲":"▼"}</button>
         </div>
       </div>
@@ -761,7 +768,7 @@ export function BodyMap({ value, onChange, sex, pediatric }) {
 }
 
 // ── PaywallModal ──────────────────────────────────────────────────────────────
-export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrade }) {
+export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrade, mode = "ai" }) {
   if (!open) return null;
   const C2 = {
     bg:          "var(--bg)",
@@ -771,37 +778,93 @@ export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrad
     green:       "var(--green)",
     greenBg:     "var(--greenBg)",
     greenBgHov:  "var(--greenBgHov)",
+    amber:       "var(--amber)",
     text:        "var(--text)",
     textMuted:   "var(--textMuted)",
   };
+  const isModuleLock = mode === "module";
+  const isReportLock = mode === "report";
   return (
     <div style={{ position:"fixed", inset:0, zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", background:"rgba(0,0,0,0.6)", backdropFilter:"blur(4px)", padding:16 }}
       onClick={onClose}>
-      <div style={{ background:C2.surface, border:`1px solid ${C2.border}`, borderRadius:16, padding:"32px 28px", maxWidth:440, width:"100%", textAlign:"center" }}
+      <div style={{ background:C2.surface, border:`1px solid ${C2.border}`, borderRadius:16, padding:"32px 28px", maxWidth:480, width:"100%", textAlign:"center" }}
         onClick={e=>e.stopPropagation()}>
         <div style={{ fontSize:48, marginBottom:8 }}>🔒</div>
-        <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:800, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-          {featureName} disponível nos planos <span style={{ color:C2.green }}>Evidência</span> e <span style={{ color:C2.green }}>Clínica</span>
-        </h2>
-        {featureDesc && (
-          <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 20px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-            {featureDesc}
-          </p>
+        {isModuleLock ? (
+          <>
+            <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:800, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              Desbloqueie o 3º módulo com o plano <span style={{ color:C2.green }}>All Access</span>
+            </h2>
+            <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 18px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              {featureDesc || `O módulo "${featureName}" excede o limite de especialidades ativas do seu plano atual.`}
+            </p>
+            <div style={{ fontSize:12, color:C2.textMuted, lineHeight:1.65, margin:"0 0 18px", background:C2.card, border:`1px solid ${C2.border}`, borderRadius:10, padding:"12px 14px", textAlign:"left", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              <div>✨ <strong style={{ color:C2.green }}>All Access (R$ 149,90/mês)</strong> — 3 módulos ativos (Ortopedia + Neurofuncional + Cardiorrespiratória)</div>
+              <div>🔗 Prontuário Central multiespecialidade + 120 análises IA/mês</div>
+              <div>🚀 Todas as futuras especialidades e atualizações inclusas</div>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              <button onClick={()=>{onUpgrade?.(); onClose?.();}}
+                style={{ background:C2.green, color:"#061A0C", border:"none", borderRadius:10, padding:"12px 24px", fontSize:15, fontWeight:800, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+                🚀 Fazer Upgrade para All Access
+              </button>
+              <button onClick={onClose}
+                style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+                Continuar com meus módulos ativos
+              </button>
+            </div>
+          </>
+        ) : isReportLock ? (
+          <>
+            <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:800, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              Exportação de relatório completo no plano <span style={{ color:C2.green }}>Profissional</span>
+            </h2>
+            <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 18px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              {featureDesc || "No Trial Gratuito você pode testar as avaliações na tela. Assine qualquer plano para imprimir ou exportar PDF completo."}
+            </p>
+            <div style={{ fontSize:11, color:C2.textMuted, lineHeight:1.6, margin:"0 0 16px", background:C2.card, border:`1px solid ${C2.border}`, borderRadius:10, padding:"12px 14px", textAlign:"left", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              <div>🔹 <strong>1 Especialidade (R$ 69,90/mês)</strong> — 1 módulo + 30 IA/mês + PDF completo</div>
+              <div>🔹 <strong>Combo 2 Especialidades (R$ 119,90/mês)</strong> — 2 módulos + 60 IA/mês + PDF integrado</div>
+              <div>✨ <strong>All Access (R$ 149,90/mês)</strong> — 3 módulos + 120 IA/mês + futuras atualizações</div>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              <button onClick={()=>{onUpgrade?.(); onClose?.();}}
+                style={{ background:C2.green, color:"#061A0C", border:"none", borderRadius:10, padding:"12px 24px", fontSize:15, fontWeight:800, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+                🔓 Desbloquear Exportação Completa
+              </button>
+              <button onClick={onClose}
+                style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+                Continuar no Trial
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:800, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              {featureName} disponível nos planos <span style={{ color:C2.green }}>Sasyra Pro</span>
+            </h2>
+            {featureDesc && (
+              <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 20px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+                {featureDesc}
+              </p>
+            )}
+            <div style={{ fontSize:11, color:C2.textMuted, lineHeight:1.55, margin:"0 0 16px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              🔹 <strong>1 Especialidade (R$ 69,90/mês)</strong> — 1 módulo + 30 análises IA/mês<br/>
+              🔹 <strong>Combo 2 Especialidades (R$ 119,90/mês)</strong> — 2 módulos + 60 análises IA/mês<br/>
+              ✨ <strong>All Access (R$ 149,90/mês)</strong> — 3 módulos ativos + 120 IA/mês + atualizações
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              <button onClick={()=>{onUpgrade?.(); onClose?.();}}
+                style={{ background:C2.green, color:"#061A0C", border:"none", borderRadius:10, padding:"12px 24px", fontSize:15, fontWeight:800, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+                🔓 Ver Planos Disponíveis
+              </button>
+              <button onClick={onClose}
+                style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+                Continuar sem este recurso
+              </button>
+            </div>
+          </>
         )}
-        <div style={{ fontSize:11, color:C2.textMuted, lineHeight:1.5, margin:"0 0 16px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-          🔹 Assine <strong>Evidência (R$ 59,90/mês)</strong> — 40 análises IA/mês + CIF + relatório completo<br/>
-          🔹 Ou <strong>Clínica (R$ 149,90/mês)</strong> — 150 análises/mês (equipe) + agenda compartilhada
-        </div>
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          <button onClick={()=>{onUpgrade?.(); onClose?.();}}
-            style={{ background:C2.green, color:"#061A0C", border:"none", borderRadius:10, padding:"12px 24px", fontSize:15, fontWeight:800, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-            🔓 Ver Opções com IA
-          </button>
-          <button onClick={onClose}
-            style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-            Continuar sem IA
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -858,7 +921,12 @@ export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
       )}
 
       <div style={{ marginBottom:16 }}>
-        {isAnnual ? (
+        {plan.monthly === 0 ? (
+          <>
+            <span style={{ fontSize:30, fontWeight:800, color:C3.green, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ 0</span>
+            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:6, fontFamily:"'Inter','Segoe UI',sans-serif" }}>· 7 dias ou 5 avaliações</span>
+          </>
+        ) : isAnnual ? (
           <>
             <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {plan.yearlyMonth.toFixed(2)}</span>
             <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>/mês</span>

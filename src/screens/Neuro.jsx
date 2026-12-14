@@ -9,6 +9,7 @@ import { CIF } from "../data/cif.js";
 import ScaleSelector from "../components/ScaleSelector";
 import GeneralAssessment from "../components/GeneralAssessment";
 import { calcMAS, calcBBS, calcMIF, calcGlasgow, calcTIS } from "../data/neuroScales";
+import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import LogoSVG from "../components/LogoSVG";
 import StopwatchField from "../components/StopwatchField";
 import PatientIdentification from "../components/PatientIdentification";
@@ -1143,7 +1144,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
 
             {/* BBS */}
             <CollapsibleSub title="Berg Balance Scale (BBS)">
-              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Equilíbrio: 0=Incapaz, 4=Independente. Max 20.</div>
+              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Equilíbrio: 0=Incapaz, 4=Independente (14 itens). Max 56.</div>
               {BBS_QUESTIONS.map(q => (
                 <div key={q.id} style={{marginBottom:6}}>
                   <span style={{...lbl({fontSize:10,marginBottom:2})}}>{q.label}</span>
@@ -1170,7 +1171,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
 
             {/* MIF */}
             <CollapsibleSub title="Medida de Independência Funcional (MIF)">
-              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Funcionalidade: 0=Dep. total, 7=Indep. Max 42.</div>
+              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Funcionalidade: 1=Dep. total, 7=Indep. completa (18 itens). Min 18, Max 126.</div>
               {MIF_QUESTIONS.map(q => (
                 <div key={q.id} style={{marginBottom:6}}>
                   <span style={{...lbl({fontSize:10,marginBottom:2})}}>{q.label}</span>
@@ -1350,6 +1351,15 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
 
         {/* ════════ TAB: SESSÕES ════════ */}
         {tab === "evolucao" && <>
+          {(() => {
+            const rfEval = evaluateRedFlags(enhancer.redFlags, "neurologica");
+            if (!rfEval.urgentReferral) return null;
+            return (
+              <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 700 }}>
+                🚨 {rfEval.bannerMessage}
+              </div>
+            );
+          })()}
           {enhancer.redFlags.length > 0 && (
             <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
               flags={mergedRedFlags} colors={neuroColors} />

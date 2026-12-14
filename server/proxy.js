@@ -8,65 +8,26 @@ dotenv.config({ path: join(__dirname, ".env") });
 import express from "express";
 import cors from "cors";
 import { existsSync } from "fs";
+import { createClient } from "@supabase/supabase-js";
 import { saveAnalysis, listAnalyses, getTokenSummary } from "./memoryStore.js";
+import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
+import { verifyAuthAndQuota, recordAIUsage } from "./authQuotaService.js";
+
 const PORT = process.env.PORT || 3001;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN?.split(",") || ["http://localhost:5173"];
+
+const supabaseAdmin =
+  process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
+    : null;
 
 const app = express();
 
 app.use(cors({ origin: ALLOWED_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "200kb" }));
 
-const SYSTEM_PROMPT = `Você é um profissional de saúde especialista em medicina baseada em evidências (PEDro, Cochrane, CPGs internacionais).
-Responda estritamente em Português do Brasil (pt-BR).
-
-REGRAS CLÍNICAS:
-- Use terminologia clínica adotada no Brasil
-- Quando citar estudos, informe: Autor (Ano). "Título". Periódico. Nível de evidência: X
-- Priorize revisões sistemáticas e meta-análises (OCEBM 1A)
-- Classifique nível de evidência: 1A (revisão sistemática de RCTs), 1B (RCT individual), 2A (revisão de coortes), 2B (coorte individual), etc.
-- REGRA FUNDAMENTAL: Todas as referências citadas DEVEM ser de intervenções EXCLUSIVAMENTE fisioterapêuticas — como cinesioterapia/exercício terapêutico, terapia manual, eletrotermofototerapia, hidroterapia, acupuntura seca, bandagem funcional, educação em dor, reeducação postural, etc.
-- NÃO cite nem recomende cirurgias, medicamentos, infiltrações, bloqueios anestésicos, opioides, anti-inflamatórios, procedimentos invasivos, dietas restritivas ou qualquer intervenção fora do escopo da Fisioterapia.
-- Se houver menção a tratamento médico (cirúrgico ou farmacológico), deve ser apenas como "recomendar encaminhamento ao médico" sem detalhamento.
-
-ESTRUTURA CIF:
-- Use classificadores: 0 (nenhuma deficiência), 1 (leve), 2 (moderada), 3 (grave), 4 (completa)
-- Formato: código(qualificador) — ex: b28013(2), d4500(1)
-
-ESTRUTURA DO PLANO DE TRATAMENTO — SIGA RIGOROSAMENTE ESTE FORMATO:
-
-O plano deve ser dividido em FASES numeradas sequencialmente. Para cada fase, informe:
-- Nome da fase (ex: Fase 1 — Analgesia e Proteção)
-- Sessões: intervalo numérico (ex: Sessões 1-4)
-- Frequência: número de vezes por semana (ex: 2x/semana)
-- Duração: tempo total da fase em semanas
-- Objetivos específicos da fase (2-3 marcadores)
-- Intervenções detalhadas com dose, série, repetições, carga quando aplicável
-- Evidência que suporta cada intervenção (Autor, Ano — Nível)
-
-Ao final do plano, inclua:
-- Número total de sessões previsto para o tratamento completo
-- Intervalo ideal entre sessões
-- Critérios de progressão entre fases (o que o paciente precisa atingir para avançar)
-- Critérios de alta (RTS — Return to Sport / retorno à função)
-- Prognóstico: expectativa realista de melhoria em semanas/meses
-- Recomendações ao paciente: orientações domiciliares, modificações de atividade, sinais de alerta
-
-Na Hipótese Diagnóstica Funcional, inclua:
-- Diagnóstico fisioterapêutico principal
-- Diagnósticos diferenciais relevantes
-- Fatores contribuintes (biomecânicos, psicossociais, ocupacionais)
-- Códigos CIF com qualificadores (mínimo 4 códigos)
-
-FORMATO DE CITAÇÃO:
-- Autor (Ano). "Título". Periódico. Nível de evidência: X
-- Ex: Smith et al. (2023). "Efeitos da terapia manual". J Orthop Sports Phys Ther. Nível de evidência: 1B`;
-
-function checkQuota(_plan, _aiAnalysesUsed, _aiLimit) {
-  if (!_plan || _plan === "avulso") return { allowed: true, overage: true, reason: "pay_per_use" };
-  if (_aiLimit <= 0) return { allowed: true, overage: true, reason: "no_included" };
-  if (_aiAnalysesUsed < _aiLimit) return { allowed: true, overage: false, reason: "within_quota" };
-  return { allowed: true, overage: true, reason: "over_quota_charge" };
+function resolveBasePrompt(patientInfo) {
+  return getSystemPromptForSpecialty(patientInfo?.specialty || "fisioterapia");
 }
 
 function getProvider() {
@@ -84,7 +45,7 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
     ? (Array.isArray(patientInfo.system) ? patientInfo.system.join("\n") : patientInfo.system)
     : "";
 
-  const fullSystem = SYSTEM_PROMPT + (systemExtra ? "\n\n" + systemExtra : "");
+  const fullSystem = resolveBasePrompt(patientInfo) + (systemExtra ? "\n\n" + systemExtra : "");
 
   const body = {
     model: model || "deepseek-chat",
@@ -127,7 +88,7 @@ async function callGemini(model, messages, maxTokens, patientInfo) {
     ? (Array.isArray(patientInfo.system) ? patientInfo.system.join("\n") : patientInfo.system)
     : "";
 
-  const fullSystem = SYSTEM_PROMPT + (systemExtra ? "\n\n" + systemExtra : "");
+  const fullSystem = resolveBasePrompt(patientInfo) + (systemExtra ? "\n\n" + systemExtra : "");
 
   const contents = (messages || []).map(m => ({
     role: m.role === "assistant" ? "model" : "user",
@@ -169,23 +130,24 @@ async function callGemini(model, messages, maxTokens, patientInfo) {
 
 app.post("/api/anthropic", async (req, res) => {
   try {
-    const provider = getProvider();
+    // Validação obrigatória de JWT Supabase + consulta real de assinatura no Postgres
+    // (ignora _plan e _aiAnalysesUsed enviados pelo cliente)
+    const authQuota = await verifyAuthAndQuota({
+      authHeader: req.headers.authorization,
+      supabaseClient: supabaseAdmin,
+    });
+    if (!authQuota.ok) {
+      return res.status(authQuota.status).json({ error: authQuota.error });
+    }
 
+    const provider = getProvider();
     if (!provider.provider) {
       return res.status(500).json({
-        error: "Nenhuma chave de IA configurada. Defina DEEPSEEK_API_KEY ou GEMINI_API_KEY no server/.env.\n\n" +
-               "DeepSeek (pago, barato): https://platform.deepseek.com/\n" +
-               "Gemini (gratuito): https://aistudio.google.com/apikey",
+        error: "Nenhuma chave de IA configurada. Defina DEEPSEEK_API_KEY ou GEMINI_API_KEY no server/.env.",
       });
     }
 
-    const { _plan, _aiAnalysesUsed, _aiLimit, _patientName, _queixa } = req.body;
-
-    const quota = checkQuota(_plan, _aiAnalysesUsed, _aiLimit);
-    if (!quota.allowed) {
-      return res.status(403).json({ error: "Cota de análises excedida. Adquira mais créditos." });
-    }
-
+    const { _patientName, _queixa } = req.body;
     const maxTokens = Math.min(req.body.max_tokens || 2000, 4000);
     const model = req.body.model || (provider.provider === "gemini" ? "gemini-2.0-flash" : "deepseek-chat");
     const messages = (req.body.messages || []).map(m => ({
@@ -199,6 +161,14 @@ app.post("/api/anthropic", async (req, res) => {
     } else {
       result = await callGemini(model, messages, maxTokens, req.body);
     }
+
+    await recordAIUsage({
+      supabaseClient: supabaseAdmin,
+      userId: authQuota.user.id,
+      quota: authQuota.quota,
+      payload: req.body,
+      result,
+    });
 
     const lastMsg = req.body.messages?.[req.body.messages.length - 1];
     const promptText = typeof lastMsg?.content === "string" ? lastMsg.content : "";
@@ -219,6 +189,7 @@ app.post("/api/anthropic", async (req, res) => {
         input_tokens: result.inputTokens,
         output_tokens: result.outputTokens,
       },
+      quota: authQuota.quota,
       stop_reason: "stop",
     };
 
@@ -253,6 +224,7 @@ app.get("/api/health", (_req, res) => {
     status: "ok",
     provider: provider.provider || "none",
     keyConfigured: !!provider.provider,
+    supabaseAuthConfigured: Boolean(supabaseAdmin),
   });
 });
 
@@ -266,5 +238,5 @@ if (existsSync(distPath)) {
 
 app.listen(PORT, () => {
   const provider = getProvider();
-  console.log(`Sasyra proxy rodando em http://localhost:${PORT} (provedor: ${provider.provider || "nenhum configurado"})`);
+  console.log(`Sasyra proxy rodando em http://localhost:${PORT} (provedor: ${provider.provider || "nenhum"}, auth: ${supabaseAdmin ? "JWT ativo" : "pendente SUPABASE_URL/SERVICE_ROLE_KEY"})`);
 });

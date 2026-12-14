@@ -1,4 +1,4 @@
-export const CIF = {
+export const CIF = Object.freeze({
   b28010: "Dor em cabeça e pescoço",
   b28013: "Dor nas costas",
   b28014: "Dor em membro superior",
@@ -18,8 +18,11 @@ export const CIF = {
   b710: "Mobilidade das articulações",
   b715: "Estabilidade articular",
   b730: "Força muscular",
+  b7300: "Força de grupos musculares isolados",
   b735: "Tônus muscular",
+  b7350: "Tônus de grupos musculares isolados",
   b740: "Resistência muscular",
+  b7400: "Resistência de grupos musculares isolados",
   b755: "Funções relacionadas ao movimento involuntário",
   b760: "Controle de movimentos voluntários",
   b765: "Movimentos involuntários",
@@ -37,9 +40,11 @@ export const CIF = {
   d415: "Manter posição corporal",
   d430: "Levantar e transportar objetos",
   d440: "Uso fino da mão",
+  d4401: "Uso fino da mão (preensão de precisão)",
   d445: "Uso da mão e do braço",
   d450: "Andar",
   d455: "Deslocar-se",
+  d4551: "Subir/descer escadas",
   d460: "Deslocar-se por diferentes locais",
   d465: "Deslocar-se usando equipamentos",
   d510: "Lavar-se",
@@ -60,6 +65,7 @@ export const CIF = {
   d870: "Auto-suficiência econômica",
   d910: "Vida comunitária",
   d920: "Recreação e lazer",
+  e1101: "Medicamentos",
   e115: "Produtos e tecnologias para uso pessoal na vida diária",
   e120: "Produtos e tecnologias para mobilidade e transporte",
   e310: "Família imediata",
@@ -77,4 +83,4 @@ export const CIF = {
   s770: "Estruturas musculoesqueléticas adicionais",
   s810: "Estrutura da pele",
   s820: "Estrutura das glândulas da pele",
-};
+});

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useSubscription } from "../hooks/useSubscription";
 import { useTokens } from "../hooks/useTokens";
 import { PLANS, PLAN_ORDER, PLAN_LABELS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
+import { getModuleLabelsMap } from "../core/modules/moduleRegistry";
 import { saveAIConfig } from "../lib/aiClient";
 
 const C = {
@@ -34,7 +35,8 @@ const primaryBtn = (extra={}) => ({ background:C.green, color:"#061A0C", border:
 const cardStyle = (extra={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, ...extra });
 
 export default function SubscriptionSettings({ onNavigate }) {
-  const { sub, plan, label, setPlan, extraUsers, addExtraUser, removeExtraUser, invoices, isAnnual, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso } = useSubscription();
+  const { sub, plan, label, setPlan, extraUsers, addExtraUser, removeExtraUser, invoices, isAnnual, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess } = useSubscription();
+  const moduleLabels = getModuleLabelsMap();
   const { summary: tokenSummary, loading: tokenLoading, fetchSummary } = useTokens();
 
   useEffect(() => { fetchSummary(); }, []);
@@ -92,6 +94,33 @@ export default function SubscriptionSettings({ onNavigate }) {
           <button onClick={()=>setShowChangePlan(p=>!p)} style={{ ...ghostBtn({ padding:"8px 16px" }) }}>
             {showChangePlan ? "Cancelar" : "Alterar Plano"}
           </button>
+        </div>
+
+        {/* Module Entitlements */}
+        <div style={cardStyle()}>
+          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:10 }}>
+            🧩 Especialidades Liberadas
+          </div>
+          {isAllAccess ? (
+            <div style={{ fontSize:13, color:C.green, fontWeight:700 }}>
+              ✨ Plano All Access ativo — todas as especialidades desbloqueadas sem limite.
+            </div>
+          ) : (
+            <div>
+              <div style={{ fontSize:12, color:C.textSub, marginBottom:8 }}>
+                {unlockedModules.length} de {maxModules} módulos gratuitos/do plano utilizados (3º módulo requer <strong>All Access</strong>).
+              </div>
+              {unlockedModules.length > 0 && (
+                <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
+                  {unlockedModules.map(id => (
+                    <span key={id} style={{ fontSize:11, background:C.greenBg, color:C.green, border:`1px solid ${C.green}40`, borderRadius:8, padding:"4px 10px", fontWeight:700 }}>
+                      ✓ {moduleLabels[id] || id}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* AI Usage Dashboard */}
@@ -162,6 +191,7 @@ export default function SubscriptionSettings({ onNavigate }) {
             <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
               {PLAN_ORDER.map(key => {
                 const p = PLANS[key];
+                if (!p) return null;
                 const price = isAnnual ? p.yearlyMonth : p.monthly;
                 const isCurrent = key === plan;
                 return (

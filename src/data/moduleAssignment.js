@@ -1,16 +1,6 @@
-const MODULE_LABELS = {
-  ortopedica: "Fisioterapia Ortopédica",
-  neurologica: "Fisioterapia Neurológica",
-  pediatrica: "Fisioterapia Pediátrica",
-  cardioRespiratoria: "Fisioterapia Cardio-Respiratória",
-  uroginecologica: "Fisioterapia Uro-Ginecológica",
-  geriatria: "Fisioterapia Geriátrica",
-  dermatoFuncional: "Fisioterapia Dermatofuncional",
-  reumatologica: "Fisioterapia Reumatológica",
-  esportiva: "Fisioterapia Esportiva",
-  oncologica: "Fisioterapia Oncológica",
-};
+import { getModuleLabelsMap } from "../core/modules/moduleRegistry";
 
+const MODULE_LABELS = getModuleLabelsMap();
 const ALL_MODULE_IDS = Object.keys(MODULE_LABELS);
 
 function getAssignedModules(patient) {
@@ -28,7 +18,7 @@ function filterPatientsByModule(patients, moduleId) {
 }
 
 function getModuleLabel(moduleId) {
-  return MODULE_LABELS[moduleId] || moduleId;
+  return getModuleLabelsMap()[moduleId] || MODULE_LABELS[moduleId] || moduleId;
 }
 
 export {

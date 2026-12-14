@@ -183,32 +183,7 @@ export function calcISAK6Dobras(skinfolds, sexo, idade, pesoKg) {
   };
 }
 
-export function calcBioimpedancia(resistenciaOhm, reactanciaOhm, sexo, idade, pesoKg, alturaCm) {
-  const h = alturaCm / 100;
-  const imc = pesoKg / (h * h);
-  const rc = resistenciaOhm;
-  const xc = reactanciaOhm;
-  const angFase = Math.atan(xc / rc) * (180 / Math.PI);
-  let aguaTotal, massaMagra, percentualGordura;
-  if (sexo === "Masculino") {
-    aguaTotal = 0.396 * h * h / rc + 0.143 * pesoKg + 8.4;
-    massaMagra = aguaTotal / 0.732;
-  } else {
-    aguaTotal = 0.382 * h * h / rc + 0.105 * pesoKg + 8.3;
-    massaMagra = aguaTotal / 0.729;
-  }
-  percentualGordura = +((pesoKg - massaMagra) / pesoKg * 100).toFixed(1);
-  return {
-    percentualGordura,
-    massaMagra: +massaMagra.toFixed(1),
-    massaGorda: +(pesoKg - massaMagra).toFixed(1),
-    aguaTotal: +aguaTotal.toFixed(1),
-    anguloFase: +angFase.toFixed(1),
-    imc: +imc.toFixed(1),
-    protocolo: "Bioimpedância (BIA)",
-    referencia: "Kyle UG, Bosaeus I, De Lorenzo AD, et al. Bioelectrical impedance analysis — part I: review of principles and methods. Clin Nutr. 2004;23(5):1226-1243.",
-  };
-}
+export { calcBioimpedancia } from "../core/protocols/anthropometry";
 
 function isSupabaseConfigured() {
   const url = import.meta.env.VITE_SUPABASE_URL;

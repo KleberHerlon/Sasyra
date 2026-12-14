@@ -1,49 +1,15 @@
-const SYSTEM_PROMPT = `Você é um profissional de saúde especialista em medicina baseada em evidências (PEDro, Cochrane, CPGs internacionais).
-Responda estritamente em Português do Brasil (pt-BR).
+import { getSystemPromptForSpecialty } from "../core/ai/promptRegistry";
+import { supabase } from "./supabase";
 
-REGRAS CLÍNICAS:
-- Use terminologia clínica adotada no Brasil
-- Quando citar estudos, informe: Autor (Ano). "Título". Periódico. Nível de evidência: X
-- Priorize revisões sistemáticas e meta-análises (OCEBM 1A)
-- Classifique nível de evidência: 1A (revisão sistemática de RCTs), 1B (RCT individual), 2A (revisão de coortes), 2B (coorte individual), etc.
-- REGRA FUNDAMENTAL: Todas as referências citadas DEVEM ser de intervenções EXCLUSIVAMENTE fisioterapêuticas — como cinesioterapia/exercício terapêutico, terapia manual, eletrotermofototerapia, hidroterapia, acupuntura seca, bandagem funcional, educação em dor, reeducação postural, etc.
-- NÃO cite nem recomende cirurgias, medicamentos, infiltrações, bloqueios anestésicos, opioides, anti-inflamatórios, procedimentos invasivos, dietas restritivas ou qualquer intervenção fora do escopo da Fisioterapia.
-- Se houver menção a tratamento médico (cirúrgico ou farmacológico), deve ser apenas como "recomendar encaminhamento ao médico" sem detalhamento.
+/**
+ * Cliente de IA isolado do motor do prontuário.
+ * - Nenhuma chave secreta hardcoded no bundle do frontend.
+ * - Prioriza o backend proxy (/api/anthropic) e só usa chamada direta se o usuário
+ *   configurar chaves explicitamente em Configurações (sasyra_ai_config) ou env Vite dev.
+ */
 
-ESTRUTURA CIF:
-- Use classificadores: 0 (nenhuma deficiência), 1 (leve), 2 (moderada), 3 (grave), 4 (completa)
-- Formato: código(qualificador) — ex: b28013(2), d4500(1)
-
-ESTRUTURA DO PLANO DE TRATAMENTO — SIGA RIGOROSAMENTE ESTE FORMATO:
-
-O plano deve ser dividido em FASES numeradas sequencialmente. Para cada fase, informe:
-- Nome da fase (ex: Fase 1 — Analgesia e Proteção)
-- Sessões: intervalo numérico (ex: Sessões 1-4)
-- Frequência: número de vezes por semana (ex: 2x/semana)
-- Duração: tempo total da fase em semanas
-- Objetivos específicos da fase (2-3 marcadores)
-- Intervenções detalhadas com dose, série, repetições, carga quando aplicável
-- Evidência que suporta cada intervenção (Autor, Ano — Nível)
-
-Ao final do plano, inclua:
-- Número total de sessões previsto para o tratamento completo
-- Intervalo ideal entre sessões
-- Critérios de progressão entre fases (o que o paciente precisa atingir para avançar)
-- Critérios de alta (RTS — Return to Sport / retorno à função)
-- Prognóstico: expectativa realista de melhoria em semanas/meses
-- Recomendações ao paciente: orientações domiciliares, modificações de atividade, sinais de alerta
-
-Na Hipótese Diagnóstica Funcional, inclua:
-- Diagnóstico fisioterapêutico principal
-- Diagnósticos diferenciais relevantes
-- Fatores contribuintes (biomecânicos, psicossociais, ocupacionais)
-- Códigos CIF com qualificadores (mínimo 4 códigos)
-
-FORMATO DE CITAÇÃO:
-- Autor (Ano). "Título". Periódico. Nível de evidência: X
-- Ex: Smith et al. (2023). "Efeitos da terapia manual". J Orthop Sports Phys Ther. Nível de evidência: 1B`;
-
-function getAIConfig() {
+export function getAIConfig() {
+  if (typeof localStorage === "undefined") return {};
   try {
     const raw = localStorage.getItem("sasyra_ai_config");
     if (raw) return JSON.parse(raw);
@@ -54,19 +20,27 @@ function getAIConfig() {
 export function saveAIConfig(config) {
   const current = getAIConfig();
   const merged = { ...current, ...config };
-  localStorage.setItem("sasyra_ai_config", JSON.stringify(merged));
+  if (typeof localStorage !== "undefined") {
+    try { localStorage.setItem("sasyra_ai_config", JSON.stringify(merged)); } catch {}
+  }
   return merged;
 }
 
-const DEFAULT_DEEPSEEK_KEY = "sk-f0c0c6329c824a62a1e3d78c48ee3ec5";
-const DEFAULT_GEMINI_KEY = "AQ.Ab8RN6JI0lNSjO-zvXf1Z55X05SNwhMC1FzISVM6iUnds8faRQ";
+function resolveEnvKey(name) {
+  try {
+    return (typeof import.meta !== "undefined" && import.meta.env && import.meta.env[name]) || "";
+  } catch {
+    return "";
+  }
+}
 
-async function callGeminiDirect(messages, maxTokens, systemExtra) {
+async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, signal) {
   const config = getAIConfig();
-  const apiKey = config.geminiKey || DEFAULT_GEMINI_KEY;
+  const apiKey = config.geminiKey || resolveEnvKey("VITE_GEMINI_API_KEY");
   if (!apiKey) throw new Error("GEMINI_KEY_MISSING");
 
-  const fullSystem = SYSTEM_PROMPT + (systemExtra ? "\n\n" + systemExtra : "");
+  const basePrompt = getSystemPromptForSpecialty(specialty);
+  const fullSystem = basePrompt + (systemExtra ? "\n\n" + systemExtra : "");
 
   const contents = (messages || []).map(m => ({
     role: m.role === "assistant" ? "model" : "user",
@@ -78,6 +52,7 @@ async function callGeminiDirect(messages, maxTokens, systemExtra) {
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: fullSystem }] },
         contents,
@@ -102,12 +77,13 @@ async function callGeminiDirect(messages, maxTokens, systemExtra) {
   };
 }
 
-async function callDeepSeekDirect(messages, maxTokens, systemExtra) {
+async function callDeepSeekDirect(messages, maxTokens, systemExtra, specialty, signal) {
   const config = getAIConfig();
-  const apiKey = config.deepseekKey || DEFAULT_DEEPSEEK_KEY;
+  const apiKey = config.deepseekKey || resolveEnvKey("VITE_DEEPSEEK_API_KEY");
   if (!apiKey) throw new Error("DEEPSEEK_KEY_MISSING");
 
-  const fullSystem = SYSTEM_PROMPT + (systemExtra ? "\n\n" + systemExtra : "");
+  const basePrompt = getSystemPromptForSpecialty(specialty);
+  const fullSystem = basePrompt + (systemExtra ? "\n\n" + systemExtra : "");
 
   const res = await fetch("https://api.deepseek.com/v1/chat/completions", {
     method: "POST",
@@ -115,6 +91,7 @@ async function callDeepSeekDirect(messages, maxTokens, systemExtra) {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
+    signal,
     body: JSON.stringify({
       model: "deepseek-chat",
       max_tokens: Math.min(maxTokens, 4000),
@@ -141,10 +118,25 @@ async function callDeepSeekDirect(messages, maxTokens, systemExtra) {
   };
 }
 
+async function getSupabaseAccessToken() {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || null;
+  } catch {
+    return null;
+  }
+}
+
 async function callProxy(payload, signal) {
+  const headers = { "Content-Type": "application/json" };
+  const token = await getSupabaseAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const res = await fetch("/api/anthropic", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     signal,
     body: JSON.stringify(payload),
   });
@@ -170,9 +162,11 @@ export async function runAIAnalysis(payload, signal) {
   }));
   const maxTokens = Math.min(payload.max_tokens || 2800, 4000);
   const systemExtra = payload.system || "";
+  const specialty = payload.specialty || payload.domain || "fisioterapia";
 
   const proxyPayload = {
     ...payload,
+    specialty,
     model: payload.model || "deepseek-chat",
     max_tokens: maxTokens,
     messages: m,
@@ -182,27 +176,28 @@ export async function runAIAnalysis(payload, signal) {
     return await callProxy(proxyPayload, signal);
   } catch (proxyErr) {
     if (proxyErr.name === "AbortError") throw proxyErr;
-    console.warn("Proxy indisponível, tentando APIs diretas:", proxyErr.message);
+    console.warn("Proxy indisponível, tentando APIs configuradas:", proxyErr.message);
   }
 
   try {
-    return await callDeepSeekDirect(m, maxTokens, systemExtra);
+    return await callDeepSeekDirect(m, maxTokens, systemExtra, specialty, signal);
   } catch (dsErr) {
     if (dsErr.name === "AbortError") throw dsErr;
-    if (dsErr.message === "DEEPSEEK_KEY_MISSING") {}
-    else console.warn("DeepSeek direto falhou:", dsErr.message);
+    if (dsErr.message !== "DEEPSEEK_KEY_MISSING") {
+      console.warn("DeepSeek direto falhou:", dsErr.message);
+    }
   }
 
   try {
-    return await callGeminiDirect(m, maxTokens, systemExtra);
+    return await callGeminiDirect(m, maxTokens, systemExtra, specialty, signal);
   } catch (gmErr) {
     if (gmErr.name === "AbortError") throw gmErr;
-    if (gmErr.message === "GEMINI_KEY_MISSING") {}
-    else console.warn("Gemini direto falhou:", gmErr.message);
+    if (gmErr.message !== "GEMINI_KEY_MISSING") {
+      console.warn("Gemini direto falhou:", gmErr.message);
+    }
   }
 
   throw new Error(
-    "Todos os provedores de IA falharam. Verifique sua conexão com a internet.\n\n" +
-    "Se o erro persistir, o serviço pode estar temporariamente indisponível."
+    "Nenhum provedor de IA disponível. Configure o servidor proxy (/api/anthropic) ou informe uma chave de API nas configurações da conta."
   );
 }

@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   fetchPatients, savePatient, deletePatient as deletePatientService, findPatient,
-  fetchAssessments, saveAssessment, deleteAssessment, fetchAssessmentsByPatient,
-  fetchLogs, saveLog, deleteLog, fetchLogsByPatient,
+  fetchAssessments, saveAssessment, deleteAssessment,
+  fetchLogs, saveLog, deleteLog,
   clearCache,
 } from "../data/supabaseService";
 
@@ -13,6 +13,39 @@ const LOCAL_LOGS = "sasyra_logs";
 function lsGet(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } }
 function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
 
+/**
+ * Fila/debounce indexado por chave (ex.: patientId), evitando que edições rápidas
+ * em pacientes diferentes cancelem o salvamento umas das outras.
+ */
+export function createKeyedDebouncer(delayMs = 500) {
+  const timers = new Map();
+
+  function schedule(key, task) {
+    const safeKey = String(key ?? "default");
+    if (timers.has(safeKey)) {
+      clearTimeout(timers.get(safeKey));
+    }
+    const timer = setTimeout(() => {
+      timers.delete(safeKey);
+      task();
+    }, delayMs);
+    timers.set(safeKey, timer);
+  }
+
+  function cancelAll() {
+    for (const timer of timers.values()) {
+      clearTimeout(timer);
+    }
+    timers.clear();
+  }
+
+  function pendingCount() {
+    return timers.size;
+  }
+
+  return { schedule, cancelAll, pendingCount };
+}
+
 // ── PATIENTS (paginated) ───────────────────────────────────
 
 export function useSupabasePatients(userId) {
@@ -21,7 +54,10 @@ export function useSupabasePatients(userId) {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState("");
-  const debounceRef = useRef(null);
+  const debouncerRef = useRef(null);
+  if (!debouncerRef.current) debouncerRef.current = createKeyedDebouncer(500);
+
+  useEffect(() => () => debouncerRef.current?.cancelAll(), []);
 
   const load = useCallback(async (p, s) => {
     setLoading(true);
@@ -48,13 +84,13 @@ export function useSupabasePatients(userId) {
   }, [page, search, userId, load]);
 
   const addPatient = useCallback((p) => {
-    const newP = { ...p, id: Date.now(), data: new Date().toISOString().slice(0, 10) };
+    const newP = { ...p, id: p.id || Date.now(), data: new Date().toISOString().slice(0, 10) };
     setPatients(prev => [newP, ...prev]);
     if (!import.meta.env.VITE_SUPABASE_URL) {
       const list = lsGet(LOCAL_PATIENTS); list.push(newP); lsSet(LOCAL_PATIENTS, list);
     } else {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => savePatient(userId, newP).catch(console.error), 500);
+      const key = newP.id || newP.nome;
+      debouncerRef.current.schedule(key, () => savePatient(userId, newP).catch(console.error));
     }
   }, [userId]);
 
@@ -65,11 +101,10 @@ export function useSupabasePatients(userId) {
       const idx = list.findIndex(p => (p.id || p.nome) === id);
       if (idx >= 0) { list[idx] = { ...list[idx], ...updates }; lsSet(LOCAL_PATIENTS, list); }
     } else {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(async () => {
+      debouncerRef.current.schedule(id, async () => {
         const p = await findPatient(userId, id);
         if (p) savePatient(userId, { ...p, ...updates }).catch(console.error);
-      }, 500);
+      });
     }
   }, [userId]);
 
@@ -93,7 +128,10 @@ export function useSupabaseAssessments(userId) {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const debounceRef = useRef(null);
+  const debouncerRef = useRef(null);
+  if (!debouncerRef.current) debouncerRef.current = createKeyedDebouncer(500);
+
+  useEffect(() => () => debouncerRef.current?.cancelAll(), []);
 
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
@@ -114,8 +152,8 @@ export function useSupabaseAssessments(userId) {
       const list = lsGet(LOCAL_ASSESSMENTS);
       list.unshift(a); lsSet(LOCAL_ASSESSMENTS, list);
     } else {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => saveAssessment(userId, a).catch(console.error), 500);
+      const key = a.patientId || a.id;
+      debouncerRef.current.schedule(key, () => saveAssessment(userId, a).catch(console.error));
     }
   }, [userId]);
 
@@ -139,7 +177,10 @@ export function useSupabaseLogs(userId) {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const debounceRef = useRef(null);
+  const debouncerRef = useRef(null);
+  if (!debouncerRef.current) debouncerRef.current = createKeyedDebouncer(500);
+
+  useEffect(() => () => debouncerRef.current?.cancelAll(), []);
 
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
@@ -160,8 +201,8 @@ export function useSupabaseLogs(userId) {
       const list = lsGet(LOCAL_LOGS);
       list.unshift(l); lsSet(LOCAL_LOGS, list);
     } else {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => saveLog(userId, l).catch(console.error), 500);
+      const key = `${l.patientId || "p"}:${l.id || Date.now()}`;
+      debouncerRef.current.schedule(key, () => saveLog(userId, l).catch(console.error));
     }
   }, [userId]);
 

@@ -1,5 +1,12 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { PLANS, PLAN_LIMITS, PLAN_LABELS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
+import {
+  evaluateModuleAccess,
+  evaluateTrialStatus,
+  getMaxModulesForPlan,
+  isAllAccessPlan,
+} from "../core/licensing/moduleEntitlements";
+import { getModule } from "../core/modules/moduleRegistry";
 
 const STORAGE_KEY = "sasyra_subscription";
 const SUB_EVENT = "sasyra-sub-changed";
@@ -28,9 +35,11 @@ function loadSub() {
     invoices: [],
     extraUsers: [],
     aiAnalysesUsed: 0,
+    trialEvaluationsUsed: 0,
     aiPeriodStart: monthKey(),
     aiExpansion: null,
     clinicId: null,
+    unlockedModules: [],
   };
 }
 
@@ -84,6 +93,51 @@ export function useSubscription() {
 
   const pctUsed = aiLimit > 0 ? Math.round((aiAnalysesUsed / aiLimit) * 100) : 0;
 
+  const isAllAccess = isAllAccessPlan(plan);
+  const maxModules = getMaxModulesForPlan(plan);
+  const trialStatus = useMemo(() => evaluateTrialStatus(sub), [sub]);
+  const canExportFullReport = trialStatus.canExportFullReport;
+  const unlockedModules = useMemo(
+    () => (Array.isArray(sub.unlockedModules) ? sub.unlockedModules : []),
+    [sub.unlockedModules]
+  );
+
+  const canAccessModule = useCallback((targetModuleId) => {
+    const mod = getModule(targetModuleId);
+    const moduleStatus = mod?.status || "active";
+    return evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus }).allowed;
+  }, [plan, unlockedModules]);
+
+  const isModuleLocked = useCallback((targetModuleId) => {
+    const mod = getModule(targetModuleId);
+    const moduleStatus = mod?.status || "active";
+    const res = evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus });
+    return !res.allowed && res.reason === "MODULE_LIMIT_REACHED";
+  }, [plan, unlockedModules]);
+
+  const activateModule = useCallback((targetModuleId) => {
+    const mod = getModule(targetModuleId);
+    const moduleStatus = mod?.status || "active";
+    const decision = evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus });
+    if (decision.allowed && !decision.isAlreadyUnlocked) {
+      saveSub({ ...sub, unlockedModules: decision.nextUnlockedModules });
+    }
+    return decision;
+  }, [plan, unlockedModules, sub, saveSub]);
+
+  const consumeTrialEvaluation = useCallback(() => {
+    if (!isTrial) return true;
+    const status = evaluateTrialStatus(sub);
+    if (!status.canRunEvaluation) return false;
+    saveSub({
+      ...sub,
+      trialEvaluationsUsed: (sub.trialEvaluationsUsed || 0) + 1,
+      aiAnalysesUsed: aiAnalysesUsed + 1,
+      aiPeriodStart: currentMonth,
+    });
+    return true;
+  }, [isTrial, sub, saveSub, aiAnalysesUsed, currentMonth]);
+
   const canAddPatient = useCallback((currentCount) => {
     if (plan === "avulso") return false;
     return currentCount < limits.maxPatients;
@@ -91,19 +145,26 @@ export function useSubscription() {
 
   const canUseFeature = useCallback((feature) => {
     if (plan === "avulso") return false;
-    if (isTrial) return true;
+    if (isTrial) {
+      if (feature === "exportReport" || feature === "reportPremium") return false;
+      if (feature === "ai") return trialStatus.canRunEvaluation;
+      return true;
+    }
     if (feature === "ai") {
       if (hasQuota && aiRemaining > 0) return true;
       return false;
     }
     if (feature === "cif") {
-      return plan === "evidencia" || plan === "clinicas";
+      return plan === "especialidade_1" || plan === "combo_2" || plan === "all_access" || plan === "evidencia" || plan === "clinicas";
     }
     if (feature === "voiceUnlimited") return limits.voiceMinutes === Infinity;
     if (feature === "extraUsers") return plan === "clinicas";
     if (feature === "consolidatedFinance") return plan === "clinicas";
     if (feature === "financialTables") return plan !== "start" && plan !== "avulso";
-    if (feature === "reportPremium") return plan === "evidencia" || plan === "clinicas";
+    if (feature === "exportReport" || feature === "reportPremium") {
+      return plan === "especialidade_1" || plan === "combo_2" || plan === "all_access" || plan === "evidencia" || plan === "clinicas";
+    }
+    if (feature === "allModules") return isAllAccess;
     if (feature === "agenda") return plan !== "avulso";
     if (feature === "finance") return plan !== "avulso";
     return true;
@@ -111,6 +172,16 @@ export function useSubscription() {
 
   const useAI = useCallback((force = false) => {
     if (plan === "avulso") return false;
+    if (isTrial) {
+      if (!trialStatus.canRunEvaluation && !force) return false;
+      saveSub({
+        ...sub,
+        aiAnalysesUsed: aiAnalysesUsed + 1,
+        trialEvaluationsUsed: (sub.trialEvaluationsUsed || 0) + 1,
+        aiPeriodStart: currentMonth,
+      });
+      return true;
+    }
     if (force) {
       saveSub({ ...sub, aiAnalysesUsed: aiAnalysesUsed + 1, aiPeriodStart: currentMonth });
       return true;
@@ -235,5 +306,14 @@ export function useSubscription() {
     useAI, purchaseAIExpansion, buyAndUseAI, hasExpansion: !!sub.aiExpansion,
     overage,
     setClinicId,
+    unlockedModules,
+    maxModules,
+    isAllAccess,
+    trialStatus,
+    canExportFullReport,
+    consumeTrialEvaluation,
+    canAccessModule,
+    isModuleLocked,
+    activateModule,
   };
 }

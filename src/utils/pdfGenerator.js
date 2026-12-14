@@ -1,5 +1,6 @@
 export function gerarPDFPerformance({
   student,
+  professional,
   assessment,
   treino,
   objetivo,
@@ -51,11 +52,11 @@ export function gerarPDFPerformance({
   </div>`;
 
   // Student info
-  const idade = student?.dataNasc ? calcIdade(student.dataNasc) : "—";
+  const idade = student?.dataNasc ? calcIdade(student.dataNasc) : null;
   html += `<div class="info-row">
     <div class="block"><div class="label">Aluno</div><div class="value">${student?.nome || "—"}</div></div>
     <div class="block"><div class="label">Sexo</div><div class="value">${student?.sexo || "—"}</div></div>
-    <div class="block"><div class="label">Idade</div><div class="value">${idade} anos</div></div>
+    <div class="block"><div class="label">Idade</div><div class="value">${idade != null ? `${idade} anos` : "—"}</div></div>
     <div class="block"><div class="label">Peso / Altura</div><div class="value">${student?.peso || "—"} kg / ${student?.altura || "—"} cm</div></div>
     ${objetivo ? `<div class="block"><div class="label">Objetivo</div><div class="value">${objetivo}</div></div>` : ""}
     ${nivel ? `<div class="block"><div class="label">Nível</div><div class="value">${nivel}</div></div>` : ""}
@@ -151,7 +152,7 @@ export function gerarPDFPerformance({
   // Footer
   html += `<div class="footer">
     <p>Relatório gerado pelo SASYRA em ${dataStr}</p>
-    <p style="margin-top:4px;">Profissional responsável: ${student?.nome || "—"} · Sistema de Apoio à Decisão Clínica Baseado em Evidências</p>
+    <p style="margin-top:4px;">Profissional responsável: ${professional?.nome || "Fisioterapeuta / Profissional Sasyra"}${professional?.crefito ? ` · ${professional.crefito}` : ""} · Sistema de Apoio à Decisão Clínica Baseado em Evidências</p>
   </div>`;
 
   html += `</body></html>`;

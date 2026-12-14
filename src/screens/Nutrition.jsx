@@ -8,8 +8,8 @@ import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { detectLocalDor, extractClinicalEntities } from "../utils/clinicalDetection.js";
 import { CIF } from "../data/cif.js";
-import { calcBioimpedancia, calcPollock7Dobras, calcPollock3Dobras } from "../data/physicalAssessment";
-import { calcIMC, calcRCQ } from "../data/peScales";
+import { calcPollock7Dobras, calcPollock3Dobras } from "../data/physicalAssessment";
+import { calcBioimpedancia, calcIMC, calcRCQ } from "../core/protocols/anthropometry";
 
 const C = {
   bg:"#0E141B",surface:"#111822",card:"#19243A",cardAlt:"#162030",
@@ -703,7 +703,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
                 <input type="number" value={perdaPeso} onChange={e => setPerdaPeso(e.target.value)} style={inp()} placeholder="Ex: 3" min={0} step={0.5} />
               </div>
               <div>
-                <span style={lbl()}>Paciente agudamente doente / em jejum >5 dias</span>
+                <span style={lbl()}>Paciente agudamente doente / em jejum &gt;5 dias</span>
                 <SingleSelect options={[{v:true,l:"Sim"},{v:"",l:"Não"}]} value={doenteAgudo} onChange={v => setDoenteAgudo(v === true)} activeColor={C.amber} />
               </div>
             </Section>

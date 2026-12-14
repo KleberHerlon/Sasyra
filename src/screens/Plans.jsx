@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { PlanCard } from "../components";
-import { PLANS, PLAN_ORDER, AI_LIMITS, AI_OVERAGE } from "../data/plans";
+import { PLANS, PLAN_ORDER, AI_LIMITS } from "../data/plans";
 import { useSubscription } from "../hooks/useSubscription";
+import { getActiveModules, getComingSoonModules } from "../core/modules/moduleRegistry";
 
 const C = {
   bg:          "var(--bg)",
@@ -11,6 +12,7 @@ const C = {
   green:       "var(--green)",
   greenBg:     "var(--greenBg)",
   text:        "var(--text)",
+  textSub:     "var(--textSub)",
   textMuted:   "var(--textMuted)",
   amber:       "var(--amber)",
   amberBg:     "var(--amberBg)",
@@ -20,9 +22,12 @@ const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const ghostBtn = (extra={}) => ({ background:"transparent", color:C.green, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
 
 export default function Plans({ onNavigate }) {
-  const { sub, plan: currentPlan, setPlan } = useSubscription();
+  const { sub, plan: currentPlan, setPlan, trialStatus } = useSubscription();
   const [annual, setAnnual] = useState(sub.billing === "yearly");
   const [justBought, setJustBought] = useState(null);
+
+  const activeModules = getActiveModules();
+  const comingSoonModules = getComingSoonModules();
 
   const handleSelect = (key) => {
     if (key === currentPlan) {
@@ -39,16 +44,19 @@ export default function Plans({ onNavigate }) {
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", minHeight:60 }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <button onClick={()=>onNavigate?.("back")} style={ghostBtn({ padding:"6px 10px", fontSize:11 })}>← Voltar</button>
-          <span style={{ fontWeight:700, fontSize:14, color:C.textMuted }}>Planos</span>
+          <span style={{ fontWeight:700, fontSize:14, color:C.textMuted }}>Planos Sasyra Fisioterapia</span>
         </div>
-        <span style={{ fontWeight:700, fontSize:14, color:C.text }}>⭐ {PLANS[currentPlan].name}</span>
+        <span style={{ fontWeight:700, fontSize:14, color:C.text }}>
+          ⭐ {PLANS[currentPlan]?.name || currentPlan}
+          {trialStatus.isTrial && ` (${trialStatus.evaluationsRemaining}/${trialStatus.maxEvaluations} aval.)`}
+        </span>
       </div>
 
-      <div style={{ maxWidth:1200, margin:"0 auto", padding:"32px 16px" }}>
-        <div style={{ textAlign:"center", marginBottom:28 }}>
-          <h1 style={{ fontSize:24, fontWeight:800, margin:"0 0 6px", color:C.text }}>Escolha seu plano</h1>
+      <div style={{ maxWidth:1240, margin:"0 auto", padding:"32px 16px" }}>
+        <div style={{ textAlign:"center", marginBottom:24 }}>
+          <h1 style={{ fontSize:24, fontWeight:800, margin:"0 0 6px", color:C.text }}>Planos para Fisioterapeutas</h1>
           <p style={{ fontSize:13, color:C.textMuted, margin:0, lineHeight:1.6 }}>
-            Do básico ao IA Premium — encontre o plano ideal para sua clínica.
+            Comece grátis e desbloqueie os {activeModules.length} módulos ativos ({activeModules.map(m => m.title.replace("Fisioterapia ", "")).join(" · ")}) conforme sua clínica cresce.
           </p>
         </div>
 
@@ -68,32 +76,39 @@ export default function Plans({ onNavigate }) {
         <div style={{ display:"flex", flexWrap:"wrap", gap:14, justifyContent:"center", alignItems:"stretch" }}>
           {PLAN_ORDER.map(key => {
             const plan = PLANS[key];
+            if (!plan) return null;
             const isCurrent = key === currentPlan;
             const aiLimit = AI_LIMITS[key] || 0;
             return (
-              <div key={key} style={{ flex:1, minWidth:250, position:"relative" }}>
+              <div key={key} style={{ flex:1, minWidth:245, position:"relative" }}>
                 {justBought === key && (
                   <div style={{ position:"absolute", inset:0, zIndex:10, background:"rgba(0,0,0,0.5)", backdropFilter:"blur(2px)", borderRadius:16, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                    <div style={{ fontSize:16, fontWeight:800, color:C.green, fontFamily:F }}>✅ Adquirido!</div>
+                    <div style={{ fontSize:16, fontWeight:800, color:C.green, fontFamily:F }}>✅ Plano ativado!</div>
                   </div>
                 )}
-                <PlanCard plan={plan} isAnnual={annual} isCurrent={isCurrent} onSelect={handleSelect} aiLimit={aiLimit} aiExpansion={AI_OVERAGE[key] || AI_OVERAGE.avulso} />
-
-                {/* Show AI limit badge */}
-                <div style={{ fontSize: 10, color: C.textMuted, textAlign:"center", marginTop:6, fontFamily:F }}>
-                  {key === "evidencia" ? `🤖 ${aiLimit} análises IA/mês inclusas` : key === "clinicas" ? `🤖 ${aiLimit} análises IA/mês (compartilhada)` : `🔹 IA avulsa: R$ ${(AI_OVERAGE[key]?.pricePerAnalysis || AI_OVERAGE.avulso.pricePerAnalysis).toFixed(2)}/análise`}
-                </div>
+                <PlanCard plan={plan} isAnnual={annual} isCurrent={isCurrent} onSelect={handleSelect} aiLimit={aiLimit} />
               </div>
             );
           })}
         </div>
 
-        <div style={{ marginTop:32, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 20px", maxWidth:700, marginLeft:"auto", marginRight:"auto", textAlign:"center" }}>
-          <p style={{ fontSize:12, color:C.textMuted, lineHeight:1.6, margin:0 }}>
-            💡 <strong style={{ color:C.green }}>Evidência</strong> (R$ 59,90) inclui <strong>40 análises de IA/mês</strong> · <strong style={{ color:C.green }}>Clínica</strong> (R$ 149,90) inclui <strong>150 análises/mês</strong> (cota compartilhada).
-            Acima do limite: <strong>R$ 2,90/análise</strong> (Evidência) ou <strong>R$ 2,50/análise</strong> (Clínica) — paga só quando usar.
-            <strong style={{ color:C.amber }}>Start</strong> e <strong style={{ color:C.amber }}>Avulso</strong>: R$ 5,90/análise avulsa.
+        {/* Expansão futura "Em breve" (não ativável nesta versão) */}
+        <div style={{ marginTop:32, background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:"18px 20px", maxWidth:920, marginLeft:"auto", marginRight:"auto" }}>
+          <div style={{ fontSize:11, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8, textAlign:"center" }}>
+            🚀 Expansão Futura Inclusa no Plano All Access (Em breve)
+          </div>
+          <p style={{ fontSize:12, color:C.textMuted, textAlign:"center", margin:"0 0 12px", lineHeight:1.5 }}>
+            Assinantes <strong style={{ color:C.green }}>All Access</strong> receberão automaticamente as próximas especialidades sem custo adicional:
           </p>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:8, justifyContent:"center" }}>
+            {comingSoonModules.map(mod => (
+              <span key={mod.id} style={{ fontSize:11, color:C.textSub, background:C.card, border:`1px solid ${C.border}`, borderRadius:99, padding:"4px 12px", display:"inline-flex", alignItems:"center", gap:6 }}>
+                <span>{mod.icon}</span>
+                <span>{mod.title}</span>
+                <span style={{ fontSize:9, fontWeight:800, color:C.amber, background:C.amberBg, borderRadius:6, padding:"1px 6px" }}>Em breve</span>
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </div>

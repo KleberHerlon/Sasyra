@@ -1,7 +1,11 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
-import { runAIAnalysis } from "../lib/aiClient";
+import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
+import { useClinicalAI } from "../core/ai/useClinicalAI";
+import { getModuleProtocol } from "../core/protocols/protocolRegistry";
+import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
+import { buildModuleReportHTML, formatEva, safeList, safeText } from "../core/reports/reportSanitizer";
 
 const STYLE = {
   evaColor: (v) => v <= 3 ? "#22c55e" : v <= 6 ? "#eab308" : "#ef4444",
@@ -89,90 +93,46 @@ function addInvoice(amount, desc) {
 }
 
 export function useEnhancer(moduleName, studentId, storageKey) {
-  const STORAGE_KEY = storageKey || `${moduleName}_enhancer_${studentId}`;
-  const abortRef = useRef(null);
+  const legacyKey = storageKey || `${moduleName}_enhancer_${studentId}`;
+  const ehr = useClinicalEnhancer(moduleName, studentId, legacyKey);
 
-  useEffect(() => {
-    return () => {
-      if (abortRef.current) {
-        abortRef.current.abort();
-        abortRef.current = null;
-      }
-    };
-  }, []);
-
-  const load = (fallback) => {
-    try { const d = localStorage.getItem(STORAGE_KEY); return d ? JSON.parse(d) : fallback; } catch { return fallback; }
-  };
-  const save = (data) => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
-  };
-
-  const [pain, setPainState] = useState(() => load({
-    evaMov: 0, evaRep: 0, localDor: [], caraterDor: [], tempoDor: "",
-    melhora: [], piora: [],
-  }));
-  const [logs, setLogsState] = useState(() => load([]));
-  const [redFlags, setRedFlagsState] = useState(() => load([]));
-  const [aiRes, setAiResState] = useState(() => load(""));
-
-  const setPain = (fn) => setPainState(prev => { const next = typeof fn === "function" ? fn(prev) : fn; save(next); return next; });
-  const setLogs = (fn) => setLogsState(prev => { const next = typeof fn === "function" ? fn(prev) : fn; save(next); return next; });
-  const setRedFlags = (fn) => setRedFlagsState(prev => { const next = typeof fn === "function" ? fn(prev) : fn; save(next); return next; });
-  const setAiRes = (fn) => setAiResState(prev => { const next = typeof fn === "function" ? fn(prev) : fn; save(next); return next; });
-
-  const addLog = (entry) => {
-    const log = { id: Date.now(), date: new Date().toISOString().slice(0, 10), ...entry };
-    setLogs(prev => [log, ...prev]);
-  };
-
-  const runAI = async (summaryText) => {
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    const { sub, plan, aiAnalysesUsed, aiLimit, remaining } = readQuota();
+  const quotaHandler = useCallback(({ moduleId }) => {
+    const { plan, remaining } = readQuota();
     const baseLimit = AI_LIMITS[plan] || 0;
     const overage = AI_OVERAGE[plan] || AI_OVERAGE.avulso;
 
     if (remaining > 0 && baseLimit > 0) {
       consumeQuota();
     } else if (plan === "avulso" || baseLimit === 0) {
-      addInvoice(overage.pricePerAnalysis, `1 análise avulsa IA (${moduleName}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
+      addInvoice(overage.pricePerAnalysis, `1 análise avulsa IA (${moduleId}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
     } else if (remaining <= 0 && baseLimit > 0) {
-      addInvoice(overage.pricePerAnalysis, `1 análise extra IA (${moduleName}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
+      addInvoice(overage.pricePerAnalysis, `1 análise extra IA (${moduleId}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
     }
+    return { allowed: true };
+  }, []);
 
-    setAiRes("Carregando...");
-    try {
-      const result = await runAIAnalysis({
-        model: "deepseek-chat",
-        max_tokens: 2800,
-        _patientName: studentId,
-        _queixa: pain.localDor.join(", "),
-        _plan: plan,
-        _aiAnalysesUsed: aiAnalysesUsed + 1,
-        _aiLimit: aiLimit,
-        system: `Você é um profissional de ${moduleName} especialista em medicina baseada em evidências. Responda em português.`,
-        messages: [{ role: "user", content: `Com base nos dados clínicos abaixo, gere uma análise completa seguindo a estrutura solicitada no system prompt.
+  const ai = useClinicalAI({
+    moduleId: moduleName,
+    specialty: moduleName,
+    patientId: studentId,
+    legacyStorageKey: legacyKey,
+    quotaHandler,
+  });
 
-DADOS DO PACIENTE:
-${summaryText}` }],
-      }, controller.signal);
-      if (!controller.signal.aborted) {
-        setAiRes(result.text);
-      }
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      if (!controller.signal.aborted) {
-        setAiRes("Erro ao consultar IA.\n\n" + (err.message || "Verifique sua conexão e configuração de API."));
-      }
-    }
+  return {
+    pain: ehr.pain,
+    setPain: ehr.setPain,
+    logs: ehr.logs,
+    addLog: ehr.addLog,
+    setLogs: ehr.setLogs,
+    redFlags: ehr.redFlags,
+    setRedFlags: ehr.setRedFlags,
+    aiRes: ai.aiRes,
+    setAiRes: ai.setAiRes,
+    runAI: ai.runAI,
+    aiLoading: ai.loading,
+    aiError: ai.error,
   };
-
-  return { pain, setPain, logs, addLog, setLogs, redFlags, setRedFlags, aiRes, setAiRes, runAI };
 }
 
 export function PainSection({ pain, setPain, colors }) {
@@ -275,9 +235,11 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   );
 }
 
-export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, defaultExpanded, pain, setPain }) {
+export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain }) {
   const [showForm, setShowForm] = useState(defaultExpanded || false);
-  const neuroBase = specialty === "neuro" ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
+  const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
+  const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
+  const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
   const [f, setF] = useState({ data: new Date().toISOString().slice(0, 10), eva: 0, procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
 
   const handleSave = () => {
@@ -320,8 +282,8 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
             </div>
           </div>
 
-          {/* ── Neuro: Status de Entrada + Sinais Vitais ── */}
-          {specialty === "neuro" && (
+          {/* ── Extensões de Sessão (dirigido por protocolo/extensões) ── */}
+          {hasNeuroFields && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, background: colors.card, borderRadius: 10, padding: "12px 14px", border: `1px solid ${colors.border}` }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase" }}>🧠 Status de Entrada — Avaliação Neurológica</div>
 
@@ -387,7 +349,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
           )}
 
           {/* ⚡ Dor e Funcionalidade — colapsado */}
-          {specialty === "neuro" && pain && setPain && (
+          {hasNeuroFields && pain && setPain && (
             <div style={{ background: colors.card, borderRadius: 10, border: `1px solid ${colors.border}` }}>
               <div onClick={() => setF(p => ({ ...p, _showPain: !p._showPain }))}
                 style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "10px 14px", userSelect: "none" }}>
@@ -451,7 +413,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               onClick={() => setF(p => ({ ...p, _showMrc: !p._showMrc }))}>
               💪 MRC {f._showMrc ? "▲" : "▼"}
             </span>
-            {specialty === "neuro" && (
+            {hasNeuroFields && (
               <span style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
                 onClick={() => setF(p => ({ ...p, _showMas: !p._showMas }))}>
                 🦵 MAS {f._showMas ? "▲" : "▼"}
@@ -775,47 +737,32 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   );
 }
 
-export function ReportSection({ pain, logs, redFlags, aiRes, patientName, moduleLabel, colors }) {
-  const evaColor = (v) => v <= 3 ? "#22c55e" : v <= 6 ? "#eab308" : "#ef4444";
+export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "", patientName = "—", moduleLabel = "Clínico", colors, canExportFullReport = true, onPaywallExport }) {
+  const evaColor = (v) => {
+    const n = Number(v);
+    if (Number.isNaN(n)) return "#64748b";
+    return n <= 3 ? "#22c55e" : n <= 6 ? "#eab308" : "#ef4444";
+  };
   const [copiedReport, setCopiedReport] = useState(false);
+  const safePain = pain || {};
+  const safeLogs = Array.isArray(logs) ? logs : [];
+  const safeFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean) : [];
 
   const handlePrint = () => {
+    if (!canExportFullReport && typeof onPaywallExport === "function") {
+      onPaywallExport();
+      return;
+    }
     const w = window.open("", "_blank");
-    w.document.write(`
-      <html><head><title>Relatório SASYRA</title>
-      <style>body{font-family:Inter,sans-serif;padding:40px;color:#1a202c;line-height:1.7;font-size:14px}
-      pre{white-space:pre-wrap;margin:0}hr{margin:20px 0;border:none;border-top:1px solid #e2e8f0}
-      h1{color:#0e141b;font-size:20px}h2{color:#4a7c59;font-size:14px;margin-top:24px}
-      .tag{display:inline-block;background:#f0fdf4;color:#166534;padding:2px 10px;border-radius:6px;font-size:12px}
-      </style></head><body>
-      <h1>🧾 RELATÓRIO ${moduleLabel?.toUpperCase() || "CLÍNICO"}</h1>
-      <p><strong>Paciente:</strong> ${patientName || "—"} &nbsp;|&nbsp; <strong>Data:</strong> ${new Date().toLocaleDateString("pt-BR")}</p>
-      <hr/>
-      <h2>⚡ Dor</h2>
-      <p><strong>EVA Movimento:</strong> <span class="tag" style="background:${evaColor(pain.evaMov)}18;color:${evaColor(pain.evaMov)};font-weight:700">${pain.evaMov}/10</span>
-      &nbsp; <strong>EVA Repouso:</strong> <span class="tag" style="background:${evaColor(pain.evaRep)}18;color:${evaColor(pain.evaRep)};font-weight:700">${pain.evaRep}/10</span></p>
-      <p><strong>Localização:</strong> ${pain.localDor.join(", ") || "—"}<br/>
-      <strong>Caráter:</strong> ${pain.caraterDor.join(", ") || "—"}<br/>
-      <strong>Melhora com:</strong> ${pain.melhora.join(", ") || "—"}<br/>
-      <strong>Piora com:</strong> ${pain.piora.join(", ") || "—"}</p>
-      <h2>🚩 Red Flags</h2>
-      <p>${redFlags.length > 0 ? redFlags.join(" • ") : "Nenhum sinal de alerta registrado."}</p>
-      <h2>📅 Histórico de Sessões (${logs.length})</h2>
-      ${logs.length > 0 ? logs.map((l, i) => `
-        <div style="border-left:3px solid ${evaColor(l.eva)};padding-left:12px;margin-bottom:12px">
-          <p><strong>Sessão ${logs.length - i}</strong> — ${l.date} — EVA <strong style="color:${evaColor(l.eva)}">${l.eva}/10</strong></p>
-          ${l.procedimentos.length ? `<p>Procedimentos: ${l.procedimentos.join(", ")}</p>` : ""}
-          ${l.evolucao ? `<p>${l.evolucao}</p>` : ""}
-          ${l.metas ? `<p style="color:#7c8fa6">→ ${l.metas}</p>` : ""}
-        </div>
-      `).join("") : "<p>Nenhuma sessão registrada.</p>"}
-      ${aiRes ? `<h2>🤖 Análise IA</h2><pre style="background:#f8fafc;padding:14px;border-radius:8px;font-size:13px">${aiRes}</pre>` : ""}
-      <hr/><p style="text-align:center;color:#7c8fa6;font-size:11px">
-        SASYRA — Sistema de Assistência e Análise em ${moduleLabel || "Saúde"}<br/>
-        Documento gerado em ${new Date().toLocaleString("pt-BR")}
-      </p>
-      </body></html>
-    `);
+    if (!w) return;
+    w.document.write(buildModuleReportHTML({
+      moduleLabel,
+      patientName,
+      pain: safePain,
+      logs: safeLogs,
+      redFlags: safeFlags,
+      aiRes,
+    }));
     w.document.close();
     setTimeout(() => w.print(), 500);
   };
@@ -827,25 +774,25 @@ export function ReportSection({ pain, logs, redFlags, aiRes, patientName, module
       </h3>
       <div style={{ background: "#fff", borderRadius: 12, padding: 20, color: "#1a202c", fontSize: 12, lineHeight: 1.6, marginBottom: 12 }}>
         <div style={{ fontWeight: 800, fontSize: 16, color: "#0e141b", marginBottom: 4 }}>
-          {moduleLabel} — SASYRA
+          {safeText(moduleLabel)} — SASYRA
         </div>
         <div style={{ color: "#7c8fa6", marginBottom: 14 }}>
-          Paciente: {patientName || "—"} | {new Date().toLocaleDateString("pt-BR")}
+          Paciente: {safeText(patientName)} | {new Date().toLocaleDateString("pt-BR")}
         </div>
         <hr style={{ border: "none", borderTop: "1px solid #e2e8f0", margin: "10px 0" }} />
-        <div><strong style={{ color: "#0f6e56" }}>⚡ Dor:</strong> EVA Mov {pain.evaMov}/10, EVA Rep {pain.evaRep}/10</div>
-        {pain.localDor.length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {pain.localDor.join(", ")}</div>}
-        {redFlags.length > 0 && <div style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>🚩 Red Flags:</strong> {redFlags.join(" • ")}</div>}
-        {logs.length > 0 && (
+        <div><strong style={{ color: "#0f6e56" }}>⚡ Dor:</strong> EVA Mov {formatEva(safePain.evaMov)}, EVA Rep {formatEva(safePain.evaRep)}</div>
+        {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
+        {safeFlags.length > 0 && <div style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>🚩 Red Flags:</strong> {safeFlags.join(" • ")}</div>}
+        {safeLogs.length > 0 && (
           <div style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}>📅 {logs.length} sessão(ões)</strong>
-            {[...logs].reverse().slice(0, 5).map((l) => (
-              <div key={l.id} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
-                <div style={{ fontSize: 11, color: "#7c8fa6" }}>{l.date} — EVA {l.eva}/10</div>
+            <strong style={{ color: "#0f6e56" }}>📅 {safeLogs.length} sessão(ões)</strong>
+            {[...safeLogs].reverse().slice(0, 5).map((l) => (
+              <div key={l.id || `${l.data || l.date}-${Math.random()}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
+                <div style={{ fontSize: 11, color: "#7c8fa6" }}>{safeText(l.data || l.date)} — EVA {formatEva(l.eva)}</div>
                 {l.evolucao && <div style={{ fontSize: 12 }}>{l.evolucao}</div>}
               </div>
             ))}
-            {logs.length > 5 && <div style={{ fontSize: 11, color: "#7c8fa6", marginTop: 4 }}>...e mais {logs.length - 5} sessões</div>}
+            {safeLogs.length > 5 && <div style={{ fontSize: 11, color: "#7c8fa6", marginTop: 4 }}>...e mais {safeLogs.length - 5} sessões</div>}
           </div>
         )}
         {aiRes && aiRes !== "Carregando..." && (
@@ -862,11 +809,11 @@ export function ReportSection({ pain, logs, redFlags, aiRes, patientName, module
             borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
           }}>
-          🖨️ Imprimir / PDF
+          {canExportFullReport ? "🖨️ Imprimir / PDF" : "🔒 Imprimir / PDF (Planos Pagos)"}
         </button>
         <button type="button" onClick={() => {
-          const txt = `RELATÓRIO ${moduleLabel?.toUpperCase() || "CLÍNICO"} — SASYRA\nPaciente: ${patientName || "—"}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\nEVA Mov: ${pain.evaMov}/10 | EVA Rep: ${pain.evaRep}/10\nLocal: ${pain.localDor.join(", ") || "—"}\nRed Flags: ${redFlags.length > 0 ? redFlags.join(", ") : "Nenhum"}\nSessões: ${logs.length}\n\nAnálise IA:\n${aiRes || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${moduleLabel || "Saúde"}`;
-          navigator.clipboard.writeText(txt).then(() => {
+          const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(patientName)}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\nEVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\nRed Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\nSessões: ${safeLogs.length}\n\nAnálise IA:\n${aiRes || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
+          navigator.clipboard?.writeText(txt).then(() => {
             setCopiedReport(true);
             setTimeout(() => setCopiedReport(false), 2000);
           });

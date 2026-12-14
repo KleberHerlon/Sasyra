@@ -3,7 +3,8 @@ import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysi
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import CifSection from "../components/CifSection";
 import { CIF } from "../data/cif";
-import { calcMinnesota } from "../data/cardioScales";
+import { calcMinnesota, calcAgeFromBirthDate, calcTC6MPredito, calcSpirometry } from "../data/cardioScales";
+import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { CollapsibleSection, CollapsibleSub, Row, useMediaQuery, AudioField } from "../components";
 import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
@@ -709,17 +710,10 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                 <NumericField label="SpO₂ final" value={tc6mSpO2} onChange={setTc6mSpO2} unit="%" min={50} max={100} />
               </div>
               {student?.altura && student?.peso && tc6mDistancia && (() => {
-                const idade = student?.idade || 60;
-                const altura = Number(student?.altura);
-                const peso = Number(student?.peso);
-                const sexo = student?.sexo || "Masculino";
-                const sexoKey = sexo === "Feminino" || sexo === "female" ? "F" : "M";
-                const predito = sexoKey === "F"
-                  ? (2.11 * altura) - (2.29 * peso) - (5.78 * idade) + 667
-                  : (7.57 * altura) - (5.02 * idade) - (1.76 * peso) - 309;
-                const pct = Math.round((tc6mDistancia / predito) * 100);
-                const cor = pct >= 80 ? C.green : pct >= 60 ? C.amber : C.red;
-                return <div style={{marginTop:10,fontSize:11,color:cor,fontWeight:600}}>% Predito: {pct}% ({tc6mDistancia}m / {Math.round(predito)}m previsto &mdash; Enright&Sherrill)</div>;
+                const idade = calcAgeFromBirthDate(student?.dataNasc, student?.idade || 60);
+                const tc6m = calcTC6MPredito(student?.altura, student?.peso, idade, student?.sexo || "Masculino", tc6mDistancia);
+                if (!tc6m) return null;
+                return <div style={{marginTop:10,fontSize:11,color:tc6m.color,fontWeight:600}}>% Predito: {tc6m.pctPredito}% ({tc6mDistancia}m / {tc6m.predito}m previsto — Enright &amp; Sherrill · {tc6m.interpretation})</div>;
               })()}
             </Section>
 
@@ -732,6 +726,11 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                 <NumericField label="VEF1 (L)" value={vef1} onChange={setVef1} unit="L" min={0} max={10} step={0.1} />
                 <NumericField label="Relação VEF1/CVF" value={relacaoVEF1CVF} onChange={setRelacaoVEF1CVF} unit="%" min={0} max={100} />
               </div>
+              {(() => {
+                const spiro = calcSpirometry(cvf, vef1);
+                if (!spiro) return null;
+                return <div style={{marginTop:10,fontSize:11,color:spiro.color,fontWeight:600}}>VEF1/CVF calculada: {spiro.ratio}% — {spiro.pattern}</div>;
+              })()}
             </Section>
 
             <Section title="Minnesota Living with Heart Failure (MLHFQ)" icon="❤️">
@@ -812,6 +811,15 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                 <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Evolução</button>
               </div>
             </Section>
+            {(() => {
+              const rfEval = evaluateRedFlags(enhancer.redFlags, "cardioRespiratoria");
+              if (!rfEval.urgentReferral) return null;
+              return (
+                <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 700 }}>
+                  🚨 {rfEval.bannerMessage}
+                </div>
+              );
+            })()}
             {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags} flags={["Dor torácica em repouso","Dispneia em repouso","Hemoptise","Síncope","Cianose central","Taquicardia >120 bpm em repouso","SpO2 <88% em repouso","PA sistólica >180 ou <90 mmHg","Febre >38°C + sintomas respiratórios","TEP suspeita (dor pleurítica + dispneia súbita)"]} colors={cardioColors} />
             )}
