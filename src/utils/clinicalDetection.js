@@ -123,6 +123,20 @@ export function detectLocalDor(txt) {
     else MMII_REGIONS.forEach(r => found.add(r));
   }
 
+  // Limpeza de lateralidade unilateral quando o usuário explicitou MSD/MSE/MID/MIE sem menção bilateral/contralateral
+  const hasExplicitMSD = /\bmsd\b|membro\s*superior\s*direito/i.test(t);
+  const hasExplicitMSE = /\bmse\b|membro\s*superior\s*esquerdo/i.test(t);
+  const hasExplicitMID = /\bmid\b|membro\s*inferior\s*direito/i.test(t);
+  const hasExplicitMIE = /\bmie\b|membro\s*inferior\s*esquerdo/i.test(t);
+  const hasBilateralHint = /bilateral|ambos|dos\s*dois\s*lados|simetrico/i.test(t);
+
+  if (!hasBilateralHint) {
+    if (hasExplicitMSD && !hasExplicitMSE) MSE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMSE && !hasExplicitMSD) MSD_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMID && !hasExplicitMIE) MIE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMIE && !hasExplicitMID) MID_REGIONS.forEach(r => found.delete(r));
+  }
+
   return [...found];
 }
 
@@ -355,6 +369,19 @@ function resolveRegionFallbackKeys(regions = []) {
   return [...new Set(keys)];
 }
 
+export function resolveKBWithTests(key, kbMap = {}) {
+  if (!key || !kbMap) return null;
+  const entry = kbMap[key];
+  if (!entry) return null;
+  if (Array.isArray(entry.tests) && entry.tests.length > 0) return entry;
+  const fallbackKey = CONDITION_TEST_FALLBACK[key];
+  const fallbackEntry = fallbackKey ? kbMap[fallbackKey] : null;
+  if (fallbackEntry && Array.isArray(fallbackEntry.tests) && fallbackEntry.tests.length > 0) {
+    return { ...entry, tests: fallbackEntry.tests };
+  }
+  return entry;
+}
+
 /**
  * Gera recomendações contextualizadas de testes clínicos e vídeos demonstrativos
  * alinhadas às condições, regiões anatômicas e lateralidade detectadas.
@@ -464,6 +491,20 @@ function detectPainChars(txt) {
   PAIN_CHAR_KEYWORDS.forEach(({ chars, pat }) => {
     if (pat.test(t)) chars.forEach(c => found.add(c));
   });
+  // Limpeza de lateralidade unilateral quando o usuário explicitou MSD/MSE/MID/MIE sem menção bilateral/contralateral
+  const hasExplicitMSD = /\bmsd\b|membro\s*superior\s*direito/i.test(t);
+  const hasExplicitMSE = /\bmse\b|membro\s*superior\s*esquerdo/i.test(t);
+  const hasExplicitMID = /\bmid\b|membro\s*inferior\s*direito/i.test(t);
+  const hasExplicitMIE = /\bmie\b|membro\s*inferior\s*esquerdo/i.test(t);
+  const hasBilateralHint = /bilateral|ambos|dos\s*dois\s*lados|simetrico/i.test(t);
+
+  if (!hasBilateralHint) {
+    if (hasExplicitMSD && !hasExplicitMSE) MSE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMSE && !hasExplicitMSD) MSD_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMID && !hasExplicitMIE) MIE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMIE && !hasExplicitMID) MID_REGIONS.forEach(r => found.delete(r));
+  }
+
   return [...found];
 }
 

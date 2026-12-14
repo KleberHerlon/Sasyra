@@ -6,6 +6,7 @@ import {
   detectMultipleKB,
   detectClinicalAcronyms,
   recommendClinicalTestsAndVideos,
+  resolveKBWithTests,
   extractClinicalEntities,
 } from "../../utils/clinicalDetection";
 import { KB } from "../../data/orthoKnowledgeBase";
@@ -82,5 +83,13 @@ describe("Varredura Semântica Clínica — Segmentos, Lateralidade, Siglas e V�
     // Garante indicação de testes com vídeo válido ativo (ex: dorsiflexão / ligamento / ombro válido)
     const recLombar = recommendClinicalTestsAndVideos("Lombociatalgia por hérnia discal em MIE", KB);
     expect(recLombar.some(t => t.hasValidVideo && t.videoUrl?.includes("youtube.com"))).toBe(true);
+
+    // Garante que resolveKBWithTests enriquece KB["impacto-ombro"] para Assessment.jsx e detectLocalDor limpa contralateral unilateral
+    const resolvedOmbro = resolveKBWithTests("impacto-ombro", KB);
+    expect(resolvedOmbro?.tests?.length).toBeGreaterThan(0);
+
+    const regionsMSD = detectLocalDor("Impacto subacromial em MSD com EVA 7/10, redução de ADM e FM");
+    expect(regionsMSD).toContain("Ombro D");
+    expect(regionsMSD).not.toContain("Ombro E");
   });
 });

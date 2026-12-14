@@ -17,6 +17,7 @@ function isSupabaseConfigured() {
 
 function persistLocalSession({ nome, email, crefito, id }) {
   try {
+    localStorage.setItem('sasyra_module', 'fisioterapia');
     localStorage.setItem(
       'sasyra_auth_user',
       JSON.stringify({

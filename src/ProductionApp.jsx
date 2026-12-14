@@ -711,7 +711,7 @@ export default function Sasyra() {
   }, []);
   const [module, setModuleState] = useState(() => {
     const saved = localStorage.getItem("sasyra_module");
-    return saved === "fisioterapia" ? saved : null;
+    return saved === "fisioterapia" || !saved ? "fisioterapia" : saved;
   });
   const setModule = useCallback((v) => {
     startTransition(() => setModuleState(v));

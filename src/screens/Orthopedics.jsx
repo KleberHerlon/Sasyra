@@ -6,7 +6,7 @@ import {
 import ScaleModal from "../ScaleModal";
 import SCALES from "../scales";
 import LogoSVG from "../components/LogoSVG";
-import { detectKB, detectMultipleKB, detectLocalDor } from "../utils/clinicalDetection";
+import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "../utils/clinicalDetection";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
@@ -326,9 +326,9 @@ export default function Orthopedics({
   }, [queixa]);
 
   const currentLogs = useMemo(() => logs.filter(l => l.patientId === pid), [logs, pid]);
-  const kb = KB[queixaKey];
+  const kb = useMemo(() => resolveKBWithTests(queixaKey, KB), [queixaKey]);
   const queixaKeys = useMemo(() => detectMultipleKB(queixa), [queixa]);
-  const kbList = useMemo(() => queixaKeys.map(k => KB[k]).filter(Boolean), [queixaKeys]);
+  const kbList = useMemo(() => queixaKeys.map(k => resolveKBWithTests(k, KB)).filter(Boolean), [queixaKeys]);
   const evidence = EVIDENCE[queixaKey];
   const cifSuggestions = useMemo(() => [...new Set(queixaKeys.flatMap(k => EVIDENCE[k]?.cif || []))], [queixaKeys]);
   const mergedRedFlags = useMemo(() => [...new Set(kbList.flatMap(k => k?.redFlags || []))], [kbList]);

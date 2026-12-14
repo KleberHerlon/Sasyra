@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MODULE_LABELS, ALL_MODULE_IDS } from "../data/moduleAssignment";
+import { getActiveModules } from "../core/modules/moduleRegistry";
 
 const C = {
   bg:"var(--bg)", surface:"var(--surface)", card:"var(--card)",
@@ -16,7 +16,11 @@ const modalOverlay = {
 };
 
 export default function AssignModulesModal({ patient, assignedModules, onSave, onClose }) {
-  const [selected, setSelected] = useState([...(assignedModules || [])]);
+  const activeModules = getActiveModules();
+  const activeIds = new Set(activeModules.map(m => m.id));
+  const [selected, setSelected] = useState(() =>
+    (assignedModules || []).filter(id => activeIds.has(id))
+  );
 
   const toggle = (id) => {
     setSelected(prev =>
@@ -34,14 +38,14 @@ export default function AssignModulesModal({ patient, assignedModules, onSave, o
           Atribuir paciente a módulos
         </div>
         <div style={{ fontSize:13, color:C.textSub, marginBottom:18 }}>
-          {patient?.nome || "Paciente"} aparecerá apenas nos módulos marcados abaixo:
+          {patient?.nome || "Paciente"} aparecerá apenas nos módulos ativos marcados abaixo:
         </div>
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:20 }}>
-          {ALL_MODULE_IDS.map(id => {
-            const active = selected.includes(id);
+        <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:14 }}>
+          {activeModules.map(mod => {
+            const active = selected.includes(mod.id);
             return (
-              <label key={id} style={{
+              <label key={mod.id} style={{
                 display:"flex", alignItems:"center", gap:12, padding:"8px 12px",
                 background: active ? `${C.green}10` : C.card,
                 border:`1px solid ${active ? C.green+"50" : C.border}`,
@@ -50,15 +54,19 @@ export default function AssignModulesModal({ patient, assignedModules, onSave, o
                 <input
                   type="checkbox"
                   checked={active}
-                  onChange={() => toggle(id)}
+                  onChange={() => toggle(mod.id)}
                   style={{ accentColor:C.green, width:16, height:16, cursor:"pointer" }}
                 />
                 <span style={{ fontSize:13, fontWeight: active ? 700 : 400, color: active ? C.green : C.text }}>
-                  {MODULE_LABELS[id]}
+                  {mod.icon} {mod.title}
                 </span>
               </label>
             );
           })}
+        </div>
+
+        <div style={{ fontSize:11, color:C.textMuted, marginBottom:16, lineHeight:1.4 }}>
+          ⏳ Demais especialidades (Pediatria, Educação Física, Nutrição, etc.) estarão disponíveis em breve no plano All Access.
         </div>
 
         <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>

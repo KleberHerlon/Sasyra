@@ -58,8 +58,8 @@ export default function SubscriptionSettings({ onNavigate }) {
   const [gcKey, setGcKey] = useState("");
   const [keySaveMsg, setKeySaveMsg] = useState("");
 
-  const nextBilling = new Date(sub.nextBilling).toLocaleDateString("pt-BR");
-  const startDate = new Date(sub.startDate).toLocaleDateString("pt-BR");
+  const nextBilling = sub.nextBilling ? new Date(sub.nextBilling).toLocaleDateString("pt-BR") : "Trial Gratuito (sem cobrança)";
+  const startDate = sub.startDate ? new Date(sub.startDate).toLocaleDateString("pt-BR") : new Date().toLocaleDateString("pt-BR");
 
   const handleAddUser = () => {
     if (!newUser.nome || !newUser.crefito) return;
@@ -91,9 +91,14 @@ export default function SubscriptionSettings({ onNavigate }) {
               {isAnnual ? "Cobrança anual" : "Cobrança mensal"} • Desde {startDate}
             </div>
           </div>
-          <button onClick={()=>setShowChangePlan(p=>!p)} style={{ ...ghostBtn({ padding:"8px 16px" }) }}>
-            {showChangePlan ? "Cancelar" : "Alterar Plano"}
-          </button>
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+            <button onClick={()=>onNavigate?.("plans")} style={{ ...primaryBtn({ padding:"8px 14px", fontSize:12 }) }}>
+              🚀 Vitrine de Planos
+            </button>
+            <button onClick={()=>setShowChangePlan(p=>!p)} style={{ ...ghostBtn({ padding:"8px 14px" }) }}>
+              {showChangePlan ? "Cancelar" : "Trocar Rápido"}
+            </button>
+          </div>
         </div>
 
         {/* Module Entitlements */}
@@ -210,6 +215,8 @@ export default function SubscriptionSettings({ onNavigate }) {
                     <div style={{ textAlign:"right" }}>
                       {isCurrent ? (
                         <span style={{ fontSize:12, color:C.green, fontWeight:700 }}>Atual</span>
+                      ) : price === 0 ? (
+                        <span style={{ fontSize:14, fontWeight:800, color:C.text }}>Grátis (R$ 0)</span>
                       ) : (
                         <span style={{ fontSize:14, fontWeight:800, color:C.text }}>R$ {price.toFixed(2)}<span style={{ fontSize:11, fontWeight:400, color:C.textMuted }}>/mês</span></span>
                       )}
