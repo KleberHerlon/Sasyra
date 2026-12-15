@@ -1,0 +1,93 @@
+import { useMemo } from "react";
+import { parseClinicalAiBlocks } from "../core/reports/reportSanitizer";
+
+function renderRuns(runs) {
+  return runs.map((run, idx) =>
+    run.bold ? <strong key={idx}>{run.text}</strong> : <span key={idx}>{run.text}</span>
+  );
+}
+
+export default function ClinicalAiFormattedText({
+  text = "",
+  fontSize = 13,
+  lineHeight = 1.7,
+  textColor = "var(--text)",
+  headingColor = "var(--green)",
+}) {
+  const blocks = useMemo(() => parseClinicalAiBlocks(text), [text]);
+  if (blocks.length === 0) return null;
+
+  const grouped = [];
+  let listBuffer = [];
+  const flushList = () => {
+    if (listBuffer.length > 0) {
+      grouped.push({ type: "ul", items: listBuffer });
+      listBuffer = [];
+    }
+  };
+
+  for (const block of blocks) {
+    if (block.type === "li") {
+      listBuffer.push(block.runs);
+    } else {
+      flushList();
+      grouped.push(block);
+    }
+  }
+  flushList();
+
+  return (
+    <div style={{ fontSize, lineHeight, color: textColor }}>
+      {grouped.map((node, idx) => {
+        if (node.type === "h3") {
+          return (
+            <h4
+              key={idx}
+              style={{
+                margin: idx === 0 ? "0 0 6px" : "14px 0 6px",
+                fontSize: Math.max(fontSize, 13),
+                fontWeight: 800,
+                color: headingColor,
+                letterSpacing: "0.02em",
+                textTransform: "uppercase",
+              }}
+            >
+              {renderRuns(node.runs)}
+            </h4>
+          );
+        }
+        if (node.type === "h4") {
+          return (
+            <h5
+              key={idx}
+              style={{
+                margin: idx === 0 ? "0 0 4px" : "10px 0 4px",
+                fontSize: fontSize,
+                fontWeight: 700,
+                color: textColor,
+              }}
+            >
+              {renderRuns(node.runs)}
+            </h5>
+          );
+        }
+        if (node.type === "ul") {
+          return (
+            <ul key={idx} style={{ margin: "4px 0 8px", paddingLeft: 18 }}>
+              {node.items.map((itemRuns, liIdx) => (
+                <li key={liIdx} style={{ marginBottom: 3 }}>
+                  {renderRuns(itemRuns)}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        return (
+          <p key={idx} style={{ margin: "4px 0" }}>
+            {renderRuns(node.runs)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}

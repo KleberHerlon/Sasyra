@@ -29,6 +29,7 @@ import { AudioField, NumericDrum, EvaSlider, TagSelect, SingleSelect, GonioRow, 
 import { useClinicalScan } from "./hooks/useClinicalScan";
 import { useSemanticScanner } from "./hooks/useSemanticScanner";
 import { detectLocalDor, extractClinicalEntities } from "./utils/clinicalDetection";
+import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 
 function loadConvenioValores() {
   try { const d = localStorage.getItem("sasyra_convenio_valores"); return d ? JSON.parse(d) : {}; } catch { return {}; }
@@ -823,7 +824,7 @@ export default function Assessment({
         </div> {aiRes && (
           <div style={{ marginTop: 16, background: C.surface, border: `1px solid ${C.green}30`, borderRadius: 10, padding: 18 }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}>ANÁLISE CLÍNICA — SASYRA IA</div>
-            <pre style={{ fontSize: 13, color: C.text, whiteSpace: "pre-wrap", margin: 0, lineHeight: 1.85, fontFamily: F }}>{aiRes}</pre>
+            <ClinicalAiFormattedText text={aiRes} fontSize={13} lineHeight={1.8} textColor={C.text} headingColor={C.green} />
           </div>
         )}
       </CollapsibleSection>

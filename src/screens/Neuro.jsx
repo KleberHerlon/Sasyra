@@ -1491,7 +1491,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             clinicalData={{
               queixa, hda, diagnosticoMedico, diagnosticoCinesio, tempoLesao, ladoAfetado,
               tono, marchaIndependente, tipoMarcha, orteses, postura, coordenacao,
-              edema, palpacao, forcaRows, gonioRows, obs,
+              edema, palpacao, forcaRows, gonioRows, tests, obs,
             }}
             scales={appliedScales}
             cifList={cifAuto}

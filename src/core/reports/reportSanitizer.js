@@ -34,7 +34,66 @@ export function formatEva(eva) {
   return `${Number(eva)}/10`;
 }
 
-export function sanitizeAiForReport(aiRes = "") {
+export function replaceLatexSymbols(text = "") {
+  if (!text) return "";
+  let s = String(text);
+  const replacements = [
+    [/\\leq\b|\\le\b/g, "≤"],
+    [/\\geq\b|\\ge\b/g, "≥"],
+    [/\\neq\b|\\ne\b/g, "≠"],
+    [/\\approx\b/g, "≈"],
+    [/\\pm\b/g, "±"],
+    [/\\times\b/g, "×"],
+    [/\\cdot\b/g, "·"],
+    [/\\rightarrow\b|\\to\b/g, "→"],
+    [/\\leftarrow\b/g, "←"],
+    [/\\leftrightarrow\b/g, "↔"],
+    [/\\mu\b/g, "μ"],
+    [/\\alpha\b/g, "α"],
+    [/\\beta\b/g, "β"],
+    [/\\gamma\b/g, "γ"],
+    [/\\delta\b/g, "δ"],
+    [/\\Delta\b/g, "Δ"],
+    [/\\theta\b/g, "θ"],
+    [/\\sigma\b/g, "σ"],
+    [/\\Omega\b/g, "Ω"],
+    [/\^?\\circ\b|\\deg\b/g, "°"],
+    [/\\%/g, "%"],
+  ];
+  for (const [pat, rep] of replacements) {
+    s = s.replace(pat, rep);
+  }
+  // Unwrap inline LaTeX math like $≤ 4/10$ or $200 μs$ without touching currency like R$ 150
+  s = s.replace(/(?<![RU])\$([^$\n]{1,120})\$/g, (full, inner) => {
+    const trimmed = inner.trim();
+    if (!trimmed) return full;
+    if (/^\d+(?:[.,]\d+)?$/.test(trimmed)) return full;
+    return trimmed;
+  });
+  s = s.replace(/μ\s+s\b/g, "μs");
+  return s;
+}
+
+export function cleanMarkdownAndLatex(text = "") {
+  if (!text) return "";
+  const latexCleaned = replaceLatexSymbols(text);
+  return latexCleaned
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line))
+    .map((line) => {
+      let l = line.replace(/^\s{0,3}#{1,6}\s+/, "");
+      l = l.replace(/^\s*[-*]\s+/, "• ");
+      l = l.replace(/\*\*([^*\n]+)\*\*/g, "$1");
+      l = l.replace(/__([^_\n]+)__/g, "$1");
+      l = l.replace(/`([^`\n]+)`/g, "$1");
+      return l;
+    })
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function stripContingencyLines(aiRes = "") {
   if (!aiRes || aiRes === "Carregando...") return "";
   const cleanedLines = String(aiRes)
     .split(/\r?\n/)
@@ -48,6 +107,119 @@ export function sanitizeAiForReport(aiRes = "") {
       return true;
     });
   return cleanedLines.join("\n").replace(/^\s*\n+/, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function sanitizeAiForReport(aiRes = "") {
+  const stripped = stripContingencyLines(aiRes);
+  return stripped ? cleanMarkdownAndLatex(stripped) : "";
+}
+
+function splitInlineBoldRuns(line = "") {
+  const cleaned = line.replace(/`([^`\n]+)`/g, "$1");
+  const runs = [];
+  const regex = /\*\*([^*\n]+)\*\*/g;
+  let lastIdx = 0;
+  let match;
+  while ((match = regex.exec(cleaned)) !== null) {
+    if (match.index > lastIdx) {
+      runs.push({ text: cleaned.slice(lastIdx, match.index), bold: false });
+    }
+    runs.push({ text: match[1], bold: true });
+    lastIdx = match.index + match[0].length;
+  }
+  if (lastIdx < cleaned.length) {
+    runs.push({ text: cleaned.slice(lastIdx), bold: false });
+  }
+  return runs.length > 0 ? runs : [{ text: cleaned, bold: false }];
+}
+
+export function parseClinicalAiBlocks(aiRes = "") {
+  const stripped = stripContingencyLines(aiRes);
+  if (!stripped) return [];
+  const normalized = replaceLatexSymbols(stripped);
+  const lines = normalized.split(/\r?\n/);
+  const blocks = [];
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) continue;
+
+    const hMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+    if (hMatch) {
+      const level = hMatch[1].length;
+      const headingText = hMatch[2].replace(/\*\*([^*\n]+)\*\*/g, "$1").trim();
+      blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: headingText, bold: true }] });
+      continue;
+    }
+
+    if (/^(?:\d+[.)]\s+[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ]{3,}|[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ0-9 .—-]{6,}:)$/.test(trimmed)) {
+      blocks.push({ type: "h3", runs: [{ text: trimmed.replace(/\*\*([^*\n]+)\*\*/g, "$1"), bold: true }] });
+      continue;
+    }
+
+    const liMatch = trimmed.match(/^(?:[-*•])\s+(.+)$/);
+    if (liMatch) {
+      blocks.push({ type: "li", runs: splitInlineBoldRuns(liMatch[1]) });
+      continue;
+    }
+
+    blocks.push({ type: "p", runs: splitInlineBoldRuns(trimmed) });
+  }
+
+  return blocks;
+}
+
+export function renderClinicalAiToHtml(aiRes = "") {
+  const blocks = parseClinicalAiBlocks(aiRes);
+  if (blocks.length === 0) return "";
+  const out = [];
+  let inList = false;
+
+  const renderRuns = (runs) =>
+    runs.map((r) => (r.bold ? `<strong>${escapeHtml(r.text)}</strong>` : escapeHtml(r.text))).join("");
+
+  for (const b of blocks) {
+    if (b.type === "li") {
+      if (!inList) {
+        out.push("<ul>");
+        inList = true;
+      }
+      out.push(`<li>${renderRuns(b.runs)}</li>`);
+    } else {
+      if (inList) {
+        out.push("</ul>");
+        inList = false;
+      }
+      if (b.type === "h3") out.push(`<h3>${renderRuns(b.runs)}</h3>`);
+      else if (b.type === "h4") out.push(`<h4>${renderRuns(b.runs)}</h4>`);
+      else out.push(`<p>${renderRuns(b.runs)}</p>`);
+    }
+  }
+  if (inList) out.push("</ul>");
+  return out.join("\n");
+}
+
+export function extractSpecialTestsRows(tests) {
+  if (!tests) return [];
+  if (Array.isArray(tests)) {
+    return tests
+      .filter((t) => t && (t.name || t.nome) && (t.result || t.resultado))
+      .map((t) => ({
+        name: String(t.name || t.nome).trim(),
+        result: String(t.result || t.resultado).trim(),
+      }));
+  }
+  if (typeof tests !== "object") return [];
+  return Object.entries(tests)
+    .filter(([, result]) => Boolean(result && String(result).trim()))
+    .map(([key, result]) => {
+      const cleanName = key.includes("|") ? key.split("|").slice(1).join(" — ") : key;
+      return {
+        name: cleanName.trim(),
+        result: String(result).trim(),
+      };
+    });
 }
 
 function evaColorHex(v) {
@@ -75,7 +247,8 @@ export function buildModuleReportHTML({
   const safeFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean) : [];
   const safeScales = Array.isArray(scales) ? scales.filter(Boolean) : [];
   const safeCif = Array.isArray(cifList) ? cifList.filter(Boolean) : [];
-  const validAi = sanitizeAiForReport(aiRes);
+  const validAiRaw = stripContingencyLines(aiRes);
+  const validAiHtml = validAiRaw ? renderClinicalAiToHtml(validAiRaw) : "";
   const pt = patient || {};
   const prof = professional || {};
   const cd = clinicalData || {};
@@ -127,26 +300,37 @@ export function buildModuleReportHTML({
     ? `<div class="report-block"><h2>Anamnese e História Clínica</h2>${anamneseItems}</div>`
     : "";
 
-  const examItems = [
-    cd.tono ? `<p><strong>Tônus:</strong> ${escapeHtml(cd.tono)}</p>` : "",
-    cd.marchaIndependente ? `<p><strong>Independência na Marcha:</strong> ${escapeHtml(cd.marchaIndependente)}</p>` : "",
-    Array.isArray(cd.tipoMarcha) && cd.tipoMarcha.length ? `<p><strong>Padrão de Marcha:</strong> ${escapeHtml(safeList(cd.tipoMarcha))}</p>` : "",
-    Array.isArray(cd.orteses) && cd.orteses.length ? `<p><strong>Órteses / Dispositivos:</strong> ${escapeHtml(safeList(cd.orteses))}</p>` : "",
-    Array.isArray(cd.postura) && cd.postura.length ? `<p><strong>Postura:</strong> ${escapeHtml(safeList(cd.postura))}</p>` : "",
-    Array.isArray(cd.coordenacao) && cd.coordenacao.length ? `<p><strong>Coordenação:</strong> ${escapeHtml(safeList(cd.coordenacao))}</p>` : "",
-    cd.edema ? `<p><strong>Edema:</strong> ${escapeHtml(cd.edema)}</p>` : "",
-    cd.palpacao ? `<p><strong>Palpação:</strong> ${escapeHtml(cd.palpacao)}</p>` : "",
+  const examTableRows = [
+    cd.tono ? ["Tônus", cd.tono] : null,
+    cd.marchaIndependente ? ["Independência na Marcha", cd.marchaIndependente] : null,
+    Array.isArray(cd.tipoMarcha) && cd.tipoMarcha.length ? ["Padrão de Marcha", safeList(cd.tipoMarcha)] : (typeof cd.marcha === "string" && cd.marcha ? ["Padrão de Marcha", cd.marcha] : null),
+    Array.isArray(cd.orteses) && cd.orteses.length ? ["Órteses / Dispositivos", safeList(cd.orteses)] : null,
+    Array.isArray(cd.postura) && cd.postura.length ? ["Postura", safeList(cd.postura)] : null,
+    Array.isArray(cd.coordenacao) && cd.coordenacao.length ? ["Coordenação", safeList(cd.coordenacao)] : null,
+    cd.edema ? ["Edema", cd.edema] : null,
+    cd.palpacao ? ["Palpação", cd.palpacao] : null,
+    cd.sensib ? ["Sensibilidade", cd.sensib] : null,
+    cd.reflexos ? ["Reflexos", cd.reflexos] : null,
     Array.isArray(cd.forcaRows) && cd.forcaRows.some(r => r?.value)
-      ? `<p><strong>Força Muscular (MRC):</strong> ${escapeHtml(cd.forcaRows.filter(r => r?.value).map(r => `${r.muscle || "Músculo"}: ${r.value}/5`).join(" · "))}</p>`
-      : "",
+      ? ["Força Muscular (MRC)", cd.forcaRows.filter(r => r?.value).map(r => `${r.muscle || "Músculo"}: ${r.value}/5`).join(" · ")]
+      : null,
     Array.isArray(cd.gonioRows) && cd.gonioRows.some(g => g?.value)
-      ? `<p><strong>Goniometria:</strong> ${escapeHtml(cd.gonioRows.filter(g => g?.value).map(g => `${g.joint || ""} ${g.movement || ""}: ${g.value}°`).join(" · "))}</p>`
-      : "",
-    cd.obs ? `<p><strong>Observações Clínicas:</strong> ${escapeHtml(cd.obs)}</p>` : "",
-  ].filter(Boolean).join("");
+      ? ["Goniometria", cd.gonioRows.filter(g => g?.value).map(g => `${g.joint || ""} ${g.movement || ""}: ${g.value}°`).join(" · ")]
+      : null,
+    cd.obs ? ["Observações Clínicas", cd.obs] : null,
+  ].filter(Boolean);
 
-  const examHtml = examItems
-    ? `<div class="report-block"><h2>Exame Físico</h2>${examItems}</div>`
+  const specialTestRows = extractSpecialTestsRows(cd.tests);
+
+  const examHtml = (examTableRows.length > 0 || specialTestRows.length > 0)
+    ? `<div class="report-block">
+        <h2>Exame Físico e Testes Especiais</h2>
+        ${examTableRows.length > 0 ? `<table><thead><tr><th>Parâmetro</th><th>Achado Clínico</th></tr></thead><tbody>${examTableRows.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table>` : ""}
+        ${specialTestRows.length > 0 ? `<table style="margin-top:10px"><thead><tr><th>Teste Especial</th><th>Resultado</th></tr></thead><tbody>${specialTestRows.map(t => {
+          const color = /positivo/i.test(t.result) ? "#dc2626" : (/negativo/i.test(t.result) ? "#16a34a" : "#64748b");
+          return `<tr><td><strong>${escapeHtml(t.name)}</strong></td><td style="color:${color};font-weight:700">${escapeHtml(t.result)}</td></tr>`;
+        }).join("")}</tbody></table>` : ""}
+      </div>`
     : "";
 
   const scalesHtml = safeScales.length > 0
@@ -190,6 +374,13 @@ th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #e2e8f0;vertical-a
 th{background:#f8fafc;color:#475569;font-weight:700}
 ul{margin:4px 0 0 18px;padding:0;font-size:12px}
 .report-block{break-inside:avoid;page-break-inside:avoid;margin-bottom:14px}
+.ai-editorial{background:#f8fafc;padding:14px 16px;border-radius:8px;font-size:12px;border:1px solid #e2e8f0;line-height:1.65}
+.ai-editorial h3{color:#0f6e56;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 5px}
+.ai-editorial h3:first-child{margin-top:0}
+.ai-editorial h4{color:#0f172a;font-size:12px;font-weight:700;margin:9px 0 4px}
+.ai-editorial p{margin:4px 0;color:#1e293b}
+.ai-editorial ul{margin:4px 0 6px 18px;padding:0}
+.ai-editorial li{margin:2px 0;color:#1e293b}
 @media print{body{padding:0}.no-print{display:none!important}}
 </style></head><body>
 <div class="report-block" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:12px;margin-bottom:16px">
@@ -222,7 +413,7 @@ ${cifHtml}
   <h2>Histórico de Sessões (${safeLogs.length})</h2>
   ${logsHtml}
 </div>
-${validAi ? `<div class="report-block"><h2>Análise Clínica Baseada em Evidências</h2><pre style="background:#f8fafc;padding:14px;border-radius:8px;font-size:12px;border:1px solid #e2e8f0">${escapeHtml(validAi)}</pre></div>` : ""}
+${validAiHtml ? `<div class="report-block"><h2>Análise Clínica Baseada em Evidências</h2><div class="ai-editorial">${validAiHtml}</div></div>` : ""}
 <hr/><p class="report-block" style="text-align:center;color:#64748b;font-size:11px">
 <strong>${escapeHtml(profName)}</strong>${profCrefito} · SASYRA — Sistema de Assistência e Análise em ${escapeHtml(safeText(moduleLabel, "Saúde"))}<br/>
 Documento gerado em ${escapeHtml(generatedAt.toLocaleString("pt-BR"))}

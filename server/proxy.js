@@ -112,6 +112,7 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
 
 const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
 const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+const GEMINI_TIMEOUT_MS = 15000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
@@ -119,7 +120,7 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function callGemini(model, messages, maxTokens, patientInfo) {
+async function callGemini(model, messages, maxTokens, patientInfo, timeoutMs = GEMINI_TIMEOUT_MS) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const geminiModel = model?.startsWith("gemini") ? model : GEMINI_PRIMARY_MODEL;
   const knownPii = { patientName: patientInfo?._patientName };
@@ -149,9 +150,15 @@ async function callGemini(model, messages, maxTokens, patientInfo) {
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
 
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(timeoutMs)
+      : undefined;
+
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    ...(signal ? { signal } : {}),
     body: JSON.stringify(body),
   });
 
@@ -192,14 +199,22 @@ async function callGeminiWithResilience(model, messages, maxTokens, patientInfo,
         return await callGemini(candidateModel, messages, maxTokens, patientInfo);
       } catch (err) {
         lastErr = err;
+        const isTimeout =
+          err?.name === "TimeoutError" ||
+          err?.name === "AbortError" ||
+          err?.status === 524 ||
+          err?.status === 504;
         const isTransient503 = err?.status === 503;
         const isMissingModel = err?.status === 404;
         console.warn(`Gemini (${candidateModel}, tentativa ${attempt}/${maxRetries}) falhou:`, err.message);
+        if (isTimeout || isMissingModel) {
+          break;
+        }
         if (isTransient503 && attempt < maxRetries) {
           await sleep(backoffMs);
           continue;
         }
-        if (isTransient503 || isMissingModel) {
+        if (isTransient503) {
           break;
         }
         throw err;

@@ -34,7 +34,8 @@ import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, formatEva, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import {
   EVIDENCE, KB, generateCIF, calcIMC,
   PROCEDIMENTOS_CATEGORIES, REGION_TO_JOINT, MRC_LABELS,
@@ -975,6 +976,15 @@ export default function Orthopedics({
 
         {tab === "relatorio" && (() => {
           const cleanOrthoAi = sanitizeAiForReport(aiRes);
+          const orthoExamRows = [
+            Array.isArray(postura) && postura.length > 0 ? ["Postura", safeList(postura)] : null,
+            marcha ? ["Padrão de Marcha", marcha] : null,
+            edema ? ["Edema", edema] : null,
+            palpacao ? ["Palpação", palpacao] : null,
+            sensib ? ["Sensibilidade", sensib] : null,
+            reflexos ? ["Reflexos", reflexos] : null,
+          ].filter(Boolean);
+          const orthoSpecialTests = extractSpecialTestsRows(tests);
           const orthoScalesForReport = [];
           if (df?.escalaData) {
             orthoScalesForReport.push({
@@ -1046,6 +1056,51 @@ export default function Orthopedics({
                 </div>
               )}
 
+              {(orthoExamRows.length > 0 || orthoSpecialTests.length > 0) && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Exame Físico e Testes Especiais</div>
+                  {orthoExamRows.length > 0 && (
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: orthoSpecialTests.length > 0 ? 12 : 0 }}>
+                      <thead>
+                        <tr style={{ background: "#F8FAFC", color: "#475569" }}>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0", width: "32%" }}>Parâmetro</th>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Achado Clínico</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orthoExamRows.map(([k, v]) => (
+                          <tr key={k}>
+                            <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>{k}</td>
+                            <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(v)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {orthoSpecialTests.length > 0 && (
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                      <thead>
+                        <tr style={{ background: "#F8FAFC", color: "#475569" }}>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Teste Especial</th>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0", width: "32%" }}>Resultado</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orthoSpecialTests.map((t, idx) => {
+                          const color = /positivo/i.test(t.result) ? "#DC2626" : (/negativo/i.test(t.result) ? "#16A34A" : "#64748B");
+                          return (
+                            <tr key={`${t.name}-${idx}`}>
+                              <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>{safeText(t.name)}</td>
+                              <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 700, color }}>{safeText(t.result)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
               {gonio.filter(g => g.value).length > 0 && (
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Goniometria</div> {gonio.filter(g => g.value).map(g => {
@@ -1102,11 +1157,12 @@ export default function Orthopedics({
                     <div style={{ fontSize: 10, color: "#7C8FA6" }}>{safeText(pt.nome)}</div>
                   </div>
                   <div style={{ padding: "14px 16px" }}>
-                    <div style={{ fontSize: 12, whiteSpace: "pre-wrap", lineHeight: 1.8, color: "#1a202c" }}>{cleanOrthoAi}</div>
+                    <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor="#1a202c" headingColor="#0F6E56" />
                     <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
                       <button type="button" onClick={() => {
                         if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
-                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.8;font-size:14px;padding:40px;max-width:800px;margin:0 auto}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(cleanOrthoAi)}</pre></body></html>`;
+                        const editorialHtml = renderClinicalAiToHtml(aiRes);
+                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}</body></html>`;
                         const blob = new Blob([html], { type: "text/html;charset=utf-8" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");

@@ -6,7 +6,8 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, formatEva, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, escapeHtml, extractSpecialTestsRows, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import ClinicalAiFormattedText from "./ClinicalAiFormattedText";
 
 const STYLE = {
   evaColor: (v) => v <= 3 ? "#22c55e" : v <= 6 ? "#eab308" : "#ef4444",
@@ -580,26 +581,29 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(aiRes || "").then(() => {
+    const cleanText = sanitizeAiForReport(aiRes || "");
+    navigator.clipboard.writeText(cleanText || aiRes || "").then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
   };
 
-  const reportHTML = (aiRes || "").replace(/\n/g, "<br/>");
-
   const handlePrintAi = () => {
+    const editorialHtml = renderClinicalAiToHtml(aiRes || "");
     const w = window.open("", "_blank");
     w.document.write(`
       <html><head><title>Análise IA — SASYRA</title>
-      <style>body{font-family:'Inter','Segoe UI',sans-serif;padding:40px;color:#1a202c;line-height:1.8;font-size:14px;max-width:800px;margin:0 auto}
-      pre{white-space:pre-wrap;margin:0;font-family:'Inter','Segoe UI',sans-serif}h1{color:#0e141b;font-size:20px;border-bottom:2px solid #0f6e56;padding-bottom:8px}
+      <style>body{font-family:'Inter','Segoe UI',sans-serif;padding:40px;color:#1a202c;line-height:1.7;font-size:13.5px;max-width:800px;margin:0 auto}
+      h1{color:#0e141b;font-size:20px;border-bottom:2px solid #0f6e56;padding-bottom:8px}
+      h3{color:#0f6e56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}
+      h4{color:#0f172a;font-size:13px;margin:10px 0 4px}
+      ul{margin:4px 0 8px 18px}p{margin:4px 0}
       .header{color:#7c8fa6;font-size:12px;margin:8px 0 24px}
       .footer{text-align:center;color:#7c8fa6;font-size:11px;margin-top:40px;padding-top:16px;border-top:1px solid #e2e8f0}
       @media print{body{padding:20px}}</style></head><body>
       <h1> Análise Clínica — SASYRA IA</h1>
-      <div class="header">Paciente: ${patientName || "—"} | ${moduleLabel || "Clínico"} | ${new Date().toLocaleDateString("pt-BR")}</div>
-      <pre>${aiRes || "Nenhuma análise disponível."}</pre>
+      <div class="header">Paciente: ${escapeHtml(patientName || "—")} | ${escapeHtml(moduleLabel || "Clínico")} | ${new Date().toLocaleDateString("pt-BR")}</div>
+      ${editorialHtml || "<p>Nenhuma análise disponível.</p>"}
       <div class="footer">SASYRA — Sistema de Assistência e Análise em Saúde<br/>Documento gerado em ${new Date().toLocaleString("pt-BR")}</div>
       </body></html>
     `);
@@ -608,12 +612,13 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   };
 
   const handleDownloadAi = () => {
+    const editorialHtml = renderClinicalAiToHtml(aiRes || "");
     const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head><meta charset="UTF-8"><title>Análise IA — SASYRA</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Inter','Segoe UI',sans-serif;color:#1a202c;line-height:1.8;font-size:14px}
+  body{font-family:'Inter','Segoe UI',sans-serif;color:#1a202c;line-height:1.7;font-size:13.5px}
   .page{max-width:800px;margin:0 auto;padding:40px}
   .letterhead{border-bottom:3px solid #0f6e56;padding-bottom:20px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:flex-end}
   .letterhead .logo{font-size:24px;font-weight:900;color:#0f6e56;letter-spacing:-0.5px}
@@ -621,8 +626,11 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   .letterhead .doc-info{text-align:right;font-size:11px;color:#7c8fa6}
   .patient-bar{background:#f0fdf4;border-radius:8px;padding:12px 16px;margin-bottom:24px;display:flex;gap:24px;flex-wrap:wrap;font-size:12px}
   .patient-bar strong{color:#0f6e56}
-  .content{white-space:pre-wrap;font-size:13px;line-height:1.9}
-  .content h1,.content h2,.content h3{color:#0f6e56;margin:20px 0 10px}
+  .content{font-size:13px;line-height:1.75}
+  .content h3{color:#0f6e56;font-size:13px;text-transform:uppercase;margin:16px 0 6px}
+  .content h4{color:#0e141b;font-size:13px;margin:10px 0 4px}
+  .content ul{margin:4px 0 8px 18px}
+  .content p{margin:4px 0}
   .content strong{color:#0e141b}
   .footer{text-align:center;color:#7c8fa6;font-size:10px;margin-top:40px;padding-top:16px;border-top:1px solid #e2e8f0}
   @media print{.page{padding:20px}}
@@ -634,19 +642,19 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
       <span>Reabilitação e Evidência</span>
     </div>
     <div class="doc-info"> ANÁLISE CLÍNICA POR IA<br/>
-      ${moduleLabel || "Clínico"}<br/>
+      ${escapeHtml(moduleLabel || "Clínico")}<br/>
       ${new Date().toLocaleDateString("pt-BR", {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
     </div>
   </div>
 
   <div class="patient-bar">
-    <div><strong>Paciente:</strong> ${patientName || "—"}</div>
-    <div><strong>Módulo:</strong> ${moduleLabel || "Clínico"}</div>
+    <div><strong>Paciente:</strong> ${escapeHtml(patientName || "—")}</div>
+    <div><strong>Módulo:</strong> ${escapeHtml(moduleLabel || "Clínico")}</div>
     <div><strong>Data:</strong> ${new Date().toLocaleDateString("pt-BR")}</div>
   </div>
 
   <div class="content">
-    ${aiRes ? aiRes.split("\n").map(line => line.trim()).join("<br/>") : "Nenhuma análise disponível."}
+    ${editorialHtml || "<p>Nenhuma análise disponível.</p>"}
   </div>
 
   <div class="footer">
@@ -704,7 +712,7 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
           <div style={{ padding: 18 }}> {aiRes === "Carregando..." ? (
               <div style={{ fontSize: 12, color: colors.textMuted }}>Carregando...</div>
             ) : (
-              <pre style={{ fontSize: 12, color: colors.text, whiteSpace: "pre-wrap", margin: 0, lineHeight: 1.7, fontFamily: colors.font || "'Inter','Segoe UI',sans-serif" }}>{aiRes}</pre>
+              <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor={colors.text} headingColor={colors.accent || colors.green} />
             )}
             <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap", borderTop: `1px solid ${colors.borderLight || "#e2e8f0"}`, paddingTop: 12 }}>
               <button type="button" onClick={handleDownloadAi}
@@ -764,6 +772,7 @@ export function ReportSection({
   const cd = clinicalData || {};
   const pt = patient || {};
   const cleanAi = sanitizeAiForReport(aiRes);
+  const specialTestRows = extractSpecialTestsRows(cd.tests);
 
   const handlePrint = () => {
     if (!canExportFullReport && typeof onPaywallExport === "function") {
@@ -840,14 +849,36 @@ export function ReportSection({
           {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
         </div>
 
-        {(cd.tono || cd.marchaIndependente || (cd.tipoMarcha || []).length > 0 || (cd.orteses || []).length > 0 || cd.obs) && (
+        {(cd.tono || cd.marchaIndependente || (cd.tipoMarcha || []).length > 0 || (cd.orteses || []).length > 0 || (cd.coordenacao || []).length > 0 || cd.obs || specialTestRows.length > 0) && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Exame Físico</div>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Exame Físico e Testes Especiais</div>
             {cd.tono && <div><strong>Tônus:</strong> {cd.tono}</div>}
             {cd.marchaIndependente && <div><strong>Marcha independente:</strong> {cd.marchaIndependente}</div>}
             {(cd.tipoMarcha || []).length > 0 && <div><strong>Padrão de marcha:</strong> {safeList(cd.tipoMarcha)}</div>}
             {(cd.orteses || []).length > 0 && <div><strong>Órteses/Dispositivos:</strong> {safeList(cd.orteses)}</div>}
+            {(cd.coordenacao || []).length > 0 && <div><strong>Coordenação:</strong> {safeList(cd.coordenacao)}</div>}
             {cd.obs && <div><strong>Observações:</strong> {cd.obs}</div>}
+            {specialTestRows.length > 0 && (
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, marginTop: 6 }}>
+                <thead>
+                  <tr style={{ background: "#f8fafc", color: "#475569" }}>
+                    <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Teste Especial</th>
+                    <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0", width: "32%" }}>Resultado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {specialTestRows.map((t, idx) => {
+                    const color = /positivo/i.test(t.result) ? "#dc2626" : (/negativo/i.test(t.result) ? "#16a34a" : "#64748b");
+                    return (
+                      <tr key={`${t.name}-${idx}`}>
+                        <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0", fontWeight: 600 }}>{t.name}</td>
+                        <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0", fontWeight: 700, color }}>{t.result}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
 
@@ -902,8 +933,10 @@ export function ReportSection({
         )}
         {cleanAi && (
           <div className="report-block" style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}> Análise IA:</strong>
-            <pre style={{ fontSize: 11, whiteSpace: "pre-wrap", margin: "4px 0 0", color: "#374151", fontFamily: "Inter,sans-serif" }}>{cleanAi}</pre>
+            <strong style={{ color: "#0f6e56" }}> Análise Clínica Baseada em Evidências:</strong>
+            <div style={{ marginTop: 6, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "10px 14px" }}>
+              <ClinicalAiFormattedText text={aiRes} fontSize={11.5} lineHeight={1.6} textColor="#374151" headingColor="#0f6e56" />
+            </div>
           </div>
         )}
 

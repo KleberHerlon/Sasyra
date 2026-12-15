@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,8 @@ import {
   Bone,
   Brain,
   CheckCircle2,
+  Clock,
+  FileCheck2,
   HeartPulse,
   Layers,
   Loader2,
@@ -19,7 +21,9 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  TrendingUp,
   User,
+  Video,
 } from 'lucide-react';
 import SasyraLogo from '../components/SasyraLogo';
 import LanguageSwitcher from '../components/LanguageSwitcher';
@@ -103,6 +107,8 @@ export default function Login() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState(() => location.state?.successMsg || '');
   const [locked, setLocked] = useState(true);
+  const authCardRef = useRef(null);
+  const nomeInputRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -127,6 +133,15 @@ export default function Login() {
     setMode(nextMode);
     setError('');
     setSuccessMsg('');
+  };
+
+  const handleStartTrialCta = () => {
+    switchMode('signup');
+    setLocked(false);
+    authCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => {
+      nomeInputRef.current?.focus();
+    }, 220);
   };
 
   const handleLogin = async (e) => {
@@ -301,6 +316,19 @@ export default function Login() {
             <h1 className="login-hero-headline">{t('auth.heroHeadline')}</h1>
             <p className="login-hero-lead">{t('auth.heroLead')}</p>
 
+            <div className="login-hero-cta-row">
+              <button
+                type="button"
+                className="hero-primary-cta"
+                onClick={handleStartTrialCta}
+              >
+                <Sparkles size={16} strokeWidth={2} />
+                <span>{t('auth.heroCta')}</span>
+                <ArrowRight size={16} strokeWidth={2} />
+              </button>
+              <span className="hero-cta-microcopy">{t('auth.heroCtaMicrocopy')}</span>
+            </div>
+
             {/* Single Highlight Card: 4 Scannable Digitalized Scales Groups */}
             <div className="login-scales-card" aria-label={t('auth.scalesCardHeader')}>
               <div className="login-scales-card-header">{t('auth.scalesCardHeader')}</div>
@@ -325,7 +353,7 @@ export default function Login() {
           </section>
 
           {/* Right Column: Unified Auth & Trial Conversion Card */}
-          <div className="login-auth-column">
+          <div className="login-auth-column" ref={authCardRef}>
             <section className="glass-panel">
               {mode !== 'recovery' && (
                 <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
@@ -377,6 +405,7 @@ export default function Login() {
                       <div className="input-glass">
                         <User size={16} strokeWidth={1.75} className="input-icon" />
                         <input
+                          ref={nomeInputRef}
                           className="input-field"
                           id="nome"
                           name="nome"
@@ -515,6 +544,118 @@ export default function Login() {
             </footer>
           </div>
         </div>
+
+        {/* Section 2: Timed Workflow Comparison (Traditional vs. SASYRA) */}
+        <section className="landing-section" aria-labelledby="benchmark-heading">
+          <div className="landing-section-header">
+            <h2 id="benchmark-heading" className="landing-section-title">
+              {t('auth.benchmarkSectionTitle')}
+            </h2>
+            <p className="landing-section-subtitle">
+              {t('auth.benchmarkSectionSubtitle')}
+            </p>
+          </div>
+
+          <div className="benchmark-grid">
+            <div className="benchmark-card benchmark-card-traditional">
+              <div className="benchmark-card-head">
+                <div className="benchmark-card-title-row">
+                  <Clock size={17} strokeWidth={2} />
+                  <h3>{t('auth.benchmarkTraditionalTitle')}</h3>
+                </div>
+                <span className="benchmark-badge benchmark-badge-muted">
+                  {t('auth.benchmarkTraditionalBadge')}
+                </span>
+              </div>
+              <ul className="benchmark-list">
+                {['step1', 'step2', 'step3', 'step4'].map((stepKey) => (
+                  <li key={stepKey} className="benchmark-list-item">
+                    <span>{t(`auth.benchmarkTraditionalItems.${stepKey}Label`)}</span>
+                    <strong>{t(`auth.benchmarkTraditionalItems.${stepKey}Time`)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="benchmark-card benchmark-card-sasyra">
+              <div className="benchmark-card-head">
+                <div className="benchmark-card-title-row">
+                  <Sparkles size={17} strokeWidth={2} />
+                  <h3>{t('auth.benchmarkSasyraTitle')}</h3>
+                </div>
+                <span className="benchmark-badge benchmark-badge-emerald">
+                  {t('auth.benchmarkSasyraBadge')}
+                </span>
+              </div>
+              <ul className="benchmark-list">
+                {['step1', 'step2', 'step3', 'step4'].map((stepKey) => (
+                  <li key={stepKey} className="benchmark-list-item">
+                    <span>{t(`auth.benchmarkSasyraItems.${stepKey}Label`)}</span>
+                    <strong>{t(`auth.benchmarkSasyraItems.${stepKey}Time`)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <p className="benchmark-footnote">{t('auth.benchmarkFootnote')}</p>
+        </section>
+
+        {/* Section 3: Clinical Authority & Physician Referrals */}
+        <section className="landing-section" aria-labelledby="authority-heading">
+          <div className="landing-section-header">
+            <h2 id="authority-heading" className="landing-section-title">
+              {t('auth.authoritySectionTitle')}
+            </h2>
+            <p className="landing-section-subtitle">
+              {t('auth.authoritySectionSubtitle')}
+            </p>
+          </div>
+
+          <div className="authority-grid">
+            {[
+              {
+                key: 'firstSession',
+                Icon: FileCheck2,
+                title: t('auth.authorityCards.firstSessionTitle'),
+                desc: t('auth.authorityCards.firstSessionDesc'),
+              },
+              {
+                key: 'physician',
+                Icon: TrendingUp,
+                title: t('auth.authorityCards.physicianTitle'),
+                desc: t('auth.authorityCards.physicianDesc'),
+              },
+              {
+                key: 'library',
+                Icon: Video,
+                title: t('auth.authorityCards.libraryTitle'),
+                desc: t('auth.authorityCards.libraryDesc'),
+              },
+            ].map(({ key, Icon, title, desc }) => (
+              <article key={key} className="authority-card">
+                <span className="authority-icon-wrap">
+                  <Icon size={18} strokeWidth={1.9} />
+                </span>
+                <h3 className="authority-card-title">{title}</h3>
+                <p className="authority-card-desc">{desc}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className="authority-bottom-cta">
+            <button
+              type="button"
+              className="hero-primary-cta"
+              onClick={handleStartTrialCta}
+            >
+              <Sparkles size={16} strokeWidth={2} />
+              <span>{t('auth.heroCta')}</span>
+              <ArrowRight size={16} strokeWidth={2} />
+            </button>
+            <span className="hero-cta-microcopy">{t('auth.heroCtaMicrocopy')}</span>
+          </div>
+        </section>
       </main>
     </div>
   );

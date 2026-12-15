@@ -84,10 +84,11 @@
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 18px 28px 36px;
+  padding: 20px 28px 64px;
   flex: 1;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 56px;
   position: relative;
   z-index: 10;
 }
@@ -141,6 +142,43 @@
   line-height: 1.55;
   color: var(--textSub);
   max-width: 560px;
+}
+
+.login-hero-cta-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.hero-primary-cta {
+  background-color: var(--primary);
+  color: var(--primaryText);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding: 13px 22px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-shadow: 0 10px 24px rgba(var(--green-rgb), 0.22);
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.hero-primary-cta:hover {
+  background-color: var(--primaryHover);
+  transform: translateY(-1px);
+}
+
+.hero-cta-microcopy {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--textMuted);
 }
 
 /* Single Highlight Card: Digitalized Clinical Scales */
@@ -529,5 +567,227 @@
 
   .login-trust-line {
     align-items: flex-start;
+  }
+
+  .hero-primary-cta {
+    width: 100%;
+  }
+
+  .landing-section-title {
+    font-size: 22px;
+  }
+
+  .benchmark-grid,
+  .authority-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .benchmark-list-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+
+.landing-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.landing-section-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+}
+
+.landing-section-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.landing-section-subtitle {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--textSub);
+}
+
+.benchmark-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.benchmark-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.benchmark-card-traditional {
+  background: var(--cardAlt);
+}
+
+.benchmark-card-sasyra {
+  background: var(--surface);
+  border: 1.5px solid var(--primary);
+  box-shadow: 0 12px 30px rgba(var(--green-rgb), 0.12);
+}
+
+.benchmark-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.benchmark-card-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.benchmark-card-sasyra .benchmark-card-title-row {
+  color: var(--primary);
+}
+
+.benchmark-card-title-row h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.benchmark-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.benchmark-badge-muted {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--textMuted);
+}
+
+.benchmark-badge-emerald {
+  background: var(--greenBg);
+  border: 1px solid var(--primary);
+  color: var(--primary);
+}
+
+.benchmark-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.benchmark-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--textSub);
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.benchmark-card-traditional .benchmark-list-item strong {
+  color: var(--textMuted);
+  white-space: nowrap;
+}
+
+.benchmark-card-sasyra .benchmark-list-item strong {
+  color: var(--primary);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.benchmark-footnote {
+  margin: 0;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--textMuted);
+}
+
+.authority-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.authority-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.authority-icon-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--greenBg);
+  color: var(--primary);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.authority-card-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.authority-card-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--textSub);
+}
+
+.authority-bottom-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding-top: 6px;
+}
+
+@media (max-width: 960px) {
+  .benchmark-grid,
+  .authority-grid {
+    grid-template-columns: 1fr;
   }
 }

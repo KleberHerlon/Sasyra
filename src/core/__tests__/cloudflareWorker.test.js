@@ -364,4 +364,52 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       months: [],
     });
   });
+
+  it("aplica AbortSignal.timeout(15000) e faz fallback imediato em TimeoutError sem dormir ou descontar cota extra", async () => {
+    const supabaseClient = createMockSupabase();
+    const calledModels = [];
+    const seenSignals = [];
+    const sleepCalls = [];
+    const sleepMock = vi.fn(async (ms) => sleepCalls.push(ms));
+
+    const fetchMock = vi.fn(async (url, opts) => {
+      calledModels.push(url);
+      seenSignals.push(Boolean(opts?.signal));
+      if (url.includes("gemini-3.8-flash")) {
+        const err = new Error("The operation timed out");
+        err.name = "TimeoutError";
+        throw err;
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "Plano clínico via fallback rápido OK" }] } }],
+          usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 35 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          messages: [{ role: "user", content: "Lombalgia crônica." }],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.model).toBe("gemini-3.6-flash");
+    expect(seenSignals.every(Boolean)).toBe(true);
+    expect(calledModels).toHaveLength(2); // fallback imediato após timeout de gemini-3.8-flash
+    expect(sleepCalls).toHaveLength(0);
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+  });
 });

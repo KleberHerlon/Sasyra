@@ -86,10 +86,11 @@ function resolveBasePrompt(patientInfo) {
 
 const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
 const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+const GEMINI_TIMEOUT_MS = 15000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
-async function callGemini({ apiKey, model, messages, maxTokens, patientInfo, fetchImpl }) {
+async function callGemini({ apiKey, model, messages, maxTokens, patientInfo, fetchImpl, timeoutMs = GEMINI_TIMEOUT_MS }) {
   const geminiModel = model?.startsWith("gemini") ? model : GEMINI_PRIMARY_MODEL;
   const knownPii = { patientName: patientInfo?._patientName };
 
@@ -105,11 +106,17 @@ async function callGemini({ apiKey, model, messages, maxTokens, patientInfo, fet
     parts: [{ text: typeof m.content === "string" ? m.content : JSON.stringify(m.content) }],
   }));
 
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(timeoutMs)
+      : undefined;
+
   const res = await fetchImpl(
     `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      ...(signal ? { signal } : {}),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: fullSystem }] },
         contents,
@@ -179,6 +186,11 @@ async function callGeminiWithResilience({
         });
       } catch (err) {
         lastErr = err;
+        const isTimeout =
+          err?.name === "TimeoutError" ||
+          err?.name === "AbortError" ||
+          err?.status === 524 ||
+          err?.status === 504;
         const isTransient503 = err?.status === 503;
         const isMissingModel = err?.status === 404;
 
@@ -187,15 +199,19 @@ async function callGeminiWithResilience({
             event: "ai_gemini_attempt_failed",
             model: candidateModel,
             attempt,
-            status: err?.status || 500,
+            status: err?.status || (isTimeout ? 504 : 500),
+            timeout: isTimeout,
           })
         );
 
+        if (isTimeout || isMissingModel) {
+          break; // Immediately advance to fallback model without waiting another timeout
+        }
         if (isTransient503 && attempt < maxRetries) {
           await sleepImpl(backoffMs);
           continue;
         }
-        if (isTransient503 || isMissingModel) {
+        if (isTransient503) {
           break; // Move on to fallback model
         }
         throw err; // Non-retryable error (e.g. 400, 401, 403, 429)

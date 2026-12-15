@@ -16,7 +16,13 @@ vi.stubGlobal("localStorage", mockLocalStorage);
 import { generateCIF, calcIMC } from "../../data/orthoKnowledgeBase.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { getSystemPromptForSpecialty } from "../ai/promptRegistry.js";
-import { buildModuleReportHTML, sanitizeAiForReport } from "../reports/reportSanitizer.js";
+import {
+  buildModuleReportHTML,
+  cleanMarkdownAndLatex,
+  extractSpecialTestsRows,
+  renderClinicalAiToHtml,
+  sanitizeAiForReport,
+} from "../reports/reportSanitizer.js";
 import { fetchModuleJsonData, saveModuleJsonData } from "../../data/supabaseService.js";
 import { normalizeDecimalString } from "../../utils/numericInput.js";
 import { formatYearMonthLabel } from "../../screens/Financeiro.jsx";
@@ -280,5 +286,64 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     expect(neuroSrc).toContain('overflowX:isMobile?"auto":"visible"');
     expect(neuroSrc).not.toContain('["avaliacao","",isMobile?"":"Avaliação"]');
     expect(orthoSrc).toContain('overflowX: isMobile ? "auto" : "visible"');
+  });
+
+  it("Sprint Final: limpa Markdown/LaTeX, renderiza tabelas de exame físico e testes especiais, e expõe copy de conversão", () => {
+    const rawMarkdown = [
+      "### 1. Hipótese Diagnóstica",
+      "---",
+      "- Reduzir **EVA** para $\\le$ 4/10 em 4 semanas (pulso $200 \\mu s$, ganho $\\ge$ 15^\\circ).",
+    ].join("\n");
+
+    const plain = cleanMarkdownAndLatex(rawMarkdown);
+    expect(plain).not.toContain("###");
+    expect(plain).not.toContain("**");
+    expect(plain).not.toContain("$\\le$");
+    expect(plain).toContain("≤ 4/10");
+    expect(plain).toContain("200 μs");
+    expect(plain).toContain("≥ 15°");
+
+    const editorialHtml = renderClinicalAiToHtml(rawMarkdown);
+    expect(editorialHtml).toContain("<h4><strong>1. Hipótese Diagnóstica</strong></h4>");
+    expect(editorialHtml).toContain("<strong>EVA</strong>");
+    expect(editorialHtml).not.toContain("###");
+    expect(editorialHtml).not.toContain("**");
+
+    const rows = extractSpecialTestsRows({
+      "lombalgia|Lasègue (SLR)": "Positivo",
+      "lombalgia|Slump Test": "Positivo",
+      "lombalgia|Schober": "",
+    });
+    expect(rows).toEqual([
+      { name: "Lasègue (SLR)", result: "Positivo" },
+      { name: "Slump Test", result: "Positivo" },
+    ]);
+
+    const orthoHtml = buildModuleReportHTML({
+      moduleLabel: "Ortopedia",
+      patientName: "Paciente Orto Editorial",
+      clinicalData: {
+        queixa: "Lombalgia crônica",
+        marcha: "Antálgica",
+        postura: ["Hiperlordose lombar"],
+        palpacao: "Espasmo L4-L5",
+        tests: { "lombalgia|Lasègue (SLR)": "Positivo", "lombalgia|Slump Test": "Positivo" },
+      },
+      pain: { evaMov: 7, evaRep: 4 },
+      aiRes: rawMarkdown,
+    });
+    expect(orthoHtml).toContain("Exame Físico e Testes Especiais");
+    expect(orthoHtml).toContain("Antálgica");
+    expect(orthoHtml).toContain("Lasègue (SLR)");
+    expect(orthoHtml).toContain("Slump Test");
+    expect(orthoHtml).toContain("<h4><strong>1. Hipótese Diagnóstica</strong></h4>");
+    expect(orthoHtml).not.toContain("$\\le$");
+
+    const appSrc = readFileSync(resolve(ROOT, "src/App.jsx"), "utf8");
+    const i18nSrc = readFileSync(resolve(ROOT, "src/i18n/core.js"), "utf8");
+    expect(appSrc).toContain('path="/" element={<Login />}');
+    expect(i18nSrc).toContain("Avaliação clínica padrão-ouro em ~5 a 8 minutos — não em 40.");
+    expect(i18nSrc).toContain("Média cronometrada de 4 min 16 s em testes clínicos");
+    expect(i18nSrc).toContain("Autoridade Clínica que Fideliza o Paciente e Atrai Indicações Médicas");
   });
 });
