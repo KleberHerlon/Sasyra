@@ -1,39 +1,95 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Copy, ExternalLink, Headphones, Mail, Send, ShieldCheck, X } from "lucide-react";
-import {
-  SITE_COMPANY,
-  SITE_EMAILS,
-  SITE_MAILTO,
-  buildSupportMailto,
-} from "../config/site";
+import { CheckCircle2, CircleAlert, Headphones, Loader2, Mail, Send, ShieldCheck, X } from "lucide-react";
+import { SITE_COMPANY, SITE_EMAILS } from "../config/site";
 
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 
+const WEB3FORMS_SUBMIT_URL = "https://api.web3forms.com/submit";
+
+// Chave pública do Web3Forms usada para enviar o formulário de suporte.
+// Defina VITE_WEB3FORMS_KEY no arquivo .env (ex.: VITE_WEB3FORMS_KEY=sua_chave).
+// Enquanto não configurada, o formulário orienta o contato pelo e-mail oficial.
+const WEB3FORMS_ACCESS_KEY = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_WEB3FORMS_KEY) || "";
+
+const inputStyle = {
+  width: "100%",
+  boxSizing: "border-box",
+  background: "var(--surface)",
+  border: "1px solid var(--border)",
+  borderRadius: 8,
+  padding: "9px 11px",
+  fontSize: 13,
+  color: "var(--text)",
+  fontFamily: F,
+};
+
+const labelStyle = {
+  display: "block",
+  fontSize: 11,
+  fontWeight: 700,
+  color: "var(--textSub)",
+  marginBottom: 4,
+};
+
 export default function SupportModal({ isOpen, onClose, userEmail = "", userName = "" }) {
-  const [subject, setSubject] = useState("Suporte SASYRA — Dúvida / Atendimento");
+  const [replyEmail, setReplyEmail] = useState(userEmail || "");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [copiedField, setCopiedField] = useState("");
+  const [status, setStatus] = useState("idle");
+  const [errorMsg, setErrorMsg] = useState("");
 
   if (!isOpen) return null;
 
-  const copyText = (key, text) => {
-    navigator.clipboard?.writeText(text).then(() => {
-      setCopiedField(key);
-      setTimeout(() => setCopiedField(""), 2200);
-    }).catch(() => {});
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (status === "sending") return;
+
+    const email = replyEmail.trim();
+    const subjectText = subject.trim();
+    const messageText = message.trim();
+
+    if (!email || !subjectText || !messageText) {
+      setStatus("error");
+      setErrorMsg("Preencha todos os campos obrigatórios antes de enviar.");
+      return;
+    }
+
+    const key = WEB3FORMS_ACCESS_KEY.trim();
+    if (!key || /placeholder|cole_sua/i.test(key)) {
+      setStatus("error");
+      setErrorMsg(`Envio indisponível neste ambiente. Escreva para ${SITE_EMAILS.contact}.`);
+      return;
+    }
+
+    setStatus("sending");
+    setErrorMsg("");
+
+    try {
+      const res = await fetch(WEB3FORMS_SUBMIT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          access_key: key,
+          from_name: userName || "SASYRA — Suporte",
+          email,
+          subject: `[SASYRA] ${subjectText}`,
+          message: messageText,
+          botcheck: "",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success !== true) {
+        throw new Error(data?.message || "Falha ao enviar a mensagem.");
+      }
+      setStatus("success");
+      setMessage("");
+      setSubject("");
+    } catch (err) {
+      setStatus("error");
+      setErrorMsg(err?.message || `Não foi possível enviar. Tente novamente ou escreva para ${SITE_EMAILS.contact}.`);
+    }
   };
-
-  const fullTicketBody = [
-    userName ? `Profissional: ${userName}` : null,
-    userEmail ? `E-mail da conta: ${userEmail}` : null,
-    "",
-    message.trim() || "Descreva sua solicitação ou dúvida:",
-  ]
-    .filter((v) => v !== null)
-    .join("\n");
-
-  const composedMailto = buildSupportMailto(subject, fullTicketBody);
 
   return (
     <div
@@ -114,215 +170,161 @@ export default function SupportModal({ isOpen, onClose, userEmail = "", userName
           </button>
         </div>
 
-        {/* Direct Official Channels */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
+        {/* Official channels — discreet badges */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
           <div style={{
-            background: "var(--card)",
-            border: "1px solid var(--border)",
-            borderRadius: 12,
-            padding: "12px 14px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
             gap: 10,
-            flexWrap: "wrap",
+            background: "var(--cardAlt)",
+            border: "1px solid var(--border)",
+            borderRadius: 10,
+            padding: "9px 12px",
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <Mail size={16} style={{ color: "var(--primary)", flexShrink: 0 }} />
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Suporte Técnico, Planos e Cancelamento
-                </div>
-                <a href={SITE_MAILTO.contact} style={{ fontSize: 13.5, fontWeight: 700, color: "var(--primary)", textDecoration: "none" }}>
-                  {SITE_EMAILS.contact}
-                </a>
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button
-                type="button"
-                onClick={() => copyText("contact", SITE_EMAILS.contact)}
-                style={{
-                  background: "var(--surface)",
-                  border: "1px solid var(--border)",
-                  color: "var(--textSub)",
-                  borderRadius: 8,
-                  padding: "6px 10px",
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  fontFamily: F,
-                }}
-              >
-                {copiedField === "contact" ? <Check size={13} style={{ color: "var(--emerald)" }} /> : <Copy size={13} />}
-                {copiedField === "contact" ? "Copiado!" : "Copiar"}
-              </button>
-              <a
-                href={SITE_MAILTO.contact}
-                style={{
-                  background: "var(--primary)",
-                  color: "var(--primaryText)",
-                  borderRadius: 8,
-                  padding: "6px 11px",
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  textDecoration: "none",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                }}
-              >
-                <ExternalLink size={13} /> Abrir E-mail
-              </a>
+            <Mail size={15} style={{ color: "var(--primary)", flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{SITE_EMAILS.contact}</div>
+              <div style={{ fontSize: 11, color: "var(--textMuted)" }}>Suporte, planos e cancelamento</div>
             </div>
           </div>
-
           <div style={{
-            background: "var(--card)",
-            border: "1px solid var(--border)",
-            borderRadius: 12,
-            padding: "12px 14px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
             gap: 10,
-            flexWrap: "wrap",
+            background: "var(--cardAlt)",
+            border: "1px solid var(--border)",
+            borderRadius: 10,
+            padding: "9px 12px",
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <ShieldCheck size={16} style={{ color: "var(--emerald)", flexShrink: 0 }} />
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Encarregado de Dados (LGPD / DPO)
-                </div>
-                <a href={SITE_MAILTO.privacy} style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text)", textDecoration: "none" }}>
-                  {SITE_EMAILS.privacy}
-                </a>
-              </div>
+            <ShieldCheck size={15} style={{ color: "var(--emerald)", flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{SITE_EMAILS.privacy}</div>
+              <div style={{ fontSize: 11, color: "var(--textMuted)" }}>Encarregado de Dados (LGPD / DPO)</div>
             </div>
-            <button
-              type="button"
-              onClick={() => copyText("privacy", SITE_EMAILS.privacy)}
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                color: "var(--textSub)",
-                borderRadius: 8,
-                padding: "6px 10px",
-                fontSize: 11.5,
-                fontWeight: 600,
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                fontFamily: F,
-              }}
-            >
-              {copiedField === "privacy" ? <Check size={13} style={{ color: "var(--emerald)" }} /> : <Copy size={13} />}
-              {copiedField === "privacy" ? "Copiado!" : "Copiar"}
-            </button>
           </div>
         </div>
 
-        {/* Quick Contact Form (mailto composer + clipboard fallback) */}
-        <div style={{
-          background: "var(--cardAlt)",
-          border: "1px solid var(--border)",
-          borderRadius: 12,
-          padding: "14px",
-          marginBottom: 14,
-        }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
-            Formulário Rápido de Contato
+        {/* Web contact form — sends directly without opening an external app */}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          style={{
+            background: "var(--cardAlt)",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            padding: "14px",
+            marginBottom: 14,
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 800, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 10 }}>
+            Envie sua mensagem
           </div>
-          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--textSub)", marginBottom: 4 }}>
-            Assunto
-          </label>
+
+          <label htmlFor="support-reply-email" style={labelStyle}>Seu e-mail para resposta</label>
           <input
+            id="support-reply-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={replyEmail}
+            onChange={(e) => setReplyEmail(e.target.value)}
+            placeholder="voce@exemplo.com.br"
+            style={{ ...inputStyle, marginBottom: 10 }}
+          />
+
+          <label htmlFor="support-subject" style={labelStyle}>Assunto</label>
+          <input
+            id="support-subject"
             type="text"
+            required
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              borderRadius: 8,
-              padding: "8px 10px",
-              fontSize: 12.5,
-              color: "var(--text)",
-              marginBottom: 8,
-              fontFamily: F,
-            }}
+            placeholder="Dúvida, solicitação de portabilidade ou suporte técnico"
+            style={{ ...inputStyle, marginBottom: 10 }}
           />
-          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--textSub)", marginBottom: 4 }}>
-            Mensagem
-          </label>
+
+          <label htmlFor="support-message" style={labelStyle}>Mensagem</label>
           <textarea
-            rows={3}
+            id="support-message"
+            rows={4}
+            required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Descreva sua dúvida técnica, solicitação de portabilidade ou suporte..."
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-              background: "var(--surface)",
+            placeholder="Descreva sua dúvida ou solicitação..."
+            style={{ ...inputStyle, marginBottom: 12, resize: "vertical" }}
+          />
+
+          {status === "success" && (
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              background: "var(--greenBg)",
+              color: "var(--emerald)",
               border: "1px solid var(--border)",
               borderRadius: 8,
-              padding: "8px 10px",
+              padding: "9px 11px",
               fontSize: 12.5,
-              color: "var(--text)",
+              fontWeight: 600,
               marginBottom: 10,
+            }}>
+              <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+              Mensagem enviada com sucesso! Responderemos no e-mail informado.
+            </div>
+          )}
+
+          {status === "error" && (
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              background: "var(--dangerBg, rgba(220, 38, 38, 0.08))",
+              color: "var(--danger, #dc2626)",
+              border: "1px solid var(--border)",
+              borderRadius: 8,
+              padding: "9px 11px",
+              fontSize: 12.5,
+              fontWeight: 600,
+              marginBottom: 10,
+            }}>
+              <CircleAlert size={16} style={{ flexShrink: 0 }} />
+              {errorMsg}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={status === "sending"}
+            style={{
+              width: "100%",
+              background: "var(--primary)",
+              color: "var(--primaryText)",
+              border: "none",
+              borderRadius: 8,
+              padding: "10px 14px",
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: status === "sending" ? "default" : "pointer",
+              opacity: status === "sending" ? 0.75 : 1,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 7,
               fontFamily: F,
-              resize: "vertical",
             }}
-          />
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a
-              href={composedMailto}
-              style={{
-                flex: 1,
-                minWidth: 180,
-                background: "var(--primary)",
-                color: "var(--primaryText)",
-                borderRadius: 8,
-                padding: "9px 14px",
-                fontSize: 12.5,
-                fontWeight: 700,
-                textDecoration: "none",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-              }}
-            >
-              <Send size={14} /> Enviar no Aplicativo de E-mail
-            </a>
-            <button
-              type="button"
-              onClick={() => copyText("ticket", `${SITE_EMAILS.contact}\nAssunto: ${subject}\n\n${fullTicketBody}`)}
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                color: "var(--textSub)",
-                borderRadius: 8,
-                padding: "9px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                fontFamily: F,
-              }}
-            >
-              {copiedField === "ticket" ? <Check size={13} style={{ color: "var(--emerald)" }} /> : <Copy size={13} />}
-              {copiedField === "ticket" ? "Mensagem copiada!" : "Copiar mensagem"}
-            </button>
-          </div>
-        </div>
+          >
+            {status === "sending" ? (
+              <>
+                <Loader2 size={15} style={{ animation: "sasyra-spin 0.8s linear infinite" }} />
+                Enviando...
+              </>
+            ) : (
+              <>
+                <Send size={14} /> Enviar Mensagem
+              </>
+            )}
+          </button>
+        </form>
 
         {/* Corporate & Legal Footer */}
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: 12, fontSize: 11, color: "var(--textMuted)", lineHeight: 1.55, textAlign: "center" }}>
@@ -342,6 +344,8 @@ export default function SupportModal({ isOpen, onClose, userEmail = "", userName
           </div>
         </div>
       </div>
+
+      <style>{`@keyframes sasyra-spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }
