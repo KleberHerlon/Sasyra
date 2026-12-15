@@ -670,7 +670,7 @@ export default function Orthopedics({
             margin: "0 auto",
             flexWrap: isMobile ? "wrap" : "nowrap",
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, flexWrap: isMobile ? "wrap" : "nowrap", maxWidth: "100%" }}>
               {pt.nome && (
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: "3px 10px 3px 4px" }}>
                   <div style={{ width: 22, height: 22, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: C.green, flexShrink: 0 }}>

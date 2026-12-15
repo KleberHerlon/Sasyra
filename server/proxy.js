@@ -110,8 +110,8 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
   };
 }
 
-const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
+const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
+const GEMINI_FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
@@ -179,9 +179,10 @@ async function callGemini(model, messages, maxTokens, patientInfo) {
 
 async function callGeminiWithResilience(model, messages, maxTokens, patientInfo, maxRetries = 2, backoffMs = 1000) {
   const primaryModel = model?.startsWith("gemini") ? model : GEMINI_PRIMARY_MODEL;
-  const modelsToTry = primaryModel === GEMINI_FALLBACK_MODEL
-    ? [primaryModel]
-    : [primaryModel, GEMINI_FALLBACK_MODEL];
+  const modelsToTry = [
+    primaryModel,
+    ...GEMINI_FALLBACK_MODELS.filter((candidate) => candidate !== primaryModel),
+  ];
 
   let lastErr = null;
   for (const candidateModel of modelsToTry) {

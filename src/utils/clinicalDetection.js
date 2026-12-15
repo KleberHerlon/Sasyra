@@ -24,7 +24,7 @@ function expandLaterality(t) {
 
 // ── DOR_KEYWORDS: mapeia texto da queixa a regiões anatômicas ────────────────
 const DOR_KEYWORDS = [
-  { parts: ["Cabeça"],      pat: /cabeca|cefaleia|cranio|\batm\b|dtm|mandibular|temporal|occipital|parietal|face|facial|hemiface|paralisia\s*facial/i },
+  { parts: ["Cabeça"],      pat: /cabeca|cefaleia|cranio|\batm\b|dtm|mandibular|temporal|occipital|parietal|\bface\b(?!\s+(?:posterior|anterior|lateral|medial|interna|externa|dorsal|ventral|plantar|palmar)\b)|facial|hemiface|paralisia\s*facial/i },
   { parts: ["Cervical"],    pat: /cervical|pescoco|nuca|cervicalgia|radiculopatia\s*cervical|cervicobraquialgia|cervicobraquial/i },
   { parts: ["Trapézio"],    pat: /trapezio|cintura\s*escapular/i },
   { parts: ["Torácica"],    pat: /toracica|dorsal|coluna\s*toracica|toracica\s*alta|dorsalgia|desfiladeiro|precordial|dor\s*toracica|aperto\s*no\s*peito|dpoc/i },
