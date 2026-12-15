@@ -24,6 +24,28 @@ function isTempRecordId(id, record) {
   return false;
 }
 
+// ── Registro de sincronização de pacientes (tempId → INSERT em andamento) ──
+// Evita a condição de corrida em que avaliações/evoluções são gravadas antes de
+// o paciente recém-criado terminar de ser inserido na nuvem (id ainda Date.now()).
+const patientSyncRegistry = new Map();
+
+async function resolvePatientIdForWrite(patientId) {
+  if (patientId == null) return null;
+  const n = Number(patientId);
+  if (Number.isFinite(n) && n > 0 && n <= 1_000_000_000_000) return n;
+  const entry = patientSyncRegistry.get(String(patientId));
+  if (!entry) return null;
+  try {
+    const resolved = await entry;
+    const id = (resolved && typeof resolved === "object") ? resolved.id : resolved;
+    const real = Number(id);
+    if (Number.isFinite(real) && real > 0 && real <= 1_000_000_000_000) return real;
+  } catch {
+    /* resolução indisponível — cai no erro "paciente não sincronizado" */
+  }
+  return null;
+}
+
 // ── In-memory cache (request-level, cleared on each refresh) ─
 const cache = new Map();
 function cacheGet(key) { const v = cache.get(key); if (v && v.expires > Date.now()) return v.data; return undefined; }
@@ -144,7 +166,16 @@ export async function savePatient(userId, patient, { client = supabase } = {}) {
     if (data) return mapPatientFromDB(data);
   }
 
-  return insertOrRetry();
+  const tempKey = patient?.id != null ? String(patient.id) : null;
+  const pending = tempKey ? patientSyncRegistry.get(tempKey) : null;
+  if (pending) return pending;
+
+  const insertPromise = insertOrRetry();
+  if (tempKey) {
+    patientSyncRegistry.set(tempKey, insertPromise);
+    insertPromise.catch(() => patientSyncRegistry.delete(tempKey));
+  }
+  return insertPromise;
 }
 
 export async function archivePatient(userId, patientId, { client = supabase } = {}) {
@@ -362,18 +393,22 @@ function buildAssessmentDBPayloads(userId, assessment) {
 }
 
 export async function saveAssessment(userId, assessment, { client = supabase } = {}) {
-  const { basePayload, extPayload, contentHash } = buildAssessmentDBPayloads(userId, assessment);
   const useLocal = !IS_CONFIGURED() && client === supabase;
+  if (!useLocal) {
+    const resolvedPid = await resolvePatientIdForWrite(assessment.patientId);
+    if (resolvedPid == null) {
+      throw new Error("Paciente ainda não sincronizado com o banco de dados.");
+    }
+    assessment = { ...assessment, patientId: resolvedPid };
+  }
+
+  const { basePayload, extPayload, contentHash } = buildAssessmentDBPayloads(userId, assessment);
   if (useLocal) {
     const list = lsGet("sasyra_assessments") || [];
     const entry = { ...assessment, contentHash, isLocked: true };
     list.push(entry);
     lsSet("sasyra_assessments", list);
     return entry;
-  }
-
-  if (!Number.isFinite(basePayload.patient_id)) {
-    throw new Error("Paciente ainda não sincronizado com o banco de dados.");
   }
 
   let { data, error } = await client.from("assessments").insert(extPayload).select().single();
@@ -488,9 +523,20 @@ export async function fetchLogsByPatient(userId, patientId, opts = {}) {
 export async function saveLog(userId, log, { client = supabase } = {}) {
   const recordedAt = log.recordedAt || new Date().toISOString();
   const moduleId = log.moduleId || "ortopedica";
+  const useLocal = !IS_CONFIGURED() && client === supabase;
+
+  let patientId = log.patientId;
+  if (!useLocal) {
+    const resolvedPid = await resolvePatientIdForWrite(log.patientId);
+    if (resolvedPid == null) {
+      throw new Error("Paciente ainda não sincronizado com o banco de dados.");
+    }
+    patientId = resolvedPid;
+  }
+
   const contentHash = log.contentHash || computeClinicalRecordHash({
     userId,
-    patientId: log.patientId,
+    patientId,
     moduleId,
     data: log.data || recordedAt.slice(0, 10),
     eva: log.eva ?? null,
@@ -502,7 +548,6 @@ export async function saveLog(userId, log, { client = supabase } = {}) {
     recordedBy: log.recordedBy || {},
   });
 
-  const useLocal = !IS_CONFIGURED() && client === supabase;
   if (useLocal) {
     const list = lsGet("sasyra_logs") || [];
     const entry = { ...log, moduleId, recordedAt, contentHash, isLocked: true };
@@ -511,10 +556,7 @@ export async function saveLog(userId, log, { client = supabase } = {}) {
     return entry;
   }
 
-  const baseDb = mapLogToDB(log, userId);
-  if (!Number.isFinite(baseDb.patient_id)) {
-    throw new Error("Paciente ainda não sincronizado com o banco de dados.");
-  }
+  const baseDb = mapLogToDB({ ...log, patientId }, userId);
 
   const extDb = {
     ...baseDb,

@@ -178,6 +178,30 @@ describe("Blindagem de Prontuários em Nuvem, Imutabilidade COFFITO e Correçõe
     expect(await deleteLog("u-1", 101)).toEqual({ ok: false, immutable: true });
   });
 
+  it("resolve id temporário de paciente (Date.now) antes de gravar avaliação/evolução, evitando FK por corrida", async () => {
+    const client = createCloudTestClient();
+    const tempId = Date.now();
+
+    const created = await savePatient("u-1", { id: tempId, nome: "Paciente Recém-criado", _tempId: true }, { client });
+    expect(created.id).toBe(100);
+
+    const assessment = await saveAssessment(
+      "u-1",
+      { patientId: tempId, queixa: "Ombro doloroso", evaMov: 7 },
+      { client }
+    );
+    expect(assessment.patientId).toBe(100);
+    expect(client.ops.some((o) => o.table === "assessments" && o.action === "insert" && o.record.patient_id === 100)).toBe(true);
+
+    const log = await saveLog(
+      "u-1",
+      { patientId: tempId, moduleId: "ortopedica", data: "2026-12-15", eva: 4, evolucao: "Evolução inicial" },
+      { client }
+    );
+    expect(log.patientId).toBe(100);
+    expect(client.ops.some((o) => o.table === "logs" && o.action === "insert" && o.record.patient_id === 100)).toBe(true);
+  });
+
   it("resgata 100% dos prontuários da nuvem mesmo com localStorage vazio após cancelamento (COFFITO 5 anos)", async () => {
     const client = createCloudTestClient({
       patients: [
