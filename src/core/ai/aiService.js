@@ -134,8 +134,8 @@ export async function analyzeClinicalSnapshot({
   let result;
   try {
     result = await runAIAnalysis({
-      model: "gemini-3.5-flash-lite",
-      max_tokens: 2800,
+      model: "gemini-3.8-flash",
+      max_tokens: 4096,
       specialty,
       language: activeLanguage,
       _patientName: "Paciente Anonimizado",

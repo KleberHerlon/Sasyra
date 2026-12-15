@@ -62,9 +62,10 @@ async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, sig
         systemInstruction: { parts: [{ text: fullSystem }] },
         contents,
         generationConfig: {
-          maxOutputTokens: Math.min(maxTokens, 4000),
+          maxOutputTokens: Math.min(Math.max(maxTokens, 4096), 6144),
           temperature: 0.15,
           topP: 0.85,
+          thinkingConfig: { thinkingLevel: "LOW" },
         },
       }),
     },
@@ -184,7 +185,7 @@ export async function runAIAnalysis(payload, signal) {
     role: msg.role === "assistant" ? "assistant" : "user",
     content: typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content),
   }));
-  const maxTokens = Math.min(payload.max_tokens || 2800, 4000);
+  const maxTokens = Math.min(Math.max(payload.max_tokens || 4096, 4096), 6144);
   const systemExtra = payload.system || "";
   const specialty = payload.specialty || payload.domain || "fisioterapia";
   const language = payload.language || "pt-BR";

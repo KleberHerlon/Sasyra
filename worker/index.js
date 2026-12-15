@@ -85,7 +85,7 @@ function resolveBasePrompt(patientInfo) {
 }
 
 const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
-const GEMINI_FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
+const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
@@ -114,9 +114,10 @@ async function callGemini({ apiKey, model, messages, maxTokens, patientInfo, fet
         systemInstruction: { parts: [{ text: fullSystem }] },
         contents,
         generationConfig: {
-          maxOutputTokens: maxTokens,
+          maxOutputTokens: Math.max(maxTokens, 4096),
           temperature: 0.15,
           topP: 0.85,
+          thinkingConfig: { thinkingLevel: "LOW" },
         },
       }),
     }
@@ -329,7 +330,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
       }
 
       const body = parsed.body;
-      const maxTokens = Math.min(body.max_tokens || 2800, 4000);
+      const maxTokens = Math.min(Math.max(body.max_tokens || 4096, 4096), 6144);
       const normalizedMessages = (body.messages || []).map((m) => ({
         role: m.role === "assistant" ? "assistant" : "user",
         content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
