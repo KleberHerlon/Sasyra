@@ -1,4 +1,6 @@
-const calcYearly = (m) => ({
+const calcBillingCycles = (m) => ({
+  quarterly: Math.round(m * 3 * 0.9 * 100) / 100,
+  quarterlyMonth: Math.round(m * 0.9 * 100) / 100,
   yearly: Math.round(m * 12 * 0.8 * 100) / 100,
   yearlyMonth: Math.round((m * 12 * 0.8) / 12 * 100) / 100,
 });
@@ -9,15 +11,15 @@ const TRIAL_LIMITS = Object.freeze({
   maxEvaluations: 5,
 });
 
-const e1 = calcYearly(69.90);
-const c2 = calcYearly(119.90);
-const aa = calcYearly(149.90);
+const e1 = calcBillingCycles(69.90);
+const c2 = calcBillingCycles(119.90);
+const aa = calcBillingCycles(149.90);
 
 // Planos ocultos legados (retrocompatibilidade)
-const av = calcYearly(0);
-const s = calcYearly(29.90);
-const ev = calcYearly(59.90);
-const cl = calcYearly(149.90);
+const av = calcBillingCycles(0);
+const s = calcBillingCycles(29.90);
+const ev = calcBillingCycles(59.90);
+const cl = calcBillingCycles(149.90);
 
 const PLANS = {
   trial: {
@@ -25,7 +27,7 @@ const PLANS = {
     name: "Trial Gratuito",
     tagline: "7 dias ou 5 avaliações completas com IA",
     monthly: 0,
-    ...calcYearly(0),
+    ...calcBillingCycles(0),
     badge: "GRÁTIS · 7 DIAS",
     highlight: false,
     hidden: false,

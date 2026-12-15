@@ -39,9 +39,8 @@ const cardStyle = (extra={}) => ({ background:C.card, border:`1px solid ${C.bord
 export default function SubscriptionSettings({ onNavigate }) {
   const { sub, plan, label, setPlan, extraUsers, addExtraUser, removeExtraUser, invoices, isAnnual, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess } = useSubscription();
   const moduleLabels = getModuleLabelsMap();
-  const { summary: tokenSummary, loading: tokenLoading, fetchSummary } = useTokens();
+  const { summary: tokenSummary, loading: tokenLoading } = useTokens();
 
-  useEffect(() => { fetchSummary(); }, []);
   useEffect(() => {
     try {
       const raw = localStorage.getItem("sasyra_ai_config");
@@ -70,9 +69,11 @@ export default function SubscriptionSettings({ onNavigate }) {
   };
 
   const handleChangePlan = (key) => {
-    setPlan(key, isAnnual ? "yearly" : "monthly");
+    const cycle = sub.billing === "yearly" ? "yearly" : (sub.billing === "quarterly" ? "quarterly" : "monthly");
+    setPlan(key, cycle);
     setShowChangePlan(false);
   };
+  const billingLabel = sub.billing === "yearly" ? "Cobrança anual" : (sub.billing === "quarterly" ? "Cobrança trimestral" : "Cobrança mensal");
 
   return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
@@ -90,7 +91,7 @@ export default function SubscriptionSettings({ onNavigate }) {
           <div>
             <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Plano Atual</div>
             <div style={{ fontSize:22, fontWeight:800, color:C.green }}>{label}</div>
-            <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {isAnnual ? "Cobrança anual" : "Cobrança mensal"} • Desde {startDate}
+            <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {billingLabel} • Desde {startDate}
             </div>
           </div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
@@ -176,7 +177,7 @@ export default function SubscriptionSettings({ onNavigate }) {
             <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {PLAN_ORDER.map(key => {
                 const p = PLANS[key];
                 if (!p) return null;
-                const price = isAnnual ? p.yearlyMonth : p.monthly;
+                const price = sub.billing === "yearly" ? p.yearlyMonth : (sub.billing === "quarterly" ? p.quarterlyMonth : p.monthly);
                 const isCurrent = key === plan;
                 return (
                   <button key={key} onClick={()=>handleChangePlan(key)} disabled={isCurrent}
@@ -235,7 +236,7 @@ export default function SubscriptionSettings({ onNavigate }) {
         <div style={cardStyle()}>
           <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:8 }}>Próxima Cobrança</div>
           <div style={{ fontSize:16, fontWeight:700, color:C.text }}>{nextBilling}</div>
-          <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {isAnnual ? "Cobrança anual" : "Cobrança mensal"} • Plano {label}
+          <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {billingLabel} • Plano {label}
           </div>
         </div> {/* Token Usage */}
         <div style={cardStyle()}>

@@ -24,10 +24,21 @@ export default function ScaleSelector({ scaleNames, onSave, savedResults = [] })
 
   const isSaved = (name) => {
     const key = name.toLowerCase();
-    return savedResults.some(r => r.scale?.toLowerCase() === key ||
-      r.shortName?.toLowerCase() === key ||
-      r.scaleName?.toLowerCase() === key
-    );
+    const scaleDef = SCALES[name] || Object.values(SCALES).find(sc => sc.aliases?.includes(name));
+    const scaleId = scaleDef?.id?.toLowerCase();
+    const scaleShort = scaleDef?.shortName?.toLowerCase();
+    const scaleFull = scaleDef?.name?.toLowerCase();
+    return savedResults.some(r => {
+      const rs = r.scale?.toLowerCase();
+      const rsh = r.shortName?.toLowerCase();
+      const rsn = r.scaleName?.toLowerCase();
+      return (
+        rs === key || rsh === key || rsn === key ||
+        (scaleId && (rs === scaleId || rsh === scaleId)) ||
+        (scaleShort && (rs === scaleShort || rsh === scaleShort)) ||
+        (scaleFull && rsn === scaleFull)
+      );
+    });
   };
 
   return (

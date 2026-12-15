@@ -2,7 +2,17 @@ import { createClient } from "@supabase/supabase-js";
 import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../src/core/ai/lgpdAnonymizer.js";
 import { verifyAuthAndQuota, recordAIUsage } from "../server/authQuotaService.js";
-import { createCheckoutSession, processBillingWebhook, getBillingConfig } from "../server/billingService.js";
+import {
+  createCheckoutSession,
+  checkBillingPaymentStatus,
+  processBillingWebhook,
+  getBillingConfig,
+} from "../server/billingService.js";
+import {
+  getModuleEntitlementStatus,
+  activateModuleServer,
+  deactivateModuleServer,
+} from "../server/moduleEntitlementService.js";
 
 function isValidKey(val) {
   return Boolean(val && String(val).trim() && !/placeholder|cole_sua/i.test(String(val)));
@@ -64,14 +74,23 @@ function createSupabaseAdmin(env) {
 }
 
 function resolveBasePrompt(patientInfo) {
-  return getSystemPromptForSpecialty(
+  const base = getSystemPromptForSpecialty(
     patientInfo?.specialty || "fisioterapia",
     patientInfo?.language || "pt-BR"
   );
+  if (Array.isArray(patientInfo?.escalas_aplicadas) && patientInfo.escalas_aplicadas.length > 0) {
+    return `${base}\n\nESCALAS JÁ APLICADAS NO PRONTUÁRIO (escalas_aplicadas — não sugerir aplicar novamente; utilize os escores abaixo para metas SMART e alertas de segurança):\n${JSON.stringify(patientInfo.escalas_aplicadas)}`;
+  }
+  return base;
 }
 
+const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
+const CLINICAL_AI_UNAVAILABLE_MSG =
+  "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
+
 async function callGemini({ apiKey, model, messages, maxTokens, patientInfo, fetchImpl }) {
-  const geminiModel = model?.startsWith("gemini") ? model : "gemini-3.5-flash-lite";
+  const geminiModel = model?.startsWith("gemini") ? model : GEMINI_PRIMARY_MODEL;
   const knownPii = { patientName: patientInfo?._patientName };
 
   const rawExtra = patientInfo?.system
@@ -122,6 +141,66 @@ async function callGemini({ apiKey, model, messages, maxTokens, patientInfo, fet
     outputTokens: data.usageMetadata?.candidatesTokenCount || 0,
     model: geminiModel,
   };
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function callGeminiWithResilience({
+  apiKey,
+  model,
+  messages,
+  maxTokens,
+  patientInfo,
+  fetchImpl,
+  sleepImpl = defaultSleep,
+  maxRetries = 2,
+  backoffMs = 1000,
+}) {
+  const primaryModel = model?.startsWith("gemini") ? model : GEMINI_PRIMARY_MODEL;
+  const modelsToTry = primaryModel === GEMINI_FALLBACK_MODEL
+    ? [primaryModel]
+    : [primaryModel, GEMINI_FALLBACK_MODEL];
+
+  let lastErr = null;
+  for (const candidateModel of modelsToTry) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        return await callGemini({
+          apiKey,
+          model: candidateModel,
+          messages,
+          maxTokens,
+          patientInfo,
+          fetchImpl,
+        });
+      } catch (err) {
+        lastErr = err;
+        const isTransient503 = err?.status === 503;
+        const isMissingModel = err?.status === 404;
+
+        console.warn(
+          JSON.stringify({
+            event: "ai_gemini_attempt_failed",
+            model: candidateModel,
+            attempt,
+            status: err?.status || 500,
+          })
+        );
+
+        if (isTransient503 && attempt < maxRetries) {
+          await sleepImpl(backoffMs);
+          continue;
+        }
+        if (isTransient503 || isMissingModel) {
+          break; // Move on to fallback model
+        }
+        throw err; // Non-retryable error (e.g. 400, 401, 403, 429)
+      }
+    }
+  }
+  throw lastErr || new Error(CLINICAL_AI_UNAVAILABLE_MSG);
 }
 
 async function callDeepSeek({ apiKey, model, messages, maxTokens, patientInfo, fetchImpl }) {
@@ -176,6 +255,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
   const path = url.pathname;
   const method = request.method.toUpperCase();
   const fetchImpl = deps.fetchImpl || fetch;
+  const sleepImpl = deps.sleepImpl || defaultSleep;
   const supabaseAdmin = deps.supabaseClient !== undefined ? deps.supabaseClient : createSupabaseAdmin(env);
 
   if (path.startsWith("/api/")) {
@@ -239,9 +319,10 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
 
       const providers = getAvailableProviders(env);
       if (providers.length === 0) {
+        console.error(JSON.stringify({ event: "ai_provider_missing", path }));
         return jsonResponse(
-          { error: "Nenhuma chave de IA configurada. Defina GEMINI_API_KEY via wrangler secret." },
-          500,
+          { error: CLINICAL_AI_UNAVAILABLE_MSG, code: "AI_PROVIDER_UNAVAILABLE", retryable: true },
+          503,
           corsHeaders
         );
       }
@@ -258,18 +339,19 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
       for (const candidate of providers) {
         const model =
           candidate.provider === "gemini"
-            ? (body.model?.startsWith("gemini") ? body.model : "gemini-3.5-flash-lite")
+            ? (body.model?.startsWith("gemini") ? body.model : GEMINI_PRIMARY_MODEL)
             : (body.model || "deepseek-chat");
         try {
           result =
             candidate.provider === "gemini"
-              ? await callGemini({
+              ? await callGeminiWithResilience({
                   apiKey: candidate.key,
                   model,
                   messages: normalizedMessages,
                   maxTokens,
                   patientInfo: body,
                   fetchImpl,
+                  sleepImpl,
                 })
               : await callDeepSeek({
                   apiKey: candidate.key,
@@ -287,7 +369,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
       }
 
       if (!result) {
-        const errMsg = lastErr?.message || "Erro ao comunicar com API de IA.";
+        const errMsg = lastErr?.message || CLINICAL_AI_UNAVAILABLE_MSG;
         if (lastErr?.status === 429 || /\b429\b|RESOURCE_EXHAUSTED|rate.?limit/i.test(errMsg)) {
           return jsonResponse(
             {
@@ -301,10 +383,12 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           );
         }
         const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
+        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, message: errMsg }));
         return jsonResponse(
           {
-            error: errMsg,
+            error: CLINICAL_AI_UNAVAILABLE_MSG,
             code: isInsufficientBalance ? "AI_PROVIDER_INSUFFICIENT_BALANCE" : "AI_PROVIDER_UNAVAILABLE",
+            retryable: true,
           },
           isInsufficientBalance ? 502 : 503,
           corsHeaders
@@ -350,8 +434,19 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         return jsonResponse({ error: "Corpo JSON inválido." }, 400, corsHeaders);
       }
       try {
-        const { planKey, billing } = parsed.body;
-        let user = { id: parsed.body?.userId || null, email: parsed.body?.email || null };
+        const {
+          planKey,
+          billing,
+          paymentMethod,
+          customer,
+          creditCard,
+          creditCardHolderInfo,
+        } = parsed.body;
+        let user = {
+          id: parsed.body?.userId || null,
+          email: parsed.body?.email || customer?.email || null,
+          name: customer?.name || null,
+        };
 
         const authHeader = request.headers.get("authorization");
         if (supabaseAdmin && authHeader) {
@@ -359,23 +454,70 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           if (token) {
             const { data } = await supabaseAdmin.auth.getUser(token);
             if (data?.user) {
-              user = { id: data.user.id, email: data.user.email };
+              user = {
+                id: data.user.id,
+                email: data.user.email,
+                name: data.user.user_metadata?.nome || customer?.name || null,
+              };
             }
           }
         }
 
+        const remoteIp =
+          request.headers.get("cf-connecting-ip") ||
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+          "127.0.0.1";
         const origin = request.headers.get("origin") || url.origin;
         const session = await createCheckoutSession({
           planKey,
           billing,
+          paymentMethod,
+          customer,
+          creditCard,
+          creditCardHolderInfo,
+          remoteIp,
           user,
           origin,
           config: getBillingConfig(env),
+          supabaseClient: supabaseAdmin,
           fetchImpl,
         });
         return jsonResponse(session, 200, corsHeaders);
       } catch (err) {
         return jsonResponse({ error: err?.message || "Erro ao iniciar checkout." }, err?.status || 502, corsHeaders);
+      }
+    }
+
+    if (method === "GET" && path === "/api/billing/status") {
+      try {
+        let userId = url.searchParams.get("userId") || null;
+        const authHeader = request.headers.get("authorization");
+
+        if (supabaseAdmin) {
+          const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+          if (!token) {
+            return jsonResponse({ error: "Autenticação obrigatória para consultar status do pagamento." }, 401, corsHeaders);
+          }
+          const { data } = await supabaseAdmin.auth.getUser(token);
+          if (!data?.user) {
+            return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+          }
+          userId = data.user.id;
+        }
+
+        const statusRes = await checkBillingPaymentStatus({
+          paymentId: url.searchParams.get("paymentId"),
+          subscriptionId: url.searchParams.get("subscriptionId"),
+          planKey: url.searchParams.get("planKey"),
+          billing: url.searchParams.get("billing") || "monthly",
+          userId,
+          supabaseClient: supabaseAdmin,
+          config: getBillingConfig(env),
+          fetchImpl,
+        });
+        return jsonResponse(statusRes, 200, corsHeaders);
+      } catch (err) {
+        return jsonResponse({ error: err?.message || "Erro ao verificar pagamento." }, err?.status || 502, corsHeaders);
       }
     }
 
@@ -399,6 +541,142 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
       } catch (err) {
         console.error(JSON.stringify({ event: "billing_webhook_error", message: err?.message }));
         return jsonResponse({ error: err?.message || "Erro ao processar webhook de pagamento." }, 500, corsHeaders);
+      }
+    }
+
+    if (method === "GET" && path === "/api/modules/status") {
+      try {
+        const authHeader = request.headers.get("authorization");
+        const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+        if (!token) {
+          return jsonResponse({ error: "Autenticação obrigatória." }, 401, corsHeaders);
+        }
+        if (!supabaseAdmin) {
+          return jsonResponse({ error: "Supabase admin não configurado no servidor." }, 500, corsHeaders);
+        }
+        const { data } = await supabaseAdmin.auth.getUser(token);
+        if (!data?.user) {
+          return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+        }
+        const result = await getModuleEntitlementStatus({
+          supabaseClient: supabaseAdmin,
+          userId: data.user.id,
+        });
+        return jsonResponse(result, result.status || 200, corsHeaders);
+      } catch (err) {
+        return jsonResponse({ error: err?.message || "Erro ao consultar módulos ativos." }, err?.status || 500, corsHeaders);
+      }
+    }
+
+    if (method === "POST" && path === "/api/modules/activate") {
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok || !parsed.body) {
+        return jsonResponse({ error: "Corpo JSON inválido." }, 400, corsHeaders);
+      }
+      try {
+        const authHeader = request.headers.get("authorization");
+        const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+        if (!token) {
+          return jsonResponse({ error: "Autenticação obrigatória." }, 401, corsHeaders);
+        }
+        if (!supabaseAdmin) {
+          return jsonResponse({ error: "Supabase admin não configurado no servidor." }, 500, corsHeaders);
+        }
+        const { data } = await supabaseAdmin.auth.getUser(token);
+        if (!data?.user) {
+          return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+        }
+        const result = await activateModuleServer({
+          supabaseClient: supabaseAdmin,
+          userId: data.user.id,
+          moduleId: parsed.body.moduleId,
+        });
+        return jsonResponse(result, result.status || 200, corsHeaders);
+      } catch (err) {
+        return jsonResponse({ error: err?.message || "Erro ao ativar especialidade." }, err?.status || 500, corsHeaders);
+      }
+    }
+
+    if (method === "POST" && path === "/api/modules/deactivate") {
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok || !parsed.body) {
+        return jsonResponse({ error: "Corpo JSON inválido." }, 400, corsHeaders);
+      }
+      try {
+        const authHeader = request.headers.get("authorization");
+        const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+        if (!token) {
+          return jsonResponse({ error: "Autenticação obrigatória." }, 401, corsHeaders);
+        }
+        if (!supabaseAdmin) {
+          return jsonResponse({ error: "Supabase admin não configurado no servidor." }, 500, corsHeaders);
+        }
+        const { data } = await supabaseAdmin.auth.getUser(token);
+        if (!data?.user) {
+          return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+        }
+        const result = await deactivateModuleServer({
+          supabaseClient: supabaseAdmin,
+          userId: data.user.id,
+          moduleId: parsed.body.moduleId,
+        });
+        return jsonResponse(result, result.status || 200, corsHeaders);
+      } catch (err) {
+        return jsonResponse({ error: err?.message || "Erro ao desativar especialidade." }, err?.status || 500, corsHeaders);
+      }
+    }
+
+    if (method === "GET" && path === "/api/tokens") {
+      const now = new Date();
+      const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const emptySummary = {
+        currentMonth: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+        allTime: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+        months: [],
+      };
+      try {
+        const authHeader = request.headers.get("authorization");
+        const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+        if (!supabaseAdmin || !token) {
+          return jsonResponse(emptySummary, 200, corsHeaders);
+        }
+        const { data: userData } = await supabaseAdmin.auth.getUser(token);
+        if (!userData?.user) {
+          return jsonResponse(emptySummary, 200, corsHeaders);
+        }
+        const { data: rows, error } = await supabaseAdmin
+          .from("ai_analyses")
+          .select("input_tokens, output_tokens, created_at")
+          .eq("user_id", userData.user.id);
+        if (error || !Array.isArray(rows)) {
+          return jsonResponse(emptySummary, 200, corsHeaders);
+        }
+
+        const byMonth = {};
+        const allTime = { inputTokens: 0, outputTokens: 0, analyses: 0 };
+        for (const r of rows) {
+          const inpTok = Number(r.input_tokens || 0);
+          const outTok = Number(r.output_tokens || 0);
+          const mk = String(r.created_at || "").slice(0, 7) || currentMonthKey;
+          allTime.inputTokens += inpTok;
+          allTime.outputTokens += outTok;
+          allTime.analyses += 1;
+          if (!byMonth[mk]) byMonth[mk] = { month: mk, inputTokens: 0, outputTokens: 0, analyses: 0 };
+          byMonth[mk].inputTokens += inpTok;
+          byMonth[mk].outputTokens += outTok;
+          byMonth[mk].analyses += 1;
+        }
+        return jsonResponse(
+          {
+            currentMonth: byMonth[currentMonthKey] || { inputTokens: 0, outputTokens: 0, analyses: 0 },
+            allTime,
+            months: Object.values(byMonth).sort((a, b) => b.month.localeCompare(a.month)),
+          },
+          200,
+          corsHeaders
+        );
+      } catch {
+        return jsonResponse(emptySummary, 200, corsHeaders);
       }
     }
 

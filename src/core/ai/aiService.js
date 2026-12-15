@@ -74,6 +74,8 @@ export async function analyzeClinicalSnapshot({
   queixa,
   summaryText,
   snapshot = null,
+  appliedScales = [],
+  escalas_aplicadas = null,
   quotaHandler = null,
   forceOverage = false,
   allowFallback = true,
@@ -99,6 +101,18 @@ export async function analyzeClinicalSnapshot({
   activeLanguage = activeLanguage || "pt-BR";
   const isEnglish = String(activeLanguage).toLowerCase().startsWith("en");
 
+  const rawScales = Array.isArray(escalas_aplicadas) ? escalas_aplicadas : (Array.isArray(appliedScales) ? appliedScales : []);
+  const escalasAplicadas = rawScales
+    .filter(Boolean)
+    .map((s) => ({
+      name: s.name || s.scaleName || s.shortName || s.scale || "",
+      score: s.score ?? s.raw ?? null,
+      max: s.max ?? null,
+      pct: s.pct ?? null,
+      classification: s.classification || s.interpretation || s.level || "",
+    }))
+    .filter((s) => s.name);
+
   const knownPii = {
     patientName: patientName || snapshot?.patient?.nome,
   };
@@ -111,6 +125,11 @@ export async function analyzeClinicalSnapshot({
     queixa || snapshot?.conditions?.[0]?.label || "",
     knownPii
   );
+  const scalesPromptSection = escalasAplicadas.length > 0
+    ? (isEnglish
+        ? `\n\nAPPLIED SCALES (escalas_aplicadas — DO NOT suggest re-applying these; use their scores for SMART goals and safety alerts):\n${JSON.stringify(escalasAplicadas)}`
+        : `\n\nESCALAS JÁ APLICADAS (escalas_aplicadas — NÃO sugerir aplicar novamente; use os escores para metas SMART e alertas de segurança):\n${JSON.stringify(escalasAplicadas)}`)
+    : "";
 
   let result;
   try {
@@ -121,14 +140,15 @@ export async function analyzeClinicalSnapshot({
       language: activeLanguage,
       _patientName: "Paciente Anonimizado",
       _queixa: cleanComplaint,
+      escalas_aplicadas: escalasAplicadas,
       system: isEnglish
         ? `Specialty context (${moduleId}). ${specialtyPrompt}`
         : `Contexto da especialidade (${moduleId}). ${specialtyPrompt}`,
       messages: [{
         role: "user",
         content: isEnglish
-          ? `Based on the anonymized read-only clinical EHR data below, generate a complete evidence-based clinical analysis:\n\nCLINICAL DATA:\n${contextText}`
-          : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário), gere uma análise completa baseada em evidências científicas:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextText}`,
+          ? `Based on the anonymized read-only clinical EHR data below, generate a complete evidence-based clinical analysis:\n\nCLINICAL DATA:\n${contextText}${scalesPromptSection}`
+          : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário), gere uma análise completa baseada em evidências científicas:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextText}${scalesPromptSection}`,
       }],
     }, signal);
   } catch (err) {
@@ -155,11 +175,15 @@ export async function analyzeClinicalSnapshot({
       queixa: cleanComplaint,
       summaryText: contextText,
       snapshot,
-      reason: err?.message || "External AI provider unreachable",
+      appliedScales: escalasAplicadas,
+      reason: isEnglish
+        ? "Temporary clinical analysis server instability. Please try again in a few seconds — no credits were deducted."
+        : "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.",
     });
   }
 
-  if (deferredCommit && typeof quotaHandler === "function") {
+  // Nunca descontar cota/créditos quando a requisição falhar ou entrar em contingência local
+  if (deferredCommit && typeof quotaHandler === "function" && !result?.fallback) {
     await quotaHandler({ moduleId, forceOverage, phase: "commit", result });
   }
 

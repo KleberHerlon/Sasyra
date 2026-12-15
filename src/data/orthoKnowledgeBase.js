@@ -1,5 +1,6 @@
 // Base de Conhecimento, Evidências Científicas (PEDro / Cochrane / PubMed / CPGs)
 // e motor CIF para Fisioterapia Ortopédica.
+import { generateOrthoCIF as generateOrthoCifEngine } from "./cifEngine.js";
 
 export const PROCEDIMENTOS_CATEGORIES = [
   { category: "Eletroterapia", items: ["TENS", "FES", "Ultrassom terapêutico", "Laser de baixa potência", "Magnetoterapia"] },
@@ -36,7 +37,8 @@ export const MRC_LABELS = [
 ];
 
 export function calcIMC(peso, altura) {
-  const p = parseFloat(peso), h = parseFloat(altura)/100;
+  const p = parseFloat(String(peso ?? "").trim().replace(",", "."));
+  const h = parseFloat(String(altura ?? "").trim().replace(",", ".")) / 100;
   if (!p || !h || h <= 0) return null;
   const v = p / (h*h);
   const cat = v < 18.5 ? {l:"Baixo peso", c:"var(--blue)"} : v < 25 ? {l:"Peso normal", c:"var(--green)"} : v < 30 ? {l:"Sobrepeso", c:"var(--amber)"} : {l:"Obeso", c:"var(--red)"};
@@ -411,7 +413,7 @@ export const KB = {
     label:"Lombalgia",
     tests:[
       {name:"Lasègue (SLR)",desc:"Radiculopatia L4-S1. Sens. ~80%, Esp. ~40%.",how:"Paciente em DD. Elevar o membro passivamente com joelho estendido. Positivo: dor irradiada abaixo do joelho com ângulo < 60°. Cruzado (crossed SLR) tem especificidade ~90%.",video:"https://www.youtube.com/watch?v=rzndCc1HiUk"},
-      {name:"Slump Test",desc:"Tensão neural lombossacra. Sens. ~84%, Esp. ~83%.",how:"Sentado, flexão lombar + extensão joelho + dorsiflexão. Positivo: sintomas reproduzidos e aliviados com extensão cervical. Superior ao SLR na lombalgia com irradiação.",video:"https://www.youtube.com/watch?v=_fMy6pEpRp8",videoStatus:"broken"},
+      {name:"Slump Test",desc:"Tensão neural lombossacra. Sens. ~84%, Esp. ~83%.",how:"Sentado, flexão lombar + extensão joelho + dorsiflexão. Positivo: sintomas reproduzidos e aliviados com extensão cervical. Superior ao SLR na lombalgia com irradiação.",video:"https://www.youtube.com/watch?v=8Qknf8yyMFQ"},
       {name:"Teste de Schober",desc:"Mobilidade lombar — hipomobilidade em EA.",how:"Marcar L5 e 10 cm acima em bipedestação. Pedir flexão máxima. Normal: distância aumenta ≥ 5 cm. Modificado de Schober: 5 cm acima + 10 cm abaixo de L5.",video:"https://www.youtube.com/watch?v=iEOiAGoaxQM"},
       {name:"FABER / Patrick",desc:"Disfunção sacroilíaca vs coxofemoral.",how:"Tornozelo do lado testado sobre o joelho contralateral (posição '4'). Pressionar suavemente joelho ipsilateral. Positivo: dor na virilha = coxofemoral; dor posterior = SI.",video:"https://www.youtube.com/watch?v=gRvmXN4GSyo"},
       {name:"Gaenslen",desc:"Articulação sacroilíaca. Sens. ~53%, Esp. ~71%.",how:"Paciente na beira da maca. Uma perna em flexão máxima ao peito, outra em extensão pendente. Estresse simultâneo em direções opostas. Positivo: dor SI ipsilateral.",video:"https://www.youtube.com/watch?v=eLnSdiUZCqY"},

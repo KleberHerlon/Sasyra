@@ -69,9 +69,36 @@ function useLocalStorage(key, initial) {
   return [val, save];
 }
 
+export function parseYearMonthLocal(ym) {
+  const [yStr, mStr] = String(ym || "").split("-");
+  const year = Number(yStr);
+  const month = Number(mStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  return new Date(year, month - 1, 1);
+}
+
+export function formatYearMonthKey(date) {
+  const d = date instanceof Date ? date : new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function formatYearMonthLabel(ym, showYear = false) {
+  const localDate = parseYearMonthLocal(ym);
+  if (showYear) {
+    return localDate.toLocaleDateString("pt-BR", { year: "numeric" });
+  }
+  const monthName = localDate
+    .toLocaleDateString("pt-BR", { month: "long" })
+    .replace(/^[a-z\u00C0-\u017F]/, m => m.toUpperCase());
+  return `${monthName} de ${localDate.getFullYear()}`;
+}
+
 export default function Financeiro({ onNavigateToPatient, onNavigate }) {
   const [tab, setTab] = useState("resumo");
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(() => formatYearMonthKey(new Date()));
   const [showYear, setShowYear] = useState(false);
   const [pagamentos, setPagamentos] = useLocalStorage("sasyra_pagamentos", {});
   const [valoresPaciente, setValoresPaciente] = useLocalStorage("sasyra_valores_paciente", {});
@@ -98,7 +125,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
 
   const despesasNoPeriodo = useMemo(() => {
     const base = despesas.filter(d => d.data && d.data.startsWith(period));
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    const currentMonth = formatYearMonthKey(new Date());
     const addedIds = new Set(base.map(d => d.id));
     const autoEntries = [];
 
@@ -111,7 +138,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
       let genDate;
 
       if (d.recorrencia === "mensal") {
-        genDate = new Date(currentMonth + "-01");
+        genDate = parseYearMonthLocal(currentMonth);
         if (baseDate.getDate() > 28) genDate.setDate(Math.min(baseDate.getDate(), new Date(genDate.getFullYear(), genDate.getMonth() + 1, 0).getDate()));
         else genDate.setDate(baseDate.getDate());
       } else if (d.recorrencia === "semanal") {
@@ -253,15 +280,13 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
   const handleDelDespesa = (id) => setDespesas(despesas.filter(d => d.id !== id));
 
   const monthNav = (delta) => {
-    const d = new Date(month + "-01");
+    const d = parseYearMonthLocal(month);
     if (showYear) d.setFullYear(d.getFullYear() + delta);
     else d.setMonth(d.getMonth() + delta);
-    setMonth(d.toISOString().slice(0, 7));
+    setMonth(formatYearMonthKey(d));
   };
 
-  const monthLabel = showYear
-    ? new Date(month + "-01").toLocaleDateString("pt-BR", { year: "numeric" })
-    : `${new Date(month + "-01").toLocaleDateString("pt-BR", { month: "long" }).replace(/^[a-z]/, m => m.toUpperCase())} de ${new Date(month + "-01").getFullYear()}`;
+  const monthLabel = formatYearMonthLabel(month, showYear);
 
   return (
     <div style={{ fontFamily: F, color: C.text, minHeight: "100vh", background: C.bg, padding: "0 0 40px" }}>

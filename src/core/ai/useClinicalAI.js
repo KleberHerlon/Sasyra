@@ -55,13 +55,16 @@ export function useClinicalAI({
     }
   }, []);
 
-  const runAI = useCallback(async (summaryOrForce = "") => {
+  const runAI = useCallback(async (summaryOrOpts = "") => {
     abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const forceOverage = summaryOrForce === true;
-    let summaryText = typeof summaryOrForce === "string" ? summaryOrForce : "";
+    const optsObj = (summaryOrOpts && typeof summaryOrOpts === "object") ? summaryOrOpts : null;
+    const forceOverage = optsObj ? Boolean(optsObj.forceOverage) : (summaryOrOpts === true);
+    let summaryText = optsObj ? String(optsObj.summaryText || "") : (typeof summaryOrOpts === "string" ? summaryOrOpts : "");
+    const appliedScales = optsObj && Array.isArray(optsObj.appliedScales) ? optsObj.appliedScales : [];
+    const queixaOverride = optsObj?.queixa || undefined;
     let snapshot = null;
 
     if (!summaryText.trim() && patientId) {
@@ -80,8 +83,10 @@ export function useClinicalAI({
         specialty: specialty || moduleId,
         patientId,
         patientName,
+        queixa: queixaOverride,
         summaryText,
         snapshot,
+        appliedScales,
         quotaHandler,
         forceOverage,
         signal: controller.signal,
@@ -92,10 +97,13 @@ export function useClinicalAI({
       return result;
     } catch (err) {
       if (err.name === "AbortError") return null;
-      const msg = "Erro ao consultar IA.\n\n" + (err.message || "Verifique sua conexão e configuração de API.");
+      const rawMsg = String(err.message || "");
+      const safeMsg = /\/api\/anthropic|chave de api|proxy/i.test(rawMsg) || !rawMsg
+        ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
+        : rawMsg;
       if (!controller.signal.aborted) {
-        setError(err.message || "Erro ao consultar IA.");
-        setAiResState(msg);
+        setError(safeMsg);
+        setAiResState(safeMsg);
       }
       return null;
     } finally {

@@ -354,13 +354,22 @@ export function generateNeuroCIF({
   mifResult = null,
   gcsResult = null,
   tisResult = null,
+  savedScales = [],
   avdsNeuro = [],
   sintomas = [],
   comunicacao = "",
+  orteses = [],
+  ladoAfetado = "",
+  queixa = "",
   conditionKey = "",
   environmentalFactors = null,
 } = {}) {
   const items = [];
+  const ck = String(conditionKey || "").toLowerCase();
+  const qLower = String(queixa || "").toLowerCase();
+  const isHemiparesis = Boolean(ladoAfetado && /direit|esquerd/i.test(ladoAfetado)) ||
+    /hemipares|hemipleg|avc|ave/.test(`${ck} ${qLower}`) ||
+    (tipoMarcha || []).some(m => /hemipar|ceifante/i.test(m));
 
   // Funções do Corpo (b)
   if (gcsResult?.total !== undefined && gcsResult?.total !== null) {
@@ -374,27 +383,47 @@ export function generateNeuroCIF({
     items.push(makeItem({ code: "b144", qualifier: 2 }));
   }
 
-  // Tônus / Espasticidade (b7350) via Escala Modificada de Ashworth ou seleção clínica
+  // Tônus / Espasticidade (b7350 + b7352 em hemiparesia)
+  let resolvedTonusQ = 0;
   if (masResult?.maxScore !== undefined && masResult?.maxScore !== null) {
     const qMas = masToQualifier(masResult.maxScore);
-    if (qMas > 0) items.push(makeItem({ code: "b7350", qualifier: qMas }));
+    if (qMas > 0) {
+      resolvedTonusQ = qMas;
+      items.push(makeItem({ code: "b7350", qualifier: qMas }));
+    }
   } else if (tono && !/^normal$/i.test(tono)) {
-    items.push(makeItem({ code: "b7350", qualifier: /grave|acentuad|rigidez/i.test(tono) ? 3 : 2 }));
+    resolvedTonusQ = /grave|acentuad|rigidez/i.test(tono) ? 3 : 2;
+    items.push(makeItem({ code: "b7350", qualifier: resolvedTonusQ }));
+  }
+  if (isHemiparesis && (resolvedTonusQ > 0 || sintomas?.some(s => /espastic/i.test(s)))) {
+    items.push(makeItem({ code: "b7352", qualifier: resolvedTonusQ || 2 }));
   }
 
-  // Força muscular neurofuncional (MRC — b7300)
+  // Força muscular neurofuncional (MRC / Fugl-Meyer — b7300 e b7302 em hemiparesia)
+  const fuglEntry = (savedScales || []).find(s => /fugl|fma/i.test(`${s.name || ""} ${s.scale || ""} ${s.shortName || ""} ${s.scaleName || ""}`));
   const mrcValues = Object.values(forcaNeuro || {})
     .filter(v => v !== "" && v !== null && v !== undefined)
     .map(v => mrcToQualifier(v))
     .filter(q => q !== 8);
-  if (mrcValues.length > 0) {
-    const maxForcaQ = Math.max(...mrcValues);
-    if (maxForcaQ > 0) items.push(makeItem({ code: "b7300", qualifier: maxForcaQ }));
+  let resolvedForceQ = mrcValues.length > 0 ? Math.max(...mrcValues) : 0;
+  if (fuglEntry && Number.isFinite(Number(fuglEntry.pct))) {
+    const fPct = Number(fuglEntry.pct);
+    const qFugl = fPct >= 80 ? 1 : fPct >= 60 ? 2 : fPct >= 40 ? 3 : 4;
+    resolvedForceQ = Math.max(resolvedForceQ, qFugl);
+  }
+  if (resolvedForceQ > 0) {
+    items.push(makeItem({ code: "b7300", qualifier: resolvedForceQ }));
+    if (isHemiparesis) {
+      items.push(makeItem({ code: "b7302", qualifier: resolvedForceQ }));
+    }
+  } else if (isHemiparesis && sintomas?.some(s => /fraqueza|paresia/i.test(s))) {
+    items.push(makeItem({ code: "b7302", qualifier: 3 }));
   }
 
   // Equilíbrio / reações posturais (b755) via BBS ou TIS
-  if (bbsResult?.total !== undefined && bbsResult?.total !== null) {
-    const qBbs = bbsToQualifier(bbsResult.total);
+  const bbsTotal = bbsResult?.total !== undefined && bbsResult?.total !== null ? Number(bbsResult.total) : null;
+  if (bbsTotal !== null && Number.isFinite(bbsTotal)) {
+    const qBbs = bbsToQualifier(bbsTotal);
     if (qBbs > 0 && qBbs < 8) items.push(makeItem({ code: "b755", qualifier: qBbs }));
   } else if (tisResult?.total !== undefined && Number(tisResult.total) < 18) {
     items.push(makeItem({ code: "b755", qualifier: Number(tisResult.total) < 10 ? 3 : 2 }));
@@ -402,7 +431,7 @@ export function generateNeuroCIF({
 
   // Padrão de marcha (b770) e dor (b280)
   if ((tipoMarcha || []).some(m => m && !/^normal$/i.test(m))) {
-    items.push(makeItem({ code: "b770", qualifier: bbsResult?.total <= 20 ? 3 : 2 }));
+    items.push(makeItem({ code: "b770", qualifier: bbsTotal !== null && bbsTotal <= 20 ? 3 : 2 }));
   }
   const qPain = evaToQualifier(evaMov);
   if (qPain >= 1 && qPain <= 4) {
@@ -410,19 +439,25 @@ export function generateNeuroCIF({
   }
 
   // Estruturas do Corpo (s)
-  const ck = String(conditionKey || "").toLowerCase();
   if (/les[ãa]o medular|ela/.test(ck)) {
     items.push(makeItem({ code: "s120", qualifier: 3 }));
-  } else if (/avc|ave|tce|parkinson|esclerose|ataxia/.test(ck) || items.some(i => ["b7350", "b7300", "b755", "b770"].includes(i.code))) {
+  } else if (/avc|ave|tce|parkinson|esclerose|ataxia/.test(ck) || items.some(i => ["b7350", "b7352", "b7300", "b7302", "b755", "b770"].includes(i.code))) {
     items.push(makeItem({ code: "s110", qualifier: 2 }));
   }
 
   // Atividades e Participação (d)
-  if (bbsResult?.total !== undefined && bbsResult?.total !== null) {
-    const qWalk = bbsToQualifier(bbsResult.total);
-    if (qWalk > 0 && qWalk < 8) items.push(makeItem({ code: "d450", qualifier: qWalk }));
+  if (bbsTotal !== null && Number.isFinite(bbsTotal)) {
+    const qWalk = bbsToQualifier(bbsTotal);
+    if (qWalk > 0 && qWalk < 8) {
+      items.push(makeItem({ code: "d450", qualifier: qWalk }));
+      items.push(makeItem({ code: "d415", qualifier: qWalk }));
+    }
   } else if ((tipoMarcha || []).some(m => m && !/^normal$/i.test(m))) {
     items.push(makeItem({ code: "d450", qualifier: 2 }));
+  }
+
+  if (isHemiparesis && (fuglEntry || resolvedForceQ > 0)) {
+    items.push(makeItem({ code: "d445", qualifier: resolvedForceQ || 2 }));
   }
 
   if (mifResult?.total !== undefined && mifResult?.total !== null) {
@@ -445,8 +480,10 @@ export function generateNeuroCIF({
   } else if (items.length > 0) {
     items.push(makeItem({ code: "e310", qualifier: 3, polarity: "facilitator" }));
     items.push(makeItem({ code: "e355", qualifier: 3, polarity: "facilitator" }));
-    if (avdsNeuro?.includes("Transferências") || (bbsResult?.total !== undefined && Number(bbsResult.total) < 41)) {
+    const hasMobilityAid = (orteses || []).some(o => /bengala|andador|afo|muleta|[óo]rtese/i.test(o));
+    if (avdsNeuro?.includes("Transferências") || (bbsTotal !== null && bbsTotal < 41) || hasMobilityAid) {
       items.push(makeItem({ code: "e120", qualifier: 2, polarity: "facilitator" }));
+      items.push(makeItem({ code: "e1201", qualifier: 2, polarity: "facilitator" }));
     }
   }
 

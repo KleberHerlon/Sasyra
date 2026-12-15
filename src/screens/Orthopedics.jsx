@@ -16,9 +16,11 @@ import {
   Sun,
   TrendingUp,
   Users,
+  Video,
   Wallet,
   Zap,
 } from "lucide-react";
+import ClinicalVideoLibraryModal from "../components/ClinicalVideoLibraryModal";
 import {
   EvaSlider, TagSelect, SingleSelect, AudioField, useProgress, Section, Row, Field,
   useMediaQuery, GonioRow, MRCRow, MUSCLES, JOINTS, MVMT, getRef, isOutOfRange,
@@ -32,7 +34,7 @@ import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, formatEva, safeText } from "../core/reports/reportSanitizer";
+import { escapeHtml, formatEva, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 import {
   EVIDENCE, KB, generateCIF, calcIMC,
   PROCEDIMENTOS_CATEGORIES, REGION_TO_JOINT, MRC_LABELS,
@@ -290,6 +292,7 @@ export default function Orthopedics({
   const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
   const [expandedCats, setExpandedCats] = useState([]);
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
+  const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
 
   const loadAssessment = (a) => {
     setQueixa(a.queixa || ""); setQueixaKey(a.queixaKey || "");
@@ -436,6 +439,34 @@ export default function Orthopedics({
         crossContext,
       ].filter(Boolean).join("\n");
 
+      const appliedOrthoScales = [];
+      if (evaMov !== null && evaMov !== undefined && evaMov !== "") {
+        appliedOrthoScales.push({
+          name: "Escala Visual Analógica (EVA — Movimento)",
+          score: Number(evaMov),
+          max: 10,
+          classification: Number(evaMov) >= 7 ? "Dor intensa" : Number(evaMov) >= 4 ? "Dor moderada" : "Dor leve",
+        });
+      }
+      if (df?.escalaData) {
+        appliedOrthoScales.push({
+          name: df.escalaData.scaleName || df.escalaData.shortName || df.escalaData.scale,
+          score: df.escalaData.raw ?? null,
+          pct: df.escalaData.pct,
+          classification: df.escalaData.interpretation || "",
+        });
+      }
+      for (const l of currentLogs || []) {
+        if (l?.escalaData) {
+          appliedOrthoScales.push({
+            name: l.escalaData.scaleName || l.escalaData.shortName || l.escalaData.scale,
+            score: l.escalaData.raw ?? null,
+            pct: l.escalaData.pct,
+            classification: l.escalaData.interpretation || "",
+          });
+        }
+      }
+
       const result = await analyzeClinicalSnapshot({
         moduleId: "ortopedica",
         specialty: "ortopedica",
@@ -444,8 +475,9 @@ export default function Orthopedics({
         patientName: pt.nome,
         queixa,
         snapshot,
+        appliedScales: appliedOrthoScales,
         summaryText: summary,
-        quotaHandler: ({ phase }) => {
+        quotaHandler: ({ phase, result: aiResult }) => {
           if (phase === "check") {
             if (!payPerUse && aiRemaining <= 0 && !canUseFeature?.("ai")) {
               return { allowed: false, reason: "Limite de avaliações/análises do plano atingido." };
@@ -453,6 +485,9 @@ export default function Orthopedics({
             return { allowed: true, deferredCommit: true };
           }
           if (phase === "commit") {
+            if (aiResult?.fallback) {
+              return { allowed: true, skipped: true };
+            }
             const ok = payPerUse ? buyAndUseAI() : useAI();
             return { allowed: ok };
           }
@@ -464,7 +499,11 @@ export default function Orthopedics({
       if (err?.status === 429 || err?.code === "AI_RATE_LIMIT") {
         setAiRes(err.message);
       } else {
-        setAiRes("Erro ao consultar IA.\n\n" + (err.message || "Verifique a conexão e configuração de API."));
+        const rawMsg = String(err?.message || "");
+        const safeMsg = /\/api\/anthropic|chave de api|proxy/i.test(rawMsg) || !rawMsg
+          ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
+          : rawMsg;
+        setAiRes(safeMsg);
       }
     }
     setAiLoad(false);
@@ -498,7 +537,7 @@ export default function Orthopedics({
   return (
     <div style={{ background: C.bg, minHeight: "100vh", fontFamily: F, color: C.text }}>
       {/* Wrapper sticky unificado para os 2 níveis de navegação */}
-      <div style={{ position: "sticky", top: 0, zIndex: 50 }}>
+      <div className="no-print" style={{ position: "sticky", top: 0, zIndex: 50 }}>
         {/* Nível 1: Barra Global Limpa (sem quebrar linha no desktop) */}
         <header style={{
           background: C.surface,
@@ -510,6 +549,9 @@ export default function Orthopedics({
           justifyContent: "space-between",
           minHeight: isCompactNav ? "auto" : 56,
           gap: isCompactNav ? 8 : 8,
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          overflowX: "clip",
         }}>
           <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
             <SasyraLogo size="sm" showSubtitle={false} />
@@ -521,7 +563,12 @@ export default function Orthopedics({
               display: "flex",
               alignItems: "center",
               gap: 2,
-              flexWrap: isCompactNav ? "wrap" : "nowrap",
+              flexWrap: isMobile ? "nowrap" : (isCompactNav ? "wrap" : "nowrap"),
+              overflowX: isMobile ? "auto" : "visible",
+              WebkitOverflowScrolling: "touch",
+              maxWidth: "100%",
+              width: isMobile ? "100%" : "auto",
+              paddingBottom: isMobile ? 2 : 0,
             }}
           >
             {[
@@ -656,6 +703,28 @@ export default function Orthopedics({
                 <Zap size={12} strokeWidth={1.75} />
                 {isExpress ? t("moduleData.ortopedica.expressOnLabel") : t("moduleData.ortopedica.expressLabel")}
               </button>
+              <button
+                type="button"
+                onClick={() => setVideoLibraryOpen(true)}
+                style={{
+                  background: C.surface,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: C.green,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  whiteSpace: "nowrap",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <Video size={12} strokeWidth={1.75} />
+                Biblioteca de Manobras
+              </button>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: isMobile ? "100%" : 280 }}>
@@ -758,6 +827,7 @@ export default function Orthopedics({
               onUpgrade={onUpgrade}
               aiRemaining={aiRemaining} aiLimit={aiLimit}
               hasExpansion={hasExpansion} purchaseAIExpansion={purchaseAIExpansion}
+              onOpenVideoLibrary={() => setVideoLibraryOpen(true)}
             />
           </Suspense>
         ))}
@@ -903,10 +973,33 @@ export default function Orthopedics({
           )}
         </>}
 
-        {tab === "relatorio" && (
+        {tab === "relatorio" && (() => {
+          const cleanOrthoAi = sanitizeAiForReport(aiRes);
+          const orthoScalesForReport = [];
+          if (df?.escalaData) {
+            orthoScalesForReport.push({
+              name: df.escalaData.scaleName || df.escalaData.shortName || df.escalaData.scale,
+              score: df.escalaData.raw ?? null,
+              pct: df.escalaData.pct,
+              classification: df.escalaData.interpretation || "",
+            });
+          }
+          for (const l of currentLogs || []) {
+            if (l?.escalaData) {
+              orthoScalesForReport.push({
+                name: l.escalaData.scaleName || l.escalaData.shortName || l.escalaData.scale,
+                score: l.escalaData.raw ?? null,
+                pct: l.escalaData.pct,
+                classification: l.escalaData.interpretation || "",
+              });
+            } else if (l?.escalas) {
+              orthoScalesForReport.push({ name: "Escala da Sessão", scoreDisplay: l.escalas, classification: l.data || l.date || "" });
+            }
+          }
+          return (
           <Section title="Relatório Clínico Ortopédico" icon={<BarChart3 size={15} strokeWidth={1.75} />}>
-            <div style={{ background: "#fff", borderRadius: 12, padding: 28, color: "#0F172A", fontFamily: F, fontSize: 13, lineHeight: 1.6, border: "1px solid #E2E8F0" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16, borderBottom: "2px solid #0F766E", paddingBottom: 14, marginBottom: 22 }}>
+            <div className="report-sheet" style={{ background: "#fff", borderRadius: 12, padding: 28, color: "#0F172A", fontFamily: F, fontSize: 13, lineHeight: 1.6, border: "1px solid #E2E8F0" }}>
+              <div className="report-block" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16, borderBottom: "2px solid #0F766E", paddingBottom: 14, marginBottom: 22 }}>
                 <SasyraLogo size="sm" variant="print" />
                 <div style={{ textAlign: "right" }}>
                   <div style={{ fontWeight: 700, fontSize: 13, color: "#0F766E", letterSpacing: "0.04em", textTransform: "uppercase" }}>Relatório de Avaliação Fisioterapêutica</div>
@@ -917,7 +1010,7 @@ export default function Orthopedics({
                 </div>
               </div>
 
-              <div style={{ marginBottom: 20 }}>
+              <div className="report-block" style={{ marginBottom: 20 }}>
                 <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Identificação do Paciente</div>
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill,minmax(180px,1fr))", gap: 8 }}> {[
                     ["Nome", safeText(pt.nome)],
@@ -972,24 +1065,48 @@ export default function Orthopedics({
                 </div>
               )}
 
+              {orthoScalesForReport.length > 0 && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Escalas Clínicas Aplicadas</div>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                    <thead>
+                      <tr style={{ background: "#F8FAFC", color: "#475569" }}>
+                        <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Escala</th>
+                        <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Pontuação</th>
+                        <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Classificação</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orthoScalesForReport.map((s, idx) => (
+                        <tr key={`${s.name}-${idx}`}>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>{safeText(s.name)}</td>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{s.scoreDisplay || (s.pct !== undefined ? `${s.pct}%` : safeText(s.score))}</td>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(s.classification)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
               {autoCIF.length > 0 && (
-                <div style={{ marginBottom: 18 }}>
+                <div className="report-block" style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div> {autoCIF.map(c => <div key={c.code} style={{ fontSize: 12 }}><strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {c.desc} (Qualificador: {c.qualifier})</div>)}
                 </div>
               )}
 
-              {aiRes && (
-                <div style={{ marginBottom: 18, background: "#fff", borderRadius: 12, border: "1px solid #0F6E5640", overflow: "hidden" }}>
+              {cleanOrthoAi && (
+                <div className="report-block" style={{ marginBottom: 18, background: "#fff", borderRadius: 12, border: "1px solid #0F6E5640", overflow: "hidden" }}>
                   <div style={{ background: "linear-gradient(135deg, #0F6E5615, #0F6E5608)", borderBottom: "1px solid #0F6E5630", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ fontSize: 14, fontWeight: 800, color: "#0F6E56" }}>SASYRA — Análise Clínica Baseada em Evidências</div>
                     <div style={{ fontSize: 10, color: "#7C8FA6" }}>{safeText(pt.nome)}</div>
                   </div>
                   <div style={{ padding: "14px 16px" }}>
-                    <div style={{ fontSize: 12, whiteSpace: "pre-wrap", lineHeight: 1.8, color: "#1a202c" }}>{aiRes}</div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
+                    <div style={{ fontSize: 12, whiteSpace: "pre-wrap", lineHeight: 1.8, color: "#1a202c" }}>{cleanOrthoAi}</div>
+                    <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
                       <button type="button" onClick={() => {
                         if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
-                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.8;font-size:14px;padding:40px;max-width:800px;margin:0 auto}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(aiRes)}</pre></body></html>`;
+                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.8;font-size:14px;padding:40px;max-width:800px;margin:0 auto}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(cleanOrthoAi)}</pre></body></html>`;
                         const blob = new Blob([html], { type: "text/html;charset=utf-8" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
@@ -999,7 +1116,7 @@ export default function Orthopedics({
                         URL.revokeObjectURL(url);
                       }} style={{ background: "#0F766E", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}> {canExportFullReport ? <><Download size={13} strokeWidth={1.75} /> Baixar Análise</> : <><Lock size={13} strokeWidth={1.75} /> Baixar (Planos)</>}
                       </button>
-                      <button type="button" onClick={() => navigator.clipboard?.writeText(aiRes)} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <button type="button" onClick={() => navigator.clipboard?.writeText(cleanOrthoAi)} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
                         <Copy size={13} strokeWidth={1.75} /> Copiar
                       </button>
                     </div>
@@ -1008,7 +1125,7 @@ export default function Orthopedics({
               )}
 
               {currentLogs.length > 0 && (
-                <div style={{ marginBottom: 18 }}>
+                <div className="report-block" style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map(l => (
                     <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 10 }}>
                       <div style={{ fontSize: 11, color: "#7C8FA6" }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {safeText(l.data || l.date)} · EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12, color: "#374151" }}>{l.evolucao}</div>}
@@ -1017,11 +1134,11 @@ export default function Orthopedics({
                 </div>
               )}
 
-              <div style={{ borderTop: "2px solid #E2E8F0", marginTop: 24, paddingTop: 18 }}>
+              <div className="report-block" style={{ borderTop: "2px solid #E2E8F0", marginTop: 24, paddingTop: 18 }}>
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 20 }}>
                   <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: "#374151", marginBottom: 4 }}>Fisioterapeuta Responsável</div>
-                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(user?.nome)}</strong></div>
+                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(user?.nome)}</strong>{user?.crefito ? ` · ${user.crefito}` : ""}</div>
                     <SignaturePad label="Assinatura do profissional" value={signatures[`fisio_${pid}`]} onChange={dataUrl => saveSignatures({ ...signatures, [`fisio_${pid}`]: dataUrl })} />
                   </div>
                   <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>
@@ -1032,15 +1149,17 @@ export default function Orthopedics({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <div className="no-print" style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button onClick={handlePrintFullReport} style={primaryBtn()}> {canExportFullReport ? <><Printer size={15} strokeWidth={1.75} /> Imprimir / PDF</> : <><Lock size={15} strokeWidth={1.75} /> Imprimir / PDF (Assine para exportar)</>}
               </button>
             </div>
           </Section>
-        )}
+          );
+        })()}
       </div> {paywallModal}
       {expressModal}
       <ScaleModal scale={scaleModal.scale} open={scaleModal.open} onClose={() => setScaleModal({ open: false, scale: null })} onSave={handleScaleSave} initial={{}} />
+      <ClinicalVideoLibraryModal open={videoLibraryOpen} onClose={() => setVideoLibraryOpen(false)} initialSpecialty="ortopedica" />
     </div>
   );
 }

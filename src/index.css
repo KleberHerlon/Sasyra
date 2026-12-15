@@ -132,9 +132,15 @@ input[type=number] { -moz-appearance: textfield; }
   --bodyStroke:    #334155;
 }
 
+@page {
+  margin: 15mm;
+}
+
 @media print {
   body { background: #fff !important; color: #0F172A !important; }
-  #root > div > div:first-child { display: none !important; }
+  header, nav, aside, .no-print, #root > div > div:first-child { display: none !important; }
+  .report-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+  .report-block, .print-avoid-break { break-inside: avoid !important; page-break-inside: avoid !important; }
 }
 
 .sasyra-subtle-input::placeholder {

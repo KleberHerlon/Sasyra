@@ -10,6 +10,7 @@ import { getActiveModules, getComingSoonModules } from "../core/modules/moduleRe
 import SasyraLogo from "../components/SasyraLogo";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { ModuleIconBadge } from "../components/ClinicalIcon";
+import TransparentCheckoutModal from "../components/TransparentCheckoutModal";
 
 const C = {
   bg:        "var(--bg)",
@@ -50,9 +51,10 @@ export default function Plans({ onNavigate }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { sub, plan: currentPlan, trialStatus } = useSubscription();
-  const [annual, setAnnual] = useState(sub.billing === "yearly");
-  const [checkoutBusy, setCheckoutBusy] = useState(null);
-  const [checkoutNote, setCheckoutNote] = useState("");
+  const [billingCycle, setBillingCycle] = useState(
+    ["monthly", "quarterly", "yearly"].includes(sub.billing) ? sub.billing : "monthly"
+  );
+  const [selectedCheckoutPlan, setSelectedCheckoutPlan] = useState(null);
 
   const activeModules = getActiveModules();
   const comingSoonModules = getComingSoonModules();
@@ -72,33 +74,17 @@ export default function Plans({ onNavigate }) {
       return;
     }
 
-    const billingCycle = annual ? "yearly" : "monthly";
-    setCheckoutBusy(key);
-    setCheckoutNote("");
-    try {
-      const headers = { "Content-Type": "application/json" };
-      const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
-      const token = data?.session?.access_token;
-      if (token) headers.Authorization = `Bearer ${token}`;
+    const chosen = PLANS[key];
+    if (!chosen) return;
 
-      const res = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ planKey: key, billing: billingCycle }),
-      });
-
-      const checkout = await res.json().catch(() => ({}));
-      if (res.ok && checkout.checkoutUrl) {
-        window.location.href = checkout.checkoutUrl;
-        return;
-      }
-
-      setCheckoutNote(checkout.message || checkout.error || t("plans.checkoutPendingNotice"));
-    } catch {
-      setCheckoutNote(t("plans.checkoutPendingNotice"));
-    } finally {
-      setCheckoutBusy(null);
+    const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
+    const hasLocalSession = Boolean(localStorage.getItem("sasyra_auth_user"));
+    if (!data?.session?.user && !hasLocalSession) {
+      navigate("/login");
+      return;
     }
+
+    setSelectedCheckoutPlan(chosen);
   };
 
   return (
@@ -141,23 +127,37 @@ export default function Plans({ onNavigate }) {
         </div>
 
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 28 }}>
-          <div style={{ display: "inline-flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: 4, boxShadow: "var(--shadow-card)" }}>
-            <button onClick={() => setAnnual(false)}
-              style={{ padding: "7px 18px", borderRadius: 999, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", background: !annual ? C.primary : "transparent", color: !annual ? C.primaryText : C.textSub, fontFamily: F, transition: "all 0.15s" }}>
-              {t("plans.monthly")}
-            </button>
-            <button onClick={() => setAnnual(true)}
-              style={{ padding: "7px 18px", borderRadius: 999, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", background: annual ? C.primary : "transparent", color: annual ? C.primaryText : C.textSub, fontFamily: F, transition: "all 0.15s" }}>
-              {t("plans.yearly")}
-            </button>
+          <div style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: 4, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: 4, boxShadow: "var(--shadow-card)" }}>
+            {[
+              { key: "monthly", label: t("plans.monthly") },
+              { key: "quarterly", label: t("plans.quarterly") },
+              { key: "yearly", label: t("plans.yearly") },
+            ].map((opt) => {
+              const active = billingCycle === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setBillingCycle(opt.key)}
+                  style={{
+                    padding: "7px 18px",
+                    borderRadius: 999,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    border: "none",
+                    cursor: "pointer",
+                    background: active ? C.primary : "transparent",
+                    color: active ? C.primaryText : C.textSub,
+                    fontFamily: F,
+                    transition: "all 0.15s",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
-
-        {checkoutNote && (
-          <div style={{ maxWidth: 820, margin: "0 auto 18px", padding: "10px 14px", borderRadius: 10, background: C.amberBg, color: C.amber, fontSize: 12, textAlign: "center", fontWeight: 600 }}>
-            {checkoutNote}
-          </div>
-        )}
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center", alignItems: "stretch" }}> {PLAN_ORDER.map(key => {
             const plan = PLANS[key];
@@ -165,8 +165,8 @@ export default function Plans({ onNavigate }) {
             const isCurrent = key === currentPlan;
             const aiLimit = AI_LIMITS[key] || 0;
             return (
-              <div key={key} style={{ flex: 1, minWidth: 250, position: "relative", display: "flex", opacity: checkoutBusy && checkoutBusy !== key ? 0.7 : 1 }}>
-                <PlanCard plan={plan} isAnnual={annual} isCurrent={isCurrent} onSelect={handleSelect} aiLimit={aiLimit} />
+              <div key={key} style={{ flex: 1, minWidth: 250, position: "relative", display: "flex" }}>
+                <PlanCard plan={plan} billingCycle={billingCycle} isAnnual={billingCycle === "yearly"} isCurrent={isCurrent} onSelect={handleSelect} aiLimit={aiLimit} />
               </div>
             );
           })}
@@ -188,6 +188,18 @@ export default function Plans({ onNavigate }) {
           </div>
         </div>
       </div>
+
+      {selectedCheckoutPlan && (
+        <TransparentCheckoutModal
+          plan={selectedCheckoutPlan}
+          billingCycle={billingCycle}
+          onClose={() => setSelectedCheckoutPlan(null)}
+          onSuccess={() => {
+            setSelectedCheckoutPlan(null);
+            handleBack();
+          }}
+        />
+      )}
     </div>
   );
 }

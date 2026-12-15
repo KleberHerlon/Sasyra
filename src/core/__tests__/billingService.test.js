@@ -2,8 +2,10 @@ import { describe, it, expect, vi } from "vitest";
 import {
   BILLING_PLANS,
   createCheckoutSession,
+  checkBillingPaymentStatus,
   processBillingWebhook,
 } from "../../../server/billingService.js";
+import { isValidCpfCnpj, formatCpfCnpj } from "../../utils/documentValidation.js";
 
 function createMockSupabase() {
   const events = [];
@@ -25,7 +27,12 @@ function createMockSupabase() {
         return {
           upsert: async (payload) => { upserts.push(payload); return { error: null }; },
           update: (payload) => ({
-            eq: async (_col, val) => { updates.push({ payload, val }); return { error: null }; },
+            eq: (_col, val) => ({
+              then(onFulfilled, onRejected) {
+                updates.push({ payload, val });
+                return Promise.resolve({ error: null }).then(onFulfilled, onRejected);
+              },
+            }),
           }),
         };
       }
@@ -42,8 +49,12 @@ function createMockSupabase() {
 describe("Billing Gateway Service (Asaas & Stripe)", () => {
   it("mantem precificacao comercial oficial e suporta checkout sandbox sem chaves externas", async () => {
     expect(BILLING_PLANS.especialidade_1.monthly).toBe(69.9);
+    expect(BILLING_PLANS.especialidade_1.quarterly).toBe(188.73);
+    expect(BILLING_PLANS.especialidade_1.quarterlyMonth).toBe(62.91);
     expect(BILLING_PLANS.combo_2.monthly).toBe(119.9);
+    expect(BILLING_PLANS.combo_2.quarterly).toBe(323.73);
     expect(BILLING_PLANS.all_access.monthly).toBe(149.9);
+    expect(BILLING_PLANS.all_access.quarterly).toBe(404.73);
 
     const res = await createCheckoutSession({
       planKey: "all_access",
@@ -58,20 +69,140 @@ describe("Billing Gateway Service (Asaas & Stripe)", () => {
     expect(res.amount).toBe(149.9);
   });
 
-  it("gera paymentLink no Asaas e session no Stripe quando chaves estão configuradas (mock)", async () => {
-    const asaasFetch = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ id: "pl_123", url: "https://sandbox.asaas.com/c/pl_123" }),
-    }));
-    const asaasCheckout = await createCheckoutSession({
+  it("cria cliente e assinatura transparente PIX e CREDIT_CARD no Asaas e Stripe quando chaves estão configuradas (mock)", async () => {
+    expect(isValidCpfCnpj("52998224725")).toBe(true);
+    expect(isValidCpfCnpj("11222333000181")).toBe(true);
+    expect(isValidCpfCnpj("11111111111")).toBe(false);
+    expect(formatCpfCnpj("52998224725")).toBe("529.982.247-25");
+
+    await expect(
+      createCheckoutSession({
+        planKey: "especialidade_1",
+        billing: "monthly",
+        paymentMethod: "PIX",
+        customer: { name: "Dr. Teste", email: "a@b.com", cpfCnpj: "111.111.111-11" },
+        config: { provider: "asaas", mode: "production", asaasApiKey: "asaas_prod_mock" },
+        fetchImpl: vi.fn(),
+      })
+    ).rejects.toThrow(/CPF ou CNPJ válido/i);
+
+    const supabase = createMockSupabase();
+    const pixCalls = [];
+    const asaasPixFetch = vi.fn(async (url, opts) => {
+      pixCalls.push({ url, method: opts?.method || "GET", body: opts?.body ? JSON.parse(opts.body) : null });
+      if (url.includes("/customers?cpfCnpj=")) {
+        return { ok: true, json: async () => ({ data: [] }) };
+      }
+      if (url.endsWith("/customers")) {
+        return { ok: true, json: async () => ({ id: "cus_new_1" }) };
+      }
+      if (url.endsWith("/subscriptions")) {
+        return { ok: true, json: async () => ({ id: "sub_pix_1", status: "ACTIVE" }) };
+      }
+      if (url.includes("/subscriptions/sub_pix_1/payments")) {
+        return { ok: true, json: async () => ({ data: [{ id: "pay_pix_1", status: "PENDING" }] }) };
+      }
+      if (url.includes("/payments/pay_pix_1/pixQrCode")) {
+        return {
+          ok: true,
+          json: async () => ({
+            encodedImage: "BASE64_QR_MOCK",
+            payload: "00020126580014BR.GOV.BCB.PIX",
+            expirationDate: "2026-12-16 09:00:00",
+          }),
+        };
+      }
+      throw new Error(`Unexpected Asaas URL: ${url}`);
+    });
+
+    const asaasPix = await createCheckoutSession({
+      planKey: "especialidade_1",
+      billing: "quarterly",
+      paymentMethod: "PIX",
+      customer: { name: "Dra. Ana", email: "ana@clinica.com.br", cpfCnpj: "529.982.247-25", phone: "(11) 98765-4321" },
+      user: { id: "u-q1", email: "ana@clinica.com.br" },
+      config: { provider: "asaas", mode: "production", asaasApiKey: "asaas_prod_mock" },
+      supabaseClient: supabase,
+      fetchImpl: asaasPixFetch,
+    });
+
+    expect(asaasPix.paymentMethod).toBe("PIX");
+    expect(asaasPix.subscriptionId).toBe("sub_pix_1");
+    expect(asaasPix.paymentId).toBe("pay_pix_1");
+    expect(asaasPix.encodedImage).toBe("BASE64_QR_MOCK");
+    expect(asaasPix.payload).toContain("BR.GOV.BCB.PIX");
+    expect(asaasPix.amount).toBe(188.73);
+
+    const subReq = pixCalls.find((c) => c.url.endsWith("/subscriptions"));
+    expect(subReq.body.billingType).toBe("PIX");
+    expect(subReq.body.cycle).toBe("QUARTERLY");
+    expect(subReq.body.value).toBe(188.73);
+    expect(subReq.body.nextDueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(subReq.body.externalReference.length).toBeLessThanOrEqual(100);
+
+    const asaasCardFetch = vi.fn(async (url, opts) => {
+      if (url.includes("/customers?cpfCnpj=")) {
+        return { ok: true, json: async () => ({ data: [{ id: "cus_existing_1" }] }) };
+      }
+      if (url.endsWith("/subscriptions")) {
+        const body = JSON.parse(opts.body);
+        expect(body.billingType).toBe("CREDIT_CARD");
+        expect(body.cycle).toBe("YEARLY");
+        expect(body.value).toBe(1151.04);
+        expect(body.creditCardHolderInfo.postalCode).toBe("01310100");
+        expect(body.remoteIp).toBe("177.10.20.30");
+        return { ok: true, json: async () => ({ id: "sub_card_1", status: "ACTIVE" }) };
+      }
+      if (url.includes("/subscriptions/sub_card_1/payments")) {
+        return { ok: true, json: async () => ({ data: [{ id: "pay_card_1", status: "CONFIRMED" }] }) };
+      }
+      throw new Error(`Unexpected Card URL: ${url}`);
+    });
+
+    const asaasCard = await createCheckoutSession({
       planKey: "combo_2",
       billing: "yearly",
-      user: { id: "u-2", email: "a@b.com" },
-      config: { provider: "asaas", mode: "sandbox", asaasApiKey: "asaas_key_mock" },
-      fetchImpl: asaasFetch,
+      paymentMethod: "CREDIT_CARD",
+      customer: { name: "Dr. Carlos", email: "carlos@clinica.com.br", cpfCnpj: "52998224725", phone: "11999998888" },
+      creditCard: {
+        holderName: "CARLOS SILVA",
+        number: "4111111111111111",
+        expiryMonth: "12",
+        expiryYear: "2030",
+        ccv: "123",
+      },
+      creditCardHolderInfo: {
+        postalCode: "01310-100",
+        addressNumber: "500",
+        phone: "(11) 99999-8888",
+      },
+      remoteIp: "177.10.20.30",
+      user: { id: "u-card-1", email: "carlos@clinica.com.br" },
+      config: { provider: "asaas", mode: "production", asaasApiKey: "asaas_prod_mock" },
+      supabaseClient: supabase,
+      fetchImpl: asaasCardFetch,
     });
-    expect(asaasCheckout.checkoutUrl).toBe("https://sandbox.asaas.com/c/pl_123");
-    expect(asaasCheckout.amount).toBe(1151.04);
+
+    expect(asaasCard.paymentMethod).toBe("CREDIT_CARD");
+    expect(asaasCard.activated).toBe(true);
+    expect(supabase.upserts[0]).toMatchObject({
+      user_id: "u-card-1",
+      plan: "combo_2",
+      billing: "yearly",
+      billing_status: "active",
+    });
+
+    const statusConfirmed = await checkBillingPaymentStatus({
+      paymentId: "pay_pix_1",
+      subscriptionId: "sub_pix_1",
+      planKey: "especialidade_1",
+      billing: "quarterly",
+      userId: "u-q1",
+      supabaseClient: null,
+      config: { provider: "asaas", mode: "production", asaasApiKey: "asaas_prod_mock" },
+      fetchImpl: vi.fn(async () => ({ ok: true, json: async () => ({ status: "RECEIVED" }) })),
+    });
+    expect(statusConfirmed).toMatchObject({ ok: true, confirmed: true, status: "RECEIVED", plan: "especialidade_1" });
 
     const stripeFetch = vi.fn(async () => ({
       ok: true,
@@ -150,5 +281,30 @@ describe("Billing Gateway Service (Asaas & Stripe)", () => {
     });
     expect(okStripe.action).toBe("activate");
     expect(supabase.upserts[1]).toMatchObject({ user_id: "user-88", plan: "combo_2", billing_provider: "stripe" });
+
+    const okAsaasQuarterly = await processBillingWebhook({
+      provider: "asaas",
+      headers: { "asaas-access-token": "secret-tok" },
+      body: {
+        id: "evt_q1",
+        event: "PAYMENT_RECEIVED",
+        payment: {
+          id: "pay_q1",
+          value: 404.73,
+          customer: "cus_q1",
+          subscription: "sub_q1",
+          externalReference: JSON.stringify({ userId: "user-q1", planKey: "all_access", billing: "quarterly" }),
+        },
+      },
+      supabaseClient: supabase,
+      config: { provider: "asaas", asaasWebhookToken: "secret-tok" },
+    });
+    expect(okAsaasQuarterly.action).toBe("activate");
+    expect(supabase.upserts[2]).toMatchObject({
+      user_id: "user-q1",
+      plan: "all_access",
+      billing: "quarterly",
+      billing_status: "active",
+    });
   });
 });

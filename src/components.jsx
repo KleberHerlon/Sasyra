@@ -22,7 +22,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import YouTube from "react-youtube";
+import ClinicalVideoModal from "./components/ClinicalVideoModal";
+import { extractYouTubeVideoId } from "./data/clinicalVideos";
 
 export function useMediaQuery(query) {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches);
@@ -288,54 +289,73 @@ export function GonioRow({ row, onUpdate, onRemove }) {
   );
 }
 
-export function TestCard({ test, result, onResult }) {
+export function TestCard({ test, result, onResult, specialty = "ortopedica" }) {
   const [open, setOpen] = useState(false);
-  const [showVideo, setShowVideo] = useState(false);
-  const playerRef = useRef(null);
+  const [videoModalMode, setVideoModalMode] = useState(null);
   const borderColor = result==="Positivo"?`${C.red}60`:result==="Negativo"?`${C.green}50`:C.border;
-  const rawMatch = test.video ? test.video.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[&?#]|$)/) : null;
-  const videoId = test.videoStatus === "broken" ? null : (rawMatch?.[1] || null);
-  const searchFallbackUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`fisioterapia teste ${test.name || ""}`)}`;
-  useEffect(()=>()=>{try{playerRef.current?.pauseVideo?.()}catch{}},[playerRef]);
+  const videoId = test.videoStatus === "broken" ? null : extractYouTubeVideoId(test.video || test.videoUrl);
   return (
     <div style={{ background:C.surface, border:`1px solid ${borderColor}`, borderRadius:10, padding:"12px 14px", marginBottom:8 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8 }}>
-        <div style={{ flex:1 }}>
-          <div style={{ fontWeight:700, fontSize:14, color:C.text }}>{test.name}</div>
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ fontWeight:700, fontSize:14, color:C.text }}>{test.name || test.nome}</div>
           <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}>{test.desc}</div>
         </div>
-        <div style={{ display:"flex", gap:6, flexShrink:0 }}> {videoId ? (
-            <button onClick={()=>setShowVideo(s=>!s)}
-              style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.green, cursor:"pointer", fontWeight:600, display:"inline-flex", alignItems:"center", gap:5 }}> {showVideo ? <><X size={12} strokeWidth={2} /> Fechar</> : <><Play size={11} strokeWidth={2} /> Vídeo</>}
+        <div style={{ display:"flex", gap:6, flexShrink:0, alignItems:"center" }}>
+          {videoId ? (
+            <button
+              type="button"
+              onClick={() => setVideoModalMode("video")}
+              style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.green, cursor:"pointer", fontWeight:600, display:"inline-flex", alignItems:"center", gap:5, fontFamily:F }}
+            >
+              <Play size={11} strokeWidth={2} /> Vídeo
             </button>
           ) : (
-            <a href={searchFallbackUrl} target="_blank" rel="noopener noreferrer" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.textSub, textDecoration:"none", fontWeight:600, display:"inline-flex", alignItems:"center", gap:5 }}>
-              <Search size={11} strokeWidth={2} /> Buscar vídeo
-            </a>
+            <button
+              type="button"
+              onClick={() => setVideoModalMode("suggest")}
+              style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.textSub, cursor:"pointer", fontWeight:600, display:"inline-flex", alignItems:"center", gap:5, fontFamily:F }}
+            >
+              <Search size={11} strokeWidth={2} /> Sugerir vídeo
+            </button>
           )}
-          <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer", padding:"2px 4px", display:"inline-flex", alignItems:"center" }}> {open ? <ChevronUp size={16} strokeWidth={1.75} /> : <ChevronDown size={16} strokeWidth={1.75} />}
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
+            aria-label={open ? "Ocultar passo a passo" : "Mostrar passo a passo"}
+            style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer", padding:"2px 4px", display:"inline-flex", alignItems:"center" }}
+          >
+            {open ? <ChevronUp size={16} strokeWidth={1.75} /> : <ChevronDown size={16} strokeWidth={1.75} />}
           </button>
         </div>
-      </div> {showVideo && videoId && (
-        <div onClick={e=>e.stopPropagation()} style={{ marginTop:10, aspectRatio:"16/9", maxWidth:320 }}>
-          <YouTube videoId={videoId} opts={{ height:"100%", width:"100%", playerVars:{ rel:0, modestbranding:1 } }}
-            onReady={e=>{playerRef.current=e.target}} />
-        </div>
-      )}
+      </div>
       {open && (
         <div style={{ marginTop:10, background:C.card, borderRadius:8, padding:"10px 12px", fontSize:12, color:C.text, lineHeight:1.7 }}>
           <span style={{ color:C.green, fontWeight:700 }}>Como executar: </span>{test.how}
         </div>
       )}
-      <div style={{ display:"flex", gap:6, marginTop:10 }}> {["Positivo","Negativo","Não realizado"].map(r=>{
+      <div style={{ display:"flex", gap:6, marginTop:10 }}>
+        {["Positivo","Negativo","Não realizado"].map(r => {
           const ac = r==="Positivo"?C.red:r==="Negativo"?C.green:C.amber;
           return (
-            <button key={r} onClick={()=>onResult(r)}
-              style={{ flex:1, background:result===r?`${ac}15`:C.card, border:`1px solid ${result===r?ac:C.border}`, borderRadius:8, padding:"6px 4px", fontSize:11, fontWeight:result===r?700:400, color:result===r?ac:C.textMuted, cursor:"pointer", fontFamily:F }}> {r}
+            <button
+              key={r}
+              type="button"
+              onClick={() => onResult?.(r)}
+              style={{ flex:1, background:result===r?`${ac}15`:C.card, border:`1px solid ${result===r?ac:C.border}`, borderRadius:8, padding:"6px 4px", fontSize:11, fontWeight:result===r?700:400, color:result===r?ac:C.textMuted, cursor:"pointer", fontFamily:F }}
+            >
+              {r}
             </button>
           );
         })}
       </div>
+      <ClinicalVideoModal
+        open={Boolean(videoModalMode)}
+        onClose={() => setVideoModalMode(null)}
+        item={test}
+        specialty={specialty}
+        initialMode={videoModalMode || "video"}
+      />
     </div>
   );
 }
@@ -877,8 +897,11 @@ export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrad
 }
 
 // ── PlanCard ──────────────────────────────────────────────────────────────────
-export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
-  const { t } = useTranslation();
+export function PlanCard({ plan, billingCycle, isAnnual, onSelect, isCurrent }) {
+  const { t, i18n } = useTranslation();
+  const isPt = String(i18n?.language || "pt-BR").toLowerCase().startsWith("pt");
+  const fmtPrice = (val) => Number(val || 0).toLocaleString(isPt ? "pt-BR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const cycle = billingCycle || (isAnnual ? "yearly" : "monthly");
   const isHighlight = plan.highlight;
   const C3 = {
     surface:     "var(--surface)",
@@ -893,7 +916,6 @@ export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
   };
   const accent = isHighlight ? C3.green : C3.textMuted;
   const accentBg = isHighlight ? C3.greenBg : "transparent";
-  const price = isAnnual ? plan.yearlyMonth : plan.monthly;
   const allFeatures = Object.entries(plan.features);
   const unlocked = allFeatures.filter(([, f]) => f[plan.key]);
   const locked = allFeatures.filter(([, f]) => !f[plan.key]);
@@ -927,18 +949,31 @@ export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
             <span style={{ fontSize:30, fontWeight:800, color:C3.green, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ 0</span>
             <span style={{ fontSize:13, color:C3.textMuted, marginLeft:6, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.trialTerm")}</span>
           </>
-        ) : isAnnual ? (
+        ) : cycle === "yearly" ? (
           <>
-            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {plan.yearlyMonth.toFixed(2)}</span>
+            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {fmtPrice(plan.yearlyMonth)}</span>
             <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.perMonth")}</span>
-            <div style={{ fontSize:11, color:C3.amber, marginTop:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-              <s style={{ color:C3.textMuted }}>R$ {plan.monthly.toFixed(2)}</s> — {t("plans.discountBadge")}
+            <div style={{ fontSize:11, color:C3.amber, marginTop:4, fontWeight:600, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              <s style={{ color:C3.textMuted, fontWeight:400 }}>R$ {fmtPrice(plan.monthly)}</s> — {t("plans.discountBadge")}
             </div>
-            <div style={{ fontSize:11, color:C3.textMuted, marginTop:2, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.perYearBilled", { amount: plan.yearly.toFixed(2) })}</div>
+            <div style={{ fontSize:11.5, fontWeight:600, color:C3.text, marginTop:6, padding:"6px 9px", borderRadius:8, background:C3.greenBg, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              {t("plans.perYearBilled", { amount: fmtPrice(plan.yearly) })}
+            </div>
+          </>
+        ) : cycle === "quarterly" ? (
+          <>
+            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {fmtPrice(plan.quarterlyMonth)}</span>
+            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.perMonth")}</span>
+            <div style={{ fontSize:11, color:C3.amber, marginTop:4, fontWeight:600, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              <s style={{ color:C3.textMuted, fontWeight:400 }}>R$ {fmtPrice(plan.monthly)}</s> — {t("plans.discountBadgeQuarterly")}
+            </div>
+            <div style={{ fontSize:11.5, fontWeight:600, color:C3.text, marginTop:6, padding:"6px 9px", borderRadius:8, background:C3.greenBg, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              {t("plans.perQuarterBilled", { amount: fmtPrice(plan.quarterly) })}
+            </div>
           </>
         ) : (
           <>
-            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {plan.monthly.toFixed(2)}</span>
+            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {fmtPrice(plan.monthly)}</span>
             <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.perMonth")}</span>
           </>
         )}

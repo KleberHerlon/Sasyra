@@ -38,12 +38,14 @@ describe("Go-Live Security, Billing & Legal Compliance", () => {
     expect(hardening).toContain("SET search_path = public");
   });
 
-  it("impede ativacao gratuita de planos pagos quando checkout retorna sandbox ou erro em Plans.jsx", () => {
+  it("impede ativacao gratuita de planos pagos e usa checkout transparente em Plans.jsx", () => {
     const plansSrc = readFileSync(resolve(ROOT, "src/screens/Plans.jsx"), "utf8");
+    const modalSrc = readFileSync(resolve(ROOT, "src/components/TransparentCheckoutModal.jsx"), "utf8");
     expect(plansSrc).not.toMatch(/setPlan\s*\(/);
-    expect(plansSrc).toContain("/api/billing/checkout");
-    expect(plansSrc).toContain("checkout.checkoutUrl");
-    expect(plansSrc).toContain("plans.checkoutPendingNotice");
+    expect(plansSrc).toContain("TransparentCheckoutModal");
+    expect(modalSrc).toContain("/api/billing/checkout");
+    expect(modalSrc).toContain("/api/billing/status");
+    expect(modalSrc).not.toMatch(/setPlan\s*\(/);
   });
 
   it("expoe rotas publicas /plans, /termos e /privacidade no App.jsx", () => {

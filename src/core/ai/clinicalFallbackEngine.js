@@ -24,11 +24,36 @@ function parseNumberMetric(text = "", regex) {
   return Number.isFinite(n) ? n : null;
 }
 
+const CLINICAL_AI_UNAVAILABLE_PT =
+  "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
+const CLINICAL_AI_UNAVAILABLE_EN =
+  "Temporary clinical analysis server instability. Please try again in a few seconds — no credits were deducted.";
+
+function sanitizeFallbackReason(reason = "", isEnglish = false) {
+  const clean = String(reason || "").trim();
+  if (!clean) return "";
+  if (/\/api\/anthropic|servidor proxy|chave de api|api key|wrangler|proxy erro|gemini erro|deepseek erro|unreachable/i.test(clean)) {
+    return isEnglish ? CLINICAL_AI_UNAVAILABLE_EN : CLINICAL_AI_UNAVAILABLE_PT;
+  }
+  return clean;
+}
+
 /**
  * Gera análise clínica determinística baseada em conhecimento validado (PBE + CIF 4 domínios)
  * quando o provedor externo de IA oscila ou encontra indisponibilidade de saldo/rede.
  * Nunca inventa DOIs, autores ou estudos; cita exclusivamente os portais permitidos e regras clínicas reais.
  */
+function isScaleAlreadyApplied(candidateName = "", appliedScales = []) {
+  const cLower = String(candidateName || "").toLowerCase();
+  const tokens = ["berg", "bbs", "fugl", "ashworth", "mas", "mif", "barthel", "tug", "timed up", "oswestry", "odi", "spadi", "eva", "vas", "tc6m", "mmrc", "borg", "nyha", "mlhfq", "glasgow", "tis"];
+  return (appliedScales || []).some((s) => {
+    const sText = `${s?.name || ""} ${s?.scaleName || ""} ${s?.shortName || ""} ${s?.scale || ""}`.toLowerCase();
+    if (!sText.trim()) return false;
+    if (sText.includes(cLower) || cLower.includes(sText.trim())) return true;
+    return tokens.some((tok) => cLower.includes(tok) && sText.includes(tok));
+  });
+}
+
 export function buildClinicalFallbackAnalysis({
   moduleId = "ortopedica",
   specialty = "fisioterapia",
@@ -37,10 +62,12 @@ export function buildClinicalFallbackAnalysis({
   queixa = "",
   summaryText = "",
   snapshot = null,
+  appliedScales = [],
   reason = "",
 } = {}) {
   void specialty;
   const isEnglish = String(language).toLowerCase().startsWith("en");
+  const safeAppliedScales = Array.isArray(appliedScales) ? appliedScales.filter(Boolean) : [];
   const normalizedComplaint =
     queixa ||
     extractField(summaryText, /Queixa(?:\s+principal)?\s*:\s*([^\n]+)/i) ||
@@ -59,34 +86,49 @@ export function buildClinicalFallbackAnalysis({
 
   let cifList = [];
   let specialtyLabel = "Fisioterapia Ortopédica";
+  let specialtyKind = "ortopedica";
   let portals = SCIENTIFIC_PORTALS.geralMusculoesqueletica;
   let recommendedScales = evidenceEntry?.escalas || ["EVA / NPRS", "Escala Funcional Específica do Paciente (PSFS)"];
   let suggestedTests = kbResolved?.tests || [];
 
+  const bergFromApplied = safeAppliedScales.find(s => /berg|bbs/i.test(`${s.name || ""} ${s.shortName || ""}`));
+  const bbsNumFromApplied = bergFromApplied && Number.isFinite(Number(bergFromApplied.score)) ? Number(bergFromApplied.score) : null;
+
   if (moduleId === "neurologica" || moduleId === "neurofuncional" || /\b(ave|avc|hemipares|parkinson|ashworth|bbs|mif)\b/i.test(combinedText)) {
+    specialtyKind = "neurologica";
     specialtyLabel = isEnglish ? "Neurofunctional Physical Therapy" : "Fisioterapia Neurofuncional";
     portals = SCIENTIFIC_PORTALS.neurofuncional;
     const masVal = parseNumberMetric(combinedText, /MAS\s*[:=]?\s*(\d)/i);
-    const bbsVal = parseNumberMetric(combinedText, /BBS\s*[:=]?\s*(\d{1,2})/i);
+    const bbsVal = bbsNumFromApplied ?? parseNumberMetric(combinedText, /BBS\s*[:=]?\s*(\d{1,2})/i);
     const mifVal = parseNumberMetric(combinedText, /MIF\s*[:=]?\s*(\d{1,3})/i);
+    const ortesesMatch = [];
+    if (/bengala/i.test(combinedText)) ortesesMatch.push("Bengala");
+    if (/andador/i.test(combinedText)) ortesesMatch.push("Andador");
+    if (/\bafo\b|[óo]rtese/i.test(combinedText)) ortesesMatch.push("AFO");
+
     cifList = generateNeuroCIF({
       evaMov: parseEvaFromText(combinedText) ?? 0,
-      tono: masVal !== null ? `MAS ${masVal}` : (/espastic/i.test(combinedText) ? "Hipertonia espástica" : "Normal"),
-      tipoMarcha: /marcha|ceifante|hemipl/i.test(combinedText) ? ["Ceifante / Hemiplégica"] : [],
+      tono: masVal !== null ? `MAS ${masVal}` : (/esp[aá]stic|hiperton/i.test(combinedText) ? "Hipertonia espástica" : "Normal"),
+      tipoMarcha: /marcha|ceifante|hemipl/i.test(combinedText) ? ["Hemiparética"] : [],
       forcaNeuro: /hemipares|paresia|fraqueza/i.test(combinedText) ? { hemicorpo: 3 } : {},
       masResult: masVal !== null ? { maxScore: masVal } : null,
       bbsResult: bbsVal !== null ? { total: bbsVal } : null,
       mifResult: mifVal !== null ? { total: mifVal } : null,
+      savedScales: safeAppliedScales,
+      orteses: ortesesMatch,
+      ladoAfetado: entities.laterality || (/direit/i.test(combinedText) ? "Direito" : (/esquerd/i.test(combinedText) ? "Esquerdo" : "")),
+      queixa: normalizedComplaint,
       avdsNeuro: /avd|vestir|banho|transfer/i.test(combinedText) ? ["Transferências", "Vestuário", "Deambulação"] : ["Deambulação"],
       conditionKey: /avc|ave|hemipares/i.test(combinedText) ? "avc" : "neuro",
     });
     recommendedScales = ["Escala Modificada de Ashworth (MAS)", "Berg Balance Scale (BBS)", "MIF / Índice de Barthel", "Fugl-Meyer", "Timed Up and Go (TUG)"];
     suggestedTests = [
-      { name: "Teste de Equilíbrio de Berg (BBS)", video: "https://www.youtube.com/results?search_query=fisioterapia+berg+balance+scale" },
-      { name: "Timed Up and Go (TUG)", video: "https://www.youtube.com/results?search_query=fisioterapia+timed+up+and+go" },
-      { name: "Manobra de Mingazzini / Barré", video: "https://www.youtube.com/results?search_query=teste+mingazzini+barre+fisioterapia" },
+      { name: "Teste de Equilíbrio de Berg (BBS)", video: "https://www.youtube.com/watch?v=RxGxE7cWctc" },
+      { name: "Timed Up and Go (TUG)", video: "https://www.youtube.com/watch?v=grrYoBucNPE" },
+      { name: "Teste de Barré / Pronator Drift (MMSS)", video: "https://www.youtube.com/watch?v=2MkNKTXp7L8" },
     ];
   } else if (moduleId === "cardioRespiratoria" || moduleId === "cardiorespiratorio" || /\b(dpoc|tc6m|nyha|borg|vef1|espirometr|dispneia|spo2)\b/i.test(combinedText)) {
+    specialtyKind = "cardiorespiratoria";
     specialtyLabel = isEnglish ? "Cardiorespiratory Physical Therapy" : "Fisioterapia Cardiorrespiratória";
     portals = SCIENTIFIC_PORTALS.cardiorrespiratoriaBrasil;
     const tc6mPct = parseNumberMetric(combinedText, /TC6M[^\n]*?(\d{2,3})\s*%/i);
@@ -111,11 +153,12 @@ export function buildClinicalFallbackAnalysis({
     });
     recommendedScales = ["TC6M (Enright & Sherrill)", "Escala de Dispneia mMRC", "Borg CR10", "Classificação Funcional NYHA", "MLHFQ"];
     suggestedTests = [
-      { name: "Teste de Caminhada de 6 Minutos (TC6M)", video: "https://www.youtube.com/results?search_query=fisioterapia+teste+caminhada+6+minutos" },
-      { name: "Avaliação de PImáx / PEmáx (Manovacuometria)", video: "https://www.youtube.com/results?search_query=fisioterapia+manovacuometria+pimax" },
-      { name: "Espirometria e Pico de Fluxo Expiratório", video: "https://www.youtube.com/results?search_query=fisioterapia+espirometria+dpoc" },
+      { name: "Teste de Caminhada de 6 Minutos (TC6M)", video: null },
+      { name: "Avaliação de PImáx / PEmáx (Manovacuometria)", video: null },
+      { name: "Espirometria e Pico de Fluxo Expiratório", video: null },
     ];
   } else {
+    specialtyKind = "ortopedica";
     specialtyLabel = isEnglish ? "Orthopedic Physical Therapy" : "Fisioterapia Ortopédica";
     portals = SCIENTIFIC_PORTALS.geralMusculoesqueletica;
     const avdsDetected = [];
@@ -142,12 +185,24 @@ export function buildClinicalFallbackAnalysis({
     });
   }
 
+  // Filtrar escalas e testes já aplicados para nunca sugerir re-aplicação
+  const pendingScales = recommendedScales.filter((s) => !isScaleAlreadyApplied(s, safeAppliedScales));
+  const pendingTests = suggestedTests.filter((t) => !isScaleAlreadyApplied(t.name, safeAppliedScales));
+
   const redFlagEval = evaluateRedFlags(
     /cauda equina|spo2\s*<\s*88|angina em repouso|glasgow\s*<\s*13|fratura/i.test(combinedText)
       ? ["Sinal clínico de alerta detectado no resumo"]
       : [],
     moduleId
   );
+
+  const bbsAppliedVal = bbsNumFromApplied ?? parseNumberMetric(combinedText, /BBS\s*[:=]?\s*(\d{1,2})/i);
+  const fallRiskAlertPt = (bbsAppliedVal !== null && bbsAppliedVal < 45)
+    ? `Alerta de Risco de Queda (Berg ${bbsAppliedVal}/56 < 45): exigir supervisão próxima, cinto de transferência/apoio lateral em treino de pé e remoção de obstáculos ambientais.`
+    : null;
+  const fallRiskAlertEn = (bbsAppliedVal !== null && bbsAppliedVal < 45)
+    ? `Fall Risk Alert (Berg ${bbsAppliedVal}/56 < 45): require close supervision, gait belt/lateral support during standing balance tasks, and environmental hazard removal.`
+    : null;
 
   const cifFormatted = cifList.length > 0
     ? cifList.map(c => `${c.formatted} (${c.desc})`).join("; ")
@@ -157,16 +212,45 @@ export function buildClinicalFallbackAnalysis({
     ? entities.acronyms.map(a => `${a.acronym} = ${a.meaning}`).join(" | ")
     : "Nenhuma sigla adicional destacada";
 
-  const testsBlock = suggestedTests.length > 0
-    ? suggestedTests.slice(0, 5).map(t => `  - ${t.name}${t.video ? ` (Vídeo demonstrativo: ${t.video})` : ""}`).join("\n")
-    : "  - Avaliação funcional e testes provocativos específicos conforme segmento e lateralidade detectados";
+  const testsBlock = pendingTests.length > 0
+    ? pendingTests.slice(0, 5).map(t => `  - ${t.name}${t.video ? ` (Vídeo demonstrativo: ${t.video})` : ""}`).join("\n")
+    : "  - Testes funcionais complementares conforme evolução clínica (escalas principais já registradas no prontuário)";
+
+  const appliedScalesLinePt = safeAppliedScales.length > 0
+    ? `- Escalas já aplicadas no prontuário: ${safeAppliedScales.map(s => `${s.name}${s.score !== null && s.score !== undefined ? ` (${s.score}${s.max ? `/${s.max}` : ""}${s.pct !== null && s.pct !== undefined ? ` — ${s.pct}%` : ""})` : (s.pct !== null && s.pct !== undefined ? ` (${s.pct}%)` : "")}${s.classification ? `: ${s.classification}` : ""}`).join("; ")}`
+    : null;
 
   const goldConduct = kbResolved?.goldStandard
-    || "Conduta baseada em consenso clínico fisioterapêutico: controle álgico e edematoso inicial, restauração progressiva de ADM e controle motor, fortalecimento resistido graduado, treino funcional específico da tarefa e educação do paciente.";
+    || (specialtyKind === "neurologica"
+        ? "Conduta baseada em consenso clínico fisioterapêutico neurofuncional: treino de equilíbrio estático e dinâmico, transferências, treino de marcha orientado à tarefa, manejo de espasticidade e autonomia segura em AVDs."
+        : "Conduta baseada em consenso clínico fisioterapêutico: controle álgico e edematoso inicial, restauração progressiva de ADM e controle motor, fortalecimento resistido graduado, treino funcional específico da tarefa e educação do paciente.");
+
+  const safeReason = sanitizeFallbackReason(reason, isEnglish);
+
+  const phasesPt = specialtyKind === "neurologica"
+    ? [
+        "- Meta Curto Prazo (SMART, 2–4 sem): Reduzir risco de queda elevando controle postural sentado/em pé e segurança em transferências com supervisão mínima.",
+        "- Meta Médio Prazo (SMART, 4–8 sem): Aumentar escore na Berg (BBS ≥ +4 a +6 pts / MDC) e melhorar velocidade/simetria de marcha assistida.",
+        "- Meta Longo Prazo (SMART, 8–12+ sem): Maximizar independência funcional em AVDs e deambulação domiciliar/comunitária segura.",
+        "- Fase 1 (Semanas 1–3 — Segurança Postural, Controle de Tônus e Ativação): Educação ao paciente/cuidador sobre prevenção de quedas, alongamento/posicionamento para controle de espasticidade, descarga de peso em membro parético e estabilização de tronco.",
+        "- Fase 2 (Semanas 4–8 — Equilíbrio Dinâmico e Treino Orientado à Tarefa): Treino de transferências, equilíbrio em base reduzida sob supervisão, alcance funcional e treino de marcha repetitivo com pistas visuais/auditivas (e FES se indicado).",
+        "- Fase 3 (Semanas 9+ — Autonomia Funcional e Prevenção de Quedas): Deambulação em diferentes superfícies/obstáculos, dupla tarefa funcional, orientações domiciliares e reavaliação objetiva por escalas.",
+      ]
+    : specialtyKind === "cardiorespiratoria"
+      ? [
+          "- Fase 1 (Semanas 1–2 — Estabilização e Higiene Brônquica / Reexpansão): Educação respiratória, higiene brônquica quando indicada, controle de dispneia e mobilização precoce monitorada por Borg e SpO2.",
+          "- Fase 2 (Semanas 3–6 — Recondicionamento Cardiorrespiratório): Treinamento aeróbico intervalado/contínuo e TMI em zonas seguras monitoradas por FC, SpO2 e Borg.",
+          "- Fase 3 (Semanas 7+ — Autonomia e Manutenção): Progressão de tolerância ao esforço (TC6M) e plano domiciliar de condicionamento.",
+        ]
+      : [
+          "- Fase 1 (Semanas 1–2 — Proteção, Modulação Álgica e Controle Inicial): Educação em dor, modulação de carga, ganho progressivo de ADM sem dor provocativa e ativação neuromuscular segura.",
+          "- Fase 2 (Semanas 3–6 — Ganho de Força e Capacidade Funcional): Progressão de carga resistida, controle escapular/lombopélvico ou estabilização articular conforme tolerância.",
+          "- Fase 3 (Semanas 7+ — Retorno Funcional e Prevenção de Recidivas): Treino de tarefas específicas da rotina/trabalho/esporte conforme critérios objetivos de alta.",
+        ];
 
   const text = isEnglish
     ? [
-        `[LOCAL CLINICAL CONTINGENCY MODE — External AI Provider Temporarily Unavailable${reason ? `: ${reason}` : ""}]`,
+        `[LOCAL CLINICAL CONTINGENCY MODE — ${safeReason || CLINICAL_AI_UNAVAILABLE_EN}]`,
         `Patient: ${patientName} | Specialty: ${specialtyLabel}`,
         "",
         "1. FUNCTIONAL PHYSICAL THERAPY DIAGNOSIS & 4-DOMAIN WHO ICF",
@@ -176,16 +260,17 @@ export function buildClinicalFallbackAnalysis({
         "",
         "2. SAFETY ALERTS (RED FLAGS / YELLOW FLAGS)",
         `- ${redFlagEval.urgentReferral ? redFlagEval.bannerMessage : "No immediate acute Red Flags detected in structured text; maintain continuous monitoring of vital signs, neurological status, and load response."}`,
+        ...(fallRiskAlertEn ? [`- ${fallRiskAlertEn}`] : []),
         "",
         "3. RECOMMENDED CLINICAL TESTS & VALIDATED SCALES",
-        `- Scales: ${recommendedScales.join(", ")}`,
+        `- Complementary Scales (not yet applied): ${pendingScales.length > 0 ? pendingScales.join(", ") : "Core scales already recorded in chart."}`,
         "- Specific Tests & Demonstration Videos:",
         testsBlock,
         "",
         "4. STRUCTURED EVIDENCE-BASED CARE PLAN",
-        `- Phase 1 (Weeks 1–2): Symptom modulation, patient education, safe ROM/respiratory hygiene, and low-load isometric/motor control activation.`,
-        `- Phase 2 (Weeks 3–6): Progressive resistance / task-oriented training or aerobic conditioning guided by symptoms, RPE/Borg and functional milestones.`,
-        `- Phase 3 (Weeks 7+): Return-to-function / ADLs / RTS criteria verification and secondary prevention.`,
+        `- Phase 1 (Weeks 1–2): Symptom modulation, patient education, safe ROM, and low-load motor control activation.`,
+        `- Phase 2 (Weeks 3–6): Progressive task-oriented or resistance training guided by functional milestones.`,
+        `- Phase 3 (Weeks 7+): Return-to-function / ADLs criteria verification and secondary prevention.`,
         `- Clinical Reference Summary: ${goldConduct}`,
         "",
         "5. AUTHORIZED SCIENTIFIC PORTALS & ANTI-HALLUCINATION NOTICE",
@@ -193,26 +278,26 @@ export function buildClinicalFallbackAnalysis({
         "- Note: Generated by SASYRA's deterministic clinical engine (Intervention based on clinical physical therapy consensus; no fabricated DOIs or citations).",
       ].join("\n")
     : [
-        `[MODO DE CONTINGÊNCIA CLÍNICA LOCAL — Provedor Externo de IA Temporariamente Indisponível${reason ? `: ${reason}` : ""}]`,
+        `[MODO DE CONTINGÊNCIA CLÍNICA LOCAL — ${safeReason || CLINICAL_AI_UNAVAILABLE_PT}]`,
         `Paciente: ${patientName} | Especialidade: ${specialtyLabel}`,
         "",
         "1. HIPÓTESE DIAGNÓSTICA FUNCIONAL & CIF (OMS / COFFITO — 4 DOMÍNIOS)",
         `- Quadro clínico analisado: ${normalizedComplaint || "Condição funcional em avaliação"}`,
+        ...(appliedScalesLinePt ? [appliedScalesLinePt] : []),
         `- Varredura Semântica: Lateralidade = ${entities.laterality || "Conforme prontuário"} | Segmentos = ${detectedRegions.join(", ") || "Conforme exame"} | Siglas = ${acronymsText}`,
         `- Classificação CIF (b, s, d, e): ${cifFormatted}`,
         "",
         "2. ALERTAS DE SEGURANÇA (RED FLAGS / YELLOW FLAGS)",
         `- ${redFlagEval.urgentReferral ? redFlagEval.bannerMessage : "Sem Red Flags agudas explícitas no resumo textual; monitorar resposta sintomática, sinais vitais e sinais neurológicos durante toda a evolução."}`,
+        ...(fallRiskAlertPt ? [`- ${fallRiskAlertPt}`] : []),
         "",
-        "3. TESTES CLÍNICOS SUGERIDOS (COM VÍDEOS) & ESCALAS VALIDADAS",
-        `- Escalas recomendadas: ${recommendedScales.join(", ")}`,
+        "3. ESCALAS COMPLEMENTARES & TESTES CLÍNICOS",
+        `- Escalas complementares sugeridas: ${pendingScales.length > 0 ? pendingScales.join(", ") : "Escalas principais já aplicadas neste atendimento."}`,
         "- Testes específicos alinhados à queixa/lateralidade:",
         testsBlock,
         "",
-        "4. PLANO DE TRATAMENTO BASEADO EM EVIDÊNCIAS (EM FASES)",
-        "- Fase 1 (Semanas 1–2 — Proteção, Modulação Álgica e Controle Inicial): Educação ao paciente, controle de sintomas/carga, ganho progressivo de ADM ou higiene brônquica/controle respiratório e ativação neuromuscular segura.",
-        "- Fase 2 (Semanas 3–6 — Ganho de Força, Capacidade Funcional e Tolerância ao Esforço): Progressão de carga resistida / treino orientado à tarefa ou condicionamento aeróbico monitorado por EVA, Borg e FC/SpO2.",
-        "- Fase 3 (Semanas 7+ — Retorno Funcional / RTS e Prevenção de Recidivas): Treino de gestos funcionais/esportivos ou autonomia domiciliar com critérios objetivos de alta.",
+        "4. METAS SMART & PLANO DE TRATAMENTO BASEADO EM EVIDÊNCIAS (EM FASES)",
+        ...phasesPt,
         `- Síntese Padrão-Ouro Local: ${goldConduct}`,
         "",
         "5. PORTAIS CIENTÍFICOS DE REFERÊNCIA & TRANSPARÊNCIA",
@@ -226,7 +311,7 @@ export function buildClinicalFallbackAnalysis({
     outputTokens: 0,
     model: "sasyra-clinical-contingency-v1",
     fallback: true,
-    providerError: reason || undefined,
+    providerError: safeReason || undefined,
     cif: cifList,
     portals,
   };

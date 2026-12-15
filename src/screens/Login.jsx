@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
@@ -81,8 +81,18 @@ function initTrialSubscriptionIfMissing() {
   } catch {}
 }
 
+function translateAuthError(err, t) {
+  const msg = String(err?.message || '');
+  const code = String(err?.code || '');
+  if (/invalid login credentials/i.test(msg) || code === 'invalid_credentials') {
+    return t('auth.errInvalidCredentials');
+  }
+  return msg || t('auth.errAuthGeneric');
+}
+
 export default function Login() {
   const { t } = useTranslation();
+  const location = useLocation();
   const [theme, setTheme] = useState(getInitialTheme);
   const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'recovery'
   const [nome, setNome] = useState('');
@@ -91,9 +101,16 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState(() => location.state?.successMsg || '');
   const [locked, setLocked] = useState(true);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (location.state?.successMsg) {
+      setSuccessMsg(location.state.successMsg);
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -127,7 +144,7 @@ export default function Login() {
       try {
         if (isSupabaseConfigured()) {
           const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-            redirectTo: window.location.origin,
+            redirectTo: `${window.location.origin}/reset-password`,
           });
           if (resetErr) throw resetErr;
         }
@@ -199,7 +216,7 @@ export default function Login() {
       }
       navigate('/dashboard');
     } catch (err) {
-      setError(err.message || t('auth.errAuthGeneric'));
+      setError(translateAuthError(err, t));
     } finally {
       setLoading(false);
     }

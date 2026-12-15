@@ -1,9 +1,15 @@
 import { useState, useCallback, useEffect } from "react";
+import { supabase } from "../lib/supabase";
 
 const API_BASE = "";
+const EMPTY_TOKEN_SUMMARY = {
+  currentMonth: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+  allTime: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+  months: [],
+};
 
 export function useTokens() {
-  const [summary, setSummary] = useState({ currentMonth: {}, allTime: {}, months: [] });
+  const [summary, setSummary] = useState(EMPTY_TOKEN_SUMMARY);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -11,13 +17,23 @@ export function useTokens() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/tokens`);
-      if (!res.ok) throw new Error("Erro ao carregar uso de tokens");
+      const headers = {};
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data?.session?.access_token) {
+          headers.Authorization = `Bearer ${data.session.access_token}`;
+        }
+      } catch {}
+
+      const res = await fetch(`${API_BASE}/api/tokens`, { headers });
+      if (res.status === 404 || !res.ok) {
+        setSummary(EMPTY_TOKEN_SUMMARY);
+        return;
+      }
       const data = await res.json();
-      setSummary(data);
-    } catch (err) {
-      setError(err.message);
-      setSummary({ currentMonth: {}, allTime: {}, months: [] });
+      setSummary(data || EMPTY_TOKEN_SUMMARY);
+    } catch {
+      setSummary(EMPTY_TOKEN_SUMMARY);
     } finally {
       setLoading(false);
     }

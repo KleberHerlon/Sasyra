@@ -6,7 +6,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, formatEva, safeList, safeText } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, formatEva, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 
 const STYLE = {
   evaColor: (v) => v <= 3 ? "#22c55e" : v <= 6 ? "#eab308" : "#ef4444",
@@ -95,7 +95,7 @@ export function useEnhancer(moduleName, studentId, storageKey) {
   const legacyKey = storageKey || `${moduleName}_enhancer_${studentId}`;
   const ehr = useClinicalEnhancer(moduleName, studentId, legacyKey);
 
-  const quotaHandler = useCallback(({ moduleId, forceOverage = false, phase = "check" }) => {
+  const quotaHandler = useCallback(({ moduleId, forceOverage = false, phase = "check", result = null }) => {
     const sub = loadSub();
     if (sub.plan === "trial") {
       const trial = evaluateTrialStatus(sub);
@@ -111,6 +111,9 @@ export function useEnhancer(moduleName, studentId, storageKey) {
         return { allowed: true, deferredCommit: true };
       }
       if (phase === "commit") {
+        if (result?.fallback) {
+          return { allowed: true, skipped: true };
+        }
         const curMonth = monthKey();
         const used = sub.aiPeriodStart !== curMonth ? 0 : (sub.aiAnalysesUsed || 0);
         sub.aiAnalysesUsed = used + 1;
@@ -128,6 +131,9 @@ export function useEnhancer(moduleName, studentId, storageKey) {
 
     if (phase === "check") {
       return { allowed: true, deferredCommit: true };
+    }
+    if (phase === "commit" && result?.fallback) {
+      return { allowed: true, skipped: true };
     }
 
     if (remaining > 0 && baseLimit > 0) {
@@ -718,7 +724,31 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   );
 }
 
-export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "", patientName = "—", moduleLabel = "Clínico", colors, canExportFullReport = true, onPaywallExport }) {
+function readStoredClinician() {
+  try {
+    const raw = localStorage.getItem("sasyra_auth_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ReportSection({
+  pain = {},
+  logs = [],
+  redFlags = [],
+  aiRes = "",
+  patientName = "—",
+  patient = null,
+  professional = null,
+  clinicalData = null,
+  scales = [],
+  cifList = [],
+  moduleLabel = "Clínico",
+  colors,
+  canExportFullReport = true,
+  onPaywallExport,
+}) {
   const evaColor = (v) => {
     const n = Number(v);
     if (Number.isNaN(n)) return "#64748b";
@@ -728,6 +758,12 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
   const safePain = pain || {};
   const safeLogs = Array.isArray(logs) ? logs : [];
   const safeFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean) : [];
+  const safeScales = Array.isArray(scales) ? scales.filter(Boolean) : [];
+  const safeCif = Array.isArray(cifList) ? cifList.filter(Boolean) : [];
+  const resolvedProfessional = professional || readStoredClinician() || {};
+  const cd = clinicalData || {};
+  const pt = patient || {};
+  const cleanAi = sanitizeAiForReport(aiRes);
 
   const handlePrint = () => {
     if (!canExportFullReport && typeof onPaywallExport === "function") {
@@ -738,11 +774,16 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
     if (!w) return;
     w.document.write(buildModuleReportHTML({
       moduleLabel,
-      patientName,
+      patientName: pt.nome || patientName,
+      patient: pt,
+      professional: resolvedProfessional,
+      clinicalData: cd,
+      scales: safeScales,
+      cifList: safeCif,
       pain: safePain,
       logs: safeLogs,
       redFlags: safeFlags,
-      aiRes,
+      aiRes: cleanAi,
     }));
     w.document.close();
     setTimeout(() => w.print(), 500);
@@ -750,19 +791,107 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
 
   return (
     <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14 }}>
-      <h3 style={{ margin: "0 0 16px", fontSize: 14, fontWeight: 700, color: colors.text, display: "flex", alignItems: "center", gap: 8 }}>
+      <h3 className="no-print" style={{ margin: "0 0 16px", fontSize: 14, fontWeight: 700, color: colors.text, display: "flex", alignItems: "center", gap: 8 }}>
         <span></span> Relatório
       </h3>
-      <div style={{ background: "#fff", borderRadius: 12, padding: 20, color: "#1a202c", fontSize: 12, lineHeight: 1.6, marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 16, color: "#0e141b", marginBottom: 4 }}> {safeText(moduleLabel)} — SASYRA
+      <div className="report-sheet" style={{ background: "#fff", borderRadius: 12, padding: 22, color: "#1a202c", fontSize: 12, lineHeight: 1.6, marginBottom: 12 }}>
+        <div className="report-block" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, borderBottom: "2px solid #0F766E", paddingBottom: 10, marginBottom: 14 }}>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 16, color: "#0e141b" }}>{safeText(moduleLabel)} — SASYRA</div>
+            <div style={{ color: "#475569", fontSize: 12 }}>
+              Paciente: <strong>{safeText(pt.nome || patientName)}</strong> | {new Date().toLocaleDateString("pt-BR")}
+            </div>
+          </div>
+          <div style={{ textAlign: "right", fontSize: 11, color: "#475569" }}>
+            <div><strong>Fisioterapeuta:</strong> {safeText(resolvedProfessional.nome, "Fisioterapeuta Responsável")}</div>
+            {resolvedProfessional.crefito && <div>CREFITO: {resolvedProfessional.crefito}</div>}
+          </div>
         </div>
-        <div style={{ color: "#7c8fa6", marginBottom: 14 }}> Paciente: {safeText(patientName)} | {new Date().toLocaleDateString("pt-BR")}
+
+        {(pt.dataNasc || pt.sexo || pt.profissao || pt.convenio || pt.peso || pt.altura) && (
+          <div className="report-block" style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
+            {pt.dataNasc && <span><strong>Nasc.:</strong> {pt.dataNasc}</span>}
+            {pt.sexo && <span><strong>Sexo:</strong> {pt.sexo}</span>}
+            {pt.profissao && <span><strong>Profissão:</strong> {pt.profissao}</span>}
+            {pt.convenio && <span><strong>Convênio:</strong> {pt.convenio}</span>}
+            {pt.peso && <span><strong>Peso:</strong> {pt.peso} kg</span>}
+            {pt.altura && <span><strong>Altura:</strong> {pt.altura} cm</span>}
+          </div>
+        )}
+
+        {(cd.queixa || cd.hda || cd.diagnosticoMedico || cd.diagnosticoCinesio) && (
+          <div className="report-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Anamnese e HDA</div>
+            {cd.queixa && <div><strong>Queixa:</strong> {cd.queixa}</div>}
+            {cd.hda && <div><strong>HDA:</strong> {cd.hda}</div>}
+            {cd.diagnosticoMedico && <div><strong>Diagnóstico Médico:</strong> {cd.diagnosticoMedico}</div>}
+            {cd.diagnosticoCinesio && <div><strong>DCT:</strong> {cd.diagnosticoCinesio}</div>}
+            {(cd.tempoLesao || cd.ladoAfetado) && (
+              <div>
+                {cd.tempoLesao && <><strong>Tempo de lesão:</strong> {cd.tempoLesao} &nbsp;|&nbsp; </>}
+                {cd.ladoAfetado && <><strong>Lado afetado:</strong> {cd.ladoAfetado}</>}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="report-block" style={{ marginBottom: 12 }}>
+          <div><strong style={{ color: "#0f6e56" }}>Dor:</strong> EVA Mov {formatEva(safePain.evaMov)}, EVA Rep {formatEva(safePain.evaRep)}</div>
+          {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
         </div>
-        <hr style={{ border: "none", borderTop: "1px solid #e2e8f0", margin: "10px 0" }} />
-        <div><strong style={{ color: "#0f6e56" }}> Dor:</strong> EVA Mov {formatEva(safePain.evaMov)}, EVA Rep {formatEva(safePain.evaRep)}</div> {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
-        {safeFlags.length > 0 && <div style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flag: Red Flags:</strong> {safeFlags.join(" • ")}</div>}
+
+        {(cd.tono || cd.marchaIndependente || (cd.tipoMarcha || []).length > 0 || (cd.orteses || []).length > 0 || cd.obs) && (
+          <div className="report-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Exame Físico</div>
+            {cd.tono && <div><strong>Tônus:</strong> {cd.tono}</div>}
+            {cd.marchaIndependente && <div><strong>Marcha independente:</strong> {cd.marchaIndependente}</div>}
+            {(cd.tipoMarcha || []).length > 0 && <div><strong>Padrão de marcha:</strong> {safeList(cd.tipoMarcha)}</div>}
+            {(cd.orteses || []).length > 0 && <div><strong>Órteses/Dispositivos:</strong> {safeList(cd.orteses)}</div>}
+            {cd.obs && <div><strong>Observações:</strong> {cd.obs}</div>}
+          </div>
+        )}
+
+        {safeScales.length > 0 && (
+          <div className="report-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Escalas Clínicas Aplicadas</div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+              <thead>
+                <tr style={{ background: "#f8fafc", color: "#475569" }}>
+                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Escala</th>
+                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Pontuação</th>
+                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Classificação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {safeScales.map((s, idx) => {
+                  const scoreText = s.scoreDisplay || (s.max ? `${s.score ?? s.raw ?? "—"}/${s.max}${s.pct !== undefined ? ` (${s.pct}%)` : ""}` : (s.pct !== undefined ? `${s.pct}%` : safeText(s.score ?? s.raw)));
+                  return (
+                    <tr key={`${s.name || s.scaleName || idx}-${idx}`}>
+                      <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0", fontWeight: 600 }}>{safeText(s.name || s.scaleName || s.shortName)}</td>
+                      <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{scoreText}</td>
+                      <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{safeText(s.classification || s.interpretation || s.level)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {safeCif.length > 0 && (
+          <div className="report-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Classificação CIF (OMS / COFFITO)</div>
+            {safeCif.map((c, idx) => (
+              <div key={`${c.code}-${idx}`} style={{ fontSize: 11 }}>
+                <strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {safeText(c.label || c.desc)}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {safeFlags.length > 0 && <div className="report-block" style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flags:</strong> {safeFlags.join(" • ")}</div>}
         {safeLogs.length > 0 && (
-          <div style={{ marginTop: 10 }}>
+          <div className="report-block" style={{ marginTop: 10 }}>
             <strong style={{ color: "#0f6e56" }}> {safeLogs.length} sessão(ões)</strong> {[...safeLogs].reverse().slice(0, 5).map((l) => (
               <div key={l.id || `${l.data || l.date}-${Math.random()}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
                 <div style={{ fontSize: 11, color: "#7c8fa6" }}>{safeText(l.data || l.date)} — EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12 }}>{l.evolucao}</div>}
@@ -771,14 +900,19 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
             {safeLogs.length > 5 && <div style={{ fontSize: 11, color: "#7c8fa6", marginTop: 4 }}>...e mais {safeLogs.length - 5} sessões</div>}
           </div>
         )}
-        {aiRes && aiRes !== "Carregando..." && (
-          <div style={{ marginTop: 10 }}>
+        {cleanAi && (
+          <div className="report-block" style={{ marginTop: 10 }}>
             <strong style={{ color: "#0f6e56" }}> Análise IA:</strong>
-            <pre style={{ fontSize: 11, whiteSpace: "pre-wrap", margin: "4px 0 0", color: "#374151", fontFamily: "Inter,sans-serif" }}>{aiRes}</pre>
+            <pre style={{ fontSize: 11, whiteSpace: "pre-wrap", margin: "4px 0 0", color: "#374151", fontFamily: "Inter,sans-serif" }}>{cleanAi}</pre>
           </div>
         )}
+
+        <div className="report-block" style={{ borderTop: "1px solid #e2e8f0", marginTop: 16, paddingTop: 10, fontSize: 11, color: "#64748b", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <span><strong>Fisioterapeuta Responsável:</strong> {safeText(resolvedProfessional.nome, "Profissional")}{resolvedProfessional.crefito ? ` · ${resolvedProfessional.crefito}` : ""}</span>
+          <span>SASYRA · {new Date().toLocaleDateString("pt-BR")}</span>
+        </div>
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" onClick={handlePrint}
           style={{
             background: colors.accent || colors.green, color: "#fff", border: "none",
@@ -787,7 +921,10 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
           }}> {canExportFullReport ? " Imprimir / PDF" : "[Pro] Imprimir / PDF (Planos Pagos)"}
         </button>
         <button type="button" onClick={() => {
-          const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(patientName)}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\nEVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\nRed Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\nSessões: ${safeLogs.length}\n\nAnálise IA:\n${aiRes || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
+          const scalesTxt = safeScales.length > 0
+            ? `\nEscalas Aplicadas:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${s.scoreDisplay || (s.max ? `${s.score ?? s.raw ?? "—"}/${s.max}` : `${s.pct ?? "—"}%`)} — ${safeText(s.classification || s.interpretation || s.level)}`).join("\n")}\n`
+            : "";
+          const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${cd.queixa}\n` : ""}${cd.hda ? `HDA: ${cd.hda}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\nSessões: ${safeLogs.length}\n\nAnálise IA:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
           navigator.clipboard?.writeText(txt).then(() => {
             setCopiedReport(true);
             setTimeout(() => setCopiedReport(false), 2000);

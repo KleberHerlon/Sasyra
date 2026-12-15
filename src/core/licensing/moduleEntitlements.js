@@ -12,6 +12,141 @@ import { PLAN_LIMITS, MAX_FREE_MODULES, TRIAL_LIMITS } from "../../data/plans";
 
 export const MAX_MODULES_WITHOUT_ALL_ACCESS = MAX_FREE_MODULES;
 export const ALL_ACCESS_PLANS = new Set(["all_access", "clinicas"]);
+export const MODULE_SWAP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function formatRemainingSwapWindow(remainingMs, lang = "pt-BR") {
+  const safeMs = Math.max(0, Number(remainingMs) || 0);
+  const totalMinutes = Math.floor(safeMs / 60000);
+  if (totalMinutes < 1) {
+    return "< 1min";
+  }
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours <= 0) {
+    return `${minutes}min`;
+  }
+  if (minutes === 0) {
+    return `${hours}h`;
+  }
+  return lang && String(lang).toLowerCase().startsWith("en")
+    ? `${hours}h ${minutes}m`
+    : `${hours}h ${String(minutes).padStart(2, "0")}min`;
+}
+
+export function evaluateModuleSwapEligibility({
+  plan = "trial",
+  unlockedModules = [],
+  moduleActivations = {},
+  moduleId,
+  nextBilling = null,
+  fallbackActivatedAt = null,
+  now = new Date(),
+} = {}) {
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const nowMs = Number.isNaN(nowDate.getTime()) ? Date.now() : nowDate.getTime();
+  const maxModules = getMaxModulesForPlan(plan);
+  const requiredPlan = maxModules === 1 ? "combo_2" : "all_access";
+
+  if (isAllAccessPlan(plan) || maxModules === Infinity) {
+    return {
+      canSwap: false,
+      reason: "ALL_ACCESS",
+      moduleId: moduleId || null,
+      activatedAt: null,
+      windowEndsAt: null,
+      remainingMs: 0,
+      nextBilling,
+      requiredPlan: null,
+    };
+  }
+
+  const normalizedUnlocked = Array.isArray(unlockedModules) ? unlockedModules : [];
+  if (!moduleId || !normalizedUnlocked.includes(moduleId)) {
+    return {
+      canSwap: false,
+      reason: "MODULE_NOT_ACTIVE",
+      moduleId: moduleId || null,
+      activatedAt: null,
+      windowEndsAt: null,
+      remainingMs: 0,
+      nextBilling,
+      requiredPlan,
+    };
+  }
+
+  const activatedAtRaw = (moduleActivations && moduleActivations[moduleId]) || fallbackActivatedAt || null;
+  const activatedMs = activatedAtRaw ? new Date(activatedAtRaw).getTime() : NaN;
+
+  if (!activatedAtRaw || Number.isNaN(activatedMs)) {
+    return {
+      canSwap: false,
+      reason: "WINDOW_EXPIRED",
+      moduleId,
+      activatedAt: null,
+      windowEndsAt: null,
+      remainingMs: 0,
+      nextBilling,
+      requiredPlan,
+    };
+  }
+
+  const elapsedMs = nowMs - activatedMs;
+  const remainingMs = Math.max(0, MODULE_SWAP_WINDOW_MS - elapsedMs);
+  const activatedAtIso = new Date(activatedMs).toISOString();
+  const windowEndsAtIso = new Date(activatedMs + MODULE_SWAP_WINDOW_MS).toISOString();
+
+  if (elapsedMs < MODULE_SWAP_WINDOW_MS) {
+    return {
+      canSwap: true,
+      reason: "WITHIN_WINDOW",
+      moduleId,
+      activatedAt: activatedAtIso,
+      windowEndsAt: windowEndsAtIso,
+      remainingMs,
+      nextBilling,
+      requiredPlan,
+    };
+  }
+
+  return {
+    canSwap: false,
+    reason: "WINDOW_EXPIRED",
+    moduleId,
+    activatedAt: activatedAtIso,
+    windowEndsAt: windowEndsAtIso,
+    remainingMs: 0,
+    nextBilling,
+    requiredPlan,
+  };
+}
+
+export function evaluateAllModulesSwapStatus({
+  plan = "trial",
+  unlockedModules = [],
+  moduleActivations = {},
+  nextBilling = null,
+  fallbackActivatedAt = null,
+  now = new Date(),
+} = {}) {
+  const normalizedUnlocked = Array.from(
+    new Set(Array.isArray(unlockedModules) ? unlockedModules.filter(Boolean) : [])
+  );
+  const items = normalizedUnlocked.map((moduleId) =>
+    evaluateModuleSwapEligibility({
+      plan,
+      unlockedModules: normalizedUnlocked,
+      moduleActivations,
+      moduleId,
+      nextBilling,
+      fallbackActivatedAt,
+      now,
+    })
+  );
+  return {
+    items,
+    anySwappable: items.some((item) => item.canSwap),
+  };
+}
 
 export function isAllAccessPlan(plan) {
   return ALL_ACCESS_PLANS.has(plan);

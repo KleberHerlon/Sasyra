@@ -1,14 +1,24 @@
 /**
- * Serviço de Cobrança & Assinaturas do SASYRA (Asaas + Stripe).
- * Suporta criação de checkout (`/api/billing/checkout`) e processamento idempotente
- * de webhooks (`/api/billing/webhook`) atualizando `subscriptions`, `invoices` e `billing_events`.
+ * Serviço de Cobrança & Assinaturas do SASYRA (Checkout Transparente Asaas + Stripe).
+ * Suporta criação de assinatura transparente (`/api/billing/checkout` via PIX ou Cartão),
+ * consulta de status em tempo real (`/api/billing/status`) e webhook idempotente (`/api/billing/webhook`).
+ * Segurança: NUNCA registra número de cartão, CVV ou chaves secretas em logs.
  */
+
+import {
+  onlyDigits,
+  isValidCpfCnpj,
+  getBrazilTodayIso,
+} from "../src/utils/documentValidation.js";
+import { resetCycleSwapWindowForRenewal } from "./moduleEntitlementService.js";
 
 export const BILLING_PLANS = Object.freeze({
   especialidade_1: {
     key: "especialidade_1",
     name: "SASYRA 1 Especialidade",
     monthly: 69.90,
+    quarterly: 188.73,
+    quarterlyMonth: 62.91,
     yearly: 671.04,
     yearlyMonth: 55.92,
   },
@@ -16,6 +26,8 @@ export const BILLING_PLANS = Object.freeze({
     key: "combo_2",
     name: "SASYRA Combo 2 Especialidades",
     monthly: 119.90,
+    quarterly: 323.73,
+    quarterlyMonth: 107.91,
     yearly: 1151.04,
     yearlyMonth: 95.92,
   },
@@ -23,10 +35,48 @@ export const BILLING_PLANS = Object.freeze({
     key: "all_access",
     name: "SASYRA All Access",
     monthly: 149.90,
+    quarterly: 404.73,
+    quarterlyMonth: 134.91,
     yearly: 1439.04,
     yearlyMonth: 119.92,
   },
 });
+
+export function normalizeBillingCycle(billing) {
+  const val = String(billing || "monthly").trim().toLowerCase();
+  if (val === "yearly" || val === "annual") return "yearly";
+  if (val === "quarterly") return "quarterly";
+  return "monthly";
+}
+
+const ASAAS_CYCLES = Object.freeze({
+  monthly: { apiCycle: "MONTHLY", label: "Mensal" },
+  quarterly: { apiCycle: "QUARTERLY", label: "Trimestral" },
+  yearly: { apiCycle: "YEARLY", label: "Anual" },
+});
+
+const ASAAS_USER_AGENT = "Sasyra-SaaS/1.0";
+
+function getAsaasBaseUrl(mode) {
+  return mode === "production"
+    ? "https://api.asaas.com/v3"
+    : "https://sandbox.asaas.com/api/v3";
+}
+
+function buildAsaasHeaders(apiKey) {
+  return {
+    "Content-Type": "application/json",
+    "User-Agent": ASAAS_USER_AGENT,
+    access_token: apiKey,
+  };
+}
+
+function parseAsaasError(data, status) {
+  const firstDesc = data?.errors?.[0]?.description;
+  if (firstDesc) return `Asaas: ${firstDesc}`;
+  if (data?.message) return `Asaas erro ${status}: ${data.message}`;
+  return `Asaas erro ${status}`;
+}
 
 export function getBillingConfig(env = process.env) {
   const provider = String(env.BILLING_PROVIDER || "asaas").toLowerCase();
@@ -41,12 +91,221 @@ export function getBillingConfig(env = process.env) {
   };
 }
 
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function activateSubscriptionInSupabase({
+  supabaseClient,
+  userId,
+  planKey,
+  billing,
+  provider = "asaas",
+  customerId = null,
+  subscriptionId = null,
+  amount = 0,
+  externalEventId = null,
+} = {}) {
+  if (!supabaseClient || !userId || !BILLING_PLANS[planKey]) return;
+
+  const cycle = normalizeBillingCycle(billing);
+  const cycleDays = cycle === "yearly" ? 365 : (cycle === "quarterly" ? 90 : 30);
+  const nextDate = new Date(Date.now() + cycleDays * 86400000).toISOString();
+
+  // Verifica se trata de renovação de ciclo no mesmo plano antes de atualizar next_billing
+  let isSamePlanRenewal = false;
+  try {
+    const subTable = supabaseClient.from("subscriptions");
+    if (subTable && typeof subTable.select === "function") {
+      const prevRes = await subTable
+        .select("plan, billing_status")
+        .eq("user_id", userId)
+        .single();
+      isSamePlanRenewal = Boolean(
+        !prevRes?.error &&
+        prevRes?.data?.billing_status === "active" &&
+        prevRes?.data?.plan === planKey
+      );
+    }
+  } catch {
+    isSamePlanRenewal = false;
+  }
+
+  await supabaseClient
+    .from("subscriptions")
+    .upsert({
+      user_id: userId,
+      plan: planKey,
+      billing: cycle,
+      billing_provider: provider,
+      billing_customer_id: customerId,
+      billing_subscription_id: subscriptionId,
+      billing_status: "active",
+      next_billing: nextDate,
+      ai_analyses_used: 0,
+      ai_period_start: new Date().toISOString().slice(0, 7),
+    }, { onConflict: "user_id" });
+
+  if (isSamePlanRenewal) {
+    await resetCycleSwapWindowForRenewal({
+      supabaseClient,
+      userId,
+      planKey,
+    });
+  }
+
+  if (amount > 0) {
+    await supabaseClient.from("invoices").insert({
+      user_id: userId,
+      amount,
+      status: "Pago",
+      description: `${BILLING_PLANS[planKey].name} (${cycle})`,
+      external_id: externalEventId,
+      provider,
+    });
+  }
+}
+
+async function findOrCreateAsaasCustomer({ baseUrl, headers, customer, user, fetchImpl }) {
+  const cpfCnpj = onlyDigits(customer?.cpfCnpj);
+  if (!isValidCpfCnpj(cpfCnpj)) {
+    const err = new Error("Informe um CPF ou CNPJ válido para continuar.");
+    err.status = 400;
+    throw err;
+  }
+
+  const name = String(customer?.name || user?.name || user?.email?.split("@")[0] || "Assinante SASYRA").trim();
+  const email = String(customer?.email || user?.email || "").trim();
+  if (!email || !email.includes("@")) {
+    const err = new Error("Informe um e-mail válido para a assinatura.");
+    err.status = 400;
+    throw err;
+  }
+
+  const searchRes = await fetchImpl(`${baseUrl}/customers?cpfCnpj=${cpfCnpj}`, {
+    method: "GET",
+    headers,
+  });
+  const searchData = await searchRes.json().catch(() => ({}));
+  if (searchRes.ok && Array.isArray(searchData.data) && searchData.data.length > 0) {
+    return { id: searchData.data[0].id, cpfCnpj, name, email };
+  }
+
+  const mobilePhone = onlyDigits(customer?.phone);
+  const createPayload = {
+    name,
+    email,
+    cpfCnpj,
+    notificationDisabled: true,
+    ...(mobilePhone.length >= 10 ? { mobilePhone } : {}),
+    ...(user?.id ? { externalReference: String(user.id).slice(0, 100) } : {}),
+  };
+
+  const createRes = await fetchImpl(`${baseUrl}/customers`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(createPayload),
+  });
+  const createData = await createRes.json().catch(() => ({}));
+  if (!createRes.ok || !createData.id) {
+    const err = new Error(parseAsaasError(createData, createRes.status));
+    err.status = createRes.status >= 400 && createRes.status < 500 ? 400 : 502;
+    throw err;
+  }
+
+  return { id: createData.id, cpfCnpj, name, email };
+}
+
+function validateCardPayload({ creditCard, creditCardHolderInfo, resolvedCustomer }) {
+  const number = onlyDigits(creditCard?.number);
+  const holderName = String(creditCard?.holderName || "").trim();
+  const expiryMonth = onlyDigits(creditCard?.expiryMonth).padStart(2, "0");
+  let expiryYear = onlyDigits(creditCard?.expiryYear);
+  if (expiryYear.length === 2) expiryYear = `20${expiryYear}`;
+  const ccv = onlyDigits(creditCard?.ccv);
+
+  if (!holderName || holderName.length < 3) {
+    const err = new Error("Informe o nome impresso no cartão.");
+    err.status = 400;
+    throw err;
+  }
+  if (number.length < 13 || number.length > 19) {
+    const err = new Error("Número do cartão de crédito inválido.");
+    err.status = 400;
+    throw err;
+  }
+  const monthNum = Number(expiryMonth);
+  if (!monthNum || monthNum < 1 || monthNum > 12 || expiryYear.length !== 4) {
+    const err = new Error("Validade do cartão inválida (use MM/AA).");
+    err.status = 400;
+    throw err;
+  }
+  if (ccv.length < 3 || ccv.length > 4) {
+    const err = new Error("Código de segurança (CVV) inválido.");
+    err.status = 400;
+    throw err;
+  }
+
+  const holderCpfCnpj = onlyDigits(creditCardHolderInfo?.cpfCnpj || resolvedCustomer.cpfCnpj);
+  const postalCode = onlyDigits(creditCardHolderInfo?.postalCode);
+  const addressNumber = String(creditCardHolderInfo?.addressNumber || "").trim();
+  const phone = onlyDigits(creditCardHolderInfo?.phone);
+  const holderNameClean = String(creditCardHolderInfo?.name || resolvedCustomer.name).trim();
+  const holderEmail = String(creditCardHolderInfo?.email || resolvedCustomer.email).trim();
+
+  if (!isValidCpfCnpj(holderCpfCnpj)) {
+    const err = new Error("CPF/CNPJ do titular do cartão inválido.");
+    err.status = 400;
+    throw err;
+  }
+  if (postalCode.length !== 8) {
+    const err = new Error("Informe um CEP válido com 8 dígitos.");
+    err.status = 400;
+    throw err;
+  }
+  if (!addressNumber) {
+    const err = new Error("Informe o número do endereço do titular.");
+    err.status = 400;
+    throw err;
+  }
+  if (phone.length < 10 || phone.length > 11) {
+    const err = new Error("Informe o telefone/WhatsApp do titular com DDD.");
+    err.status = 400;
+    throw err;
+  }
+
+  return {
+    creditCard: {
+      holderName,
+      number,
+      expiryMonth,
+      expiryYear,
+      ccv,
+    },
+    creditCardHolderInfo: {
+      name: holderNameClean,
+      email: holderEmail,
+      cpfCnpj: holderCpfCnpj,
+      postalCode,
+      addressNumber,
+      phone,
+      mobilePhone: phone,
+    },
+  };
+}
+
 export async function createCheckoutSession({
   planKey,
   billing = "monthly",
+  paymentMethod = "PIX",
+  customer = {},
+  creditCard = null,
+  creditCardHolderInfo = null,
+  remoteIp = "127.0.0.1",
   user = {},
-  origin = "http://localhost:5174",
+  origin = "https://sasyra.com.br",
   config = getBillingConfig(),
+  supabaseClient = null,
   fetchImpl = fetch,
 } = {}) {
   const plan = BILLING_PLANS[planKey];
@@ -56,58 +315,156 @@ export async function createCheckoutSession({
     throw err;
   }
 
-  const cycle = billing === "yearly" ? "yearly" : "monthly";
-  const amount = cycle === "yearly" ? plan.yearly : plan.monthly;
-  const externalReference = JSON.stringify({
-    userId: user.id || null,
-    email: user.email || null,
-    planKey,
-    billing: cycle,
-  });
+  const cycle = normalizeBillingCycle(billing);
+  const amount = plan[cycle];
+  const cycleMeta = ASAAS_CYCLES[cycle];
+  const method = String(paymentMethod || "PIX").toUpperCase() === "CREDIT_CARD" ? "CREDIT_CARD" : "PIX";
+
+  const externalReference = JSON.stringify(
+    user.id
+      ? { userId: user.id, planKey, billing: cycle }
+      : { email: user.email || customer?.email || null, planKey, billing: cycle }
+  );
 
   if (config.provider === "asaas" && config.asaasApiKey) {
-    const baseUrl = config.mode === "production"
-      ? "https://api.asaas.com/v3"
-      : "https://sandbox.asaas.com/api/v3";
+    const baseUrl = getAsaasBaseUrl(config.mode);
+    const headers = buildAsaasHeaders(config.asaasApiKey);
 
-    const res = await fetchImpl(`${baseUrl}/paymentLinks`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "User-Agent": "Sasyra-SaaS/1.0",
-        access_token: config.asaasApiKey,
-      },
-      body: JSON.stringify({
-        name: `${plan.name} (${cycle === "yearly" ? "Anual" : "Mensal"})`,
-        description: `Assinatura SASYRA — ${plan.name}`,
-        value: amount,
-        billingType: "UNDEFINED",
-        chargeType: "RECURRENT",
-        subscriptionCycle: cycle === "yearly" ? "YEARLY" : "MONTHLY",
-        externalReference,
-        callback: {
-          successUrl: `${origin}/dashboard?billing=success&plan=${planKey}`,
-          autoRedirect: true,
-        },
-      }),
+    const resolvedCustomer = await findOrCreateAsaasCustomer({
+      baseUrl,
+      headers,
+      customer,
+      user,
+      fetchImpl,
     });
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(`Asaas erro ${res.status}: ${JSON.stringify(data)}`);
-      err.status = 502;
+    const subscriptionPayload = {
+      customer: resolvedCustomer.id,
+      billingType: method,
+      value: amount,
+      nextDueDate: getBrazilTodayIso(),
+      cycle: cycleMeta.apiCycle,
+      description: `Assinatura SASYRA — ${plan.name} (${cycleMeta.label})`,
+      externalReference,
+    };
+
+    if (method === "CREDIT_CARD") {
+      const cardData = validateCardPayload({
+        creditCard,
+        creditCardHolderInfo,
+        resolvedCustomer,
+      });
+      subscriptionPayload.creditCard = cardData.creditCard;
+      subscriptionPayload.creditCardHolderInfo = cardData.creditCardHolderInfo;
+      subscriptionPayload.remoteIp = remoteIp || "127.0.0.1";
+    }
+
+    const subRes = await fetchImpl(`${baseUrl}/subscriptions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(subscriptionPayload),
+    });
+    const subData = await subRes.json().catch(() => ({}));
+    if (!subRes.ok || !subData.id) {
+      const err = new Error(parseAsaasError(subData, subRes.status));
+      err.status = subRes.status >= 400 && subRes.status < 500 ? 400 : 502;
       throw err;
+    }
+
+    // Buscar primeira cobrança gerada para a assinatura
+    let paymentsData = {};
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const payRes = await fetchImpl(`${baseUrl}/subscriptions/${subData.id}/payments`, {
+        method: "GET",
+        headers,
+      });
+      paymentsData = await payRes.json().catch(() => ({}));
+      if (payRes.ok && Array.isArray(paymentsData.data) && paymentsData.data.length > 0) {
+        break;
+      }
+      if (attempt === 0) await waitMs(450);
+    }
+
+    const firstPayment = Array.isArray(paymentsData.data) ? paymentsData.data[0] : null;
+
+    if (supabaseClient && user.id) {
+      try {
+        await supabaseClient
+          .from("subscriptions")
+          .update({
+            billing_provider: "asaas",
+            billing_customer_id: resolvedCustomer.id,
+            billing_subscription_id: subData.id,
+          })
+          .eq("user_id", user.id);
+      } catch {
+        // Atualização auxiliar de tracking no Supabase não deve bloquear geração do Pix/Cartão.
+      }
+    }
+
+    if (method === "PIX") {
+      if (!firstPayment?.id) {
+        const err = new Error("Cobrança Pix gerada, mas ainda indisponível. Tente novamente em instantes.");
+        err.status = 502;
+        throw err;
+      }
+
+      const qrRes = await fetchImpl(`${baseUrl}/payments/${firstPayment.id}/pixQrCode`, {
+        method: "GET",
+        headers,
+      });
+      const qrData = await qrRes.json().catch(() => ({}));
+      if (!qrRes.ok || !qrData.payload) {
+        const err = new Error(parseAsaasError(qrData, qrRes.status));
+        err.status = 502;
+        throw err;
+      }
+
+      return {
+        ok: true,
+        mode: config.mode,
+        provider: "asaas",
+        paymentMethod: "PIX",
+        planKey,
+        billing: cycle,
+        amount,
+        subscriptionId: subData.id,
+        paymentId: firstPayment.id,
+        status: firstPayment.status || "PENDING",
+        encodedImage: qrData.encodedImage || "",
+        payload: qrData.payload || "",
+        expirationDate: qrData.expirationDate || null,
+      };
+    }
+
+    const paymentStatus = String(firstPayment?.status || subData.status || "").toUpperCase();
+    const isPaidNow = ["CONFIRMED", "RECEIVED"].includes(paymentStatus) || paymentStatus === "ACTIVE";
+    if (isPaidNow && supabaseClient && user.id) {
+      await activateSubscriptionInSupabase({
+        supabaseClient,
+        userId: user.id,
+        planKey,
+        billing: cycle,
+        provider: "asaas",
+        customerId: resolvedCustomer.id,
+        subscriptionId: subData.id,
+        amount,
+        externalEventId: firstPayment?.id || subData.id,
+      });
     }
 
     return {
       ok: true,
       mode: config.mode,
       provider: "asaas",
+      paymentMethod: "CREDIT_CARD",
       planKey,
       billing: cycle,
       amount,
-      checkoutId: data.id || null,
-      checkoutUrl: data.url || null,
+      subscriptionId: subData.id,
+      paymentId: firstPayment?.id || null,
+      status: paymentStatus || "CONFIRMED",
+      activated: isPaidNow,
     };
   }
 
@@ -119,7 +476,8 @@ export async function createCheckoutSession({
       "line_items[0][price_data][currency]": "brl",
       "line_items[0][price_data][unit_amount]": String(Math.round(amount * 100)),
       "line_items[0][price_data][recurring][interval]": cycle === "yearly" ? "year" : "month",
-      "line_items[0][price_data][product_data][name]": plan.name,
+      ...(cycle === "quarterly" ? { "line_items[0][price_data][recurring][interval_count]": "3" } : {}),
+      "line_items[0][price_data][product_data][name]": `${plan.name} (${cycleMeta.label})`,
       "line_items[0][quantity]": "1",
       client_reference_id: user.id || user.email || "sasyra_user",
       "metadata[planKey]": planKey,
@@ -147,6 +505,7 @@ export async function createCheckoutSession({
       ok: true,
       mode: config.mode,
       provider: "stripe",
+      paymentMethod: "STRIPE_HOSTED",
       planKey,
       billing: cycle,
       amount,
@@ -161,12 +520,95 @@ export async function createCheckoutSession({
     mode: "sandbox_simulated",
     provider: config.provider,
     billingMode: config.mode,
+    paymentMethod: method,
     planKey,
     billing: cycle,
     amount,
     checkoutId: `sbx_${planKey}_${Date.now()}`,
     checkoutUrl: null,
-    message: `Checkout ${config.provider.toUpperCase()} (${config.mode}) preparado. Adicione ${config.provider === "stripe" ? "STRIPE_SECRET_KEY" : "ASAAS_API_KEY"} no server/.env para redirecionar para cobrança real.`,
+    message: `Checkout ${config.provider.toUpperCase()} (${config.mode}) preparado. Adicione ${config.provider === "stripe" ? "STRIPE_SECRET_KEY" : "ASAAS_API_KEY"} no server/.env para cobrança real.`,
+  };
+}
+
+export async function checkBillingPaymentStatus({
+  paymentId = null,
+  subscriptionId = null,
+  planKey = null,
+  billing = "monthly",
+  userId = null,
+  supabaseClient = null,
+  config = getBillingConfig(),
+  fetchImpl = fetch,
+} = {}) {
+  if (supabaseClient && userId) {
+    const { data: subRow } = await supabaseClient
+      .from("subscriptions")
+      .select("plan, billing, billing_status, billing_subscription_id")
+      .eq("user_id", userId)
+      .single();
+
+    if (
+      subRow?.billing_status === "active" &&
+      subRow.plan &&
+      subRow.plan !== "trial" &&
+      (!planKey || subRow.plan === planKey)
+    ) {
+      return {
+        ok: true,
+        confirmed: true,
+        status: "CONFIRMED",
+        plan: subRow.plan,
+        billing: subRow.billing || normalizeBillingCycle(billing),
+      };
+    }
+  }
+
+  if (config.provider === "asaas" && config.asaasApiKey && paymentId) {
+    const baseUrl = getAsaasBaseUrl(config.mode);
+    const headers = buildAsaasHeaders(config.asaasApiKey);
+    const stRes = await fetchImpl(`${baseUrl}/payments/${paymentId}/status`, {
+      method: "GET",
+      headers,
+    });
+    const stData = await stRes.json().catch(() => ({}));
+    const currentStatus = String(stData?.status || "PENDING").toUpperCase();
+    const isConfirmed = ["RECEIVED", "CONFIRMED"].includes(currentStatus);
+
+    if (isConfirmed) {
+      const cycle = normalizeBillingCycle(billing);
+      const amount = BILLING_PLANS[planKey]?.[cycle] || 0;
+      if (supabaseClient && userId && planKey) {
+        await activateSubscriptionInSupabase({
+          supabaseClient,
+          userId,
+          planKey,
+          billing: cycle,
+          provider: "asaas",
+          subscriptionId,
+          amount,
+          externalEventId: paymentId,
+        });
+      }
+      return {
+        ok: true,
+        confirmed: true,
+        status: currentStatus,
+        plan: planKey,
+        billing: cycle,
+      };
+    }
+
+    return {
+      ok: true,
+      confirmed: false,
+      status: currentStatus,
+    };
+  }
+
+  return {
+    ok: true,
+    confirmed: false,
+    status: "PENDING",
   };
 }
 
@@ -224,7 +666,7 @@ export async function processBillingWebhook({
     const ref = parseExternalReference(payment.externalReference || body.externalReference);
     userId = ref.userId || body.userId || null;
     planKey = ref.planKey || body.planKey || "all_access";
-    billing = ref.billing || body.billing || "monthly";
+    billing = normalizeBillingCycle(ref.billing || body.billing || "monthly");
     amount = Number(payment.value || BILLING_PLANS[planKey]?.[billing] || 0);
     customerId = payment.customer || null;
     subscriptionId = payment.subscription || null;
@@ -240,7 +682,7 @@ export async function processBillingWebhook({
     const obj = body.data?.object || {};
     userId = obj.client_reference_id || obj.metadata?.userId || null;
     planKey = obj.metadata?.planKey || "all_access";
-    billing = obj.metadata?.billing || "monthly";
+    billing = normalizeBillingCycle(obj.metadata?.billing || "monthly");
     amount = obj.amount_total ? Number(obj.amount_total) / 100 : Number(BILLING_PLANS[planKey]?.[billing] || 0);
     customerId = obj.customer || null;
     subscriptionId = obj.subscription || obj.id || null;
@@ -253,6 +695,19 @@ export async function processBillingWebhook({
   }
 
   if (supabaseClient) {
+    if (!userId && subscriptionId) {
+      const { data: subRow } = await supabaseClient
+        .from("subscriptions")
+        .select("user_id, plan, billing")
+        .eq("billing_subscription_id", subscriptionId)
+        .single();
+      if (subRow?.user_id) {
+        userId = subRow.user_id;
+        if (!refHasPlan(body) && subRow.plan) planKey = subRow.plan;
+        if (!refHasBilling(body) && subRow.billing) billing = normalizeBillingCycle(subRow.billing);
+      }
+    }
+
     await supabaseClient.from("billing_events").insert({
       provider: detectedProvider,
       event_type: eventType,
@@ -262,32 +717,17 @@ export async function processBillingWebhook({
     });
 
     if (userId && action === "activate" && BILLING_PLANS[planKey]) {
-      const nextDate = new Date(Date.now() + (billing === "yearly" ? 365 : 30) * 86400000).toISOString();
-      await supabaseClient
-        .from("subscriptions")
-        .upsert({
-          user_id: userId,
-          plan: planKey,
-          billing,
-          billing_provider: detectedProvider,
-          billing_customer_id: customerId,
-          billing_subscription_id: subscriptionId,
-          billing_status: "active",
-          next_billing: nextDate,
-          ai_analyses_used: 0,
-          ai_period_start: new Date().toISOString().slice(0, 7),
-        }, { onConflict: "user_id" });
-
-      if (amount > 0) {
-        await supabaseClient.from("invoices").insert({
-          user_id: userId,
-          amount,
-          status: "Pago",
-          description: `${BILLING_PLANS[planKey].name} (${billing})`,
-          external_id: externalEventId,
-          provider: detectedProvider,
-        });
-      }
+      await activateSubscriptionInSupabase({
+        supabaseClient,
+        userId,
+        planKey,
+        billing,
+        provider: detectedProvider,
+        customerId,
+        subscriptionId,
+        amount,
+        externalEventId,
+      });
     } else if (userId && action === "cancel") {
       await supabaseClient
         .from("subscriptions")
@@ -309,4 +749,14 @@ export async function processBillingWebhook({
     billing,
     amount,
   };
+}
+
+function refHasPlan(body) {
+  const ref = parseExternalReference(body?.payment?.externalReference || body?.externalReference);
+  return Boolean(ref.planKey || body?.planKey);
+}
+
+function refHasBilling(body) {
+  const ref = parseExternalReference(body?.payment?.externalReference || body?.externalReference);
+  return Boolean(ref.billing || body?.billing);
 }

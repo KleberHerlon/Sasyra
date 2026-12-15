@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
+import { normalizeDecimalString, normalizePatientAnthropometrics } from "../utils/numericInput";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import { AudioField, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, Section } from "../components";
@@ -16,6 +18,9 @@ import StopwatchField from "../components/StopwatchField";
 import PatientIdentification from "../components/PatientIdentification";
 import DermatomeMap from "../components/DermatomeMap";
 import ReflexMatrix from "../components/ReflexMatrix";
+import ClinicalVideoModal from "../components/ClinicalVideoModal";
+import ClinicalVideoLibraryModal from "../components/ClinicalVideoLibraryModal";
+import { NEURO_TESTES, NEURO_SCALE_VIDEOS } from "../data/clinicalVideos";
 
 const C = {
   bg: "var(--bg)",
@@ -311,21 +316,7 @@ const NEURO_KB = [
   },
 ];
 
-// ── Special tests for Neurology ──────────────────────────────────────────────
-const NEURO_TESTES = {
-  romberg:{nome:"Teste de Romberg",desc:"Avalia propriocepção e função vestibular. Paciente em pé, pés juntos, olhos fechados por 30s.",how:"Paciente em pé com pés unidos e olhos abertos (10s), depois fecha os olhos (30s). Observe oscilação ou queda. Positivo se oscilação aumentada ou queda com olhos fechados."},
-  mingazzini:{nome:"Teste de Mingazzini (MMII)",desc:"Avalia paresia de membros inferiores. Paciente em decúbito dorsal, MMII elevados a 45°. Observar queda de um membro em 30s.",how:"Paciente em DD, flexão de quadril a 45°, joelhos estendidos. Manter por 30s. Positivo se um membro cai em relação ao outro."},
-  barré:{nome:"Teste de Barré (MMSS)",desc:"Avalia paresia de membros superiores. Paciente sentado, MMSS estendidos à frente. Observar queda de um membro em 30s.",how:"Paciente sentado, MMSS estendidos horizontalmente, palmas para cima, olhos fechados. Manter 30s. Positivo se um braço desce ou pronacia."},
-  babinski:{nome:"Sinal de Babinski",desc:"Avalia integridade do trato corticoespinhal. Estímulo na borda lateral do pé, do calcâneo em direção aos dedos.",how:"Com objeto semi-cortante (chave, espátula), estimular borda lateral do pé do calcâneo em direção aos dedos, curvando medialmente. Resposta normal: flexão plantar dos dedos. Babinski+: extensão do hálux + abertura dos demais dedos."},
-  fingerToNose:{nome:"Teste Índex-Nariz (Dismetria)",desc:"Avalia coordenação e dismetria cerebelar. Paciente toca o nariz com o indicador, movendo entre o nariz e o dedo do examinador.",how:"Sentado, tocar nariz com indicador D, depois estender e tocar o dedo do examinador. Repetir 5x cada lado. Observar tremor intencional e dismetria (passar do alvo)."},
-  marchaTandem:{nome:"Marcha em Tandem (Equilíbrio)",desc:"Avalia ataxia de marcha e equilíbrio dinâmico. Paciente anda em linha reta tocando calcanhar na ponta do outro pé.",how:"Paciente anda 10 passos em linha reta, tocando calcanhar D na ponta do pé E e vice-versa. Avaliar desvio da linha e oscilação. Normal: ≤1 desvio em 10 passos."},
-  diadococinesia:{nome:"Diadococinesia",desc:"Avalia coordenação de movimentos alternados rápidos. Paciente alterna pronação e supinação das mãos.",how:"Sentado, palmas das mãos apoiadas nas coxas. Alternar pronação/supinação o mais rápido possível. Avaliar ritmo, amplitude e disdiadococinesia (lentidão, irregularidade)."},
-  timedUpAndGo:{nome:"Timed Up and Go (TUG)",desc:"Avalia mobilidade funcional e risco de queda. Levantar, andar 3m, virar, retornar e sentar.",how:"Paciente sentado em cadeira padrão. Ao comando, levantar, andar 3m, virar, retornar e sentar. Cronometrar. <10s: normal. 10-20s: risco moderado. >20s: alto risco de queda."},
-  schober:{nome:"Teste de Schober (Flexão Lombar)",desc:"Avalia mobilidade da coluna lombar. Marcação de 10cm acima e 5cm abaixo da linha das cristas ilíacas.",how:"De pé, marcar L5-S1 (entre cristas), 10cm acima e 5cm abaixo. Paciente flexiona o tronco. Medir distância entre marcas. Normal: aumento ≥5cm (de 15 para 20cm+)."},
-  lasègue:{nome:"Teste de Lasègue",desc:"Avalia compressão radicular L4-S1. Elevação passiva do membro inferior estendido.",how:"DD, elevar passivamente o MI estendido pelo calcâneo. Positivo se reproduzir dor irradiada entre 30-70°. Anotar ângulo de reprodução da dor. Diferenciar de dor posterior (alongamento de isquiotibiais)."},
-  trendelenburg:{nome:"Teste de Trendelenburg (Quadril)",desc:"Avalia fraqueza do glúteo médio. Paciente em apoio unipodal, observando inclinação pélvica.",how:"Em pé, elevar um pé do chão, manter 30s. Observar inclinação pélvica do lado elevado. Positivo se pelve do lado elevado desce (fraqueza de glúteo médio do lado de apoio)."},
-  monofilamento:{nome:"Teste do Monofilamento (Sensibilidade)",desc:"Avalia sensibilidade protetora plantar. Monofilamento 10g aplicado em pontos específicos do pé.",how:"Com monofilamento 10g (5.07 Semmes-Weinstein), tocar perpendicularmente na pele por 1.5s em 4-5 pontos na planta do pé. Paciente de olhos fechados, responder 'sim' quando sentir. Perda em ≥2 pontos = perda de sensibilidade protetora."},
-};
+// ── Special tests for Neurology imported from ../data/clinicalVideos ─────────
 
 // ── Yellow Flags ─────────────────────────────────────────────────────────────
 const YELLOW_FLAGS_NEURO = [
@@ -426,10 +417,20 @@ function saveNeuroData(studentId, data) { try { localStorage.setItem(`neuro_data
 function loadNeuroData(studentId) { try { const d = localStorage.getItem(`neuro_data_${studentId}`); return d ? JSON.parse(d) : null; } catch { return null; } }
 
 // ── Main component ───────────────────────────────────────────────────────────
-export default function Neuro({ student, students, onSelectStudent, onAddStudent, onUpdateStudent, onUpdateStudentById, onDeleteStudent,
+export default function Neuro({ user, student, students, onSelectStudent, onAddStudent, onUpdateStudent, onUpdateStudentById, onDeleteStudent,
   plan, onUpgrade, canUseFeature, tryFeature, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, currentModuleId, allPatients,
   onAgenda, onFinanceiro, onSubscription, planLabel,
 }) {
+  const resolvedUser = useMemo(() => {
+    if (user?.id || user?.nome) return user;
+    try {
+      const raw = localStorage.getItem("sasyra_auth_user");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }, [user]);
+  const userId = resolvedUser?.id || null;
   // ── Navigation ────────────────────────────────────────────────────────────────
   const [studentListView, setStudentListView] = useState(!(student?.id || student?.nome));
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -440,6 +441,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
   const [f, setF] = useState({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" });
   const [tab, setTab] = useState("avaliacao");
   const [expandedSections, setExpandedSections] = useState([]);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const isMobile = useMediaQuery("(max-width:767px)");
 
   // ── Assessment history ────────────────────────────────────────────────────────
@@ -534,11 +536,44 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
   const { detected, handleComorbidChange, handleAntecChange } = useSemanticScanner(queixa, { setComorbid: setComorbidadesNeuro, setAntec: setComorbidadesNeuro });
   const enhancer = useEnhancer("neurofuncional", sid, `neuro_enhancer_${sid}`);
   const neuroColors = { ...C, accent: C.purple, font: F };
-  const [savedScales, setSavedScales] = useState(() => { try { const d = localStorage.getItem(`neuro_scales_${sid}`); return d ? JSON.parse(d) : []; } catch { return []; } });
+  const [savedScales, setSavedScales] = useState([]);
+  const [activeVideoItem, setActiveVideoItem] = useState(null);
+  const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
+
+  const buildNeuroPayload = (overrides = {}) => ({
+    queixa, diagnosticoMedico, tempoLesao, mecanismoLesao, ladoAfetado, historicoNeuro, medicacoes,
+    comorbidadesNeuro, sintomas, avdsNeuro, nivelAti, localDor, caraterDor, tempoDor, melhora, piora,
+    evaMov, evaRep, hda,
+    masScores, masResult, bbsScores, bbsResult, mifScores, mifResult,
+    tono, forcaNeuro, forcaRows, gonioRows, sensibilidade, coordenacao, tipoMarcha, reflexos,
+    postura, marcha, edema, palpacao, obs,
+    tests, yellowFlags, evolucaoNeuro, diagnosticoCinesio, regiao, expandedSections,
+    assessmentHistory, savedScales,
+    pain: { ...enhancer.pain, evaMov, evaRep, localDor, caraterDor, melhora, piora },
+    logs: enhancer.logs, redFlags: enhancer.redFlags, aiRes: enhancer.aiRes,
+    data: new Date().toISOString().slice(0, 10),
+    gcsScores, gcsResult, orientacao, comunicacao,
+    tisScores, tisResult, tugSegundos,
+    reflexosMatriz, sensibilidadeMap,
+    tempoIctus, progressaoLesao, reacoesPosturais,
+    orteses, marchaIndependente,
+    metasCurtoPrazo, metasLongoPrazo, planoAcao,
+    ...overrides,
+  });
+
+  const persistNeuro = (overrides = {}) => {
+    if (!sid) return null;
+    const payload = buildNeuroPayload(overrides);
+    saveNeuroData(sid, payload);
+    try { localStorage.setItem(`neuro_scales_${sid}`, JSON.stringify(payload.savedScales || [])); } catch {}
+    saveModuleJsonData(userId, sid, "neuro", payload).catch(() => {});
+    return payload;
+  };
+
   const handleScaleSave = (result) => {
     const next = [...savedScales, { ...result, savedAt: new Date().toISOString() }];
     setSavedScales(next);
-    try { localStorage.setItem(`neuro_scales_${sid}`, JSON.stringify(next)); } catch {}
+    persistNeuro({ savedScales: next });
   };
 
   // ── Detect KB from queixa ─────────────────────────────────────────────────────
@@ -561,7 +596,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
   // ── CIF auto calculation (OMS / COFFITO 4 domínios) ──────────────────────────
   useEffect(() => {
     const computed = generateNeuroCIF({
-      evaMov: enhancer.pain.evaMov,
+      evaMov,
       tono,
       tipoMarcha,
       forcaNeuro,
@@ -570,9 +605,13 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
       mifResult,
       gcsResult,
       tisResult,
+      savedScales,
       avdsNeuro,
       sintomas,
       comunicacao,
+      orteses,
+      ladoAfetado,
+      queixa,
       conditionKey: kbList[0]?.key || queixa,
     }).map(item => ({
       code: item.code,
@@ -582,138 +621,154 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
       domain: item.domain,
     }));
     setCifAuto(computed);
-  }, [enhancer.pain.evaMov, tono, tipoMarcha, forcaNeuro, bbsResult, masResult, mifResult, gcsResult, tisResult, avdsNeuro, sintomas, comunicacao, kbList, queixa]);
+  }, [evaMov, tono, tipoMarcha, forcaNeuro, bbsResult, masResult, mifResult, gcsResult, tisResult, savedScales, avdsNeuro, sintomas, comunicacao, orteses, ladoAfetado, kbList, queixa]);
 
-  // ── Load saved data ───────────────────────────────────────────────────────────
+  const hydrateNeuroState = (saved) => {
+    if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
+    setQueixa(saved.queixa || "");
+    setDiagnosticoMedico(saved.diagnosticoMedico || "");
+    setTempoLesao(saved.tempoLesao || "");
+    setMecanismoLesao(saved.mecanismoLesao || "");
+    setLadoAfetado(saved.ladoAfetado || "");
+    setHistoricoNeuro(saved.historicoNeuro || "");
+    setMedicacoes(saved.medicacoes || "");
+    setComorbidadesNeuro(saved.comorbidadesNeuro || []);
+    setSintomas(saved.sintomas || []);
+    setAvdsNeuro(saved.avdsNeuro || []);
+    setNivelAti(saved.nivelAti || "");
+    setLocalDor(saved.localDor || []);
+    setCaraterDor(saved.caraterDor || []);
+    setTempoDor(saved.tempoDor || "");
+    setMelhora(saved.melhora || []);
+    setPiora(saved.piora || []);
+    const nextEvaMov = saved.evaMov ?? saved.pain?.evaMov ?? 0;
+    const nextEvaRep = saved.evaRep ?? saved.pain?.evaRep ?? 0;
+    setEvaMov(nextEvaMov);
+    setEvaRep(nextEvaRep);
+    setHda(saved.hda || "");
+    setMasScores(saved.masScores || {});
+    setMasResult(saved.masResult || null);
+    setBbsScores(saved.bbsScores || {});
+    setBbsResult(saved.bbsResult || null);
+    setMifScores(saved.mifScores || {});
+    setMifResult(saved.mifResult || null);
+    setGcsScores(saved.gcsScores || {});
+    setGcsResult(saved.gcsResult || null);
+    setTisScores(saved.tisScores || {});
+    setTisResult(saved.tisResult || null);
+    setTugSegundos(saved.tugSegundos || "");
+    setTono(saved.tono || "");
+    setForcaNeuro(saved.forcaNeuro || {});
+    setForcaRows(saved.forcaRows || []);
+    setGonioRows(saved.gonioRows || []);
+    setSensibilidade(saved.sensibilidade || []);
+    setCoordenacao(saved.coordenacao || []);
+    setTipoMarcha(saved.tipoMarcha || []);
+    setReflexos(saved.reflexos || []);
+    setPostura(saved.postura || []);
+    setMarcha(saved.marcha || "");
+    setEdema(saved.edema || "");
+    setPalpacao(saved.palpacao || "");
+    setObs(saved.obs || "");
+    setEvolucaoNeuro(saved.evolucaoNeuro || "");
+    setTests(saved.tests || {});
+    setYellowFlags(saved.yellowFlags || []);
+    setDiagnosticoCinesio(saved.diagnosticoCinesio || "");
+    setRegiao(saved.regiao || "");
+    setOrientacao(saved.orientacao || []);
+    setComunicacao(saved.comunicacao || "");
+    setReflexosMatriz(saved.reflexosMatriz || {});
+    setSensibilidadeMap(saved.sensibilidadeMap || []);
+    setTempoIctus(saved.tempoIctus || "");
+    setProgressaoLesao(saved.progressaoLesao || "");
+    setReacoesPosturais(saved.reacoesPosturais || []);
+    setOrteses(saved.orteses || []);
+    setMarchaIndependente(saved.marchaIndependente || "");
+    setMetasCurtoPrazo(saved.metasCurtoPrazo || []);
+    setMetasLongoPrazo(saved.metasLongoPrazo || "");
+    setPlanoAcao(saved.planoAcao || []);
+    if (Array.isArray(saved.expandedSections)) setExpandedSections(saved.expandedSections);
+    if (Array.isArray(saved.assessmentHistory)) setAssessmentHistory(saved.assessmentHistory);
+    if (Array.isArray(saved.savedScales)) {
+      setSavedScales(saved.savedScales);
+    } else {
+      try {
+        const legacyScales = JSON.parse(localStorage.getItem(`neuro_scales_${sid}`) || "[]");
+        setSavedScales(Array.isArray(legacyScales) ? legacyScales : []);
+      } catch { setSavedScales([]); }
+    }
+    const mergedPain = { ...(saved.pain || {}), evaMov: nextEvaMov, evaRep: nextEvaRep };
+    enhancer.setPain(mergedPain);
+    if (saved.logs) enhancer.setLogs(saved.logs);
+    if (saved.redFlags) enhancer.setRedFlags(saved.redFlags);
+    if (saved.aiRes) enhancer.setAiRes(saved.aiRes);
+  };
+
+  // ── Load saved data (localStorage imediato + sincronização Supabase module_data) ──
   useEffect(() => {
     if (!sid) return;
-    const saved = loadNeuroData(sid);
-    if (saved) {
-      setQueixa(saved.queixa || "");
-      setDiagnosticoMedico(saved.diagnosticoMedico || "");
-      setTempoLesao(saved.tempoLesao || "");
-      setMecanismoLesao(saved.mecanismoLesao || "");
-      setLadoAfetado(saved.ladoAfetado || "");
-      setHistoricoNeuro(saved.historicoNeuro || "");
-      setMedicacoes(saved.medicacoes || "");
-      setComorbidadesNeuro(saved.comorbidadesNeuro || []);
-      setSintomas(saved.sintomas || []);
-      setAvdsNeuro(saved.avdsNeuro || []);
-      setNivelAti(saved.nivelAti || "");
-      setLocalDor(saved.localDor || []);
-      setCaraterDor(saved.caraterDor || []);
-      setTempoDor(saved.tempoDor || "");
-      setMelhora(saved.melhora || []);
-      setPiora(saved.piora || []);
-      setEvaMov(saved.evaMov ?? 0);
-      setEvaRep(saved.evaRep ?? 0);
-      setHda(saved.hda || "");
-      setMasScores(saved.masScores || {});
-      setMasResult(saved.masResult || null);
-      setBbsScores(saved.bbsScores || {});
-      setBbsResult(saved.bbsResult || null);
-      setMifScores(saved.mifScores || {});
-      setMifResult(saved.mifResult || null);
-      setTono(saved.tono || "");
-      setForcaNeuro(saved.forcaNeuro || {});
-      setForcaRows(saved.forcaRows || []);
-      setGonioRows(saved.gonioRows || []);
-      setSensibilidade(saved.sensibilidade || []);
-      setCoordenacao(saved.coordenacao || []);
-      setTipoMarcha(saved.tipoMarcha || []);
-      setReflexos(saved.reflexos || []);
-      setPostura(saved.postura || []);
-      setMarcha(saved.marcha || "");
-      setEdema(saved.edema || "");
-      setPalpacao(saved.palpacao || "");
-      setObs(saved.obs || "");
-      setEvolucaoNeuro(saved.evolucaoNeuro || "");
-      setTests(saved.tests || {});
-      setYellowFlags(saved.yellowFlags || []);
-      setDiagnosticoCinesio(saved.diagnosticoCinesio || "");
-      setRegiao(saved.regiao || "");
-      setExpandedSections(saved.expandedSections || []);
-      setAssessmentHistory(saved.assessmentHistory || []);
-      if (saved.pain) enhancer.setPain(saved.pain);
-      if (saved.logs) enhancer.setLogs(saved.logs);
-      if (saved.redFlags) enhancer.setRedFlags(saved.redFlags);
-      if (saved.aiRes) enhancer.setAiRes(saved.aiRes);
+    let active = true;
+    const localSaved = loadNeuroData(sid);
+    if (localSaved) {
+      hydrateNeuroState(localSaved);
     } else {
       setExpandedSections([]);
+      try {
+        const legacyScales = JSON.parse(localStorage.getItem(`neuro_scales_${sid}`) || "[]");
+        setSavedScales(Array.isArray(legacyScales) ? legacyScales : []);
+      } catch { setSavedScales([]); }
     }
-  }, [sid]);
+
+    fetchModuleJsonData(userId, sid, "neuro").then((remoteSaved) => {
+      if (!active || !remoteSaved || Object.keys(remoteSaved).length === 0) return;
+      hydrateNeuroState(remoteSaved);
+    });
+    return () => { active = false; };
+  }, [sid, userId]);
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   const handleSave = () => {
-    if (!sid) return;
-    saveNeuroData(sid, {
-      queixa, diagnosticoMedico, tempoLesao, mecanismoLesao, ladoAfetado, historicoNeuro, medicacoes,
-      comorbidadesNeuro, sintomas, avdsNeuro, nivelAti, localDor, caraterDor, tempoDor, melhora, piora,
-      evaMov, evaRep, hda,
-      masScores, masResult, bbsScores, bbsResult, mifScores, mifResult,
-      tono, forcaNeuro, forcaRows, gonioRows, sensibilidade, coordenacao, tipoMarcha, reflexos,
-      postura, marcha, edema, palpacao, obs,
-      tests, yellowFlags, evolucaoNeuro, diagnosticoCinesio, regiao, expandedSections, assessmentHistory,
-      pain: enhancer.pain, logs: enhancer.logs, redFlags: enhancer.redFlags, aiRes: enhancer.aiRes,
-      data: new Date().toISOString().slice(0,10),
-      // Novos campos neuro
-      gcsScores, gcsResult, orientacao, comunicacao,
-      tisScores, tisResult, tugSegundos,
-      reflexosMatriz, sensibilidadeMap,
-      tempoIctus, progressaoLesao, reacoesPosturais,
-      orteses, marchaIndependente,
-      metasCurtoPrazo, metasLongoPrazo, planoAcao,
-    });
+    persistNeuro();
   };
 
   // ── Assessment history helpers ────────────────────────────────────────────────
   const saveAssessment = () => {
-    handleSave();
     const entry = {
-      id: Date.now(), date: new Date().toISOString().slice(0,10),
-      queixa, diagnosticoMedico, tempoLesao, masResult, bbsResult, mifResult,
+      id: Date.now(),
+      date: new Date().toISOString().slice(0, 10),
+      queixa,
+      diagnosticoMedico,
+      tempoLesao,
+      evaMov,
+      evaRep,
+      masResult,
+      bbsResult,
+      mifResult,
+      gcsResult,
+      tisResult,
+      savedScales,
     };
-    setAssessmentHistory(p => [entry, ...p]);
+    const nextHistory = [entry, ...assessmentHistory];
+    setAssessmentHistory(nextHistory);
+    persistNeuro({ assessmentHistory: nextHistory });
   };
   const loadAssessment = (entry) => {
+    if (entry && (entry.masResult || entry.bbsResult || entry.mifResult || entry.savedScales)) {
+      if (entry.queixa !== undefined) setQueixa(entry.queixa || "");
+      if (entry.diagnosticoMedico !== undefined) setDiagnosticoMedico(entry.diagnosticoMedico || "");
+      if (entry.tempoLesao !== undefined) setTempoLesao(entry.tempoLesao || "");
+      if (entry.evaMov !== undefined) setEvaMov(entry.evaMov ?? 0);
+      if (entry.evaRep !== undefined) setEvaRep(entry.evaRep ?? 0);
+      if (entry.masResult !== undefined) setMasResult(entry.masResult || null);
+      if (entry.bbsResult !== undefined) setBbsResult(entry.bbsResult || null);
+      if (entry.mifResult !== undefined) setMifResult(entry.mifResult || null);
+      if (entry.gcsResult !== undefined) setGcsResult(entry.gcsResult || null);
+      if (entry.tisResult !== undefined) setTisResult(entry.tisResult || null);
+      if (Array.isArray(entry.savedScales)) setSavedScales(entry.savedScales);
+      return;
+    }
     const saved = loadNeuroData(sid);
-    if (!saved) return;
-    // Reload everything from the last save
-    setQueixa(saved.queixa || ""); setDiagnosticoMedico(saved.diagnosticoMedico || "");
-    setTempoLesao(saved.tempoLesao || ""); setMecanismoLesao(saved.mecanismoLesao || "");
-    setLadoAfetado(saved.ladoAfetado || ""); setHistoricoNeuro(saved.historicoNeuro || "");
-    setMedicacoes(saved.medicacoes || ""); setComorbidadesNeuro(saved.comorbidadesNeuro || []);
-    setSintomas(saved.sintomas || []); setAvdsNeuro(saved.avdsNeuro || []);
-    setNivelAti(saved.nivelAti || ""); setLocalDor(saved.localDor || []); setCaraterDor(saved.caraterDor || []);
-    setTempoDor(saved.tempoDor || ""); setMelhora(saved.melhora || []);
-    setPiora(saved.piora || []); setEvaMov(saved.evaMov ?? 0); setEvaRep(saved.evaRep ?? 0);
-    setHda(saved.hda || "");
-    setMasScores(saved.masScores || {}); setMasResult(saved.masResult || null);
-    setBbsScores(saved.bbsScores || {}); setBbsResult(saved.bbsResult || null);
-    setMifScores(saved.mifScores || {}); setMifResult(saved.mifResult || null);
-    setTono(saved.tono || ""); setForcaNeuro(saved.forcaNeuro || {});
-    setForcaRows(saved.forcaRows || []); setGonioRows(saved.gonioRows || []);
-    setSensibilidade(saved.sensibilidade || []); setCoordenacao(saved.coordenacao || []);
-    setTipoMarcha(saved.tipoMarcha || []); setReflexos(saved.reflexos || []);
-    setPostura(saved.postura || []); setMarcha(saved.marcha || "");
-    setEdema(saved.edema || ""); setPalpacao(saved.palpacao || ""); setObs(saved.obs || "");
-    setTests(saved.tests || {}); setYellowFlags(saved.yellowFlags || []);
-    setEvolucaoNeuro(saved.evolucaoNeuro || "");
-    setDiagnosticoCinesio(saved.diagnosticoCinesio || ""); setRegiao(saved.regiao || "");
-    if (saved.pain) enhancer.setPain(saved.pain);
-    if (saved.logs) enhancer.setLogs(saved.logs);
-    if (saved.redFlags) enhancer.setRedFlags(saved.redFlags);
-    if (saved.aiRes) enhancer.setAiRes(saved.aiRes);
-    setGcsScores(saved.gcsScores || {}); setGcsResult(saved.gcsResult || null);
-    setOrientacao(saved.orientacao || []); setComunicacao(saved.comunicacao || "");
-    setTisScores(saved.tisScores || {}); setTisResult(saved.tisResult || null);
-    setTugSegundos(saved.tugSegundos || "");
-    setReflexosMatriz(saved.reflexosMatriz || {}); setSensibilidadeMap(saved.sensibilidadeMap || []);
-    setTempoIctus(saved.tempoIctus || ""); setProgressaoLesao(saved.progressaoLesao || "");
-    setReacoesPosturais(saved.reacoesPosturais || []);
-    setOrteses(saved.orteses || []); setMarchaIndependente(saved.marchaIndependente || "");
-    setMetasCurtoPrazo(saved.metasCurtoPrazo || []); setMetasLongoPrazo(saved.metasLongoPrazo || "");
-    setPlanoAcao(saved.planoAcao || []);
+    if (saved) hydrateNeuroState(saved);
   };
   const resetAssessment = () => {
     setQueixa(""); setDiagnosticoMedico(""); setTempoLesao(""); setMecanismoLesao("");
@@ -742,6 +797,42 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
     ? [...new Set(["Cefaleia súbita e intensa (hemorragia)","Déficit motor focal súbito (AVC)","Perda de consciência","Piora progressiva","Febre + rigidez nucal (meningite)","Trauma craniano recente","Tumor cerebral suspeito","Disfagia progressiva", ...kbList.flatMap(k=>k.redFlags||[])])]
     : ["Cefaleia súbita e intensa (hemorragia)","Déficit motor focal súbito (AVC)","Perda de consciência","Piora progressiva","Febre + rigidez nucal (meningite)","Trauma craniano recente","Tumor cerebral suspeito","Disfagia progressiva"];
   const mergedEscalas = kbList.length > 0 ? [...new Set(kbList.flatMap(k=>k.escalas||[]))] : [];
+
+  const appliedScales = useMemo(() => {
+    const list = [];
+    if (bbsResult) {
+      list.push({ name: "Berg Balance Scale (BBS)", score: bbsResult.total, max: bbsResult.max || 56, pct: Math.round((bbsResult.total / (bbsResult.max || 56)) * 100), classification: bbsResult.level });
+    }
+    if (masResult) {
+      list.push({ name: "Escala Modificada de Ashworth (MAS)", score: masResult.total, max: masResult.max, classification: masResult.level });
+    }
+    if (mifResult) {
+      list.push({ name: "Medida de Independência Funcional (MIF)", score: mifResult.total, max: mifResult.max || 126, classification: mifResult.level });
+    }
+    if (gcsResult) {
+      list.push({ name: "Escala de Coma de Glasgow (GCS)", score: gcsResult.total, max: 15, classification: gcsResult.level });
+    }
+    if (tisResult) {
+      list.push({ name: "Trunk Impairment Scale (TIS)", score: tisResult.total, max: tisResult.max || 23, classification: tisResult.level });
+    }
+    if (tugSegundos !== "" && tugSegundos !== null && tugSegundos !== undefined) {
+      const tugNum = Number(tugSegundos);
+      const tugClass = Number.isFinite(tugNum)
+        ? (tugNum <= 10 ? "Normal (<10s)" : tugNum <= 20 ? "Risco moderado de queda (10–20s)" : "Alto risco de queda (>20s)")
+        : "";
+      list.push({ name: "Timed Up and Go (TUG)", score: tugSegundos, scoreDisplay: `${tugSegundos}s`, classification: tugClass });
+    }
+    for (const r of savedScales || []) {
+      list.push({
+        name: r.scaleName || r.shortName || r.scale,
+        score: r.raw ?? null,
+        max: r.scale === "fugl" ? 30 : null,
+        pct: r.pct,
+        classification: r.interpretation || "",
+      });
+    }
+    return list;
+  }, [bbsResult, masResult, mifResult, gcsResult, tisResult, tugSegundos, savedScales]);
 
   // ── Toggle section ────────────────────────────────────────────────────────────
   const toggleSection = (key) => {
@@ -783,8 +874,14 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
             </div>
             <button onClick={()=>{
               if (!f.nome.trim()) return;
-              if (editingStudent) { onUpdateStudentById(editingStudent.id||editingStudent.nome, f); Object.entries(f).forEach(([k,v])=>onUpdateStudent(k,v)); setEditingStudent(null); }
-              else { onAddStudent({...f, id:Date.now(), data:new Date().toISOString().slice(0,10), assignedModules: [currentModuleId]}); }
+              const normalizedF = normalizePatientAnthropometrics(f);
+              if (editingStudent) {
+                onUpdateStudentById?.(editingStudent.id||editingStudent.nome, normalizedF);
+                Object.entries(normalizedF).forEach(([k,v])=>onUpdateStudent?.(k,v));
+                setEditingStudent(null);
+              } else {
+                onAddStudent?.({...normalizedF, id:Date.now(), data:new Date().toISOString().slice(0,10), assignedModules: [currentModuleId]});
+              }
               setF({nome:"",dataNasc:"",sexo:"",profissao:"",convenio:"",telefone:"",peso:"",altura:""}); setShowForm(false);
             }} disabled={!f.nome.trim()} style={{...primaryBtn({width:"100%",justifyContent:"center",padding:"11px",fontSize:14}),opacity:f.nome.trim()?1:0.4,cursor:f.nome.trim()?"pointer":"not-allowed"}}> {editingStudent ? "Salvar Alterações" : "Cadastrar Paciente"}
             </button>
@@ -857,26 +954,62 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
   //  MAIN VIEW
   // ── ──────────────────────────────────────────────────────────────────────────
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}> {/* Header */}
-      <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:isMobile?"10px 12px":"0 24px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", minHeight:isMobile?"auto":60, gap:isMobile?8:0 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-          <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, maxWidth:"100%", overflowX:"clip" }}> {/* Header */}
+      <div className="no-print" style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:isMobile?"10px 12px":"0 24px", display:"flex", flexDirection:isMobile?"column":"row", flexWrap:isMobile?"nowrap":"wrap", alignItems:isMobile?"stretch":"center", justifyContent:"space-between", minHeight:isMobile?"auto":60, gap:isMobile?8:10, maxWidth:"100%", boxSizing:"border-box", overflowX:"clip" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, width:isMobile?"100%":"auto", minWidth:0 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:8, minWidth:0 }}>
+            <LogoSVG C={C} F={F}/>
+            <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11, whiteSpace:"nowrap" })} title="Trocar paciente">Pacientes</button>
+            {!isMobile && onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">Agenda</button>}
+            {!isMobile && onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">Financeiro</button>}
+          </div>
+          {isMobile && (
+            <div style={{ display:"flex", alignItems:"center", gap:6, flexShrink:0 }}>
+              {student?.nome && (
+                <div style={{width:26,height:26,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:C.purple}}>{student.nome[0]?.toUpperCase()}</div>
+              )}
+              <button
+                type="button"
+                onClick={()=>setMobileNavOpen(o=>!o)}
+                aria-label={mobileNavOpen ? "Fechar menu do módulo" : "Abrir menu do módulo"}
+                aria-expanded={mobileNavOpen}
+                style={ghostBtn({ padding:"5px 10px", fontSize:11, whiteSpace:"nowrap" })}
+              >
+                {mobileNavOpen ? "✕ Fechar" : "☰ Menu"}
+              </button>
+            </div>
+          )}
         </div>
-        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb])=>(
-            <button key={k} onClick={()=>setTab(k)} style={{background:tab===k?C.purpleBg:"transparent",border:`1px solid ${tab===k?C.purple+"50":"transparent"}`,borderRadius:8,padding:isMobile?"5px 10px":"7px 16px",fontSize:isMobile?11:13,fontWeight:tab===k?700:400,color:tab===k?C.purple:C.textMuted,cursor:"pointer",fontFamily:F}}>{ic} {lb}</button>
+
+        {isMobile && mobileNavOpen && (
+          <div style={{ display:"flex", flexWrap:"wrap", gap:6, paddingTop:6, borderTop:`1px solid ${C.border}` }}>
+            {onAgenda && <button onClick={()=>{setMobileNavOpen(false);onAgenda();}} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">Agenda</button>}
+            {onFinanceiro && <button onClick={()=>{setMobileNavOpen(false);onFinanceiro();}} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">Financeiro</button>}
+            {onSubscription && (
+              <button onClick={()=>{setMobileNavOpen(false);onSubscription();}}
+                style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              </button>
+            )}
+          </div>
+        )}
+
+        <div style={{ display:"flex", gap:4, flexWrap:isMobile?"nowrap":"wrap", overflowX:isMobile?"auto":"visible", WebkitOverflowScrolling:"touch", maxWidth:"100%", paddingBottom:isMobile?2:0 }}>
+          {[["avaliacao","Avaliação"],["evolucao","Evolução"],["relatorio","Relatório"],["evidencias","Evidências"]].map(([k,lb])=>(
+            <button key={k} onClick={()=>setTab(k)} style={{background:tab===k?C.purpleBg:"transparent",border:`1px solid ${tab===k?C.purple+"50":"transparent"}`,borderRadius:8,padding:isMobile?"6px 12px":"7px 16px",fontSize:isMobile?12:13,fontWeight:tab===k?700:400,color:tab===k?C.purple:C.textMuted,cursor:"pointer",fontFamily:F,whiteSpace:"nowrap",flexShrink:0}}>{lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
-            <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
-            </button>
-          )}
-          {student?.nome && (
-            <><div style={{width:isMobile?24:30,height:isMobile?24:30,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:isMobile?10:13,fontWeight:800,color:C.purple}}>{student.nome[0]?.toUpperCase()}</div> {!isMobile && <span style={{fontSize:12,color:C.textSub,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{student.nome}</span>}</>
-          )}
-        </div>
+
+        {!isMobile && (
+          <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
+              <button onClick={onSubscription}
+                style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              </button>
+            )}
+            {student?.nome && (
+              <><div style={{width:30,height:30,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:800,color:C.purple}}>{student.nome[0]?.toUpperCase()}</div> <span style={{fontSize:12,color:C.textSub,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{student.nome}</span></>
+            )}
+          </div>
+        )}
       </div>
 
       <div style={{ maxWidth:960, margin:"0 auto", padding:isMobile?"12px 8px":"20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
@@ -887,11 +1020,24 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.date} — {(a.queixa||"").slice(0,50)}</option>)}
               </select>
               <button onClick={saveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}> Salvar avaliação</button>
-              <button onClick={resetAssessment} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button> {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
+              <button onClick={resetAssessment} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button>
+              <button type="button" onClick={()=>setVideoLibraryOpen(true)} style={{...ghostBtn({padding:"7px 14px",fontSize:12}),color:C.purple,borderColor:`${C.purple}50`}}>Biblioteca de Manobras</button>
+              {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
             </div>
           </Section>
 
-          <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} /> {/*  Queixa Principal e Anamnese */}
+          <PatientIdentification
+            student={student}
+            onUpdate={(field, value) => {
+              const nextVal = (field === "peso" || field === "altura") ? normalizeDecimalString(value) : value;
+              onUpdateStudent?.(field, nextVal);
+              if (sid) onUpdateStudentById?.(sid, { [field]: nextVal });
+            }}
+            regiao={regiao}
+            setRegiao={setRegiao}
+            expanded={expandedSections.includes("identificacao")}
+            onToggle={()=>toggleSection("identificacao")}
+          /> {/*  Queixa Principal e Anamnese */}
           <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:10,lineHeight:1.5}}>Registre a queixa principal, histórico e comorbidades do paciente neurológico. A IA cruzará os dados com evidências científicas.</div>
             <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
@@ -999,8 +1145,8 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
           <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
             <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
-                <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} />
-                <div style={{marginTop:8}}><EvaSlider label="EVA — Repouso" value={evaRep} onChange={setEvaRep} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} /></div>
+                <EvaSlider label="EVA — Movimento" value={evaMov} onChange={v => { setEvaMov(v); enhancer.setPain(p => ({ ...p, evaMov: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} />
+                <div style={{marginTop:8}}><EvaSlider label="EVA — Repouso" value={evaRep} onChange={v => { setEvaRep(v); enhancer.setPain(p => ({ ...p, evaRep: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} /></div>
               </CollapsibleSub>
               <CollapsibleSub title="Função e Atividades">
                 <div><span style={lbl()}>Nível de atividade</span><SingleSelect options={["Sedentário","Levemente ativo","Moderadamente ativo","Muito ativo","Atleta"]} value={nivelAti} onChange={setNivelAti} /></div>
@@ -1100,7 +1246,11 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
               <ReflexMatrix reflexos={reflexosMatriz} onChange={setReflexosMatriz} colors={{...C, accent: C.purple, font: F}} />
             </CollapsibleSub> {/* MAS */}
             <CollapsibleSub title="Escala de Ashworth (MAS)">
-              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Espasticidade: 0=Sem aumento, 4=Rigidez.</div> {MAS_QUESTIONS.map(q => (
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:8}}>
+                <div style={{fontSize:12,color:C.textMuted}}>Espasticidade: 0=Sem aumento, 4=Rigidez.</div>
+                <button type="button" onClick={()=>setActiveVideoItem(NEURO_SCALE_VIDEOS.ashworth)} style={{background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:600,color:C.purple,cursor:"pointer",fontFamily:F}}>▶ Vídeo demonstrativo</button>
+              </div>
+              {MAS_QUESTIONS.map(q => (
                 <div key={q.id} style={{marginBottom:6}}>
                   <span style={{...lbl({fontSize:10,marginBottom:2})}}>{q.label}</span>
                   <SingleSelect options={MAS_OPTIONS} value={masScores[q.id]||""} onChange={v=>{const next={...masScores,[q.id]:v};setMasScores(next);setMasResult(calcMAS(next))}} activeColor={C.purple} />
@@ -1113,7 +1263,11 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
               </div>}
             </CollapsibleSub> {/* BBS */}
             <CollapsibleSub title="Berg Balance Scale (BBS)">
-              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Equilíbrio: 0=Incapaz, 4=Independente (14 itens). Max 56.</div> {BBS_QUESTIONS.map(q => (
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:8}}>
+                <div style={{fontSize:12,color:C.textMuted}}>Equilíbrio: 0=Incapaz, 4=Independente (14 itens). Max 56.</div>
+                <button type="button" onClick={()=>setActiveVideoItem(NEURO_SCALE_VIDEOS.berg)} style={{background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:600,color:C.purple,cursor:"pointer",fontFamily:F}}>▶ Vídeo demonstrativo</button>
+              </div>
+              {BBS_QUESTIONS.map(q => (
                 <div key={q.id} style={{marginBottom:6}}>
                   <span style={{...lbl({fontSize:10,marginBottom:2})}}>{q.label}</span>
                   <SingleSelect options={BBS_OPTIONS} value={bbsScores[q.id]||""} onChange={v=>{const next={...bbsScores,[q.id]:v};setBbsScores(next);setBbsResult(calcBBS(next))}} activeColor={C.purple} />
@@ -1126,7 +1280,10 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
               </div>}
             </CollapsibleSub> {/* TUG */}
             <CollapsibleSub title="Timed Up and Go (TUG) — Cronômetro Integrado" defaultOpen={false}>
-              <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>Avalia mobilidade funcional e risco de queda. Paciente levanta, anda 3m, vira, retorna e senta.</div>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:8}}>
+                <div style={{ fontSize: 12, color: C.textMuted }}>Avalia mobilidade funcional e risco de queda. Paciente levanta, anda 3m, vira, retorna e senta.</div>
+                <button type="button" onClick={()=>setActiveVideoItem(NEURO_SCALE_VIDEOS.tug)} style={{background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:600,color:C.purple,cursor:"pointer",fontFamily:F}}>▶ Vídeo demonstrativo</button>
+              </div>
               <StopwatchField value={tugSegundos} onChange={setTugSegundos} label="TUG — Timed Up and Go" unit="s" colors={{...C, accent: C.purple, font: F}} /> {tugSegundos && (
                 <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: Number(tugSegundos) <= 10 ? C.green : Number(tugSegundos) <= 20 ? C.amber : C.red }}> {Number(tugSegundos) <= 10 ? "Normal (<10s)" : Number(tugSegundos) <= 20 ? "Alerta: Risco moderado de queda (10–20s)" : "Red Flag: Alto risco de queda (>20s)"}
                 </div>
@@ -1191,12 +1348,16 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
             <button onClick={()=>setGonioRows(p=>[...p,{id:Date.now(),joint:"",movement:"",value:""}])} style={ghostBtn({fontSize:11,marginTop:4})}>+ Adicionar medida</button>
           </CollapsibleSection> {/*  Testes Especiais */}
           {kbList.length > 0 && kbList[0]?.testes?.length > 0 && (
-            <CollapsibleSection title={`Testes Especiais — ${kbList[0].label}`} expanded={expandedSections.includes("testes")} onToggle={()=>toggleSection("testes")}> {kbList[0].testes.map(tKey => {
+            <CollapsibleSection title={`Testes Especiais — ${kbList[0].label}`} expanded={expandedSections.includes("testes")} onToggle={()=>toggleSection("testes")}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",marginBottom:10}}>
+                <span style={{fontSize:12,color:C.textMuted}}>Clique em Vídeo para abrir a demonstração embutida ou em Sugerir vídeo quando não houver vínculo.</span>
+                <button type="button" onClick={()=>setVideoLibraryOpen(true)} style={{background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:7,padding:"4px 10px",fontSize:11,fontWeight:700,color:C.purple,cursor:"pointer",fontFamily:F}}>Biblioteca completa</button>
+              </div>
+              {kbList[0].testes.map(tKey => {
                 const test = NEURO_TESTES[tKey];
                 if (!test) return null;
                 const testKey = `${kbList[0].key}|${tKey}`;
-                return <TestCard key={testKey} test={{...test, name:test.nome}} result={tests[testKey]} onResult={v=>setTests(p=>({...p,[testKey]:v}))}
-                  colors={{surface:C.surface,cardAlt:C.cardAlt,card:C.card,border:C.border,text:C.text,textMuted:C.textMuted,green:C.green,greenBg:C.greenBg,red:C.red,redBg:C.redBg,amber:C.amber,amberBg:C.amberBg,blue:C.blue,font:F}} />;
+                return <TestCard key={testKey} test={{...test, name:test.nome}} result={tests[testKey]} onResult={v=>setTests(p=>({...p,[testKey]:v}))} specialty="neurofuncional" />;
               })}
             </CollapsibleSection>
           )}
@@ -1260,8 +1421,26 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.6}}>Preencha os campos da avaliação e clique em analisar. A IA cruzará os dados com evidências científicas atualizadas para sugerir intervenções, prognosticar e gerar relatório.</div>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <button onClick={()=>{
-                if (aiRemaining <= 0 && !canUseFeature?.("ai")) { if (plan==="trial") { onUpgrade?.(); return; } enhancer.runAI(true); return; }
-                enhancer.runAI();
+                const buildNeuroSummary = () => [
+                  `Especialidade: Fisioterapia Neurofuncional`,
+                  `Queixa: ${queixa}`,
+                  hda ? `HDA: ${hda}` : "",
+                  diagnosticoMedico ? `Diagnóstico Médico: ${diagnosticoMedico}` : "",
+                  ladoAfetado ? `Lado Afetado: ${ladoAfetado}` : "",
+                  tempoLesao ? `Tempo de Lesão: ${tempoLesao}` : "",
+                  `EVA Mov: ${evaMov}/10 | EVA Rep: ${evaRep}/10`,
+                  tono ? `Tônus: ${tono}` : "",
+                  tipoMarcha.length ? `Marcha: ${tipoMarcha.join(", ")}` : "",
+                  orteses.length ? `Órteses: ${orteses.join(", ")}` : "",
+                  cifAuto.length ? `CIF auto: ${cifAuto.map(c => c.formatted).join(", ")}` : "",
+                ].filter(Boolean).join("\n");
+                const opts = { summaryText: buildNeuroSummary(), appliedScales, queixa };
+                if (aiRemaining <= 0 && !canUseFeature?.("ai")) {
+                  if (plan==="trial") { onUpgrade?.(); return; }
+                  enhancer.runAI({ ...opts, forceOverage: true });
+                  return;
+                }
+                enhancer.runAI(opts);
               }} style={primaryBtn({padding:"10px 20px"})}> Gerar análise clínica</button> {canUseFeature?.("ai") && <span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}> {aiRemaining}/{aiLimit} análises restantes</span>}
               {!canUseFeature?.("ai") && <span style={{fontSize:11,color:C.textMuted}}> {hasExpansion && aiRemaining > 0 ? `${aiRemaining} crédito(s) restante(s)` :
                   plan==="trial" ? <><span style={{color:C.amber,fontWeight:600}}> Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></> :
@@ -1275,8 +1454,8 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
             )}
           </CollapsibleSection>
 
-          <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={()=>{handleSave(); saveAssessment()}} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Avaliação Completa</button>
+          <div className="no-print" style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
+            <button onClick={saveAssessment} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Avaliação Completa</button>
           </div>
         </>}
 
@@ -1301,9 +1480,25 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
 
         {/* ════════ TAB: RELATÓRIO ════════ */}
         {tab === "relatorio" && (
-          <ReportSection pain={enhancer.pain} logs={enhancer.logs} redFlags={enhancer.redFlags}
-            aiRes={enhancer.aiRes} patientName={student?.nome||"—"}
-            moduleLabel="Neurofuncional" colors={neuroColors} />
+          <ReportSection
+            pain={{ ...enhancer.pain, evaMov, evaRep, localDor, caraterDor, melhora, piora }}
+            logs={enhancer.logs}
+            redFlags={enhancer.redFlags}
+            aiRes={enhancer.aiRes}
+            patientName={student?.nome||"—"}
+            patient={student}
+            professional={resolvedUser}
+            clinicalData={{
+              queixa, hda, diagnosticoMedico, diagnosticoCinesio, tempoLesao, ladoAfetado,
+              tono, marchaIndependente, tipoMarcha, orteses, postura, coordenacao,
+              edema, palpacao, forcaRows, gonioRows, obs,
+            }}
+            scales={appliedScales}
+            cifList={cifAuto}
+            moduleLabel="Neurofuncional"
+            colors={neuroColors}
+            canExportFullReport={true}
+          />
         )}
 
         {/* ════════ TAB: EVIDÊNCIAS ════════ */}
@@ -1327,6 +1522,17 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
         )}
 
       </div>
+      <ClinicalVideoModal
+        open={Boolean(activeVideoItem)}
+        onClose={() => setActiveVideoItem(null)}
+        item={activeVideoItem}
+        specialty="neurofuncional"
+      />
+      <ClinicalVideoLibraryModal
+        open={videoLibraryOpen}
+        onClose={() => setVideoLibraryOpen(false)}
+        initialSpecialty="neurofuncional"
+      />
     </div>
   );
 }

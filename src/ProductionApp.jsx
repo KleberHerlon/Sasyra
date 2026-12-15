@@ -17,6 +17,7 @@ import {
   Link2,
   Lock,
   LogOut,
+  Menu,
   Moon,
   Plus,
   RotateCw,
@@ -26,9 +27,11 @@ import {
   Trash2,
   Users,
   Wallet,
+  X,
   Zap,
 } from "lucide-react";
 import { useMediaQuery, PaywallModal } from "./components";
+import { ModuleActivateConfirmModal, ManageModulesModal } from "./components/ModuleSwapModals";
 import LanguageSwitcher from "./components/LanguageSwitcher";
 import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
@@ -38,6 +41,7 @@ import { getModule, getActiveModules, getLazyModuleComponent } from "./core/modu
 import SasyraLogo from "./components/SasyraLogo";
 import { ModuleIconBadge, formatDisplayName } from "./components/ClinicalIcon";
 import { applyTheme, getInitialTheme } from "./utils/theme";
+import { normalizeDecimalString, normalizePatientAnthropometrics } from "./utils/numericInput";
 
 const Agenda = lazy(() => import("./screens/Agenda"));
 const Financeiro = lazy(() => import("./screens/Financeiro"));
@@ -191,7 +195,7 @@ function PatientList({
 
   const handleAdd = () => {
     if (!f.nome.trim()) return;
-    onAdd({ ...f, id: Date.now(), data: new Date().toISOString().slice(0, 10), assignedModules: ["ortopedica"] });
+    onAdd({ ...normalizePatientAnthropometrics(f), id: Date.now(), data: new Date().toISOString().slice(0, 10), assignedModules: ["ortopedica"] });
     setF({ nome: "", dataNasc: "", sexo: "", profissao: "", convenio: "", telefone: "", peso: "", altura: "" });
     setShowForm(false);
   };
@@ -414,7 +418,7 @@ function PatientList({
 // ── Executive Fisioterapia Module Picker ──────────────────────────────────────
 function FisioSubModulePicker({
   user, onSelect, onLogout, theme, onToggleTheme,
-  unlockedModules = [], maxModules = 2, isAllAccess = false, onUpgrade, trialStatus, planLabel,
+  unlockedModules = [], maxModules = 2, isAllAccess = false, onUpgrade, onManageModules, swapNotice, trialStatus, planLabel,
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
@@ -462,6 +466,15 @@ function FisioSubModulePicker({
                 borderRadius: 999, padding: "2px 9px",
               }}>
                 <CheckCircle2 size={12} strokeWidth={1.75} /> {t("dashboard.badgeActive")}
+              </span>
+            )}
+            {!unlocked && !locked && (
+              <span style={{
+                display: "inline-flex", alignItems: "center", gap: 4,
+                fontSize: 11, fontWeight: 600, color: C.primary, background: C.greenBg,
+                borderRadius: 999, padding: "2px 9px",
+              }}>
+                {t("dashboard.badgeAvailable")}
               </span>
             )}
             {locked && (
@@ -596,19 +609,45 @@ function FisioSubModulePicker({
               ) : (
                 <>
                   <strong style={{ color: C.text }}>{t("dashboard.entitlementPrefix", { unlocked: unlockedModules.length, max: maxModules })}</strong>{" "}
-                  {t("dashboard.entitlementSuffix")}
+                  {maxModules === 1 ? t("dashboard.entitlementSuffixSingle") : t("dashboard.entitlementSuffix")}
                 </>
               )}
             </span>
-          </div> {!isAllAccess && onUpgrade && (
-            <button onClick={onUpgrade} style={{
-              background: "transparent", border: "none", color: C.primary,
-              fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: F,
-              display: "inline-flex", alignItems: "center", gap: 4, padding: 0,
-            }}> {t("dashboard.viewPlans")} <ArrowUpRight size={14} strokeWidth={1.75} />
-            </button>
-          )}
-        </section> {/* Active Trio Section */}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+            {!isAllAccess && unlockedModules.length > 0 && onManageModules && (
+              <button onClick={onManageModules} style={{
+                background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,
+                color: C.text, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: F,
+                display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px",
+              }}>
+                <RotateCw size={13} strokeWidth={1.75} style={{ color: C.primary }} />
+                {t("dashboard.changeSpecialtyBtn")}
+              </button>
+            )}
+            {!isAllAccess && onUpgrade && (
+              <button onClick={onUpgrade} style={{
+                background: "transparent", border: "none", color: C.primary,
+                fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: F,
+                display: "inline-flex", alignItems: "center", gap: 4, padding: 0,
+              }}> {t("dashboard.viewPlans")} <ArrowUpRight size={14} strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+        </section>
+        {swapNotice && (
+          <div style={{
+            display: "flex", alignItems: "center", gap: 9,
+            background: C.emeraldBg, color: C.emerald,
+            border: `1px solid rgba(var(--green-rgb), 0.35)`,
+            borderRadius: 10, padding: "10px 14px", marginBottom: 18,
+            fontSize: 12, fontWeight: 600,
+          }}>
+            <CheckCircle2 size={15} strokeWidth={1.75} style={{ flexShrink: 0 }} />
+            <span>{swapNotice}</span>
+          </div>
+        )}
+        {/* Active Trio Section */}
         <section>
           <div style={{
             fontSize: 11, fontWeight: 700, textTransform: "uppercase",
@@ -658,40 +697,107 @@ function FisioSubModulePicker({
 
 function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFinanceiro, children }) {
   const { t } = useTranslation();
+  const isMobile = useMediaQuery("(max-width:767px)");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
-    <div style={{ background: C.bg, minHeight: "100vh", fontFamily: F, color: C.text, position: "relative" }}>
-      <div style={{
+    <div style={{ background: C.bg, minHeight: "100vh", fontFamily: F, color: C.text, position: "relative", overflowX: "clip" }}>
+      <div className="no-print" style={{
         position: "fixed", top: 0, left: 0, right: 0, zIndex: 100,
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "0 20px", height: 60, background: C.surface, borderBottom: `1px solid ${C.border}`,
+        maxWidth: "100vw", boxSizing: "border-box",
+        background: C.surface, borderBottom: `1px solid ${C.border}`,
       }}>
-        <button onClick={onBack} style={ghostBtn({ color: C.text, padding: "7px 14px", fontSize: 13 })}>
-          <ArrowLeft size={15} strokeWidth={1.75} />
-          <span>{title}</span>
-        </button>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}> {onAgenda && (
-            <button onClick={onAgenda} style={ghostBtn({ fontSize: 12 })}>
-              <Calendar size={14} strokeWidth={1.75} /> {t("nav.agenda")}
-            </button>
-          )}
-          {onFinanceiro && (
-            <button onClick={onFinanceiro} style={ghostBtn({ fontSize: 12 })}>
-              <Wallet size={14} strokeWidth={1.75} /> {t("nav.financial")}
-            </button>
-          )}
-          <LanguageSwitcher />
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: isMobile ? "0 12px" : "0 20px", height: 60, gap: 8,
+        }}>
           <button
-            onClick={onToggleTheme}
-            style={{
-              width: 34, height: 34, borderRadius: 8, background: C.surface,
-              border: `1px solid ${C.border}`, color: C.textSub, cursor: "pointer",
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
-            }}
-            title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
-            aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
-          > {theme === "dark" ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}
+            onClick={onBack}
+            style={ghostBtn({
+              color: C.text,
+              padding: isMobile ? "6px 10px" : "7px 14px",
+              fontSize: isMobile ? 12 : 13,
+              maxWidth: isMobile ? "calc(100vw - 76px)" : "none",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            })}
+          >
+            <ArrowLeft size={15} strokeWidth={1.75} style={{ flexShrink: 0 }} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
           </button>
+
+          {isMobile ? (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(o => !o)}
+              aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={mobileMenuOpen}
+              style={{
+                width: 36, height: 36, borderRadius: 8, background: C.surface,
+                border: `1px solid ${C.border}`, color: C.text, cursor: "pointer",
+                display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+              }}
+            >
+              {mobileMenuOpen ? <X size={18} strokeWidth={1.75} /> : <Menu size={18} strokeWidth={1.75} />}
+            </button>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {onAgenda && (
+                <button onClick={onAgenda} style={ghostBtn({ fontSize: 12 })}>
+                  <Calendar size={14} strokeWidth={1.75} /> {t("nav.agenda")}
+                </button>
+              )}
+              {onFinanceiro && (
+                <button onClick={onFinanceiro} style={ghostBtn({ fontSize: 12 })}>
+                  <Wallet size={14} strokeWidth={1.75} /> {t("nav.financial")}
+                </button>
+              )}
+              <LanguageSwitcher />
+              <button
+                onClick={onToggleTheme}
+                style={{
+                  width: 34, height: 34, borderRadius: 8, background: C.surface,
+                  border: `1px solid ${C.border}`, color: C.textSub, cursor: "pointer",
+                  display: "inline-flex", alignItems: "center", justifyContent: "center",
+                }}
+                title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+              > {theme === "dark" ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}
+              </button>
+            </div>
+          )}
         </div>
+
+        {isMobile && mobileMenuOpen && (
+          <div style={{
+            display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8,
+            padding: "10px 12px 12px", borderTop: `1px solid ${C.border}`, background: C.surface,
+          }}>
+            {onAgenda && (
+              <button onClick={() => { setMobileMenuOpen(false); onAgenda(); }} style={ghostBtn({ fontSize: 12 })}>
+                <Calendar size={14} strokeWidth={1.75} /> {t("nav.agenda")}
+              </button>
+            )}
+            {onFinanceiro && (
+              <button onClick={() => { setMobileMenuOpen(false); onFinanceiro(); }} style={ghostBtn({ fontSize: 12 })}>
+                <Wallet size={14} strokeWidth={1.75} /> {t("nav.financial")}
+              </button>
+            )}
+            <LanguageSwitcher />
+            <button
+              onClick={onToggleTheme}
+              style={{
+                width: 34, height: 34, borderRadius: 8, background: C.surface,
+                border: `1px solid ${C.border}`, color: C.textSub, cursor: "pointer",
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+              }}
+              title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+              aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+            > {theme === "dark" ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}
+            </button>
+          </div>
+        )}
       </div>
       <div style={{ paddingTop: 60 }}> {children}
       </div>
@@ -742,7 +848,7 @@ export default function Sasyra() {
   }, [theme]);
 
   const userId = user?.id || user?.nome;
-  const { patients: supabasePatients } = useSupabasePatients(userId);
+  const { patients: supabasePatients, addPatient: persistNewPatient, updatePatient: persistUpdatedPatient } = useSupabasePatients(userId);
   const { assessments: supabaseAssessments } = useSupabaseAssessments(userId);
   const { logs: supabaseLogs } = useSupabaseLogs(userId);
 
@@ -782,10 +888,26 @@ export default function Sasyra() {
   }, [supabaseLogs]);
 
   const [pt, setPt] = useState({ nome: "", dataNasc: "", sexo: "", lateralidade: "", estadoCivil: "", profissao: "", convenio: "", sessoesAuth: "", telefone: "", peso: "", altura: "", data: new Date().toISOString().slice(0, 10) });
-  const up = (k, v) => setPt(p => ({ ...p, [k]: v }));
+  const up = (fieldOrId, valueOrField, maybeVal) => {
+    const hasThreeArgs = maybeVal !== undefined;
+    const field = hasThreeArgs ? valueOrField : fieldOrId;
+    const rawVal = hasThreeArgs ? maybeVal : valueOrField;
+    const nextVal = (field === "peso" || field === "altura") ? normalizeDecimalString(rawVal) : rawVal;
+    const targetId = hasThreeArgs ? fieldOrId : (pt.id || pt.nome);
+
+    setPt(p => ({ ...p, [field]: nextVal }));
+    if (targetId) {
+      setPatients(ps => {
+        const nextList = ps.map(p => (p.id || p.nome) === targetId ? { ...p, [field]: nextVal } : p);
+        try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+        return nextList;
+      });
+      persistUpdatedPatient?.(targetId, { [field]: nextVal });
+    }
+  };
 
   const selectPatient = (p) => {
-    setPt(prev => ({ ...prev, ...p }));
+    setPt(prev => ({ ...prev, ...normalizePatientAnthropometrics(p) }));
     if (p.hasExpress) {
       setShowExpressModal(true);
     }
@@ -804,12 +926,25 @@ export default function Sasyra() {
       setPaywallOpen(true);
       return;
     }
-    setPatients(ps => [...ps, { assignedModules: [], ...p }]);
+    const normalized = { assignedModules: [], ...normalizePatientAnthropometrics(p) };
+    setPatients(ps => {
+      const nextList = [...ps, normalized];
+      try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+      return nextList;
+    });
+    persistNewPatient?.(normalized);
   };
 
-  const updatePatientById = (id, updates) => setPatients(ps => ps.map(p =>
-      (p.id || p.nome) === id ? { ...p, ...updates } : p
-    ));
+  const updatePatientById = (id, updates) => {
+    const normalizedUpdates = normalizePatientAnthropometrics(updates);
+    setPatients(ps => {
+      const nextList = ps.map(p => (p.id || p.nome) === id ? { ...p, ...normalizedUpdates } : p);
+      try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+      return nextList;
+    });
+    setPt(prev => ((prev.id || prev.nome) === id ? { ...prev, ...normalizedUpdates } : prev));
+    persistUpdatedPatient?.(id, normalizedUpdates);
+  };
 
   const deletePatient = (p) => {
     const pid = p.id || p.nome;
@@ -849,12 +984,16 @@ export default function Sasyra() {
   const {
     canAddPatient, canUseFeature, plan, label: planLabel,
     useAI, buyAndUseAI, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion,
-    unlockedModules, maxModules, isAllAccess, canAccessModule, activateModule,
+    unlockedModules, moduleSwapAnchors, moduleSwapStatus, maxModules, isAllAccess,
+    canAccessModule, confirmActivateModule, deactivateModule, nextBilling,
     trialStatus, canExportFullReport,
   } = useSubscription();
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallMode, setPaywallMode] = useState("ai");
   const [paywallFeature, setPaywallFeature] = useState({ name: "", desc: "" });
+  const [pendingActivateModuleId, setPendingActivateModuleId] = useState(null);
+  const [manageModulesOpen, setManageModulesOpen] = useState(false);
+  const [swapNotice, setSwapNotice] = useState("");
 
   const tryFeature = useCallback((feature, name, desc) => {
     if (canUseFeature(feature)) return true;
@@ -875,19 +1014,57 @@ export default function Sasyra() {
 
   const handleSelectSubModule = useCallback((sm) => {
     const mod = getModule(sm);
-    const decision = activateModule(sm);
-    if (!decision.allowed) {
-      setPaywallMode("module");
-      setPaywallFeature({
-        name: mod?.title || sm,
-        desc: decision.message,
-      });
-      setPaywallOpen(true);
+    setSwapNotice("");
+    if (isAllAccess || unlockedModules.includes(sm)) {
+      setSubModule(sm);
+      setPatientView(mod?.hasPatientList || false);
       return;
     }
-    setSubModule(sm);
+    if (unlockedModules.length < maxModules && mod?.status !== "coming_soon") {
+      setPendingActivateModuleId(sm);
+      return;
+    }
+    setPaywallMode("module");
+    setPaywallFeature({
+      name: mod?.title || sm,
+      desc: maxModules === 1
+        ? "Seu plano 1 Especialidade permite 1 módulo ativo. Faça upgrade para o Combo 2 Especialidades ou All Access para liberar mais áreas."
+        : `Você atingiu o limite de ${maxModules} módulos do seu plano. Faça upgrade para o plano All Access (R$ 149,90/mês) para liberar o 3º módulo e futuras atualizações.`,
+    });
+    setPaywallOpen(true);
+  }, [isAllAccess, unlockedModules, maxModules, setSubModule, setPatientView]);
+
+  const handleConfirmActivateModule = useCallback(async (moduleId) => {
+    const mod = getModule(moduleId);
+    const res = await confirmActivateModule(moduleId);
+    if (!res?.allowed) {
+      if (res?.reason === "MODULE_LIMIT_REACHED") {
+        setPendingActivateModuleId(null);
+        setPaywallMode("module");
+        setPaywallFeature({ name: mod?.title || moduleId, desc: res.message || "" });
+        setPaywallOpen(true);
+      }
+      return res;
+    }
+    setPendingActivateModuleId(null);
+    setSubModule(moduleId);
     setPatientView(mod?.hasPatientList || false);
-  }, [activateModule, setSubModule, setPatientView]);
+    return res;
+  }, [confirmActivateModule, setSubModule, setPatientView]);
+
+  const handleDeactivateModule = useCallback(async (moduleId) => {
+    const mod = getModule(moduleId);
+    const res = await deactivateModule(moduleId);
+    if (res?.allowed) {
+      setManageModulesOpen(false);
+      if (subModule === moduleId) {
+        setSubModule(null);
+      }
+      const modTitle = t(`moduleData.${moduleId}.title`, { defaultValue: mod?.title || moduleId });
+      setSwapNotice(t("dashboard.swapSuccessBanner", { module: modTitle }));
+    }
+    return res;
+  }, [deactivateModule, subModule, setSubModule, t]);
 
   useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_patients", JSON.stringify(patients)); } catch {} }, 500); return () => clearTimeout(t); }, [patients]);
   useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_assessments", JSON.stringify(assessmentHistory)); } catch {} }, 500); return () => clearTimeout(t); }, [assessmentHistory]);
@@ -941,9 +1118,30 @@ export default function Sasyra() {
           isAllAccess={isAllAccess}
           trialStatus={trialStatus}
           planLabel={planLabel}
+          swapNotice={swapNotice}
           onUpgrade={() => setAppView("plans")}
+          onManageModules={() => setManageModulesOpen(true)}
           onSelect={handleSelectSubModule}
           onLogout={handleLogout}
+        />
+        <ModuleActivateConfirmModal
+          open={Boolean(pendingActivateModuleId)}
+          moduleId={pendingActivateModuleId}
+          unlockedCount={unlockedModules.length}
+          maxModules={maxModules}
+          pendingAnchors={moduleSwapAnchors}
+          onConfirm={handleConfirmActivateModule}
+          onClose={() => setPendingActivateModuleId(null)}
+        />
+        <ManageModulesModal
+          open={manageModulesOpen}
+          unlockedModules={unlockedModules}
+          swapStatus={moduleSwapStatus}
+          maxModules={maxModules}
+          nextBilling={nextBilling}
+          onDeactivate={handleDeactivateModule}
+          onUpgrade={() => { setManageModulesOpen(false); setAppView("plans"); }}
+          onClose={() => setManageModulesOpen(false)}
         />
         <PaywallModal
           open={paywallOpen}
@@ -986,6 +1184,7 @@ export default function Sasyra() {
           <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")}>
             <Suspense fallback={<LazyFallback />}>
               <Comp key={subModule}
+                user={user}
                 students={filteredPatients}
                 allPatients={patients}
                 currentModuleId={subModule}

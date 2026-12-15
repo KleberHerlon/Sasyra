@@ -2,11 +2,13 @@ import { getSystemPromptForSpecialty } from "../core/ai/promptRegistry";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../core/ai/lgpdAnonymizer";
 import { supabase } from "./supabase";
 
+export const CLINICAL_AI_UNAVAILABLE_MSG =
+  "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
+
 /**
  * Cliente de IA isolado do motor do prontuário.
  * - Nenhuma chave secreta hardcoded no bundle do frontend.
- * - Prioriza o backend proxy (/api/anthropic) e só usa chamada direta se o usuário
- *   configurar chaves explicitamente em Configurações (sasyra_ai_config) ou env Vite dev.
+ * - Prioriza o endpoint seguro do servidor e só usa chamada direta se configurada em ambiente dev.
  */
 
 export function getAIConfig() {
@@ -161,7 +163,8 @@ async function callProxy(payload, signal) {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    const error = new Error(`Proxy erro ${res.status}: ${err.error || JSON.stringify(err)}`);
+    const rawDetail = err.error || JSON.stringify(err);
+    const error = new Error(rawDetail || CLINICAL_AI_UNAVAILABLE_MSG);
     error.status = res.status;
     error.code = err.code || null;
     throw error;
@@ -198,6 +201,9 @@ export async function runAIAnalysis(payload, signal) {
     messages: anonymizedMsgs,
   };
 
+  let lastStatus = null;
+  let lastCode = null;
+
   try {
     return await callProxy(proxyPayload, signal);
   } catch (proxyErr) {
@@ -209,7 +215,9 @@ export async function runAIAnalysis(payload, signal) {
     ) {
       throw proxyErr;
     }
-    console.warn("Proxy indisponível, tentando APIs configuradas:", proxyErr.message);
+    lastStatus = proxyErr.status || null;
+    lastCode = proxyErr.code || null;
+    console.warn("Serviço principal de IA indisponível, tentando fallback:", proxyErr.message);
   }
 
   try {
@@ -217,6 +225,8 @@ export async function runAIAnalysis(payload, signal) {
   } catch (gmErr) {
     if (gmErr.name === "AbortError" || gmErr.status === 429) throw gmErr;
     if (gmErr.message !== "GEMINI_KEY_MISSING") {
+      lastStatus = lastStatus || gmErr.status || null;
+      lastCode = lastCode || gmErr.code || null;
       console.warn("Gemini direto falhou:", gmErr.message);
     }
   }
@@ -230,7 +240,8 @@ export async function runAIAnalysis(payload, signal) {
     }
   }
 
-  throw new Error(
-    "Nenhum provedor de IA disponível. Configure o servidor proxy (/api/anthropic) ou informe uma chave de API nas configurações da conta."
-  );
+  const unavailableErr = new Error(CLINICAL_AI_UNAVAILABLE_MSG);
+  unavailableErr.status = lastStatus || 503;
+  unavailableErr.code = lastCode || "AI_PROVIDER_UNAVAILABLE";
+  throw unavailableErr;
 }

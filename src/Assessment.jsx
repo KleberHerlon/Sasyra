@@ -121,6 +121,7 @@ export default function Assessment({
   assessmentHistory, saveAssessment, loadAssessment, resetAssessment, patientId, focusedSection,
   tryFeature, plan, onUpgrade, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, canUseFeature,
   diagnosticoCinesio, setDiagnosticoCinesio,
+  onOpenVideoLibrary,
 }) {
   const { t } = useTranslation();
   const statusLabels = {
@@ -731,11 +732,24 @@ export default function Assessment({
                 <div className={`teste-accordion-content ${isExpanded ? "open" : "closed"}`} style={isExpanded ? {} : { maxHeight:0, opacity:0 }}> {isExpanded && (
                     <div style={{ marginTop:14 }}> {kbItem.tests?.length > 0 && (
                         <>
-                          <p style={{ fontSize: 12, color: C.textMuted, margin: "0 0 14px" }}> Selecione o resultado de cada teste. Clique em ▼ para ver a execução detalhada ou ▶ Vídeo para demonstração.
-                          </p> {kbItem.tests.map(t => {
+                          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:8, margin:"0 0 14px" }}>
+                            <p style={{ fontSize: 12, color: C.textMuted, margin: 0 }}>
+                              Selecione o resultado de cada teste. Clique em ▼ para ver o passo a passo ou Vídeo para abrir o player interno.
+                            </p>
+                            {typeof onOpenVideoLibrary === "function" && (
+                              <button
+                                type="button"
+                                onClick={onOpenVideoLibrary}
+                                style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}
+                              >
+                                Biblioteca completa
+                              </button>
+                            )}
+                          </div>
+                          {kbItem.tests.map(t => {
                             const testKey = condKey + "|" + t.name;
                             return (
-                              <TestCard key={testKey} test={t} result={tests[testKey] || ""} onResult={v => setTests(tr => ({ ...tr, [testKey]: v }))} />
+                              <TestCard key={testKey} test={t} result={tests[testKey] || ""} onResult={v => setTests(tr => ({ ...tr, [testKey]: v }))} specialty="ortopedica" />
                             );
                           })}
                         </>

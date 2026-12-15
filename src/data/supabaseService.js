@@ -517,6 +517,89 @@ export async function saveModuleData(userId, patientId, module, data) {
   if (error) throw error;
 }
 
+function mergeModulePayloads(localData, remoteData) {
+  const localObj = localData && typeof localData === "object" ? localData : {};
+  const remoteObj = remoteData && typeof remoteData === "object" ? remoteData : {};
+  const localHasKeys = Object.keys(localObj).length > 0;
+  const remoteHasKeys = Object.keys(remoteObj).length > 0;
+  if (!remoteHasKeys) return localObj;
+  if (!localHasKeys) return remoteObj;
+
+  const localTs = Date.parse(localObj.updatedAt || "") || 0;
+  const remoteTs = Date.parse(remoteObj.updatedAt || "") || 0;
+  const primary = remoteTs >= localTs ? remoteObj : localObj;
+  const secondary = remoteTs >= localTs ? localObj : remoteObj;
+
+  const merged = { ...secondary, ...primary };
+  if ((!Array.isArray(merged.savedScales) || merged.savedScales.length === 0) && Array.isArray(secondary.savedScales) && secondary.savedScales.length > 0) {
+    merged.savedScales = secondary.savedScales;
+  }
+  if ((!Array.isArray(merged.assessmentHistory) || merged.assessmentHistory.length === 0) && Array.isArray(secondary.assessmentHistory) && secondary.assessmentHistory.length > 0) {
+    merged.assessmentHistory = secondary.assessmentHistory;
+  }
+  return merged;
+}
+
+export async function fetchModuleJsonData(userId, patientId, module) {
+  if (!patientId) return {};
+  const lsKey = `${module}_data_${patientId}`;
+  const localData = lsGet(lsKey) || {};
+  const numericPid = Number(patientId);
+  if (!IS_CONFIGURED() || !userId || !Number.isFinite(numericPid)) {
+    return localData;
+  }
+  try {
+    const { data, error } = await supabase
+      .from("module_data")
+      .select("data, updated_at")
+      .eq("user_id", userId)
+      .eq("patient_id", numericPid)
+      .eq("module", module)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data?.data) return localData;
+    const remotePayload = {
+      ...data.data,
+      updatedAt: data.data.updatedAt || data.updated_at || null,
+    };
+    const merged = mergeModulePayloads(localData, remotePayload);
+    lsSet(lsKey, merged);
+    return merged;
+  } catch (err) {
+    console.warn(`[fetchModuleJsonData:${module}] Fallback localStorage:`, err?.message || err);
+    return localData;
+  }
+}
+
+export async function saveModuleJsonData(userId, patientId, module, payload) {
+  if (!patientId) return payload;
+  const lsKey = `${module}_data_${patientId}`;
+  const enriched = {
+    ...(payload && typeof payload === "object" ? payload : {}),
+    updatedAt: new Date().toISOString(),
+  };
+  lsSet(lsKey, enriched);
+  const numericPid = Number(patientId);
+  if (!IS_CONFIGURED() || !userId || !Number.isFinite(numericPid)) {
+    return enriched;
+  }
+  try {
+    const { error } = await supabase.from("module_data").upsert(
+      {
+        user_id: userId,
+        patient_id: numericPid,
+        module,
+        data: enriched,
+      },
+      { onConflict: "user_id,patient_id,module" }
+    );
+    if (error) throw error;
+  } catch (err) {
+    console.warn(`[saveModuleJsonData:${module}] Erro ao persistir no Supabase:`, err?.message || err);
+  }
+  return enriched;
+}
+
 // ════════════════════════════════════════════════════════════
 // PE DATA (specific tables: pe_assessments, pe_treinos, pe_pse_sessions)
 // ════════════════════════════════════════════════════════════

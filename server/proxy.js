@@ -15,7 +15,17 @@ import { saveAnalysis, listAnalyses, getTokenSummary } from "./memoryStore.js";
 import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../src/core/ai/lgpdAnonymizer.js";
 import { verifyAuthAndQuota, recordAIUsage } from "./authQuotaService.js";
-import { createCheckoutSession, processBillingWebhook, getBillingConfig } from "./billingService.js";
+import {
+  createCheckoutSession,
+  checkBillingPaymentStatus,
+  processBillingWebhook,
+  getBillingConfig,
+} from "./billingService.js";
+import {
+  getModuleEntitlementStatus,
+  activateModuleServer,
+  deactivateModuleServer,
+} from "./moduleEntitlementService.js";
 
 const PORT = process.env.PORT || 3001;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN?.split(",") || ["http://localhost:5173", "http://localhost:5174"];
@@ -31,10 +41,14 @@ app.use(cors({ origin: ALLOWED_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "200kb" }));
 
 function resolveBasePrompt(patientInfo) {
-  return getSystemPromptForSpecialty(
+  const base = getSystemPromptForSpecialty(
     patientInfo?.specialty || "fisioterapia",
     patientInfo?.language || "pt-BR"
   );
+  if (Array.isArray(patientInfo?.escalas_aplicadas) && patientInfo.escalas_aplicadas.length > 0) {
+    return `${base}\n\nESCALAS JÁ APLICADAS NO PRONTUÁRIO (escalas_aplicadas — não sugerir aplicar novamente; utilize os escores abaixo para metas SMART e alertas de segurança):\n${JSON.stringify(patientInfo.escalas_aplicadas)}`;
+  }
+  return base;
 }
 
 function getAvailableProviders() {
@@ -96,9 +110,18 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
   };
 }
 
+const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
+const CLINICAL_AI_UNAVAILABLE_MSG =
+  "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 async function callGemini(model, messages, maxTokens, patientInfo) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const geminiModel = model?.startsWith("gemini") ? model : "gemini-3.5-flash-lite";
+  const geminiModel = model?.startsWith("gemini") ? model : GEMINI_PRIMARY_MODEL;
   const knownPii = { patientName: patientInfo?._patientName };
 
   const rawExtra = patientInfo.system
@@ -154,6 +177,36 @@ async function callGemini(model, messages, maxTokens, patientInfo) {
   };
 }
 
+async function callGeminiWithResilience(model, messages, maxTokens, patientInfo, maxRetries = 2, backoffMs = 1000) {
+  const primaryModel = model?.startsWith("gemini") ? model : GEMINI_PRIMARY_MODEL;
+  const modelsToTry = primaryModel === GEMINI_FALLBACK_MODEL
+    ? [primaryModel]
+    : [primaryModel, GEMINI_FALLBACK_MODEL];
+
+  let lastErr = null;
+  for (const candidateModel of modelsToTry) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        return await callGemini(candidateModel, messages, maxTokens, patientInfo);
+      } catch (err) {
+        lastErr = err;
+        const isTransient503 = err?.status === 503;
+        const isMissingModel = err?.status === 404;
+        console.warn(`Gemini (${candidateModel}, tentativa ${attempt}/${maxRetries}) falhou:`, err.message);
+        if (isTransient503 && attempt < maxRetries) {
+          await sleep(backoffMs);
+          continue;
+        }
+        if (isTransient503 || isMissingModel) {
+          break;
+        }
+        throw err;
+      }
+    }
+  }
+  throw lastErr || new Error(CLINICAL_AI_UNAVAILABLE_MSG);
+}
+
 app.post("/api/anthropic", async (req, res) => {
   try {
     // Validação obrigatória de JWT Supabase + consulta real de assinatura no Postgres
@@ -168,8 +221,11 @@ app.post("/api/anthropic", async (req, res) => {
 
     const providers = getAvailableProviders();
     if (providers.length === 0) {
-      return res.status(500).json({
-        error: "Nenhuma chave de IA configurada. Defina GEMINI_API_KEY no arquivo .env.",
+      console.error("Nenhuma chave de IA configurada no servidor.");
+      return res.status(503).json({
+        error: CLINICAL_AI_UNAVAILABLE_MSG,
+        code: "AI_PROVIDER_UNAVAILABLE",
+        retryable: true,
       });
     }
 
@@ -187,11 +243,11 @@ app.post("/api/anthropic", async (req, res) => {
     let lastErr = null;
     for (const candidate of providers) {
       const model = candidate.provider === "gemini"
-        ? (req.body.model?.startsWith("gemini") ? req.body.model : "gemini-3.5-flash-lite")
+        ? (req.body.model?.startsWith("gemini") ? req.body.model : GEMINI_PRIMARY_MODEL)
         : (req.body.model || "deepseek-chat");
       try {
         result = candidate.provider === "gemini"
-          ? await callGemini(model, anonymizedMsgs, maxTokens, req.body)
+          ? await callGeminiWithResilience(model, anonymizedMsgs, maxTokens, req.body)
           : await callDeepSeek(model, anonymizedMsgs, maxTokens, req.body);
         break;
       } catch (err) {
@@ -204,7 +260,7 @@ app.post("/api/anthropic", async (req, res) => {
     }
 
     if (!result) {
-      const errMsg = lastErr?.message || "Erro ao comunicar com API de IA.";
+      const errMsg = lastErr?.message || CLINICAL_AI_UNAVAILABLE_MSG;
       if (lastErr?.status === 429 || /\b429\b|RESOURCE_EXHAUSTED|rate.?limit/i.test(errMsg)) {
         return res.status(429).json({
           error: "Limite temporário de requisições da camada gratuita da IA atingido (HTTP 429). Aguarde alguns segundos e tente novamente — nenhuma avaliação do seu Trial foi descontada.",
@@ -214,8 +270,9 @@ app.post("/api/anthropic", async (req, res) => {
       }
       const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
       return res.status(isInsufficientBalance ? 502 : 503).json({
-        error: errMsg,
+        error: CLINICAL_AI_UNAVAILABLE_MSG,
         code: isInsufficientBalance ? "AI_PROVIDER_INSUFFICIENT_BALANCE" : "AI_PROVIDER_UNAVAILABLE",
+        retryable: true,
       });
     }
 
@@ -253,7 +310,7 @@ app.post("/api/anthropic", async (req, res) => {
     res.status(200).json(responseData);
   } catch (err) {
     console.error("Proxy error:", err);
-    res.status(502).json({ error: err.message || "Erro ao comunicar com API de IA." });
+    res.status(502).json({ error: CLINICAL_AI_UNAVAILABLE_MSG, code: "AI_PROVIDER_UNAVAILABLE" });
   }
 });
 
@@ -290,25 +347,85 @@ app.get("/api/health", (_req, res) => {
 
 app.post("/api/billing/checkout", async (req, res) => {
   try {
-    const { planKey, billing } = req.body || {};
-    let user = { id: req.body?.userId || null, email: req.body?.email || null };
+    const {
+      planKey,
+      billing,
+      paymentMethod,
+      customer,
+      creditCard,
+      creditCardHolderInfo,
+    } = req.body || {};
+    let user = {
+      id: req.body?.userId || null,
+      email: req.body?.email || customer?.email || null,
+      name: customer?.name || null,
+    };
 
     if (supabaseAdmin && req.headers.authorization) {
       const token = req.headers.authorization.replace(/^Bearer\s+/i, "").trim();
       if (token) {
         const { data } = await supabaseAdmin.auth.getUser(token);
         if (data?.user) {
-          user = { id: data.user.id, email: data.user.email };
+          user = {
+            id: data.user.id,
+            email: data.user.email,
+            name: data.user.user_metadata?.nome || customer?.name || null,
+          };
         }
       }
     }
 
+    const remoteIp =
+      req.headers["cf-connecting-ip"] ||
+      req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+      req.ip ||
+      "127.0.0.1";
     const origin = req.headers.origin || ALLOWED_ORIGIN[0] || "http://localhost:5174";
-    const session = await createCheckoutSession({ planKey, billing, user, origin });
+    const session = await createCheckoutSession({
+      planKey,
+      billing,
+      paymentMethod,
+      customer,
+      creditCard,
+      creditCardHolderInfo,
+      remoteIp,
+      user,
+      origin,
+      supabaseClient: supabaseAdmin,
+    });
     return res.status(200).json(session);
   } catch (err) {
     const status = err?.status || 502;
     return res.status(status).json({ error: err.message || "Erro ao iniciar checkout." });
+  }
+});
+
+app.get("/api/billing/status", async (req, res) => {
+  try {
+    let userId = req.query.userId || null;
+    if (supabaseAdmin) {
+      const token = req.headers.authorization ? req.headers.authorization.replace(/^Bearer\s+/i, "").trim() : "";
+      if (!token) {
+        return res.status(401).json({ error: "Autenticação obrigatória para consultar status do pagamento." });
+      }
+      const { data } = await supabaseAdmin.auth.getUser(token);
+      if (!data?.user) {
+        return res.status(401).json({ error: "Token inválido ou expirado." });
+      }
+      userId = data.user.id;
+    }
+
+    const statusRes = await checkBillingPaymentStatus({
+      paymentId: req.query.paymentId,
+      subscriptionId: req.query.subscriptionId,
+      planKey: req.query.planKey,
+      billing: req.query.billing || "monthly",
+      userId,
+      supabaseClient: supabaseAdmin,
+    });
+    return res.status(200).json(statusRes);
+  } catch (err) {
+    return res.status(err?.status || 502).json({ error: err.message || "Erro ao verificar pagamento." });
   }
 });
 
@@ -323,6 +440,68 @@ app.post("/api/billing/webhook", async (req, res) => {
   } catch (err) {
     console.error("Billing webhook error:", err);
     return res.status(500).json({ error: err.message || "Erro ao processar webhook de pagamento." });
+  }
+});
+
+async function requireExpressAuthUser(req, res) {
+  const token = req.headers.authorization ? req.headers.authorization.replace(/^Bearer\s+/i, "").trim() : "";
+  if (!token) {
+    res.status(401).json({ error: "Autenticação obrigatória." });
+    return null;
+  }
+  if (!supabaseAdmin) {
+    res.status(500).json({ error: "Supabase admin não configurado no servidor." });
+    return null;
+  }
+  const { data } = await supabaseAdmin.auth.getUser(token);
+  if (!data?.user) {
+    res.status(401).json({ error: "Token inválido ou expirado." });
+    return null;
+  }
+  return data.user;
+}
+
+app.get("/api/modules/status", async (req, res) => {
+  try {
+    const user = await requireExpressAuthUser(req, res);
+    if (!user) return;
+    const result = await getModuleEntitlementStatus({
+      supabaseClient: supabaseAdmin,
+      userId: user.id,
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    return res.status(err?.status || 500).json({ error: err.message || "Erro ao consultar módulos ativos." });
+  }
+});
+
+app.post("/api/modules/activate", async (req, res) => {
+  try {
+    const user = await requireExpressAuthUser(req, res);
+    if (!user) return;
+    const result = await activateModuleServer({
+      supabaseClient: supabaseAdmin,
+      userId: user.id,
+      moduleId: req.body?.moduleId,
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    return res.status(err?.status || 500).json({ error: err.message || "Erro ao ativar especialidade." });
+  }
+});
+
+app.post("/api/modules/deactivate", async (req, res) => {
+  try {
+    const user = await requireExpressAuthUser(req, res);
+    if (!user) return;
+    const result = await deactivateModuleServer({
+      supabaseClient: supabaseAdmin,
+      userId: user.id,
+      moduleId: req.body?.moduleId,
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    return res.status(err?.status || 500).json({ error: err.message || "Erro ao desativar especialidade." });
   }
 });
 

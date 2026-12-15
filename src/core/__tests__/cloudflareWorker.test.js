@@ -203,6 +203,26 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(checkoutData.ok).toBe(true);
     expect(checkoutData.amount).toBe(149.9);
 
+    const statusDenied = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/billing/status?paymentId=pay_1", { method: "GET" }),
+      env,
+      null,
+      { supabaseClient }
+    );
+    expect(statusDenied.status).toBe(401);
+
+    const statusOk = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/billing/status?paymentId=pay_1", {
+        method: "GET",
+        headers: { Authorization: "Bearer valid-jwt" },
+      }),
+      env,
+      null,
+      { supabaseClient }
+    );
+    expect(statusOk.status).toBe(200);
+    expect(await statusOk.json()).toMatchObject({ ok: true, confirmed: false, status: "PENDING" });
+
     const webhookRes = await handleWorkerRequest(
       new Request("https://sasyra-app.workers.dev/api/billing/webhook", {
         method: "POST",
@@ -232,5 +252,116 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     );
     expect(spaRes.status).toBe(200);
     expect(await spaRes.text()).toBe("SPA:/dashboard");
+  });
+
+  it("faz retry com backoff de 1s e fallback para gemini-2.0-flash quando modelo primário retorna HTTP 503", async () => {
+    const supabaseClient = createMockSupabase();
+    const calledUrls = [];
+    const sleepCalls = [];
+    const sleepMock = vi.fn(async (ms) => {
+      sleepCalls.push(ms);
+    });
+
+    const fetchMock = vi.fn(async (url) => {
+      calledUrls.push(url);
+      if (url.includes("gemini-3.5-flash-lite")) {
+        return new Response(
+          JSON.stringify({ error: { code: 503, message: "High demand", status: "UNAVAILABLE" } }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "Plano clínico fallback OK" }] } }],
+          usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 40 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer valid-jwt",
+        },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          messages: [{ role: "user", content: "Paciente com lombalgia EVA 6/10." }],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.model).toBe("gemini-2.0-flash");
+    expect(body.content[0].text).toContain("Plano clínico fallback OK");
+    expect(calledUrls).toHaveLength(3); // 2x gemini-3.5-flash-lite + 1x gemini-2.0-flash
+    expect(sleepCalls).toEqual([1000]);
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+  });
+
+  it("retorna mensagem limpa e não desconta uso quando todos os modelos Gemini falham com HTTP 503", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepCalls = [];
+    const sleepMock = vi.fn(async (ms) => {
+      sleepCalls.push(ms);
+    });
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({ error: { code: 503, message: "Model overloaded", status: "UNAVAILABLE" } }),
+        { status: 503, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer valid-jwt",
+        },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          messages: [{ role: "user", content: "Paciente pós-AVC." }],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.error).toBe(
+      "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
+    );
+    expect(body.error).not.toMatch(/\/api\/anthropic|wrangler|chave|gemini/i);
+    expect(sleepCalls).toEqual([1000, 1000]);
+    expect(supabaseClient.aiInserts).toHaveLength(0);
+  });
+
+  it("responde GET /api/tokens com HTTP 200 e resumo estruturado sem retornar 404", async () => {
+    const supabaseClient = createMockSupabase();
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/tokens", { method: "GET" }),
+      {},
+      null,
+      { supabaseClient }
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toEqual({
+      currentMonth: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+      allTime: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+      months: [],
+    });
   });
 });
