@@ -33,6 +33,7 @@ import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from '../config/site';
 import { applyTheme, getInitialTheme } from '../utils/theme';
 import { getProfile } from '../data/supabaseService';
 import { supabase } from '../lib/supabase';
+import { trackSignUp } from '../utils/analytics';
 import './Login.css';
 
 function isSupabaseConfigured() {
@@ -214,6 +215,7 @@ export default function Login() {
             },
           });
           if (signUpErr) throw signUpErr;
+          trackSignUp('email');
           initTrialSubscriptionIfMissing();
           persistLocalSession({
             id: data.user?.id,
@@ -247,6 +249,7 @@ export default function Login() {
         }
       } else {
         if (mode === 'signup') {
+          trackSignUp('email');
           initTrialSubscriptionIfMissing();
         }
         persistLocalSession({

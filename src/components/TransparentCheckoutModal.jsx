@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { trackPurchase } from "../utils/analytics";
 import { useSubscription } from "../hooks/useSubscription";
 import {
   formatCardExpiry,
@@ -116,11 +117,12 @@ export default function TransparentCheckoutModal({
     ? t("checkout.cycleYearly")
     : (cycle === "quarterly" ? t("checkout.cycleQuarterly") : t("checkout.cycleMonthly"));
 
-  const finishWithConfirmation = async () => {
+  const finishWithConfirmation = async (transactionId) => {
     if (pollTimerRef.current) {
       clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+    trackPurchase({ value: totalAmount, transactionId });
     setConfirmed(true);
     await refreshFromServer().catch(() => {});
     setTimeout(() => {
@@ -148,7 +150,7 @@ export default function TransparentCheckoutModal({
         if (!res.ok) return;
         const statusData = await res.json().catch(() => ({}));
         if (statusData.confirmed) {
-          await finishWithConfirmation();
+          await finishWithConfirmation(pixData.paymentId || pixData.subscriptionId);
         }
       } catch {
         // Ignora falha transitória de rede durante o polling
@@ -286,7 +288,7 @@ export default function TransparentCheckoutModal({
         return;
       }
 
-      await finishWithConfirmation();
+      await finishWithConfirmation(checkout.paymentId || checkout.subscriptionId);
     } catch {
       setError(t("checkout.errGeneric"));
     } finally {
