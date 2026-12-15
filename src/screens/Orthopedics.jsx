@@ -10,6 +10,7 @@ import {
   FlaskConical,
   LayoutGrid,
   Lock,
+  MessageCircle,
   Moon,
   Printer,
   Star,
@@ -36,10 +37,14 @@ import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { escapeHtml, extractSpecialTestsRows, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
+import WhatsAppShareModal from "../components/WhatsAppShareModal";
+import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
+import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import {
   EVIDENCE, KB, generateCIF, calcIMC,
   PROCEDIMENTOS_CATEGORIES, REGION_TO_JOINT, MRC_LABELS,
 } from "../data/orthoKnowledgeBase";
+import { dedupeCifCodeStrings, groupCifByDomain } from "../data/cifEngine";
 
 const Assessment = lazy(() => import("../Assessment"));
 const ExpressAssessment = lazy(() => import("../components/ExpressAssessment"));
@@ -294,6 +299,7 @@ export default function Orthopedics({
   const [expandedCats, setExpandedCats] = useState([]);
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
   const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
+  const [waShare, setWaShare] = useState({ open: false, title: "", text: "", defaultRecipient: "patient" });
 
   const loadAssessment = (a) => {
     setQueixa(a.queixa || ""); setQueixaKey(a.queixaKey || "");
@@ -359,7 +365,10 @@ export default function Orthopedics({
   const queixaKeys = useMemo(() => detectMultipleKB(queixa), [queixa]);
   const kbList = useMemo(() => queixaKeys.map(k => resolveKBWithTests(k, KB)).filter(Boolean), [queixaKeys]);
   const evidence = EVIDENCE[queixaKey];
-  const cifSuggestions = useMemo(() => [...new Set(queixaKeys.flatMap(k => EVIDENCE[k]?.cif || []))], [queixaKeys]);
+  const cifSuggestions = useMemo(
+    () => dedupeCifCodeStrings([...new Set(queixaKeys.flatMap(k => EVIDENCE[k]?.cif || []))], { maxTotal: 10 }),
+    [queixaKeys]
+  );
   const mergedRedFlags = useMemo(() => [...new Set(kbList.flatMap(k => k?.redFlags || []))], [kbList]);
   const mergedEscalas = useMemo(() => [...new Set(kbList.flatMap(k => k?.escalas || []))], [kbList]);
   const autoCIF = useMemo(
@@ -391,10 +400,26 @@ export default function Orthopedics({
 
   const saveAssessment = () => {
     if (!pid) return;
+    const nowIso = new Date().toISOString();
     setAssessmentHistory(prev => {
       const idx = [...prev].reverse().findIndex(a => a.patientId === pid);
+      const prevEntry = idx !== -1 ? prev[prev.length - 1 - idx] : null;
+      const prevTrail = Array.isArray(prevEntry?.auditTrail) ? prevEntry.auditTrail : [];
       const entry = {
-        id: Date.now(), date: new Date().toISOString().slice(0, 10), patientId: pid,
+        id: Date.now(),
+        date: nowIso.slice(0, 10),
+        createdAt: prevEntry?.createdAt || nowIso,
+        updatedAt: nowIso,
+        auditTrail: [
+          ...prevTrail.slice(-19),
+          {
+            at: nowIso,
+            action: prevEntry ? "updated" : "created",
+            by: user?.nome || "Fisioterapeuta",
+            crefito: user?.crefito || "",
+          },
+        ],
+        patientId: pid,
         queixa, queixaKey, localDor, caraterDor, tempoDor, melhora, piora, hda,
         comorbid, antec, meds, yellowFlagsState, selectedRedFlags, evaMov, evaRep, avds, objTrat, nivelAti,
         postura, marcha, edema, palpacao, sensib, reflexos, forca, gonio, tests, obs, regiao,
@@ -435,7 +460,7 @@ export default function Orthopedics({
         `Testes: ${Object.entries(tests).filter(([, v]) => v && v !== "Não realizado").map(([k, v]) => { const s = k.indexOf("|"); return s > 0 ? `${k.slice(0, s)} — ${k.slice(s + 1)}: ${v}` : `${k}: ${v}`; }).join("; ")}`,
         `Comorbidades: ${comorbid.join(", ")} | Antecedentes: ${antec.join(", ")} | Medicamentos: ${meds}`,
         `Red Flags: ${selectedRedFlags.join(", ") || "Nenhuma"} | Yellow flags: ${yellowFlagsState.join(", ")}`,
-        `CIF auto: ${autoCIF.map(c => c.formatted || `${c.code}.${c.qualifier}`).join(", ")}`,
+        `CIF auto (por domínio): ${groupCifByDomain(autoCIF, { maxTotal: 10 }).map(g => `${g.heading}: ${g.items.map(c => c.formatted || `${c.code}.${c.qualifier}`).join(", ")}`).join(" | ")}`,
         `Observações: ${obs}`,
         crossContext,
       ].filter(Boolean).join("\n");
@@ -511,8 +536,23 @@ export default function Orthopedics({
   };
 
   const addLog = () => {
-    setLogs(l => [{ ...df, id: Date.now(), patientId: pid, sessaoNum: l.filter(x => x.patientId === pid).length + 1 }, ...l]);
-    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
+    const nowIso = new Date().toISOString();
+    setLogs(l => [
+      {
+        ...df,
+        id: Date.now(),
+        patientId: pid,
+        sessaoNum: l.filter(x => x.patientId === pid).length + 1,
+        recordedAt: nowIso,
+        recordedBy: {
+          nome: user?.nome || "Fisioterapeuta",
+          crefito: user?.crefito || "",
+        },
+        immutableNotice: true,
+      },
+      ...l,
+    ]);
+    setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
   };
 
   const handleScaleSave = (result) => {
@@ -956,10 +996,48 @@ export default function Orthopedics({
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <span style={{ fontSize: 11, background: C.greenBg, color: C.green, border: `1px solid ${C.green}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700 }}>Sessão {log.sessaoNum || "—"}</span>
-                        <span style={{ fontSize: 12, color: C.textMuted }}>{safeText(log.data || log.date)}</span> {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>PA: {log.pa}</span>}
+                        <span style={{ fontSize: 12, color: C.textMuted }}>{safeText(log.data || log.date)}</span>
+                        {log.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime()) && (
+                          <span style={{ fontSize: 10, color: C.textDim }}>
+                            · Reg. {new Date(log.recordedAt).toLocaleString("pt-BR")}
+                            {log.recordedBy?.crefito ? ` (${log.recordedBy.crefito})` : ""}
+                          </span>
+                        )}
+                        {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>PA: {log.pa}</span>}
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}> {log.resposta && <span style={{ fontSize: 11, color: C.textSub, background: C.cardAlt, borderRadius: 6, padding: "2px 8px" }}>{log.resposta}</span>}
                         <span style={{ fontSize: 20, fontWeight: 900, color: ec, lineHeight: 1 }}>{formatEva(log.eva)}</span>
+                        <button
+                          type="button"
+                          onClick={() => setWaShare({
+                            open: true,
+                            title: `Enviar Evolução (Sessão ${log.sessaoNum || "—"}) via WhatsApp`,
+                            defaultRecipient: "patient",
+                            text: buildEvolutionWhatsAppText({
+                              patientName: pt.nome,
+                              moduleLabel: "Fisioterapia Ortopédica",
+                              log,
+                              professional: user,
+                            }),
+                          })}
+                          title="Enviar evolução para paciente ou médico via WhatsApp"
+                          style={{
+                            background: "#DCFCE7",
+                            color: "#15803D",
+                            border: "1px solid #16A34A40",
+                            borderRadius: 7,
+                            padding: "4px 9px",
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            fontFamily: F,
+                          }}
+                        >
+                          <MessageCircle size={12} strokeWidth={2} /> WhatsApp
+                        </button>
                       </div>
                     </div> {(log.procedimentos || []).length > 0 && (
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}> {log.procedimentos.map(p =><span key={p} style={{ fontSize: 10, color: C.textMuted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "2px 7px" }}>{p}</span>)}
@@ -1008,6 +1086,11 @@ export default function Orthopedics({
           }
           return (
           <Section title="Relatório Clínico Ortopédico" icon={<BarChart3 size={15} strokeWidth={1.75} />}>
+            {!user?.crefito && (
+              <div className="no-print" style={{ background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                <span><strong>Resolução COFFITO nº 414/2012:</strong> Preencha seu número de registro no CREFITO em Assinatura / Perfil para que conste obrigatoriamente no cabeçalho e rodapé dos laudos.</span>
+              </div>
+            )}
             <div className="report-sheet" style={{ background: "#fff", borderRadius: 12, padding: 28, color: "#0F172A", fontFamily: F, fontSize: 13, lineHeight: 1.6, border: "1px solid #E2E8F0" }}>
               <div className="report-block" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16, borderBottom: "2px solid #0F766E", paddingBottom: 14, marginBottom: 22 }}>
                 <SasyraLogo size="sm" variant="print" />
@@ -1015,7 +1098,7 @@ export default function Orthopedics({
                   <div style={{ fontWeight: 700, fontSize: 13, color: "#0F766E", letterSpacing: "0.04em", textTransform: "uppercase" }}>Relatório de Avaliação Fisioterapêutica</div>
                   <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>{new Date().toLocaleDateString("pt-BR")} · Fisioterapia Ortopédica</div>
                   <div style={{ fontSize: 11, color: "#475569", marginTop: 1 }}>
-                    <strong>{safeText(user?.nome)}</strong> — {PROF_LABELS[user?.prof] || user?.prof || "Fisioterapeuta"}{user?.crefito ? ` · ${user.crefito}` : ""}
+                    <strong>{safeText(user?.nome)}</strong> — {PROF_LABELS[user?.prof] || user?.prof || "Fisioterapeuta"} · {user?.crefito ? user.crefito : "CREFITO pendente (preencher no perfil)"}
                   </div>
                 </div>
               </div>
@@ -1146,7 +1229,19 @@ export default function Orthopedics({
 
               {autoCIF.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div> {autoCIF.map(c => <div key={c.code} style={{ fontSize: 12 }}><strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {c.desc} (Qualificador: {c.qualifier})</div>)}
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 10 }}>
+                    {groupCifByDomain(autoCIF, { maxTotal: 10 }).map(group => (
+                      <div key={group.domain} style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 10px" }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: "#0F6E56", marginBottom: 4 }}>{group.heading}</div>
+                        {group.items.map(c => (
+                          <div key={c.code} style={{ fontSize: 12, marginBottom: 2 }}>
+                            <strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {c.desc} {c.qualifier !== null && c.qualifier !== undefined ? `(Q: ${c.qualifier})` : ""}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1162,7 +1257,7 @@ export default function Orthopedics({
                       <button type="button" onClick={() => {
                         if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
                         const editorialHtml = renderClinicalAiToHtml(aiRes);
-                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}</body></html>`;
+                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}.ai-disclaimer{margin-top:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}<div class="ai-disclaimer">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div></body></html>`;
                         const blob = new Blob([html], { type: "text/html;charset=utf-8" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
@@ -1194,7 +1289,7 @@ export default function Orthopedics({
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 20 }}>
                   <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: "#374151", marginBottom: 4 }}>Fisioterapeuta Responsável</div>
-                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(user?.nome)}</strong>{user?.crefito ? ` · ${user.crefito}` : ""}</div>
+                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(user?.nome)}</strong> · {user?.crefito ? user.crefito : "CREFITO pendente (preencher no perfil)"}</div>
                     <SignaturePad label="Assinatura do profissional" value={signatures[`fisio_${pid}`]} onChange={dataUrl => saveSignatures({ ...signatures, [`fisio_${pid}`]: dataUrl })} />
                   </div>
                   <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>
@@ -1208,6 +1303,41 @@ export default function Orthopedics({
             <div className="no-print" style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button onClick={handlePrintFullReport} style={primaryBtn()}> {canExportFullReport ? <><Printer size={15} strokeWidth={1.75} /> Imprimir / PDF</> : <><Lock size={15} strokeWidth={1.75} /> Imprimir / PDF (Assine para exportar)</>}
               </button>
+              <button
+                type="button"
+                onClick={() => setWaShare({
+                  open: true,
+                  title: "Enviar Relatório Clínico via WhatsApp",
+                  defaultRecipient: "physician",
+                  text: buildReportWhatsAppText({
+                    patientName: pt.nome,
+                    moduleLabel: "Fisioterapia Ortopédica",
+                    clinicalData: { queixa, diagnosticoCinesio, tests },
+                    pain: { evaMov, evaRep, localDor },
+                    scales: orthoScalesForReport,
+                    cifList: autoCIF,
+                    logs: currentLogs,
+                    aiRes,
+                    professional: user,
+                  }),
+                })}
+                style={{
+                  background: "#16A34A",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: 8,
+                  padding: "9px 16px",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <MessageCircle size={15} strokeWidth={2} /> Enviar via WhatsApp
+              </button>
             </div>
           </Section>
           );
@@ -1216,6 +1346,15 @@ export default function Orthopedics({
       {expressModal}
       <ScaleModal scale={scaleModal.scale} open={scaleModal.open} onClose={() => setScaleModal({ open: false, scale: null })} onSave={handleScaleSave} initial={{}} />
       <ClinicalVideoLibraryModal open={videoLibraryOpen} onClose={() => setVideoLibraryOpen(false)} initialSpecialty="ortopedica" />
+      <WhatsAppShareModal
+        isOpen={waShare.open}
+        onClose={() => setWaShare((s) => ({ ...s, open: false }))}
+        title={waShare.title}
+        initialText={waShare.text}
+        patientName={pt.nome}
+        patientPhone={pt.telefone || ""}
+        defaultRecipient={waShare.defaultRecipient}
+      />
     </div>
   );
 }

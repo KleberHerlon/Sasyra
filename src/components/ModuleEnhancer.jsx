@@ -7,7 +7,11 @@ import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
 import { buildModuleReportHTML, escapeHtml, extractSpecialTestsRows, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { groupCifByDomain } from "../data/cifEngine";
+import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
+import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
 import ClinicalAiFormattedText from "./ClinicalAiFormattedText";
+import WhatsAppShareModal from "./WhatsAppShareModal";
 
 const STYLE = {
   evaColor: (v) => v <= 3 ? "#22c55e" : v <= 6 ? "#eab308" : "#ef4444",
@@ -269,8 +273,10 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   );
 }
 
-export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain }) {
+export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "" }) {
   const [showForm, setShowForm] = useState(defaultExpanded || false);
+  const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
+  const clinicianMeta = readStoredClinician() || {};
   const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
   const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
   const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
@@ -528,8 +534,43 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 10, fontWeight: 700, color: colors.accent || colors.green, background: `${colors.accent || colors.green}0C`, padding: "2px 8px", borderRadius: 6 }}>{sessionLabel}</span>
                   <span style={{ fontSize: 11, color: colors.textMuted }}>{log.data || log.date}</span>
+                  {log.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime()) && (
+                    <span style={{ fontSize: 10, color: colors.textDim }}>
+                      · Reg. {new Date(log.recordedAt).toLocaleString("pt-BR")}
+                      {log.recordedBy?.crefito ? ` · ${log.recordedBy.crefito}` : ""}
+                    </span>
+                  )}
                 </div>
-                <span style={{ fontSize: 18, fontWeight: 900, color: STYLE.evaColor(log.eva), lineHeight: 1 }}>{log.eva}<span style={{ fontSize: 9, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 18, fontWeight: 900, color: STYLE.evaColor(log.eva), lineHeight: 1 }}>{log.eva}<span style={{ fontSize: 9, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
+                  <button
+                    type="button"
+                    onClick={() => setWaSessionModal({
+                      open: true,
+                      title: `Enviar ${sessionLabel} via WhatsApp`,
+                      text: buildEvolutionWhatsAppText({
+                        patientName: patientName || "Paciente",
+                        moduleLabel: moduleLabel || sessionLabel,
+                        log,
+                        professional: clinicianMeta,
+                      }),
+                    })}
+                    title="Enviar evolução para paciente ou médico via WhatsApp"
+                    style={{
+                      background: "#DCFCE7",
+                      color: "#15803D",
+                      border: "1px solid #16A34A40",
+                      borderRadius: 6,
+                      padding: "3px 8px",
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      fontFamily: colors.font || "'Inter',sans-serif",
+                    }}
+                  >
+                    WhatsApp
+                  </button>
+                </div>
               </div> {log.procedimentos?.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 4 }}> {log.procedimentos.map((p) => (
                     <span key={p} style={{ fontSize: 9, color: colors.textMuted, background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 6, padding: "2px 7px" }}>{p}</span>
@@ -565,6 +606,15 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
           ))}
         </div>
       )}
+      <WhatsAppShareModal
+        isOpen={waSessionModal.open}
+        onClose={() => setWaSessionModal({ open: false, text: "", title: "" })}
+        title={waSessionModal.title}
+        initialText={waSessionModal.text}
+        patientName={patientName}
+        patientPhone={patientPhone}
+        defaultRecipient="patient"
+      />
     </div>
   );
 }
@@ -604,6 +654,7 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
       <h1> Análise Clínica — SASYRA IA</h1>
       <div class="header">Paciente: ${escapeHtml(patientName || "—")} | ${escapeHtml(moduleLabel || "Clínico")} | ${new Date().toLocaleDateString("pt-BR")}</div>
       ${editorialHtml || "<p>Nenhuma análise disponível.</p>"}
+      <div style="margin-top:16px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div>
       <div class="footer">SASYRA — Sistema de Assistência e Análise em Saúde<br/>Documento gerado em ${new Date().toLocaleString("pt-BR")}</div>
       </body></html>
     `);
@@ -655,10 +706,11 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
 
   <div class="content">
     ${editorialHtml || "<p>Nenhuma análise disponível.</p>"}
+    <div style="margin-top:16px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div>
   </div>
 
   <div class="footer">
-    <strong>SASYRA</strong> — Sistema de Assistência e Análise em Saúde<br/> Documento gerado automaticamente com inteligência artificial baseada em evidências científicas (PEDro, Cochrane, CPGs).<br/> Este documento é complementar à avaliação clínica e não substitui o julgamento profissional.<br/> Gerado em ${new Date().toLocaleString("pt-BR")}
+    <strong>SASYRA</strong> — Sistema de Assistência e Análise em Saúde<br/> Documento gerado com apoio de inteligência artificial baseada em evidências científicas (PEDro, Cochrane, CPGs).<br/> ${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}<br/> Gerado em ${new Date().toLocaleString("pt-BR")}
   </div>
 </div>
 </body></html>`;
@@ -728,6 +780,15 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
           </div>
         </div>
       )}
+      <WhatsAppShareModal
+        isOpen={waSessionModal.open}
+        onClose={() => setWaSessionModal({ open: false, text: "", title: "" })}
+        title={waSessionModal.title}
+        initialText={waSessionModal.text}
+        patientName={patientName}
+        patientPhone={patientPhone}
+        defaultRecipient="patient"
+      />
     </div>
   );
 }
@@ -763,6 +824,7 @@ export function ReportSection({
     return n <= 3 ? "#22c55e" : n <= 6 ? "#eab308" : "#ef4444";
   };
   const [copiedReport, setCopiedReport] = useState(false);
+  const [waReportModal, setWaReportModal] = useState({ open: false, text: "" });
   const safePain = pain || {};
   const safeLogs = Array.isArray(logs) ? logs : [];
   const safeFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean) : [];
@@ -911,12 +973,19 @@ export function ReportSection({
 
         {safeCif.length > 0 && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Classificação CIF (OMS / COFFITO)</div>
-            {safeCif.map((c, idx) => (
-              <div key={`${c.code}-${idx}`} style={{ fontSize: 11 }}>
-                <strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {safeText(c.label || c.desc)}
-              </div>
-            ))}
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
+              {groupCifByDomain(safeCif, { maxTotal: 10 }).map((group) => (
+                <div key={group.domain} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 6, padding: "6px 9px" }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 800, color: "#0f6e56", marginBottom: 3 }}>{group.heading}</div>
+                  {group.items.map((c, idx) => (
+                    <div key={`${c.code}-${idx}`} style={{ fontSize: 11 }}>
+                      <strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {safeText(c.label || c.desc)}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -970,7 +1039,46 @@ export function ReportSection({
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
           }}> {copiedReport ? "Copiado!" : " Copiar"}
         </button>
+        <button
+          type="button"
+          onClick={() => setWaReportModal({
+            open: true,
+            text: buildReportWhatsAppText({
+              patientName: pt.nome || patientName,
+              moduleLabel,
+              clinicalData: cd,
+              pain: safePain,
+              scales: safeScales,
+              cifList: safeCif,
+              logs: safeLogs,
+              aiRes,
+              professional: resolvedProfessional,
+            }),
+          })}
+          style={{
+            background: "#16A34A",
+            color: "#fff",
+            border: "none",
+            borderRadius: 10,
+            padding: "10px 18px",
+            fontSize: 13,
+            fontWeight: 700,
+            cursor: "pointer",
+            fontFamily: colors.font || "'Inter',sans-serif",
+          }}
+        >
+          Enviar via WhatsApp
+        </button>
       </div>
+      <WhatsAppShareModal
+        isOpen={waReportModal.open}
+        onClose={() => setWaReportModal({ open: false, text: "" })}
+        title="Enviar Relatório Clínico via WhatsApp"
+        initialText={waReportModal.text}
+        patientName={pt.nome || patientName}
+        patientPhone={pt.telefone || ""}
+        defaultRecipient="physician"
+      />
     </div>
   );
 }

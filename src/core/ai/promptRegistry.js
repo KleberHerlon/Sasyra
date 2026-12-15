@@ -51,6 +51,12 @@ const CIF_RULES_PT = `ESTRUTURA CIF OFICIAL (OMS / COFFITO — 4 DOMÍNIOS OBRIG
 - Classifique obrigatoriamente os 4 domínios: Funções do Corpo (b), Estruturas do Corpo (s), Atividades e Participação (d) e Fatores Ambientais (e).
 - Qualificadores oficiais (b, s, d): .0 (nenhuma deficiência 0–4%), .1 (ligeira 5–24%), .2 (moderada 25–49%), .3 (grave 50–95%), .4 (completa 96–100%), .8 (não especificada), .9 (não aplicável).
 - Fatores Ambientais (e): use barreiras (.1 a .4) e facilitadores (+1 a +4) — ex: e355+3 (profissional de saúde), e1201+2 (dispositivo auxiliar/bengala como facilitador), e150.2 (escadas como barreira).
+- DEDUPLICAÇÃO HIERÁRQUICA OBRIGATÓRIA (Pai vs. Filho):
+  * Quando um código específico de 4 ou 5 dígitos estiver presente (ex.: b28013 Dor nas costas, b7302 Força de um lado do corpo, s76002 Coluna lombar, e1201 Tecnologia assistiva), REMOVA / NÃO REPITA o código genérico pai (ex.: NÃO liste b280 junto de b28013; NÃO liste b730 junto de b7302; NÃO liste s760 junto de s76002; NÃO liste e120 junto de e1201).
+- TETO CLÍNICO EQUILIBRADO (6 a 10 CÓDIGOS PRINCIPAIS):
+  * Selecione estritamente entre 6 e 10 códigos CIF principais no total (máximo 10), priorizando os de maior impacto clínico e distribuindo de forma equilibrada entre os 4 domínios (b, s, d, e).
+- APRESENTAÇÃO AGRUPADA POR DOMÍNIO:
+  * Apresente os códigos explicitamente agrupados sob os 4 subtítulos: Funções do Corpo (b), Estruturas do Corpo (s), Atividades e Participação (d) e Fatores Ambientais (e).
 - Granularidade clínica obrigatória por quadro:
   * Hemiparesia/AVC: b7302 (força de um lado do corpo), b7352 (tônus de um lado do corpo), b755 (reações de equilíbrio), b770 (padrão de marcha), s110 (cérebro), d415 (manter posição), d445 (uso da mão/braço), d450 (andar), e1201+x (bengala/órtese se aplicável).
   * Lombalgia: b28013 (dor lombar), s76002 (coluna lombar), d415 (manter posição), d430 (carregar objetos).
@@ -189,6 +195,8 @@ OFFICIAL WHO / COFFITO ICF STRUCTURE (ALL 4 DOMAINS REQUIRED):
 - Classify Body Functions (b), Body Structures (s), Activities & Participation (d), and Environmental Factors (e).
 - Official qualifiers (b, s, d): 0 (no impairment 0–4%), 1 (mild 5–24%), 2 (moderate 25–49%), 3 (severe 50–95%), 4 (complete 96–100%), 8 (not specified), 9 (not applicable).
 - Environmental Factors (e): barriers (.1–.4) and facilitators (+1–+4), e.g., e355+3, e150.2.
+- Hierarchical deduplication (Parent vs. Child): whenever a specific 4- or 5-digit code is present (e.g., b28013, s76002, e1201), DO NOT repeat its generic parent code (e.g., omit b280, s760, e120).
+- Balanced clinical cap (6 to 10 core codes): select 6 to 10 prioritized ICF codes total (max 10) balanced across b, s, d, e, and present them grouped explicitly under Body Functions (b), Body Structures (s), Activities & Participation (d), and Environmental Factors (e).
 
 TREATMENT PLAN STRUCTURE — FOLLOW THIS FORMAT STRICTLY:
 1. Functional Physical Therapy Diagnosis (primary functional diagnosis, differentials, contributing factors, 4-domain ICF codes with qualifiers).

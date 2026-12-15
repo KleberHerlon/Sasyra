@@ -1,11 +1,15 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useSubscription } from "../hooks/useSubscription";
 import { useTokens } from "../hooks/useTokens";
 import { PLANS, PLAN_ORDER, PLAN_LABELS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import { getModuleLabelsMap } from "../core/modules/moduleRegistry";
 import SasyraLogo from "../components/SasyraLogo";
+import SupportModal from "../components/SupportModal";
 import { saveAIConfig } from "../lib/aiClient";
-import { SITE_EMAILS, SITE_MAILTO } from "../config/site";
+import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from "../config/site";
+import { downloadCompleteBackupJSON, downloadCompleteDossierHTML } from "../core/reports/fullBackupExport";
+import { supabase } from "../lib/supabase";
 
 const C = {
   bg:          "var(--bg)",
@@ -37,9 +41,30 @@ const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--pr
 const cardStyle = (extra={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, boxShadow:"var(--shadow-card)", ...extra });
 
 export default function SubscriptionSettings({ onNavigate }) {
-  const { sub, plan, label, setPlan, extraUsers, addExtraUser, removeExtraUser, invoices, isAnnual, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess } = useSubscription();
+  const { sub, plan, label, setPlan, extraUsers, addExtraUser, removeExtraUser, invoices, isAnnual, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, cancelSubscription } = useSubscription();
   const moduleLabels = getModuleLabelsMap();
   const { summary: tokenSummary, loading: tokenLoading } = useTokens();
+
+  const [profProfile, setProfProfile] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("sasyra_auth_user") || "{}");
+      return {
+        id: saved?.id || "",
+        nome: saved?.nome || "",
+        email: saved?.email || "",
+        crefito: saved?.crefito || "",
+      };
+    } catch {
+      return { id: "", nome: "", email: "", crefito: "" };
+    }
+  });
+  const [profileSaveMsg, setProfileSaveMsg] = useState("");
+  const [exportMsg, setExportMsg] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelFeedback, setCancelFeedback] = useState("");
+  const [supportOpen, setSupportOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -75,6 +100,50 @@ export default function SubscriptionSettings({ onNavigate }) {
   };
   const billingLabel = sub.billing === "yearly" ? "Cobrança anual" : (sub.billing === "quarterly" ? "Cobrança trimestral" : "Cobrança mensal");
 
+  const handleSaveProfessional = async () => {
+    const nextNome = profProfile.nome.trim();
+    const nextCrefito = profProfile.crefito.trim();
+    try {
+      const current = JSON.parse(localStorage.getItem("sasyra_auth_user") || "{}");
+      localStorage.setItem("sasyra_auth_user", JSON.stringify({ ...current, nome: nextNome || current.nome, crefito: nextCrefito }));
+    } catch {}
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.user) {
+        await supabase.auth.updateUser({ data: { nome: nextNome, crefito: nextCrefito } }).catch(() => {});
+        await supabase.from("profiles").update({ nome: nextNome, crefito: nextCrefito }).eq("id", data.session.user.id).catch(() => {});
+      }
+    } catch {}
+    setProfileSaveMsg("Identificação profissional salva e aplicada aos próximos laudos.");
+    setTimeout(() => setProfileSaveMsg(""), 3000);
+  };
+
+  const handleExportDossier = () => {
+    const bundle = downloadCompleteDossierHTML(profProfile);
+    setExportMsg(`Dossiê completo exportado (${bundle.totalPatients} paciente(s)). Abra o arquivo HTML baixado e imprima/salve em PDF.`);
+    setTimeout(() => setExportMsg(""), 5000);
+  };
+
+  const handleExportJson = () => {
+    const bundle = downloadCompleteBackupJSON(profProfile);
+    setExportMsg(`Backup estruturado LGPD exportado (${bundle.totalPatients} paciente(s)).`);
+    setTimeout(() => setExportMsg(""), 5000);
+  };
+
+  const handleConfirmCancel = async () => {
+    setCancelLoading(true);
+    setCancelFeedback("");
+    try {
+      const res = await cancelSubscription(cancelReason);
+      setCancelFeedback(res.message || "Assinatura cancelada sem burocracia.");
+      setCancelOpen(false);
+    } catch (err) {
+      setCancelFeedback(err?.message || "Não foi possível cancelar agora. Tente novamente ou contate contato@sasyra.com.br.");
+    } finally {
+      setCancelLoading(false);
+    }
+  };
+
   return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", minHeight:64 }}>
@@ -86,11 +155,84 @@ export default function SubscriptionSettings({ onNavigate }) {
       </div>
 
       <div style={{ maxWidth:680, margin:"0 auto", padding:"24px 16px" }}>
-        <h2 style={{ fontSize:22, fontWeight:700, margin:"0 0 20px", color:C.text }}>Gerenciar Assinatura</h2> {/* Current Plan */}
+        <h2 style={{ fontSize:22, fontWeight:700, margin:"0 0 20px", color:C.text }}>Gerenciar Assinatura</h2>
+
+        {/* Identificação Profissional — Resolução COFFITO nº 414/2012 */}
+        <div style={cardStyle()}>
+          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}>
+            Identificação Profissional (Resolução COFFITO nº 414/2012)
+          </div>
+          <p style={{ fontSize:12, color:C.textSub, margin:"0 0 12px", lineHeight:1.5 }}>
+            Seu nome completo e registro no CREFITO são exibidos obrigatoriamente nos cabeçalhos, evoluções e assinaturas dos laudos emitidos.
+          </p>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(200px, 1fr))", gap:10, marginBottom:10 }}>
+            <div>
+              <label style={{ display:"block", fontSize:10, fontWeight:700, color:C.textMuted, marginBottom:4 }}>NOME COMPLETO</label>
+              <input
+                value={profProfile.nome}
+                onChange={(e) => setProfProfile((p) => ({ ...p, nome: e.target.value }))}
+                placeholder="Dr(a). Nome Completo"
+                style={inp({ fontSize:12 })}
+              />
+            </div>
+            <div>
+              <label style={{ display:"block", fontSize:10, fontWeight:700, color:C.textMuted, marginBottom:4 }}>CREFITO / REGISTRO PROFISSIONAL</label>
+              <input
+                value={profProfile.crefito}
+                onChange={(e) => setProfProfile((p) => ({ ...p, crefito: e.target.value }))}
+                placeholder="Ex: CREFITO-3/123456-F"
+                style={inp({ fontSize:12 })}
+              />
+            </div>
+          </div>
+          {!profProfile.crefito?.trim() && (
+            <div style={{ fontSize:11.5, color:C.amber, background:C.amberBg, borderRadius:8, padding:"8px 10px", marginBottom:10 }}>
+              Atenção: Preencha seu CREFITO acima para manter todos os seus laudos e evoluções em conformidade com a Resolução COFFITO nº 414/2012.
+            </div>
+          )}
+          <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+            <button type="button" onClick={handleSaveProfessional} style={primaryBtn({ fontSize:12, padding:"8px 14px" })}>
+              Salvar Identificação
+            </button>
+            {profileSaveMsg && <span style={{ fontSize:12, color:C.green, fontWeight:600 }}>{profileSaveMsg}</span>}
+          </div>
+        </div>
+
+        {/* Portabilidade & Exportação Completa (LGPD / COFFITO 5 anos) */}
+        <div style={{ ...cardStyle(), borderColor:"var(--primary)" }}>
+          <div style={{ fontSize:10, fontWeight:700, color:C.green, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6 }}>
+            Portabilidade &amp; Download Completo de Prontuários (LGPD / COFFITO)
+          </div>
+          <p style={{ fontSize:12.5, color:C.textSub, margin:"0 0 12px", lineHeight:1.55 }}>
+            Baixe integralmente todos os seus pacientes, avaliações, escalas, evoluções e laudos a qualquer momento — <strong>inclusive após o cancelamento</strong>, sem bloqueio ou cobrança adicional — garantindo o cumprimento da guarda mínima de 5 anos exigida pelo COFFITO.
+          </p>
+          <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
+            <button type="button" onClick={handleExportDossier} style={primaryBtn({ fontSize:12, padding:"9px 14px" })}>
+              Baixar Dossiê Completo (PDF / Impressão)
+            </button>
+            <button type="button" onClick={handleExportJson} style={ghostBtn({ fontSize:12, padding:"9px 14px" })}>
+              Exportar Backup Completo (JSON — LGPD)
+            </button>
+          </div>
+          {exportMsg && (
+            <div style={{ marginTop:10, fontSize:12, color:C.green, background:C.greenBg, borderRadius:8, padding:"8px 12px", fontWeight:600 }}>
+              {exportMsg}
+            </div>
+          )}
+        </div>
+
+        {/* Current Plan */}
         <div style={{ ...cardStyle(), display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:12 }}>
           <div>
             <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Plano Atual</div>
-            <div style={{ fontSize:22, fontWeight:800, color:C.green }}>{label}</div>
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+              <span style={{ fontSize:22, fontWeight:800, color:C.green }}>{label}</span>
+              {billingStatus === "canceled" && (
+                <span style={{ fontSize:11, fontWeight:700, background:C.redBg, color:C.red, padding:"2px 8px", borderRadius:999 }}>
+                  Assinatura Cancelada
+                </span>
+              )}
+            </div>
             <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {billingLabel} • Desde {startDate}
             </div>
           </div>
@@ -331,16 +473,103 @@ export default function SubscriptionSettings({ onNavigate }) {
               ))}
             </div>
           )}
-        </div> {/* Need Help */}
-        <div style={{ textAlign:"center", marginTop:24 }}>
-          <p style={{ fontSize:12, color:C.textMuted, margin:"0 0 8px" }}>Precisa de ajuda com sua assinatura ou suporte técnico?</p>
-          <a href={SITE_MAILTO.contact} style={{ color:C.green, fontSize:13, fontWeight:700, textDecoration:"none", fontFamily:F }}>{SITE_EMAILS.contact}</a>
-          <p style={{ fontSize:11, color:C.textDim, margin:"10px 0 0" }}>
+        </div>
+
+        {/* Cancelamento Transparente (CDC / Sem Burocracia) */}
+        <div style={cardStyle()}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:10 }}>
+            <div>
+              <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:4 }}>
+                Cancelamento Transparente (CDC / Sem Multa)
+              </div>
+              <div style={{ fontSize:12.5, color:C.textSub, lineHeight:1.5 }}>
+                {billingStatus === "canceled"
+                  ? "Sua assinatura está cancelada e não haverá novas cobranças. Seus prontuários permanecem disponíveis para download acima."
+                  : "Você pode cancelar a qualquer momento diretamente por aqui, sem multa ou burocracia, mantendo o direito de baixar todos os prontuários."}
+              </div>
+            </div>
+            {billingStatus !== "canceled" && (
+              <button
+                type="button"
+                onClick={() => setCancelOpen((o) => !o)}
+                style={{ background:"transparent", color:C.red, border:`1px solid ${C.red}55`, borderRadius:8, padding:"8px 14px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F }}
+              >
+                {cancelOpen ? "Fechar" : "Cancelar assinatura"}
+              </button>
+            )}
+          </div>
+
+          {cancelOpen && billingStatus !== "canceled" && (
+            <div style={{ marginTop:14, paddingTop:14, borderTop:`1px solid ${C.border}` }}>
+              <div style={{ fontSize:12, color:C.text, background:C.amberBg, borderRadius:8, padding:"10px 12px", marginBottom:10, lineHeight:1.5 }}>
+                <strong>Garantia de Portabilidade:</strong> Antes de confirmar o cancelamento, você pode baixar imediatamente todos os seus prontuários e evoluções para cumprir a guarda mínima de 5 anos do COFFITO. Contratações dentro de 7 dias corridos têm reembolso integral conforme Art. 49 do CDC.
+              </div>
+              <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:10 }}>
+                <button type="button" onClick={handleExportDossier} style={ghostBtn({ fontSize:12, padding:"8px 12px" })}>
+                  Baixar Todos os Meus Prontuários Agora
+                </button>
+              </div>
+              <input
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Motivo do cancelamento (opcional)"
+                style={{ ...inp({ fontSize:12, marginBottom:10 }) }}
+              />
+              <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                <button
+                  type="button"
+                  disabled={cancelLoading}
+                  onClick={handleConfirmCancel}
+                  style={{ background:C.red, color:"#fff", border:"none", borderRadius:8, padding:"9px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, opacity: cancelLoading ? 0.6 : 1 }}
+                >
+                  {cancelLoading ? "Cancelando..." : "Confirmar Cancelamento da Assinatura"}
+                </button>
+                <button type="button" onClick={() => setCancelOpen(false)} style={ghostBtn({ fontSize:12, padding:"9px 14px" })}>
+                  Manter assinatura
+                </button>
+              </div>
+            </div>
+          )}
+
+          {cancelFeedback && (
+            <div style={{ marginTop:10, fontSize:12, color:C.green, background:C.greenBg, borderRadius:8, padding:"8px 12px", fontWeight:600 }}>
+              {cancelFeedback}
+            </div>
+          )}
+        </div>
+
+        {/* Need Help & Corporate Footer */}
+        <div style={{ textAlign:"center", marginTop:24, paddingTop:16, borderTop:`1px solid ${C.border}` }}>
+          <p style={{ fontSize:12, color:C.textMuted, margin:"0 0 10px" }}>Precisa de ajuda com sua assinatura, portabilidade ou suporte técnico?</p>
+          <div style={{ display:"flex", justifyContent:"center", gap:10, flexWrap:"wrap", marginBottom:10 }}>
+            <button type="button" onClick={() => setSupportOpen(true)} style={primaryBtn({ fontSize:12, padding:"8px 16px" })}>
+              Abrir Suporte / Fale Conosco
+            </button>
+            <a href={SITE_MAILTO.contact} style={{ ...ghostBtn({ fontSize:12, padding:"8px 14px", textDecoration:"none" }) }}>
+              {SITE_EMAILS.contact}
+            </a>
+          </div>
+          <p style={{ fontSize:11, color:C.textDim, margin:"8px 0 4px" }}>
             Solicitações de titulares / Encarregado de Dados (LGPD):{" "}
             <a href={SITE_MAILTO.privacy} style={{ color:C.textMuted, fontWeight:600, textDecoration:"none" }}>{SITE_EMAILS.privacy}</a>
           </p>
+          <p style={{ fontSize:11, color:C.textDim, margin:"4px 0 8px" }}>
+            {SITE_COMPANY.legalName} · CNPJ {SITE_COMPANY.cnpj}
+          </p>
+          <div style={{ display:"flex", justifyContent:"center", gap:12, flexWrap:"wrap", fontSize:11 }}>
+            <Link to="/termos" style={{ color:C.green, fontWeight:600, textDecoration:"none" }}>Termos de Uso</Link>
+            <Link to="/privacidade" style={{ color:C.green, fontWeight:600, textDecoration:"none" }}>Política de Privacidade (LGPD)</Link>
+            <Link to="/consentimento" style={{ color:C.green, fontWeight:600, textDecoration:"none" }}>Termo de Consentimento</Link>
+          </div>
         </div>
       </div>
+
+      <SupportModal
+        isOpen={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        userEmail={profProfile.email}
+        userName={profProfile.nome}
+      />
     </div>
   );
 }

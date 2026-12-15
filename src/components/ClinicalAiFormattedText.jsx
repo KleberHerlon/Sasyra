@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { parseClinicalAiBlocks } from "../core/reports/reportSanitizer";
+import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 
 function renderRuns(runs) {
   return runs.map((run, idx) =>
@@ -13,6 +14,8 @@ export default function ClinicalAiFormattedText({
   lineHeight = 1.7,
   textColor = "var(--text)",
   headingColor = "var(--green)",
+  showDisclaimer = true,
+  language = "pt-BR",
 }) {
   const blocks = useMemo(() => parseClinicalAiBlocks(text), [text]);
   if (blocks.length === 0) return null;
@@ -88,6 +91,23 @@ export default function ClinicalAiFormattedText({
           </p>
         );
       })}
+      {showDisclaimer && text !== "Carregando..." && (
+        <div
+          role="note"
+          style={{
+            marginTop: 12,
+            padding: "8px 11px",
+            borderRadius: 8,
+            background: "var(--amberBg, #fffbeb)",
+            border: "1px solid rgba(217, 119, 6, 0.35)",
+            color: "var(--amber, #92400e)",
+            fontSize: 11,
+            lineHeight: 1.5,
+          }}
+        >
+          {String(language).toLowerCase().startsWith("en") ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT}
+        </div>
+      )}
     </div>
   );
 }

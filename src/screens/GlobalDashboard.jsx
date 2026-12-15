@@ -13,6 +13,7 @@ import {
   Link2,
   Lock,
   MapPin,
+  MessageCircle,
   Printer,
   Send,
   Stethoscope,
@@ -23,6 +24,7 @@ import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { buildIntegratedMultispecialtyReportHTML, buildReferralSummary } from "../core/reports/reportSanitizer";
 import SasyraLogo from "../components/SasyraLogo";
 import { ModuleIconBadge } from "../components/ClinicalIcon";
+import WhatsAppShareModal from "../components/WhatsAppShareModal";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", border: "var(--border)",
@@ -50,6 +52,7 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
   const pid = patient?.id || patient?.nome;
   const [sortBy, setSortBy] = useState("recent");
   const [copiedReferral, setCopiedReferral] = useState(false);
+  const [waReferralOpen, setWaReferralOpen] = useState(false);
 
   const unifiedRecord = useMemo(() => {
     if (!pid) return null;
@@ -233,6 +236,13 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
                 </button>
                 <button onClick={handleCopyReferral} style={ghostBtn({ padding: "8px 12px", fontSize: 11 })}> {copiedReferral ? <><Check size={13} strokeWidth={2} /> Resumo Copiado</> : <><Send size={13} strokeWidth={1.75} /> Copiar Encaminhamento</>}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setWaReferralOpen(true)}
+                  style={{ background: "#16A34A", color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 5 }}
+                >
+                  <MessageCircle size={13} strokeWidth={2} /> Enviar via WhatsApp
+                </button>
                 <button onClick={handleIntegratedAI} disabled={aiLoading} style={{ ...primaryBtn({ opacity: aiLoading ? 0.6 : 1 }) }}>
                   <Bot size={14} strokeWidth={1.75} /> {aiLoading ? "Analisando..." : "Gerar Análise Integrada (IA)"}
                 </button>
@@ -277,6 +287,15 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
           </div>
         )}
       </div>
+      <WhatsAppShareModal
+        isOpen={waReferralOpen}
+        onClose={() => setWaReferralOpen(false)}
+        title="Enviar Encaminhamento / Resumo via WhatsApp"
+        initialText={unifiedRecord ? buildReferralSummary(unifiedRecord) : ""}
+        patientName={patient?.nome || ""}
+        patientPhone={patient?.telefone || ""}
+        defaultRecipient="physician"
+      />
     </div>
   );
 }

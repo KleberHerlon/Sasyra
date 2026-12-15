@@ -13,6 +13,7 @@ import {
   Clock,
   CreditCard,
   Flag,
+  Headphones,
   Layers,
   Link2,
   Lock,
@@ -37,6 +38,8 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
+import SupportModal from "./components/SupportModal";
+import { SITE_COMPANY } from "./config/site";
 import { getModule, getActiveModules, getLazyModuleComponent } from "./core/modules/moduleRegistry";
 import SasyraLogo from "./components/SasyraLogo";
 import { ModuleIconBadge, formatDisplayName } from "./components/ClinicalIcon";
@@ -159,7 +162,7 @@ const PROF_LABELS = { fisio: "Fisioterapeuta" };
 
 // ── Patient List (Ortopedia) ──────────────────────────────────────────────────
 function PatientList({
-  patients, onSelect, onAdd, onLogout, onAgenda, onViewChange,
+  patients, onSelect, onAdd, onLogout, onAgenda, onViewChange, onSupport,
   user, assessmentHistory, onDelete, onDashboard, plan, theme,
   onToggleTheme, noHeader, onUpdatePatientById,
 }) {
@@ -223,6 +226,12 @@ function PatientList({
               </button>
               <button onClick={() => onViewChange?.("integrations")} style={ghostBtn()}>
                 <Link2 size={14} strokeWidth={1.75} /> Integrações
+              </button>
+              <button onClick={() => onViewChange?.("subscription")} style={ghostBtn()}>
+                <CreditCard size={14} strokeWidth={1.75} /> Assinatura
+              </button>
+              <button onClick={() => onSupport?.()} style={ghostBtn()}>
+                <Headphones size={14} strokeWidth={1.75} /> Suporte
               </button>
               <button onClick={onLogout} style={ghostBtn()}>
                 <LogOut size={14} strokeWidth={1.75} /> {t("modules.logout")}
@@ -418,7 +427,7 @@ function PatientList({
 // ── Executive Fisioterapia Module Picker ──────────────────────────────────────
 function FisioSubModulePicker({
   user, onSelect, onLogout, theme, onToggleTheme,
-  unlockedModules = [], maxModules = 2, isAllAccess = false, onUpgrade, onManageModules, swapNotice, trialStatus, planLabel,
+  unlockedModules = [], maxModules = 2, isAllAccess = false, onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel,
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
@@ -542,6 +551,18 @@ function FisioSubModulePicker({
           {!isAllAccess && onUpgrade && (
             <button onClick={onUpgrade} style={primaryBtn({ padding: "8px 14px", fontSize: 12 })}>
               <CreditCard size={14} strokeWidth={1.75} /> {t("dashboard.subscribeCta")}
+            </button>
+          )}
+
+          {onSubscription && (
+            <button onClick={onSubscription} style={ghostBtn({ padding: "7px 11px", fontSize: 12 })}>
+              <CreditCard size={14} strokeWidth={1.75} /> Assinatura &amp; Dados
+            </button>
+          )}
+
+          {onSupport && (
+            <button onClick={onSupport} style={ghostBtn({ padding: "7px 11px", fontSize: 12 })}>
+              <Headphones size={14} strokeWidth={1.75} /> Suporte
             </button>
           )}
 
@@ -690,12 +711,39 @@ function FisioSubModulePicker({
             </button>
           )}
         </section>
+
+        <footer style={{
+          marginTop: 28,
+          paddingTop: 14,
+          borderTop: `1px solid ${C.border}`,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 10,
+          fontSize: 11.5,
+          color: C.textMuted,
+        }}>
+          <span>{SITE_COMPANY.legalName} · CNPJ {SITE_COMPANY.cnpj}</span>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            {onSubscription && (
+              <button onClick={onSubscription} style={{ background: "none", border: "none", color: C.primary, fontWeight: 600, fontSize: 11.5, cursor: "pointer", padding: 0, fontFamily: F }}>
+                Exportar Prontuários / Cancelar Assinatura
+              </button>
+            )}
+            {onSupport && (
+              <button onClick={onSupport} style={{ background: "none", border: "none", color: C.primary, fontWeight: 600, fontSize: 11.5, cursor: "pointer", padding: 0, fontFamily: F }}>
+                Suporte / Fale Conosco
+              </button>
+            )}
+          </div>
+        </footer>
       </main>
     </div>
   );
 }
 
-function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFinanceiro, children }) {
+function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFinanceiro, onSubscription, onSupport, children }) {
   const { t } = useTranslation();
   const isMobile = useMediaQuery("(max-width:767px)");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -753,6 +801,16 @@ function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFina
                   <Wallet size={14} strokeWidth={1.75} /> {t("nav.financial")}
                 </button>
               )}
+              {onSubscription && (
+                <button onClick={onSubscription} style={ghostBtn({ fontSize: 12 })}>
+                  <CreditCard size={14} strokeWidth={1.75} /> Assinatura
+                </button>
+              )}
+              {onSupport && (
+                <button onClick={onSupport} style={ghostBtn({ fontSize: 12 })}>
+                  <Headphones size={14} strokeWidth={1.75} /> Suporte
+                </button>
+              )}
               <LanguageSwitcher />
               <button
                 onClick={onToggleTheme}
@@ -782,6 +840,16 @@ function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFina
             {onFinanceiro && (
               <button onClick={() => { setMobileMenuOpen(false); onFinanceiro(); }} style={ghostBtn({ fontSize: 12 })}>
                 <Wallet size={14} strokeWidth={1.75} /> {t("nav.financial")}
+              </button>
+            )}
+            {onSubscription && (
+              <button onClick={() => { setMobileMenuOpen(false); onSubscription(); }} style={ghostBtn({ fontSize: 12 })}>
+                <CreditCard size={14} strokeWidth={1.75} /> Assinatura
+              </button>
+            )}
+            {onSupport && (
+              <button onClick={() => { setMobileMenuOpen(false); onSupport(); }} style={ghostBtn({ fontSize: 12 })}>
+                <Headphones size={14} strokeWidth={1.75} /> Suporte
               </button>
             )}
             <LanguageSwitcher />
@@ -858,6 +926,7 @@ export default function Sasyra() {
     startTransition(() => setPatientViewState(v));
   }, []);
   const [tab, setTab] = useState("avaliacao");
+  const [supportOpen, setSupportOpen] = useState(false);
   const [regiao, setRegiao] = useState("Centro-Oeste");
   const [assessmentHistory, setAssessmentHistory] = useState(() => { try { const d = localStorage.getItem("sasyra_assessments"); return d ? JSON.parse(d) : []; } catch { return []; } });
   const [logs, setLogs] = useState(() => { try { const d = localStorage.getItem("sasyra_logs"); return d ? JSON.parse(d) : []; } catch { return []; } });
@@ -1107,6 +1176,10 @@ export default function Sasyra() {
   // ── Module picker (com trava no 3º módulo para All Access) ──
   if (module === "fisioterapia" && !subModule) {
     if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "integrations") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Integrations onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
     return (
       <>
         <FisioSubModulePicker
@@ -1120,9 +1193,17 @@ export default function Sasyra() {
           planLabel={planLabel}
           swapNotice={swapNotice}
           onUpgrade={() => setAppView("plans")}
+          onSubscription={() => setAppView("subscription")}
+          onSupport={() => setSupportOpen(true)}
           onManageModules={() => setManageModulesOpen(true)}
           onSelect={handleSelectSubModule}
           onLogout={handleLogout}
+        />
+        <SupportModal
+          isOpen={supportOpen}
+          onClose={() => setSupportOpen(false)}
+          userEmail={user?.email}
+          userName={user?.nome}
         />
         <ModuleActivateConfirmModal
           open={Boolean(pendingActivateModuleId)}
@@ -1181,7 +1262,7 @@ export default function Sasyra() {
       const filteredPatients = filterPatientsByModule(patients, subModule);
       return (
         <ErrorBoundary>
-          <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")}>
+          <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)}>
             <Suspense fallback={<LazyFallback />}>
               <Comp key={subModule}
                 user={user}
@@ -1210,6 +1291,12 @@ export default function Sasyra() {
                 onPaywallExport={handlePaywallExport}
               />
             </Suspense>
+            <SupportModal
+              isOpen={supportOpen}
+              onClose={() => setSupportOpen(false)}
+              userEmail={user?.email}
+              userName={user?.nome}
+            />
           </SubModuleLayout>
         </ErrorBoundary>
       );
@@ -1245,6 +1332,7 @@ export default function Sasyra() {
           onLogout={handleLogout}
           onAgenda={() => setAppView("agenda")}
           onViewChange={(v) => setAppView(v)}
+          onSupport={() => setSupportOpen(true)}
           user={user}
           assessmentHistory={assessmentHistory}
           onDelete={deletePatient}
@@ -1258,13 +1346,19 @@ export default function Sasyra() {
         <PaywallModal open={paywallOpen} mode={paywallMode} onClose={() => setPaywallOpen(false)}
           featureName={paywallFeature.name} featureDesc={paywallFeature.desc}
           onUpgrade={() => { setPaywallOpen(false); setAppView("plans"); }} /> {renderExpressModal()}
+        <SupportModal
+          isOpen={supportOpen}
+          onClose={() => setSupportOpen(false)}
+          userEmail={user?.email}
+          userName={user?.nome}
+        />
       </ErrorBoundary>
     );
     if (subModule === "ortopedica") {
       const mod = getModule("ortopedica");
       return (
         <ErrorBoundary key="ortopedica">
-          <SubModuleLayout title={t("moduleData.ortopedica.title", { defaultValue: mod?.title || "Fisioterapia Ortopédica" })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")}> {content}
+          <SubModuleLayout title={t("moduleData.ortopedica.title", { defaultValue: mod?.title || "Fisioterapia Ortopédica" })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)}> {content}
           </SubModuleLayout>
         </ErrorBoundary>
       );

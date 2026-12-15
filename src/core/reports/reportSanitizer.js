@@ -1,4 +1,6 @@
 import { SASYRA_LOGO_PRINT_SVG } from "../../components/SasyraLogo";
+import { groupCifByDomain } from "../../data/cifEngine.js";
+import { AI_CLINICAL_DISCLAIMER_PT } from "../../config/site.js";
 
 /**
  * Motor seguro de geração e sanitização de relatórios clínicos do Sasyra.
@@ -259,9 +261,16 @@ export function buildModuleReportHTML({
         const color = evaColorHex(l?.eva);
         const dateStr = safeText(l?.data || l?.date);
         const procs = safeList(l?.procedimentos, "");
+        const recordedAtLabel = l?.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime())
+          ? new Date(l.recordedAt).toLocaleString("pt-BR")
+          : null;
+        const authorLabel = l?.recordedBy?.nome
+          ? `${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}`
+          : null;
         return `
         <div class="report-block" style="border-left:3px solid ${color};padding-left:12px;margin-bottom:12px">
           <p><strong>Sessão ${safeLogs.length - i}</strong> — ${escapeHtml(dateStr)} — EVA <strong style="color:${color}">${escapeHtml(evaLabel)}</strong></p>
+          ${(recordedAtLabel || authorLabel) ? `<p style="font-size:10.5px;color:#64748b">Registro eletrônico: ${recordedAtLabel ? escapeHtml(recordedAtLabel) : "—"}${authorLabel ? ` · ${escapeHtml(authorLabel)}` : ""}</p>` : ""}
           ${procs ? `<p>Procedimentos: ${escapeHtml(procs)}</p>` : ""}
           ${l?.evolucao ? `<p>${escapeHtml(l.evolucao)}</p>` : ""}
           ${l?.metas ? `<p style="color:#7c8fa6">→ ${escapeHtml(l.metas)}</p>` : ""}
@@ -348,17 +357,26 @@ export function buildModuleReportHTML({
       </div>`
     : "";
 
-  const cifHtml = safeCif.length > 0
+  const cifGroups = groupCifByDomain(safeCif, { maxTotal: 10 });
+  const cifHtml = cifGroups.length > 0
     ? `<div class="report-block">
         <h2>Classificação CIF (OMS / COFFITO)</h2>
-        <ul>
-          ${safeCif.map(c => `<li><strong>${escapeHtml(safeText(c.formatted || `${c.code}.${c.qualifier}`))}</strong> — ${escapeHtml(safeText(c.label || c.desc))}</li>`).join("")}
-        </ul>
+        <div class="cif-grid">
+          ${cifGroups.map((group) => `
+            <div class="cif-domain">
+              <h4>${escapeHtml(group.heading)}</h4>
+              <ul>
+                ${group.items.map(c => `<li><strong>${escapeHtml(safeText(c.formatted || `${c.code}.${c.qualifier}`))}</strong> — ${escapeHtml(safeText(c.label || c.desc))}</li>`).join("")}
+              </ul>
+            </div>`).join("")}
+        </div>
       </div>`
     : "";
 
   const profName = safeText(prof.nome, "Fisioterapeuta Responsável");
-  const profCrefito = prof.crefito ? ` · ${escapeHtml(prof.crefito)}` : "";
+  const profCrefito = prof.crefito
+    ? ` · ${escapeHtml(prof.crefito)}`
+    : " · CREFITO não informado — preencher no perfil profissional (Resolução COFFITO nº 414/2012)";
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório SASYRA — ${escapeHtml(safeText(moduleLabel))}</title>
 <style>
@@ -373,6 +391,10 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
 th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #e2e8f0;vertical-align:top}
 th{background:#f8fafc;color:#475569;font-weight:700}
 ul{margin:4px 0 0 18px;padding:0;font-size:12px}
+.cif-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.cif-domain{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;break-inside:avoid;page-break-inside:avoid}
+.cif-domain h4{margin:0 0 4px;font-size:11px;font-weight:800;color:#0f6e56;text-transform:uppercase;letter-spacing:.03em}
+.cif-domain ul{margin:0 0 0 15px;font-size:11.5px}
 .report-block{break-inside:avoid;page-break-inside:avoid;margin-bottom:14px}
 .ai-editorial{background:#f8fafc;padding:14px 16px;border-radius:8px;font-size:12px;border:1px solid #e2e8f0;line-height:1.65}
 .ai-editorial h3{color:#0f6e56;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 5px}
@@ -381,6 +403,7 @@ ul{margin:4px 0 0 18px;padding:0;font-size:12px}
 .ai-editorial p{margin:4px 0;color:#1e293b}
 .ai-editorial ul{margin:4px 0 6px 18px;padding:0}
 .ai-editorial li{margin:2px 0;color:#1e293b}
+.ai-disclaimer{margin-top:10px;padding:8px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e;line-height:1.5}
 @media print{body{padding:0}.no-print{display:none!important}}
 </style></head><body>
 <div class="report-block" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:12px;margin-bottom:16px">
@@ -413,7 +436,7 @@ ${cifHtml}
   <h2>Histórico de Sessões (${safeLogs.length})</h2>
   ${logsHtml}
 </div>
-${validAiHtml ? `<div class="report-block"><h2>Análise Clínica Baseada em Evidências</h2><div class="ai-editorial">${validAiHtml}</div></div>` : ""}
+${validAiHtml ? `<div class="report-block"><h2>Análise Clínica Baseada em Evidências (Apoio IA)</h2><div class="ai-editorial">${validAiHtml}<div class="ai-disclaimer">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div></div></div>` : ""}
 <hr/><p class="report-block" style="text-align:center;color:#64748b;font-size:11px">
 <strong>${escapeHtml(profName)}</strong>${profCrefito} · SASYRA — Sistema de Assistência e Análise em ${escapeHtml(safeText(moduleLabel, "Saúde"))}<br/>
 Documento gerado em ${escapeHtml(generatedAt.toLocaleString("pt-BR"))}

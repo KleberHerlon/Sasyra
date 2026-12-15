@@ -51,6 +51,8 @@ export default function App() {
         <Route path="/terms" element={<LegalPage type="terms" />} />
         <Route path="/privacidade" element={<LegalPage type="privacy" />} />
         <Route path="/privacy" element={<LegalPage type="privacy" />} />
+        <Route path="/consentimento" element={<LegalPage type="consent" />} />
+        <Route path="/consent" element={<LegalPage type="consent" />} />
         <Route path="/" element={<Login />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>

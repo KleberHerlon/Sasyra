@@ -46,9 +46,23 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
   const setRedFlags = useCallback((updater) => commitField("redFlags", updater), [commitField]);
 
   const addLog = useCallback((entry) => {
+    const nowIso = new Date().toISOString();
+    let authorMeta = null;
+    try {
+      const savedAuth = JSON.parse(localStorage.getItem("sasyra_auth_user") || "{}");
+      if (savedAuth?.nome || savedAuth?.crefito) {
+        authorMeta = {
+          nome: savedAuth.nome || "Fisioterapeuta",
+          crefito: savedAuth.crefito || "",
+        };
+      }
+    } catch {}
     const log = {
       id: Date.now(),
-      date: new Date().toISOString().slice(0, 10),
+      date: nowIso.slice(0, 10),
+      recordedAt: nowIso,
+      ...(authorMeta ? { recordedBy: authorMeta } : {}),
+      immutableNotice: true,
       ...entry,
     };
     commitField("logs", prev => [log, ...(Array.isArray(prev) ? prev : [])]);

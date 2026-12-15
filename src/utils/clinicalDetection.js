@@ -1,3 +1,10 @@
+import {
+  dedupeCifHierarchy,
+  dedupeCifCodeStrings,
+  selectBalancedCifCodes,
+  groupCifByDomain,
+} from "../data/cifEngine.js";
+
 // ── Special compound region expansions ───────────────────────────────────────
 const MSD_REGIONS = ["Ombro D", "Braço D", "Antebraço D", "Mão D"];
 const MSE_REGIONS = ["Ombro E", "Braço E", "Antebraço E", "Mão E"];
@@ -584,4 +591,20 @@ export function extractClinicalEntities(txt) {
   };
 }
 
-export { DOR_KEYWORDS, MUSCLE_TO_REGION, genDCSuggestion, detectLaterality };
+export function refineClinicalCifCodes(items = [], { maxTotal = 10, groupByDomain = false } = {}) {
+  if (groupByDomain) {
+    return groupCifByDomain(items, { maxTotal });
+  }
+  return selectBalancedCifCodes(items, { maxTotal });
+}
+
+export {
+  DOR_KEYWORDS,
+  MUSCLE_TO_REGION,
+  genDCSuggestion,
+  detectLaterality,
+  dedupeCifHierarchy,
+  dedupeCifCodeStrings,
+  selectBalancedCifCodes,
+  groupCifByDomain,
+};

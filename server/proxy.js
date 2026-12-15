@@ -19,6 +19,7 @@ import {
   createCheckoutSession,
   checkBillingPaymentStatus,
   processBillingWebhook,
+  cancelSubscriptionInGateway,
   getBillingConfig,
 } from "./billingService.js";
 import {
@@ -45,10 +46,15 @@ function resolveBasePrompt(patientInfo) {
     patientInfo?.specialty || "fisioterapia",
     patientInfo?.language || "pt-BR"
   );
+  const isEnglish = typeof patientInfo?.language === "string" && patientInfo.language.toLowerCase().startsWith("en");
+  const cifGuardrail = isEnglish
+    ? "\n\nICF REFINEMENT GUARDRAIL: Apply strict hierarchical deduplication (omit parent b280/s760/e120 when specific child b28013/s76002/e1201 is present), select 6 to 10 prioritized codes balanced across b, s, d, e, and group them explicitly by domain."
+    : "\n\nDIRETRIZ DE REFINAMENTO CIF (OMS): Aplique deduplicação hierárquica (remova código pai genérico como b280/s760/e120 quando houver filho específico como b28013/s76002/e1201), selecione de 6 a 10 códigos principais equilibrados nos 4 domínios (b, s, d, e) e apresente-os agrupados por domínio.";
+  const promptWithCif = `${base}${cifGuardrail}`;
   if (Array.isArray(patientInfo?.escalas_aplicadas) && patientInfo.escalas_aplicadas.length > 0) {
-    return `${base}\n\nESCALAS JÁ APLICADAS NO PRONTUÁRIO (escalas_aplicadas — não sugerir aplicar novamente; utilize os escores abaixo para metas SMART e alertas de segurança):\n${JSON.stringify(patientInfo.escalas_aplicadas)}`;
+    return `${promptWithCif}\n\nESCALAS JÁ APLICADAS NO PRONTUÁRIO (escalas_aplicadas — não sugerir aplicar novamente; utilize os escores abaixo para metas SMART e alertas de segurança):\n${JSON.stringify(patientInfo.escalas_aplicadas)}`;
   }
-  return base;
+  return promptWithCif;
 }
 
 function getAvailableProviders() {
@@ -443,6 +449,21 @@ app.get("/api/billing/status", async (req, res) => {
     return res.status(200).json(statusRes);
   } catch (err) {
     return res.status(err?.status || 502).json({ error: err.message || "Erro ao verificar pagamento." });
+  }
+});
+
+app.post("/api/billing/cancel", async (req, res) => {
+  try {
+    const user = await requireExpressAuthUser(req, res);
+    if (!user) return;
+    const cancelRes = await cancelSubscriptionInGateway({
+      supabaseClient: supabaseAdmin,
+      userId: user.id,
+      reason: req.body?.reason,
+    });
+    return res.status(200).json(cancelRes);
+  } catch (err) {
+    return res.status(err?.status || 502).json({ error: err.message || "Erro ao cancelar assinatura." });
   }
 });
 

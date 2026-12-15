@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   FileCheck2,
+  Headphones,
   HeartPulse,
   Layers,
   Loader2,
@@ -27,6 +28,8 @@ import {
 } from 'lucide-react';
 import SasyraLogo from '../components/SasyraLogo';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import SupportModal from '../components/SupportModal';
+import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from '../config/site';
 import { applyTheme, getInitialTheme } from '../utils/theme';
 import { supabase } from '../lib/supabase';
 import './Login.css';
@@ -42,7 +45,7 @@ function isSupabaseConfigured() {
   );
 }
 
-function persistLocalSession({ nome, email, crefito, id }) {
+function persistLocalSession({ nome, email, crefito, id, lgpdConsentAt }) {
   try {
     localStorage.setItem('sasyra_module', 'fisioterapia');
     localStorage.setItem(
@@ -54,6 +57,7 @@ function persistLocalSession({ nome, email, crefito, id }) {
         crefito: crefito || '',
         prof: 'fisio',
         loggedAt: new Date().toISOString(),
+        ...(lgpdConsentAt ? { lgpdConsentAt, termsVersion: SITE_COMPANY.termsVersion } : {}),
       })
     );
   } catch {}
@@ -107,6 +111,8 @@ export default function Login() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState(() => location.state?.successMsg || '');
   const [locked, setLocked] = useState(true);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const authCardRef = useRef(null);
   const nomeInputRef = useRef(null);
   const navigate = useNavigate();
@@ -182,6 +188,13 @@ export default function Login() {
       return;
     }
 
+    if (mode === 'signup' && !acceptedTerms) {
+      setError(t('auth.errConsentRequired'));
+      return;
+    }
+
+    const consentTimestamp = mode === 'signup' ? new Date().toISOString() : undefined;
+
     setLoading(true);
     try {
       if (isSupabaseConfigured()) {
@@ -190,7 +203,13 @@ export default function Login() {
             email: email.trim(),
             password,
             options: {
-              data: { nome: nome.trim(), crefito: crefito.trim(), prof: 'fisio' },
+              data: {
+                nome: nome.trim(),
+                crefito: crefito.trim(),
+                prof: 'fisio',
+                lgpd_consent_at: consentTimestamp,
+                terms_version: SITE_COMPANY.termsVersion,
+              },
             },
           });
           if (signUpErr) throw signUpErr;
@@ -200,6 +219,7 @@ export default function Login() {
             nome: nome.trim(),
             email: email.trim(),
             crefito: crefito.trim(),
+            lgpdConsentAt: consentTimestamp,
           });
           if (!data.session) {
             setSuccessMsg(t('auth.msgAccountCreated'));
@@ -227,6 +247,7 @@ export default function Login() {
           nome: nome.trim() || email.split('@')[0],
           email: email.trim(),
           crefito: crefito.trim(),
+          lgpdConsentAt: consentTimestamp,
         });
       }
       navigate('/dashboard');
@@ -291,6 +312,14 @@ export default function Login() {
       <header className="login-topbar">
         <SasyraLogo size="md" />
         <div className="login-top-controls">
+          <button
+            type="button"
+            className="login-topbar-btn"
+            onClick={() => setSupportOpen(true)}
+          >
+            <Headphones size={14} strokeWidth={1.85} />
+            <span>{t('auth.supportBtn')}</span>
+          </button>
           <LanguageSwitcher />
           <button
             type="button"
@@ -491,6 +520,24 @@ export default function Login() {
                   </div>
                 )}
 
+                {mode === 'signup' && (
+                  <label className="login-consent-box" htmlFor="signup-lgpd-consent">
+                    <input
+                      id="signup-lgpd-consent"
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    />
+                    <span>
+                      {t('auth.consentCheckboxPrefix')}{' '}
+                      <Link to="/termos" className="text-link-btn">{t('auth.legalTerms')}</Link>,{' '}
+                      <Link to="/privacidade" className="text-link-btn">{t('auth.legalPrivacy')}</Link>{' '}
+                      {t('auth.legalAnd')}{' '}
+                      <Link to="/consentimento" className="text-link-btn">{t('auth.legalConsent')}</Link>.
+                    </span>
+                  </label>
+                )}
+
                 <button className="submit-btn" type="submit" disabled={loading}>
                   {loading ? (
                     <>
@@ -514,12 +561,13 @@ export default function Login() {
                 </button>
               </form>
 
-              {mode !== 'recovery' && (
+              {mode === 'login' && (
                 <p className="login-legal-consent">
                   {t('auth.legalPrefix')}{' '}
-                  <Link to="/termos" className="text-link-btn">{t('auth.legalTerms')}</Link>{' '}
+                  <Link to="/termos" className="text-link-btn">{t('auth.legalTerms')}</Link>,{' '}
+                  <Link to="/privacidade" className="text-link-btn">{t('auth.legalPrivacy')}</Link>{' '}
                   {t('auth.legalAnd')}{' '}
-                  <Link to="/privacidade" className="text-link-btn">{t('auth.legalPrivacy')}</Link>.
+                  <Link to="/consentimento" className="text-link-btn">{t('auth.legalConsent')}</Link>.
                 </p>
               )}
 
@@ -656,7 +704,42 @@ export default function Login() {
             <span className="hero-cta-microcopy">{t('auth.heroCtaMicrocopy')}</span>
           </div>
         </section>
+
+        {/* Footer Legal, Corporativo (CDC/CNPJ) e Suporte */}
+        <footer className="login-site-footer" aria-label="Informações legais e contato">
+          <div className="login-site-footer-top">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <strong style={{ color: 'var(--text)', fontSize: 13 }}>
+                {SITE_COMPANY.legalName}
+              </strong>
+              <span>CNPJ {SITE_COMPANY.cnpj}</span>
+            </div>
+
+            <nav className="login-site-footer-links" aria-label="Links institucionais">
+              <Link to="/termos">{t('auth.legalTerms')}</Link>
+              <Link to="/privacidade">{t('auth.legalPrivacy')}</Link>
+              <Link to="/consentimento">{t('auth.legalConsent')}</Link>
+              <Link to="/plans">{t('auth.plansLink')}</Link>
+              <button type="button" onClick={() => setSupportOpen(true)}>
+                <Headphones size={13} strokeWidth={1.85} /> {t('auth.supportBtn')}
+              </button>
+              <a href={SITE_MAILTO.contact}>{SITE_EMAILS.contact}</a>
+            </nav>
+          </div>
+
+          <div className="login-site-footer-meta">
+            <span>{t('auth.footerAiDisclaimer')}</span>
+            <span>
+              {t('auth.footerPortabilityNote')} · DPO / LGPD:{' '}
+              <a href={SITE_MAILTO.privacy} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
+                {SITE_EMAILS.privacy}
+              </a>
+            </span>
+          </div>
+        </footer>
       </main>
+
+      <SupportModal isOpen={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>
   );
 }

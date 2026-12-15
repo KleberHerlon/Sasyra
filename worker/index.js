@@ -6,6 +6,7 @@ import {
   createCheckoutSession,
   checkBillingPaymentStatus,
   processBillingWebhook,
+  cancelSubscriptionInGateway,
   getBillingConfig,
 } from "../server/billingService.js";
 import {
@@ -78,10 +79,15 @@ function resolveBasePrompt(patientInfo) {
     patientInfo?.specialty || "fisioterapia",
     patientInfo?.language || "pt-BR"
   );
+  const isEnglish = typeof patientInfo?.language === "string" && patientInfo.language.toLowerCase().startsWith("en");
+  const cifGuardrail = isEnglish
+    ? "\n\nICF REFINEMENT GUARDRAIL: Apply strict hierarchical deduplication (omit parent b280/s760/e120 when specific child b28013/s76002/e1201 is present), select 6 to 10 prioritized codes balanced across b, s, d, e, and group them explicitly by domain."
+    : "\n\nDIRETRIZ DE REFINAMENTO CIF (OMS): Aplique deduplicação hierárquica (remova código pai genérico como b280/s760/e120 quando houver filho específico como b28013/s76002/e1201), selecione de 6 a 10 códigos principais equilibrados nos 4 domínios (b, s, d, e) e apresente-os agrupados por domínio.";
+  const promptWithCif = `${base}${cifGuardrail}`;
   if (Array.isArray(patientInfo?.escalas_aplicadas) && patientInfo.escalas_aplicadas.length > 0) {
-    return `${base}\n\nESCALAS JÁ APLICADAS NO PRONTUÁRIO (escalas_aplicadas — não sugerir aplicar novamente; utilize os escores abaixo para metas SMART e alertas de segurança):\n${JSON.stringify(patientInfo.escalas_aplicadas)}`;
+    return `${promptWithCif}\n\nESCALAS JÁ APLICADAS NO PRONTUÁRIO (escalas_aplicadas — não sugerir aplicar novamente; utilize os escores abaixo para metas SMART e alertas de segurança):\n${JSON.stringify(patientInfo.escalas_aplicadas)}`;
   }
-  return base;
+  return promptWithCif;
 }
 
 const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
@@ -536,6 +542,34 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         return jsonResponse(statusRes, 200, corsHeaders);
       } catch (err) {
         return jsonResponse({ error: err?.message || "Erro ao verificar pagamento." }, err?.status || 502, corsHeaders);
+      }
+    }
+
+    if (method === "POST" && path === "/api/billing/cancel") {
+      const parsed = await readJsonBody(request);
+      try {
+        const authHeader = request.headers.get("authorization");
+        const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+        if (!token) {
+          return jsonResponse({ error: "Autenticação obrigatória para cancelar assinatura." }, 401, corsHeaders);
+        }
+        if (!supabaseAdmin) {
+          return jsonResponse({ error: "Supabase admin não configurado no servidor." }, 500, corsHeaders);
+        }
+        const { data } = await supabaseAdmin.auth.getUser(token);
+        if (!data?.user) {
+          return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+        }
+        const cancelRes = await cancelSubscriptionInGateway({
+          supabaseClient: supabaseAdmin,
+          userId: data.user.id,
+          reason: parsed.body?.reason,
+          config: getBillingConfig(env),
+          fetchImpl,
+        });
+        return jsonResponse(cancelRes, 200, corsHeaders);
+      } catch (err) {
+        return jsonResponse({ error: err?.message || "Erro ao cancelar assinatura." }, err?.status || 502, corsHeaders);
       }
     }
 

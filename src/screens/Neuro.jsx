@@ -8,11 +8,12 @@ import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { detectLocalDor, extractClinicalEntities } from "../utils/clinicalDetection.js";
 import { CIF } from "../data/cif.js";
-import { generateNeuroCIF } from "../data/cifEngine.js";
+import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
 import GeneralAssessment from "../components/GeneralAssessment";
 import { calcMAS, calcBBS, calcMIF, calcGlasgow, calcTIS } from "../data/neuroScales";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
+import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import LogoSVG from "../components/LogoSVG";
 import StopwatchField from "../components/StopwatchField";
 import PatientIdentification from "../components/PatientIdentification";
@@ -1064,8 +1065,21 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
                 <div style={{fontSize:11,fontWeight:700,color:C.green,marginBottom:6}}>Condição(ões) identificada(s): {kbList.slice(0,2).map(k=>k.label).join(", ")}{kbList.length>2&&` +${kbList.length-2}`}</div> {kbList[0]?.goldStandard&&<div style={{fontSize:11,color:C.textSub,lineHeight:1.6,marginBottom:8}}><strong style={{color:C.green}}>Padrão-ouro:</strong> {kbList[0].goldStandard}</div>}
                 {canUseFeature?.("cif") ? (
                   kbList[0]?.cifCodes?.length>0 && (
-                    <div style={{marginTop:6}}><span style={{fontSize:9,fontWeight:700,color:C.blue,textTransform:"uppercase",letterSpacing:"0.08em"}}>CIF Sugeridos:</span>
-                      <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{kbList[0].cifCodes.map(c=>CIF_NEURO[c]?<span key={c} style={{fontSize:10,background:C.blueBg,color:C.blue,border:`1px solid ${C.blue}30`,borderRadius:6,padding:"2px 8px"}}>{c} — {CIF_NEURO[c].desc}</span>:null)}</div>
+                    <div style={{marginTop:6}}>
+                      <span style={{fontSize:9,fontWeight:700,color:C.blue,textTransform:"uppercase",letterSpacing:"0.08em"}}>CIF Sugeridos (por Domínio OMS):</span>
+                      <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:4}}>
+                        {groupCifByDomain(
+                          kbList[0].cifCodes.filter(c=>CIF_NEURO[c]).map(c=>({code:c,desc:CIF_NEURO[c].desc,qualifier:null,formatted:c})),
+                          { maxTotal: 10 }
+                        ).map(group=>(
+                          <div key={group.domain}>
+                            <div style={{fontSize:9.5,fontWeight:700,color:C.textMuted,marginBottom:2}}>{group.heading}</div>
+                            <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
+                              {group.items.map(item=><span key={item.code} style={{fontSize:10,background:C.blueBg,color:C.blue,border:`1px solid ${C.blue}30`,borderRadius:6,padding:"2px 8px"}}>{item.code} — {item.desc}</span>)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )
                 ) : (
@@ -1077,8 +1091,18 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
                   </div>
                 )}
                 {canUseFeature?.("cif") && cifAuto.length > 0 && (
-                  <div style={{marginTop:8}}><span style={{fontSize:9,fontWeight:700,color:C.purple,textTransform:"uppercase",letterSpacing:"0.08em"}}>CIF Automáticos (OMS 4 Domínios):</span>
-                    <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{cifAuto.map(c=><span key={c.code} style={{fontSize:10,background:C.purpleBg,color:C.purple,border:`1px solid ${C.purple}30`,borderRadius:6,padding:"2px 8px"}}>{c.formatted || `${c.code}.${c.qualifier}`} — {c.label}</span>)}</div>
+                  <div style={{marginTop:8}}>
+                    <span style={{fontSize:9,fontWeight:700,color:C.purple,textTransform:"uppercase",letterSpacing:"0.08em"}}>CIF Automáticos (OMS 4 Domínios):</span>
+                    <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:4}}>
+                      {groupCifByDomain(cifAuto, { maxTotal: 10 }).map(group=>(
+                        <div key={group.domain}>
+                          <div style={{fontSize:9.5,fontWeight:700,color:C.textMuted,marginBottom:2}}>{group.heading}</div>
+                          <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
+                            {group.items.map(c=><span key={c.code} style={{fontSize:10,background:C.purpleBg,color:C.purple,border:`1px solid ${C.purple}30`,borderRadius:6,padding:"2px 8px"}}><strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {c.desc || c.label}</span>)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
                 {mergedEscalas.length > 0 && (
@@ -1450,6 +1474,9 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
                 <div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div>
                 <pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre>
+                <div style={{marginTop:10,padding:"8px 10px",borderRadius:8,background:C.amberBg,border:`1px solid ${C.amber}40`,color:C.amber,fontSize:11,lineHeight:1.5}}>
+                  {AI_CLINICAL_DISCLAIMER_PT}
+                </div>
               </div>
             )}
           </CollapsibleSection>
@@ -1472,7 +1499,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
               flags={mergedRedFlags} colors={neuroColors} />
           )}
-          <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} />
+          <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
             <button onClick={handleSave} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Tudo</button>
           </div>

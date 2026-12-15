@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Sparkles, Star } from "lucide-react";
+import { ArrowLeft, Headphones, Sparkles, Star } from "lucide-react";
 import { PlanCard } from "../components";
 import { PLANS, PLAN_ORDER, AI_LIMITS } from "../data/plans";
 import { useSubscription } from "../hooks/useSubscription";
@@ -11,6 +11,8 @@ import SasyraLogo from "../components/SasyraLogo";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { ModuleIconBadge } from "../components/ClinicalIcon";
 import TransparentCheckoutModal from "../components/TransparentCheckoutModal";
+import SupportModal from "../components/SupportModal";
+import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from "../config/site";
 
 const C = {
   bg:        "var(--bg)",
@@ -55,6 +57,7 @@ export default function Plans({ onNavigate }) {
     ["monthly", "quarterly", "yearly"].includes(sub.billing) ? sub.billing : "monthly"
   );
   const [selectedCheckoutPlan, setSelectedCheckoutPlan] = useState(null);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const activeModules = getActiveModules();
   const comingSoonModules = getComingSoonModules();
@@ -101,6 +104,9 @@ export default function Plans({ onNavigate }) {
           <SasyraLogo size="sm" showSubtitle={false} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button type="button" onClick={() => setSupportOpen(true)} style={ghostBtn()}>
+            <Headphones size={14} strokeWidth={1.75} /> Suporte
+          </button>
           <LanguageSwitcher />
           <span style={{
             display: "inline-flex", alignItems: "center", gap: 6,
@@ -187,6 +193,29 @@ export default function Plans({ onNavigate }) {
             ))}
           </div>
         </div>
+
+        <footer style={{
+          marginTop: 28,
+          paddingTop: 18,
+          borderTop: `1px solid ${C.border}`,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 12,
+          fontSize: 12,
+          color: C.textMuted,
+        }}>
+          <span>
+            <strong style={{ color: C.text }}>{SITE_COMPANY.legalName}</strong> · CNPJ {SITE_COMPANY.cnpj}
+          </span>
+          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+            <Link to="/termos" style={{ color: C.primary, fontWeight: 600, textDecoration: "none" }}>Termos de Uso</Link>
+            <Link to="/privacidade" style={{ color: C.primary, fontWeight: 600, textDecoration: "none" }}>Política de Privacidade (LGPD)</Link>
+            <Link to="/consentimento" style={{ color: C.primary, fontWeight: 600, textDecoration: "none" }}>Termo de Consentimento</Link>
+            <a href={SITE_MAILTO.contact} style={{ color: C.primary, fontWeight: 600, textDecoration: "none" }}>{SITE_EMAILS.contact}</a>
+          </div>
+        </footer>
       </div>
 
       {selectedCheckoutPlan && (
@@ -200,6 +229,8 @@ export default function Plans({ onNavigate }) {
           }}
         />
       )}
+
+      <SupportModal isOpen={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>
   );
 }

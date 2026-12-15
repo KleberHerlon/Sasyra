@@ -52,6 +52,7 @@ const primaryBtn = (extra = {}) => ({ background: "var(--primary)", color: "var(
 
 import CREFITO_REGIOES from "./data/crefito";
 import { CIF } from "./data/cif";
+import { groupCifByDomain } from "./data/cifEngine";
 
 const cardStyle = (extra = {}) => ({ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14, boxShadow: "var(--shadow-card)", ...extra });
 
@@ -371,10 +372,21 @@ export default function Assessment({
             ) : cifSuggestions.length > 0 && (
               <div style={{ background: C.card, borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF sugeridos pela condição</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}> {cifSuggestions.map(code => (
-                    <span key={code} style={{ fontSize: 11, color: C.blue, background: C.blueBg, border: `1px solid ${C.blue}30`, borderRadius: 6, padding: "3px 10px" }}>
-                      <strong>{code}</strong> — {CIF[code]}
-                    </span>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {groupCifByDomain(
+                    cifSuggestions.map(code => ({ code, desc: CIF[code] || code, qualifier: null, formatted: String(code) })),
+                    { maxTotal: 10 }
+                  ).map(group => (
+                    <div key={group.domain}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, marginBottom: 4 }}>{group.heading}</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {group.items.map(item => (
+                          <span key={item.code} style={{ fontSize: 11, color: C.blue, background: C.blueBg, border: `1px solid ${C.blue}30`, borderRadius: 6, padding: "3px 10px" }}>
+                            <strong>{item.code}</strong> — {item.desc}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -392,11 +404,19 @@ export default function Assessment({
               </div>
             ) : autoCIF.length > 0 && (
               <div style={{ background: C.surface, borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
-                <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF identificados automaticamente (baseados nos dados preenchidos)</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}> {autoCIF.map(item => (
-                    <span key={`${item.code}-${item.qualifier}`} style={{ fontSize: 11, color: C.purple, background: C.purpleBg, border: `1px solid ${C.purple}30`, borderRadius: 6, padding: "3px 10px" }}>
-                      <strong>{item.code}</strong> — {item.desc} | Q:{item.qualifier}
-                    </span>
+                <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF identificados automaticamente (4 domínios + qualificadores OMS)</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {groupCifByDomain(autoCIF, { maxTotal: 10 }).map(group => (
+                    <div key={group.domain}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, marginBottom: 4 }}>{group.heading}</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {group.items.map(item => (
+                          <span key={`${item.code}-${item.qualifier}`} style={{ fontSize: 11, color: C.purple, background: C.purpleBg, border: `1px solid ${C.purple}30`, borderRadius: 6, padding: "3px 10px" }}>
+                            <strong>{item.formatted || `${item.code}.${item.qualifier}`}</strong> — {item.desc || CIF[item.code]}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import { extractClinicalEntities, detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "../../utils/clinicalDetection.js";
 import { KB, EVIDENCE } from "../../data/orthoKnowledgeBase.js";
-import { generateOrthoCIF, generateNeuroCIF, generateCardioCIF } from "../../data/cifEngine.js";
+import { generateOrthoCIF, generateNeuroCIF, generateCardioCIF, groupCifByDomain } from "../../data/cifEngine.js";
 import { evaluateRedFlags } from "../clinical/flagsEngine.js";
 import { SCIENTIFIC_PORTALS } from "./promptRegistry.js";
 
@@ -204,8 +204,18 @@ export function buildClinicalFallbackAnalysis({
     ? `Fall Risk Alert (Berg ${bbsAppliedVal}/56 < 45): require close supervision, gait belt/lateral support during standing balance tasks, and environmental hazard removal.`
     : null;
 
-  const cifFormatted = cifList.length > 0
-    ? cifList.map(c => `${c.formatted} (${c.desc})`).join("; ")
+  const cifGroups = groupCifByDomain(cifList, { maxTotal: 10 });
+  const domainTitlesEn = {
+    b: "Body Functions (b)",
+    s: "Body Structures (s)",
+    d: "Activities & Participation (d)",
+    e: "Environmental Factors (e)",
+  };
+  const cifFormatted = cifGroups.length > 0
+    ? cifGroups.map((g) => {
+        const heading = isEnglish ? (domainTitlesEn[g.domain] || g.heading) : g.heading;
+        return `${heading}: ${g.items.map(c => `${c.formatted} (${c.desc})`).join("; ")}`;
+      }).join(" | ")
     : "b280.2 (Sensação de dor); s770.2 (Estruturas musculoesqueléticas); d450.2 (Andar); e355+3 (Profissionais da saúde)";
 
   const acronymsText = entities.acronyms?.length > 0

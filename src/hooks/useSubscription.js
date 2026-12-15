@@ -658,6 +658,50 @@ export function useSubscription() {
     saveSub({ ...sub, clinicId: id });
   }, [sub, saveSub]);
 
+  const cancelSubscription = useCallback(async (reason = "") => {
+    if (isSupabaseEnabled()) {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (accessToken) {
+        const apiBase = import.meta.env?.VITE_PROXY_URL || "";
+        const res = await fetch(`${apiBase}/api/billing/cancel`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ reason }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(payload.error || "Não foi possível cancelar a assinatura.");
+        }
+        saveSub({
+          ...subRef.current,
+          billingStatus: "canceled",
+          nextBilling: null,
+          canceledAt: payload.canceledAt || new Date().toISOString(),
+        });
+        return payload;
+      }
+    }
+
+    const canceledAt = new Date().toISOString();
+    saveSub({
+      ...subRef.current,
+      billingStatus: "canceled",
+      nextBilling: null,
+      canceledAt,
+    });
+    return {
+      ok: true,
+      status: "canceled",
+      canceledAt,
+      portabilityGuaranteed: true,
+      message: "Assinatura cancelada sem burocracia. Seus prontuários continuam disponíveis para download.",
+    };
+  }, [saveSub]);
+
   return {
     sub, plan, label, limits, canAddPatient, canUseFeature, setPlan,
     addExtraUser, removeExtraUser, extraUsers: sub.extraUsers || [],
@@ -680,6 +724,7 @@ export function useSubscription() {
     billingStatus: sub.billingStatus || (isTrial ? "trialing" : "active"),
     nextBilling: sub.nextBilling || null,
     refreshFromServer,
+    cancelSubscription,
     consumeTrialEvaluation,
     canAccessModule,
     isModuleLocked,

@@ -760,3 +760,100 @@ function refHasBilling(body) {
   const ref = parseExternalReference(body?.payment?.externalReference || body?.externalReference);
   return Boolean(ref.billing || body?.billing);
 }
+
+/**
+ * Cancela a assinatura recorrente do usuário de forma transparente e sem burocracia
+ * no gateway configurado (Asaas/Stripe) e no Supabase, preservando 100% dos prontuários
+ * para exportação/download (LGPD + guarda COFFITO 5 anos).
+ */
+export async function cancelSubscriptionInGateway({
+  supabaseClient = null,
+  userId,
+  reason = "Solicitado pelo usuário na plataforma",
+  config = getBillingConfig(),
+  fetchImpl = fetch,
+} = {}) {
+  if (!userId) {
+    const err = new Error("Usuário não autenticado para cancelamento.");
+    err.status = 401;
+    throw err;
+  }
+
+  let currentSub = null;
+  if (supabaseClient) {
+    const { data } = await supabaseClient
+      .from("subscriptions")
+      .select("plan, billing, billing_provider, billing_subscription_id, billing_status")
+      .eq("user_id", userId)
+      .single();
+    currentSub = data || null;
+  }
+
+  const provider = currentSub?.billing_provider || config.provider;
+  const subId = currentSub?.billing_subscription_id || null;
+  let gatewayCanceled = false;
+
+  if (subId && provider === "asaas" && config.asaasApiKey) {
+    const baseUrl = getAsaasBaseUrl(config.mode);
+    const res = await fetchImpl(`${baseUrl}/subscriptions/${encodeURIComponent(subId)}`, {
+      method: "DELETE",
+      headers: buildAsaasHeaders(config.asaasApiKey),
+    });
+    if (!res.ok && res.status !== 404) {
+      const errData = await res.json().catch(() => ({}));
+      const err = new Error(parseAsaasError(errData, res.status));
+      err.status = res.status;
+      throw err;
+    }
+    gatewayCanceled = true;
+  } else if (subId && provider === "stripe" && config.stripeSecretKey) {
+    const res = await fetchImpl(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subId)}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${config.stripeSecretKey}`,
+      },
+    });
+    if (!res.ok && res.status !== 404) {
+      const errData = await res.json().catch(() => ({}));
+      const err = new Error(errData?.error?.message || `Stripe erro ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    gatewayCanceled = true;
+  }
+
+  const canceledAt = new Date().toISOString();
+
+  if (supabaseClient) {
+    await supabaseClient
+      .from("subscriptions")
+      .update({
+        billing_status: "canceled",
+        next_billing: null,
+      })
+      .eq("user_id", userId);
+
+    await supabaseClient.from("billing_events").insert({
+      provider: provider || "internal",
+      event_type: "SUBSCRIPTION_CANCELED_BY_USER",
+      external_event_id: subId || `cancel_${userId}_${Date.now()}`,
+      user_id: userId,
+      payload: {
+        reason: String(reason || "Solicitado pelo usuário"),
+        canceledAt,
+        gatewayCanceled,
+        previousPlan: currentSub?.plan || null,
+      },
+    });
+  }
+
+  return {
+    ok: true,
+    status: "canceled",
+    canceledAt,
+    gatewayCanceled,
+    portabilityGuaranteed: true,
+    message:
+      "Assinatura cancelada sem multa ou burocracia. Todos os seus prontuários permanecem disponíveis para download integral em Configurações da Assinatura.",
+  };
+}
