@@ -2,13 +2,17 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useSubscription } from "../hooks/useSubscription";
 import { useTokens } from "../hooks/useTokens";
-import { PLANS, PLAN_ORDER, PLAN_LABELS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
+import { PLANS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import { getModuleLabelsMap } from "../core/modules/moduleRegistry";
 import SasyraLogo from "../components/SasyraLogo";
 import SupportModal from "../components/SupportModal";
-import { saveAIConfig } from "../lib/aiClient";
 import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from "../config/site";
-import { downloadCompleteBackupJSON, downloadCompleteDossierHTML } from "../core/reports/fullBackupExport";
+import {
+  collectAllClinicalRecordsFromCloud,
+  downloadCompleteBackupJSON,
+  downloadCompleteDossierHTML,
+} from "../core/reports/fullBackupExport";
+import { formatShortHash } from "../utils/integrityHash";
 import { supabase } from "../lib/supabase";
 
 const C = {
@@ -41,7 +45,7 @@ const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--pr
 const cardStyle = (extra={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, boxShadow:"var(--shadow-card)", ...extra });
 
 export default function SubscriptionSettings({ onNavigate }) {
-  const { sub, plan, label, setPlan, extraUsers, addExtraUser, removeExtraUser, invoices, isAnnual, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, cancelSubscription } = useSubscription();
+  const { sub, plan, label, extraUsers, addExtraUser, removeExtraUser, invoices, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, cancelSubscription } = useSubscription();
   const moduleLabels = getModuleLabelsMap();
   const { summary: tokenSummary, loading: tokenLoading } = useTokens();
 
@@ -60,29 +64,30 @@ export default function SubscriptionSettings({ onNavigate }) {
   });
   const [profileSaveMsg, setProfileSaveMsg] = useState("");
   const [exportMsg, setExportMsg] = useState("");
+  const [exportLoading, setExportLoading] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelLoading, setCancelLoading] = useState(false);
   const [cancelFeedback, setCancelFeedback] = useState("");
   const [supportOpen, setSupportOpen] = useState(false);
+  const [newUser, setNewUser] = useState({ nome: "", crefito: "", email: "" });
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("sasyra_ai_config");
-      if (raw) {
-        const c = JSON.parse(raw);
-        setDkKey(c.deepseekKey || "");
-        setGmKey(c.geminiKey || "");
-        setGcKey(c.googleClientId || "");
-      }
-    } catch {}
+    let active = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      const u = data?.session?.user;
+      if (!active || !u) return;
+      const dbProf = await supabase.from("profiles").select("nome, email, crefito").eq("id", u.id).maybeSingle().catch(() => ({ data: null }));
+      if (!active) return;
+      setProfProfile((prev) => ({
+        id: u.id,
+        nome: prev.nome || dbProf?.data?.nome || u.user_metadata?.nome || "",
+        email: prev.email || dbProf?.data?.email || u.email || "",
+        crefito: prev.crefito || dbProf?.data?.crefito || u.user_metadata?.crefito || "",
+      }));
+    }).catch(() => {});
+    return () => { active = false; };
   }, []);
-  const [newUser, setNewUser] = useState({ nome: "", crefito: "", email: "" });
-  const [showChangePlan, setShowChangePlan] = useState(false);
-  const [dkKey, setDkKey] = useState("");
-  const [gmKey, setGmKey] = useState("");
-  const [gcKey, setGcKey] = useState("");
-  const [keySaveMsg, setKeySaveMsg] = useState("");
 
   const nextBilling = sub.nextBilling ? new Date(sub.nextBilling).toLocaleDateString("pt-BR") : "Trial Gratuito (sem cobrança)";
   const startDate = sub.startDate ? new Date(sub.startDate).toLocaleDateString("pt-BR") : new Date().toLocaleDateString("pt-BR");
@@ -93,11 +98,6 @@ export default function SubscriptionSettings({ onNavigate }) {
     setNewUser({ nome: "", crefito: "", email: "" });
   };
 
-  const handleChangePlan = (key) => {
-    const cycle = sub.billing === "yearly" ? "yearly" : (sub.billing === "quarterly" ? "quarterly" : "monthly");
-    setPlan(key, cycle);
-    setShowChangePlan(false);
-  };
   const billingLabel = sub.billing === "yearly" ? "Cobrança anual" : (sub.billing === "quarterly" ? "Cobrança trimestral" : "Cobrança mensal");
 
   const handleSaveProfessional = async () => {
@@ -118,16 +118,52 @@ export default function SubscriptionSettings({ onNavigate }) {
     setTimeout(() => setProfileSaveMsg(""), 3000);
   };
 
-  const handleExportDossier = () => {
-    const bundle = downloadCompleteDossierHTML(profProfile);
-    setExportMsg(`Dossiê completo exportado (${bundle.totalPatients} paciente(s)). Abra o arquivo HTML baixado e imprima/salve em PDF.`);
-    setTimeout(() => setExportMsg(""), 5000);
+  const handleExportDossier = async () => {
+    if (exportLoading) return;
+    setExportLoading(true);
+    setExportMsg("Sincronizando 100% dos prontuários da nuvem...");
+    try {
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
+      const resolvedUserId = data?.session?.user?.id || profProfile.id || null;
+      const cloudBundle = await collectAllClinicalRecordsFromCloud({
+        userId: resolvedUserId,
+        professional: profProfile,
+      });
+      const bundle = downloadCompleteDossierHTML(profProfile, { precomputedBundle: cloudBundle });
+      setExportMsg(
+        `Dossiê completo exportado da nuvem (${bundle.totalPatients} paciente(s), ${bundle.totalAssessments || 0} avaliação(ões), ${bundle.totalEvolutions || 0} evolução(ões) · Selo SHA-256 ${formatShortHash(bundle.bundleIntegrityHash, 10)}).`
+      );
+    } catch {
+      const bundle = downloadCompleteDossierHTML(profProfile);
+      setExportMsg(`Dossiê exportado (${bundle.totalPatients} paciente(s)). Abra o arquivo HTML baixado e imprima/salve em PDF.`);
+    } finally {
+      setExportLoading(false);
+      setTimeout(() => setExportMsg(""), 7000);
+    }
   };
 
-  const handleExportJson = () => {
-    const bundle = downloadCompleteBackupJSON(profProfile);
-    setExportMsg(`Backup estruturado LGPD exportado (${bundle.totalPatients} paciente(s)).`);
-    setTimeout(() => setExportMsg(""), 5000);
+  const handleExportJson = async () => {
+    if (exportLoading) return;
+    setExportLoading(true);
+    setExportMsg("Coletando backup integral LGPD da nuvem...");
+    try {
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
+      const resolvedUserId = data?.session?.user?.id || profProfile.id || null;
+      const cloudBundle = await collectAllClinicalRecordsFromCloud({
+        userId: resolvedUserId,
+        professional: profProfile,
+      });
+      const bundle = downloadCompleteBackupJSON(profProfile, { precomputedBundle: cloudBundle });
+      setExportMsg(
+        `Backup estruturado LGPD exportado (${bundle.totalPatients} paciente(s), ${bundle.totalEvolutions || 0} evolução(ões) · Selo SHA-256 ${formatShortHash(bundle.bundleIntegrityHash, 10)}).`
+      );
+    } catch {
+      const bundle = downloadCompleteBackupJSON(profProfile);
+      setExportMsg(`Backup estruturado LGPD exportado (${bundle.totalPatients} paciente(s)).`);
+    } finally {
+      setExportLoading(false);
+      setTimeout(() => setExportMsg(""), 7000);
+    }
   };
 
   const handleConfirmCancel = async () => {
@@ -207,10 +243,10 @@ export default function SubscriptionSettings({ onNavigate }) {
             Baixe integralmente todos os seus pacientes, avaliações, escalas, evoluções e laudos a qualquer momento — <strong>inclusive após o cancelamento</strong>, sem bloqueio ou cobrança adicional — garantindo o cumprimento da guarda mínima de 5 anos exigida pelo COFFITO.
           </p>
           <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-            <button type="button" onClick={handleExportDossier} style={primaryBtn({ fontSize:12, padding:"9px 14px" })}>
-              Baixar Dossiê Completo (PDF / Impressão)
+            <button type="button" disabled={exportLoading} onClick={handleExportDossier} style={primaryBtn({ fontSize:12, padding:"9px 14px", opacity: exportLoading ? 0.65 : 1 })}>
+              {exportLoading ? "Sincronizando prontuários..." : "Baixar Dossiê Completo (PDF / Impressão)"}
             </button>
-            <button type="button" onClick={handleExportJson} style={ghostBtn({ fontSize:12, padding:"9px 14px" })}>
+            <button type="button" disabled={exportLoading} onClick={handleExportJson} style={ghostBtn({ fontSize:12, padding:"9px 14px", opacity: exportLoading ? 0.65 : 1 })}>
               Exportar Backup Completo (JSON — LGPD)
             </button>
           </div>
@@ -237,9 +273,8 @@ export default function SubscriptionSettings({ onNavigate }) {
             </div>
           </div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-            <button onClick={()=>onNavigate?.("plans")} style={{ ...primaryBtn({ padding:"8px 14px", fontSize:12 }) }}> Vitrine de Planos
-            </button>
-            <button onClick={()=>setShowChangePlan(p=>!p)} style={{ ...ghostBtn({ padding:"8px 14px" }) }}> {showChangePlan ? "Cancelar" : "Trocar Rápido"}
+            <button onClick={()=>onNavigate?.("plans")} style={{ ...primaryBtn({ padding:"8px 14px", fontSize:12 }) }}>
+              {billingStatus === "canceled" ? "Reativar Assinatura" : "Vitrine de Planos"}
             </button>
           </div>
         </div> {/* Module Entitlements */}
@@ -312,43 +347,6 @@ export default function SubscriptionSettings({ onNavigate }) {
           </div>
         )}
 
-        {/* Change Plan */}
-        {showChangePlan && (
-          <div style={{ ...cardStyle() }}>
-            <div style={{ fontSize:12, fontWeight:700, color:C.textMuted, marginBottom:12 }}>Selecione o plano desejado:</div>
-            <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {PLAN_ORDER.map(key => {
-                const p = PLANS[key];
-                if (!p) return null;
-                const price = sub.billing === "yearly" ? p.yearlyMonth : (sub.billing === "quarterly" ? p.quarterlyMonth : p.monthly);
-                const isCurrent = key === plan;
-                return (
-                  <button key={key} onClick={()=>handleChangePlan(key)} disabled={isCurrent}
-                    style={{
-                      display:"flex", justifyContent:"space-between", alignItems:"center", gap:12,
-                      background: isCurrent ? C.greenBg : "transparent",
-                      border: `1px solid ${isCurrent ? C.green+"50" : C.border}`,
-                      borderRadius:10, padding:"12px 16px", cursor: isCurrent ? "default" : "pointer",
-                      fontFamily:F, textAlign:"left", width:"100%",
-                    }}>
-                    <div>
-                      <div style={{ fontSize:13, fontWeight:700, color: isCurrent ? C.green : C.text }}>{p.name}</div>
-                      <div style={{ fontSize:11, color:C.textMuted }}>{p.tagline}</div>
-                    </div>
-                    <div style={{ textAlign:"right" }}> {isCurrent ? (
-                        <span style={{ fontSize:12, color:C.green, fontWeight:700 }}>Atual</span>
-                      ) : price === 0 ? (
-                        <span style={{ fontSize:14, fontWeight:800, color:C.text }}>Grátis (R$ 0)</span>
-                      ) : (
-                        <span style={{ fontSize:14, fontWeight:800, color:C.text }}>R$ {price.toFixed(2)}<span style={{ fontSize:11, fontWeight:400, color:C.textMuted }}>/mês</span></span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* Extra Users (Clinicas only) */}
         {plan === "clinicas" && (
           <div style={cardStyle()}>
@@ -390,22 +388,25 @@ export default function SubscriptionSettings({ onNavigate }) {
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginBottom:14 }}>
                 <div style={{ background:C.surface, borderRadius:8, padding:"10px 12px", border:`1px solid ${C.borderLight}` }}>
                   <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Mês Atual</div>
-                  <div style={{ fontSize:18, fontWeight:800, color:C.amber }}>{(tokenSummary.currentMonth.totalTokens || 0).toLocaleString()}</div>
-                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({tokenSummary.currentMonth.totalAnalyses || 0} análises)</div>
+                  <div style={{ fontSize:18, fontWeight:800, color:C.amber }}>{Number(tokenSummary.currentMonth?.totalTokens ?? ((tokenSummary.currentMonth?.inputTokens || 0) + (tokenSummary.currentMonth?.outputTokens || 0))).toLocaleString("pt-BR")}</div>
+                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({Number(tokenSummary.currentMonth?.totalAnalyses ?? tokenSummary.currentMonth?.analyses ?? 0)} análises)</div>
                 </div>
                 <div style={{ background:C.surface, borderRadius:8, padding:"10px 12px", border:`1px solid ${C.borderLight}` }}>
                   <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Total Acumulado</div>
-                  <div style={{ fontSize:18, fontWeight:800, color:C.green }}>{(tokenSummary.allTime.totalTokens || 0).toLocaleString()}</div>
-                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({tokenSummary.allTime.totalAnalyses || 0} análises)</div>
+                  <div style={{ fontSize:18, fontWeight:800, color:C.green }}>{Number(tokenSummary.allTime?.totalTokens ?? ((tokenSummary.allTime?.inputTokens || 0) + (tokenSummary.allTime?.outputTokens || 0))).toLocaleString("pt-BR")}</div>
+                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({Number(tokenSummary.allTime?.totalAnalyses ?? tokenSummary.allTime?.analyses ?? 0)} análises)</div>
                 </div>
               </div> {tokenSummary.months && tokenSummary.months.length > 0 && (
                 <div style={{ maxHeight:160, overflowY:"auto" }}> {tokenSummary.months.map(m => {
-                    const cost = (m.inputTokens / 1_000_000 * 3) + (m.outputTokens / 1_000_000 * 15);
+                    const inpTok = Number(m.inputTokens || 0);
+                    const outTok = Number(m.outputTokens || 0);
+                    const totTok = Number(m.totalTokens ?? (inpTok + outTok));
+                    const cost = (inpTok / 1_000_000 * 3) + (outTok / 1_000_000 * 15);
                     return (
                       <div key={m.month} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:`1px solid ${C.borderLight}`, fontSize:12 }}>
                         <span style={{ color:C.textMuted }}>{m.month}</span>
                         <div style={{ textAlign:"right" }}>
-                          <span style={{ color:C.text, fontWeight:600 }}>{m.totalTokens.toLocaleString()} tok</span>
+                          <span style={{ color:C.text, fontWeight:600 }}>{totTok.toLocaleString("pt-BR")} tok</span>
                           <span style={{ color:C.textDim, marginLeft:8 }}>R$ {cost.toFixed(2)}</span>
                         </div>
                       </div>
@@ -417,48 +418,6 @@ export default function SubscriptionSettings({ onNavigate }) {
               </div>
             </>
           )}
-        </div> {/* API Key Configuration */}
-        <div style={cardStyle()}>
-          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12 }}> Chaves de API — IA Direta
-          </div>
-          <div style={{ fontSize:11, color:C.textMuted, marginBottom:16, lineHeight:1.5 }}> Configure suas chaves para usar IA diretamente do navegador (funciona no site publicado sem proxy). As chaves ficam salvas apenas no seu dispositivo.
-          </div>
-          <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-            <div>
-              <div style={{ fontSize:11, fontWeight:700, color:C.text, marginBottom:4 }}>DeepSeek (pago, ~R$ 0,0016/análise)</div>
-              <div style={{ display:"flex", gap:8 }}>
-                <input type="password" value={dkKey} onChange={e => setDkKey(e.target.value)} placeholder="sk-..." style={{ ...inp({ flex:1, fontSize:12 }) }} />
-              </div>
-              <div style={{ fontSize:9, color:C.textDim, marginTop:3 }}>
-                <a href="https://platform.deepseek.com/" target="_blank" rel="noopener" style={{ color:C.green }}>Obter chave DeepSeek</a>
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize:11, fontWeight:700, color:C.text, marginBottom:4 }}>Gemini (gratuito)</div>
-              <div style={{ display:"flex", gap:8 }}>
-                <input type="password" value={gmKey} onChange={e => setGmKey(e.target.value)} placeholder="AIza..." style={{ ...inp({ flex:1, fontSize:12 }) }} />
-              </div>
-              <div style={{ fontSize:9, color:C.textDim, marginTop:3 }}>
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style={{ color:C.green }}>Obter chave Gemini (grátis)</a>
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize:11, fontWeight:700, color:C.text, marginBottom:4 }}>Google Calendar — Client ID OAuth</div>
-              <div style={{ display:"flex", gap:8 }}>
-                <input type="password" value={gcKey} onChange={e => setGcKey(e.target.value)} placeholder="XXXX.apps.googleusercontent.com" style={{ ...inp({ flex:1, fontSize:12 }) }} />
-              </div>
-              <div style={{ fontSize:9, color:C.textDim, marginTop:3 }}>
-                <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" style={{ color:C.green }}>Criar credencial OAuth 2.0</a> · Redirect: {typeof window !== "undefined" ? window.location.origin + "/oauth-callback.html" : ""}
-              </div>
-            </div>
-            <div style={{ display:"flex", alignItems:"center", gap:10, marginTop:4 }}>
-              <button onClick={() => {
-                saveAIConfig({ deepseekKey: dkKey, geminiKey: gmKey, googleClientId: gcKey });
-                setKeySaveMsg("Chaves salvas com sucesso!");
-                setTimeout(() => setKeySaveMsg(""), 2500);
-              }} style={{ ...primaryBtn({ fontSize:12, padding:"7px 16px" }) }}>Salvar Chaves</button> {keySaveMsg && <span style={{ fontSize:11, color:C.green, fontWeight:600 }}>{keySaveMsg}</span>}
-            </div>
-          </div>
         </div> {/* Invoice History */}
         <div style={cardStyle()}>
           <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12 }}>Histórico de Faturas</div> {invoices.length === 0 ? (

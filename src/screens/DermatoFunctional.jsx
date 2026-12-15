@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useEnhancer, PainSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
+import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import CifSection from "../components/CifSection";
 import { CIF } from "../data/cif";

@@ -10,6 +10,7 @@ import { buildModuleReportHTML, escapeHtml, extractSpecialTestsRows, formatEva, 
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
+import { formatShortHash } from "../utils/integrityHash";
 import ClinicalAiFormattedText from "./ClinicalAiFormattedText";
 import WhatsAppShareModal from "./WhatsAppShareModal";
 
@@ -540,6 +541,11 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                       {log.recordedBy?.crefito ? ` · ${log.recordedBy.crefito}` : ""}
                     </span>
                   )}
+                  {log.contentHash && (
+                    <span title={`SHA-256: ${log.contentHash}`} style={{ fontSize: 9, fontWeight: 700, color: "#0F766E", background: "#CCFBF1", borderRadius: 4, padding: "1px 6px" }}>
+                      Imutável · {formatShortHash(log.contentHash, 8)}
+                    </span>
+                  )}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 18, fontWeight: 900, color: STYLE.evaColor(log.eva), lineHeight: 1 }}>{log.eva}<span style={{ fontSize: 9, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
@@ -780,15 +786,6 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
           </div>
         </div>
       )}
-      <WhatsAppShareModal
-        isOpen={waSessionModal.open}
-        onClose={() => setWaSessionModal({ open: false, text: "", title: "" })}
-        title={waSessionModal.title}
-        initialText={waSessionModal.text}
-        patientName={patientName}
-        patientPhone={patientPhone}
-        defaultRecipient="patient"
-      />
     </div>
   );
 }

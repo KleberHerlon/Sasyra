@@ -624,6 +624,75 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     setCifAuto(computed);
   }, [evaMov, tono, tipoMarcha, forcaNeuro, bbsResult, masResult, mifResult, gcsResult, tisResult, savedScales, avdsNeuro, sintomas, comunicacao, orteses, ladoAfetado, kbList, queixa]);
 
+  const resetNeuroState = () => {
+    setQueixa("");
+    setQueixaKey("");
+    setDiagnosticoMedico("");
+    setTempoLesao("");
+    setMecanismoLesao("");
+    setLadoAfetado("");
+    setHistoricoNeuro("");
+    setMedicacoes("");
+    setComorbidadesNeuro([]);
+    setSintomas([]);
+    setAvdsNeuro([]);
+    setNivelAti("");
+    setLocalDor([]);
+    setCaraterDor([]);
+    setTempoDor("");
+    setMelhora([]);
+    setPiora([]);
+    setEvaMov(0);
+    setEvaRep(0);
+    setHda("");
+    setMasScores({});
+    setMasResult(null);
+    setBbsScores({});
+    setBbsResult(null);
+    setMifScores({});
+    setMifResult(null);
+    setGcsScores({});
+    setGcsResult(null);
+    setTisScores({});
+    setTisResult(null);
+    setTugSegundos("");
+    setTono("");
+    setForcaNeuro({});
+    setForcaRows([]);
+    setGonioRows([]);
+    setSensibilidade([]);
+    setCoordenacao([]);
+    setTipoMarcha([]);
+    setReflexos([]);
+    setPostura([]);
+    setMarcha("");
+    setEdema("");
+    setPalpacao("");
+    setObs("");
+    setEvolucaoNeuro("");
+    setTests({});
+    setYellowFlags([]);
+    setDiagnosticoCinesio("");
+    setRegiao("");
+    setOrientacao([]);
+    setComunicacao("");
+    setReflexosMatriz({});
+    setSensibilidadeMap([]);
+    setTempoIctus("");
+    setProgressaoLesao("");
+    setReacoesPosturais([]);
+    setOrteses([]);
+    setMarchaIndependente("");
+    setMetasCurtoPrazo([]);
+    setMetasLongoPrazo("");
+    setPlanoAcao([]);
+    setExpandedSections([]);
+    setAssessmentHistory([]);
+    setSavedScales([]);
+    setKbList([]);
+    setCifAuto([]);
+  };
+
   const hydrateNeuroState = (saved) => {
     if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
     setQueixa(saved.queixa || "");
@@ -705,15 +774,15 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     if (saved.aiRes) enhancer.setAiRes(saved.aiRes);
   };
 
-  // ── Load saved data (localStorage imediato + sincronização Supabase module_data) ──
+  // ── Load saved data (reset anti-vazamento + localStorage + sincronização Supabase module_data) ──
   useEffect(() => {
+    resetNeuroState();
     if (!sid) return;
     let active = true;
     const localSaved = loadNeuroData(sid);
     if (localSaved) {
       hydrateNeuroState(localSaved);
     } else {
-      setExpandedSections([]);
       try {
         const legacyScales = JSON.parse(localStorage.getItem(`neuro_scales_${sid}`) || "[]");
         setSavedScales(Array.isArray(legacyScales) ? legacyScales : []);

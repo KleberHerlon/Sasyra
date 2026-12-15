@@ -466,25 +466,32 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           creditCard,
           creditCardHolderInfo,
         } = parsed.body;
+        const authHeader = request.headers.get("authorization");
         let user = {
-          id: parsed.body?.userId || null,
-          email: parsed.body?.email || customer?.email || null,
+          id: null,
+          email: customer?.email || null,
           name: customer?.name || null,
         };
-
-        const authHeader = request.headers.get("authorization");
-        if (supabaseAdmin && authHeader) {
-          const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-          if (token) {
-            const { data } = await supabaseAdmin.auth.getUser(token);
-            if (data?.user) {
-              user = {
-                id: data.user.id,
-                email: data.user.email,
-                name: data.user.user_metadata?.nome || customer?.name || null,
-              };
-            }
+        if (supabaseAdmin) {
+          const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+          if (!token) {
+            return jsonResponse({ error: "Autenticação obrigatória para iniciar assinatura." }, 401, corsHeaders);
           }
+          const { data } = await supabaseAdmin.auth.getUser(token);
+          if (!data?.user) {
+            return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+          }
+          user = {
+            id: data.user.id,
+            email: data.user.email,
+            name: data.user.user_metadata?.nome || customer?.name || null,
+          };
+        } else {
+          user = {
+            id: parsed.body?.userId || null,
+            email: parsed.body?.email || customer?.email || null,
+            name: customer?.name || null,
+          };
         }
 
         const remoteIp =
@@ -681,9 +688,10 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
     if (method === "GET" && path === "/api/tokens") {
       const now = new Date();
       const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const emptyBucket = { inputTokens: 0, outputTokens: 0, totalTokens: 0, analyses: 0, totalAnalyses: 0 };
       const emptySummary = {
-        currentMonth: { inputTokens: 0, outputTokens: 0, analyses: 0 },
-        allTime: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+        currentMonth: { ...emptyBucket },
+        allTime: { ...emptyBucket },
         months: [],
       };
       try {
@@ -705,22 +713,29 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         }
 
         const byMonth = {};
-        const allTime = { inputTokens: 0, outputTokens: 0, analyses: 0 };
+        const allTime = { inputTokens: 0, outputTokens: 0, totalTokens: 0, analyses: 0, totalAnalyses: 0 };
         for (const r of rows) {
           const inpTok = Number(r.input_tokens || 0);
           const outTok = Number(r.output_tokens || 0);
+          const totTok = inpTok + outTok;
           const mk = String(r.created_at || "").slice(0, 7) || currentMonthKey;
           allTime.inputTokens += inpTok;
           allTime.outputTokens += outTok;
+          allTime.totalTokens += totTok;
           allTime.analyses += 1;
-          if (!byMonth[mk]) byMonth[mk] = { month: mk, inputTokens: 0, outputTokens: 0, analyses: 0 };
+          allTime.totalAnalyses += 1;
+          if (!byMonth[mk]) {
+            byMonth[mk] = { month: mk, inputTokens: 0, outputTokens: 0, totalTokens: 0, analyses: 0, totalAnalyses: 0 };
+          }
           byMonth[mk].inputTokens += inpTok;
           byMonth[mk].outputTokens += outTok;
+          byMonth[mk].totalTokens += totTok;
           byMonth[mk].analyses += 1;
+          byMonth[mk].totalAnalyses += 1;
         }
         return jsonResponse(
           {
-            currentMonth: byMonth[currentMonthKey] || { inputTokens: 0, outputTokens: 0, analyses: 0 },
+            currentMonth: byMonth[currentMonthKey] || { ...emptyBucket },
             allTime,
             months: Object.values(byMonth).sort((a, b) => b.month.localeCompare(a.month)),
           },

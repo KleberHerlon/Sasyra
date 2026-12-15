@@ -31,6 +31,7 @@ import LanguageSwitcher from '../components/LanguageSwitcher';
 import SupportModal from '../components/SupportModal';
 import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from '../config/site';
 import { applyTheme, getInitialTheme } from '../utils/theme';
+import { getProfile } from '../data/supabaseService';
 import { supabase } from '../lib/supabase';
 import './Login.css';
 
@@ -232,11 +233,16 @@ export default function Login() {
             password,
           });
           if (signInErr) throw signInErr;
+          const metaNome = data.user?.user_metadata?.nome || '';
+          const metaCrefito = data.user?.user_metadata?.crefito || '';
+          const dbProfile = (!metaNome || !metaCrefito) && data.user?.id
+            ? await getProfile(data.user.id).catch(() => null)
+            : null;
           persistLocalSession({
             id: data.user?.id,
-            nome: data.user?.user_metadata?.nome || email.split('@')[0],
-            email: data.user?.email || email.trim(),
-            crefito: data.user?.user_metadata?.crefito || '',
+            nome: metaNome || dbProfile?.nome || email.split('@')[0],
+            email: data.user?.email || dbProfile?.email || email.trim(),
+            crefito: metaCrefito || dbProfile?.crefito || '',
           });
         }
       } else {

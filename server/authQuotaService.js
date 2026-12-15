@@ -60,7 +60,7 @@ export async function verifyAuthAndQuota({
   const user = userData.user;
   const { data: subRow, error: subErr } = await supabaseClient
     .from("subscriptions")
-    .select("plan, ai_analyses_used, ai_period_start, ai_expansion, start_date")
+    .select("plan, ai_analyses_used, ai_period_start, ai_expansion, start_date, billing_status")
     .eq("user_id", user.id)
     .single();
 
@@ -78,7 +78,16 @@ export async function verifyAuthAndQuota({
     ai_period_start: getCurrentMonthKey(now),
     ai_expansion: {},
     start_date: now.toISOString(),
+    billing_status: "trialing",
   };
+
+  if (subscription.billing_status === "canceled" || subscription.billing_status === "past_due_or_canceled") {
+    return {
+      ok: false,
+      status: 403,
+      error: "Sua assinatura está cancelada ou pendente. Seus prontuários permanecem disponíveis para consulta e download integral; reative um plano para gerar novas análises com IA.",
+    };
+  }
 
   const plan = subscription.plan || "trial";
   const currentMonth = getCurrentMonthKey(now);

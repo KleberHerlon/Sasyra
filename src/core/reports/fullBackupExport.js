@@ -1,8 +1,10 @@
 import { getUnifiedPatientRecord } from "../ehr/centralRecord";
 import { safeReadJSON } from "../ehr/clinicalRecordStore";
+import { fetchAllCloudClinicalData } from "../../data/supabaseService";
+import { computeClinicalRecordHash, formatShortHash } from "../../utils/integrityHash";
 import { SASYRA_LOGO_PRINT_SVG } from "../../components/SasyraLogo";
 import { AI_CLINICAL_DISCLAIMER_PT, SITE_COMPANY, SITE_EMAILS } from "../../config/site";
-import { escapeHtml, formatEva, safeList, safeText, sanitizeAiForReport } from "./reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatEva, safeList, safeText, sanitizeAiForReport } from "./reportSanitizer";
 
 function formatTimestampPtBr(isoOrDate) {
   if (!isoOrDate) return "—";
@@ -11,9 +13,32 @@ function formatTimestampPtBr(isoOrDate) {
   return d.toLocaleString("pt-BR");
 }
 
+function dedupeByKey(items = [], getKey) {
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    if (!item) continue;
+    const key = getKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+function mergePatientLists(cloudPatients = [], localPatients = []) {
+  const map = new Map();
+  for (const p of [...localPatients, ...cloudPatients]) {
+    if (!p) continue;
+    const key = p.id != null ? `id:${p.id}` : `nome:${String(p.nome || "").toLowerCase()}`;
+    const prev = map.get(key) || {};
+    map.set(key, { ...prev, ...p });
+  }
+  return Array.from(map.values());
+}
+
 /**
- * Coleta 100% dos prontuários, avaliações, escalas e evoluções do profissional assinante
- * sem qualquer bloqueio ou verificação de paywall (Portabilidade LGPD Art. 18 + COFFITO 5 anos).
+ * Coleta os prontuários presentes no dispositivo local (fallback síncrono).
  */
 export function collectAllClinicalRecords({
   professional = null,
@@ -41,18 +66,25 @@ export function collectAllClinicalRecords({
   const records = patientList.map((patient) => {
     const pid = patient.id || patient.nome;
     const unified = getUnifiedPatientRecord(patient);
-    const orthoAssessments = rawAssessments.filter((a) => a.patientId === pid);
-    const orthoLogs = rawLogs.filter((l) => l.patientId === pid);
+    const orthoAssessments = rawAssessments.filter((a) => String(a.patientId) === String(pid));
+    const orthoLogs = rawLogs.filter((l) => String(l.patientId) === String(pid));
     return {
       patient,
       unified,
       orthoAssessments,
       orthoLogs,
+      moduleRecords: [],
+      aiAnalyses: [],
+      addenda: [],
     };
   });
 
-  return {
+  const totalAssessments = records.reduce((s, r) => s + (r.orthoAssessments?.length || 0), 0);
+  const totalEvolutions = records.reduce((s, r) => s + (r.orthoLogs?.length || 0), 0);
+
+  const bundle = {
     exportedAt: new Date().toISOString(),
+    source: "localStorage",
     legalBasis: "LGPD Art. 18, V (Portabilidade) · Resolução COFFITO nº 414/2012 (Guarda mínima de 5 anos)",
     company: {
       legalName: SITE_COMPANY.legalName,
@@ -62,8 +94,220 @@ export function collectAllClinicalRecords({
     },
     professional: prof,
     totalPatients: records.length,
+    totalAssessments,
+    totalEvolutions,
     records,
   };
+  bundle.bundleIntegrityHash = computeClinicalRecordHash({
+    exportedAt: bundle.exportedAt,
+    professional: prof,
+    totalPatients: bundle.totalPatients,
+    totalAssessments,
+    totalEvolutions,
+  });
+  return bundle;
+}
+
+/**
+ * Resgata 100% dos prontuários diretamente do banco de dados em nuvem (Supabase)
+ * mesclando eventuais pendências locais sem qualquer bloqueio ou paywall.
+ * Funciona mesmo em navegador limpo / dispositivo novo após cancelamento.
+ */
+export async function collectAllClinicalRecordsFromCloud({
+  userId = null,
+  professional = null,
+  fetchCloudFn = fetchAllCloudClinicalData,
+} = {}) {
+  const storedAuth = safeReadJSON("sasyra_auth_user", {}) || {};
+  const resolvedUserId = userId || professional?.id || storedAuth?.id || null;
+
+  const cloud = resolvedUserId
+    ? await fetchCloudFn(resolvedUserId).catch(() => null)
+    : null;
+
+  const localPatients = safeReadJSON("sasyra_patients", []) || [];
+  const localAssessments = safeReadJSON("sasyra_assessments", []) || [];
+  const localLogs = safeReadJSON("sasyra_logs", []) || [];
+
+  const prof = {
+    nome: professional?.nome || cloud?.profile?.nome || storedAuth?.nome || "Fisioterapeuta Responsável",
+    email: professional?.email || cloud?.profile?.email || storedAuth?.email || "",
+    crefito: professional?.crefito || cloud?.profile?.crefito || storedAuth?.crefito || "",
+  };
+
+  const mergedPatients = mergePatientLists(cloud?.patients || [], localPatients);
+  const mergedAssessments = dedupeByKey(
+    [...(cloud?.assessments || []), ...localAssessments],
+    (a) => String(a.contentHash || a.id || `${a.patientId}:${a.data || a.date}:${a.queixa || ""}`)
+  );
+  const mergedLogs = dedupeByKey(
+    [...(cloud?.logs || []), ...localLogs],
+    (l) => String(l.contentHash || l.id || `${l.patientId}:${l.moduleId || "ortopedica"}:${l.recordedAt || l.data || ""}`)
+  );
+
+  const cloudModuleRows = Array.isArray(cloud?.moduleData) ? cloud.moduleData : [];
+  const cloudAiRows = Array.isArray(cloud?.aiAnalyses) ? cloud.aiAnalyses : [];
+  const cloudAddendaRows = Array.isArray(cloud?.addenda) ? cloud.addenda : [];
+
+  const records = mergedPatients.map((patient) => {
+    const pid = patient.id || patient.nome;
+    const pidStr = String(pid);
+    const unified = getUnifiedPatientRecord(patient);
+
+    const orthoAssessments = mergedAssessments
+      .filter((a) => String(a.patientId) === pidStr)
+      .sort((a, b) => String(b.createdAt || b.data || b.date || "").localeCompare(String(a.createdAt || a.data || a.date || "")));
+
+    const patientModuleRows = cloudModuleRows.filter((m) => String(m.patientId) === pidStr);
+    const ehrLogsFromCloud = patientModuleRows
+      .filter((m) => String(m.module || "").startsWith("ehr_") && Array.isArray(m.data?.logs))
+      .flatMap((m) =>
+        m.data.logs.map((l) => ({
+          ...l,
+          moduleId: l.moduleId || m.module.replace(/^ehr_/, ""),
+        }))
+      );
+
+    const orthoLogs = dedupeByKey(
+      [
+        ...mergedLogs.filter((l) => String(l.patientId) === pidStr),
+        ...ehrLogsFromCloud,
+      ],
+      (l) => String(l.contentHash || l.id || `${l.moduleId || ""}:${l.recordedAt || l.data || ""}:${l.evolucao || ""}`)
+    ).sort((a, b) => String(b.recordedAt || b.data || b.date || "").localeCompare(String(a.recordedAt || a.data || a.date || "")));
+
+    const moduleRecords = patientModuleRows
+      .filter((m) => !String(m.module || "").startsWith("ehr_"))
+      .map((m) => ({
+        module: m.module,
+        updatedAt: m.updatedAt || m.data?.updatedAt || null,
+        data: m.data || {},
+      }));
+
+    const aiAnalyses = cloudAiRows.filter((ai) => String(ai.patientId) === pidStr);
+    const addenda = cloudAddendaRows.filter((ad) => String(ad.patientId) === pidStr);
+
+    return {
+      patient,
+      unified,
+      orthoAssessments,
+      orthoLogs,
+      moduleRecords,
+      aiAnalyses,
+      addenda,
+    };
+  });
+
+  const totalAssessments = records.reduce(
+    (sum, r) => sum + (r.orthoAssessments?.length || 0) + (r.moduleRecords?.length || 0),
+    0
+  );
+  const totalEvolutions = records.reduce((sum, r) => sum + (r.orthoLogs?.length || 0), 0);
+
+  const exportedAt = new Date().toISOString();
+  const bundle = {
+    exportedAt,
+    source: cloud?.source === "supabase" ? "Banco de Dados em Nuvem (Supabase) + Cache Local" : "localStorage",
+    legalBasis: "LGPD Art. 18, V (Portabilidade) · Resolução COFFITO nº 414/2012 (Guarda mínima de 5 anos)",
+    company: {
+      legalName: SITE_COMPANY.legalName,
+      cnpj: SITE_COMPANY.cnpj,
+      supportEmail: SITE_EMAILS.contact,
+      privacyEmail: SITE_EMAILS.privacy,
+    },
+    professional: prof,
+    totalPatients: records.length,
+    totalAssessments,
+    totalEvolutions,
+    records,
+  };
+
+  bundle.bundleIntegrityHash = computeClinicalRecordHash({
+    exportedAt,
+    professional: prof,
+    totalPatients: bundle.totalPatients,
+    totalAssessments,
+    totalEvolutions,
+    records: records.map((r) => ({
+      id: r.patient?.id,
+      nome: r.patient?.nome,
+      assessments: (r.orthoAssessments || []).map((a) => a.contentHash || a.id),
+      logs: (r.orthoLogs || []).map((l) => l.contentHash || l.id),
+    })),
+  });
+
+  return bundle;
+}
+
+function renderOrthoAssessmentsHtml(orthoAssessments = []) {
+  if (!Array.isArray(orthoAssessments) || orthoAssessments.length === 0) return "";
+  return orthoAssessments
+    .map((a, idx) => {
+      const specialTests = extractSpecialTestsRows(a.tests || {});
+      return `
+        <div class="spec-box report-block">
+          <h3>Avaliação Ortopédica #${orthoAssessments.length - idx} · ${escapeHtml(safeText(a.data || a.date))}</h3>
+          <p><strong>Queixa Principal:</strong> ${escapeHtml(safeText(a.queixa))}</p>
+          ${a.hda ? `<p><strong>HDA:</strong> ${escapeHtml(a.hda)}</p>` : ""}
+          ${a.diagnosticoCinesio ? `<p><strong>Diagnóstico Cinesiofuncional:</strong> ${escapeHtml(a.diagnosticoCinesio)}</p>` : ""}
+          <p><strong>EVA Movimento:</strong> ${escapeHtml(formatEva(a.evaMov))} &nbsp;|&nbsp; <strong>EVA Repouso:</strong> ${escapeHtml(formatEva(a.evaRep))}</p>
+          ${Array.isArray(a.localDor) && a.localDor.length > 0 ? `<p><strong>Regiões de Dor:</strong> ${escapeHtml(safeList(a.localDor))}</p>` : ""}
+          ${Array.isArray(a.selectedRedFlags) && a.selectedRedFlags.length > 0 ? `<p><strong>Red Flags:</strong> ${escapeHtml(safeList(a.selectedRedFlags))}</p>` : ""}
+          ${specialTests.length > 0 ? `<p><strong>Testes Especiais:</strong> ${escapeHtml(specialTests.map((t) => `${t.region ? `${t.region} — ` : ""}${t.name}: ${t.result}`).join(" ; "))}</p>` : ""}
+          ${a.contentHash ? `<p class="seal"><strong>Selo de Integridade SHA-256:</strong> ${escapeHtml(a.contentHash)}</p>` : ""}
+        </div>`;
+    })
+    .join("");
+}
+
+function renderCloudModuleRecordsHtml(moduleRecords = [], existingModuleIds = new Set()) {
+  const filtered = (moduleRecords || []).filter((mr) => {
+    const norm = mr.module === "neuro" ? "neurologica" : (mr.module === "cardio" ? "cardioRespiratoria" : mr.module);
+    return !existingModuleIds.has(norm) && !existingModuleIds.has(mr.module);
+  });
+  if (filtered.length === 0) return "";
+  return filtered
+    .map((mr) => {
+      const d = mr.data || {};
+      const title = mr.module === "neuro" ? "Fisioterapia Neurofuncional" : (mr.module === "cardio" ? "Fisioterapia Cardiorrespiratória" : mr.module);
+      const queixa = d.queixa || d.queixaCardio || "";
+      const hda = d.hda || d.hdaCardio || "";
+      const diag = d.diagnosticoCinesio || d.diagnosticoCinesioCardio || d.diagnosticoMedico || "";
+      const scales = Array.isArray(d.savedScales) ? d.savedScales : [];
+      return `
+        <div class="spec-box report-block">
+          <h3>${escapeHtml(title)} (Nuvem)</h3>
+          ${queixa ? `<p><strong>Queixa Principal:</strong> ${escapeHtml(queixa)}</p>` : ""}
+          ${hda ? `<p><strong>HDA:</strong> ${escapeHtml(hda)}</p>` : ""}
+          ${diag ? `<p><strong>Diagnóstico Clínico/Cinesiofuncional:</strong> ${escapeHtml(diag)}</p>` : ""}
+          ${scales.length > 0 ? `<p><strong>Escalas Aplicadas:</strong> ${escapeHtml(scales.map((s) => `${safeText(s.name || s.shortName || s.scale)}: ${safeText(s.score ?? s.pct ?? s.total)} ${s.interpretation || s.level || ""}`).join(" ; "))}</p>` : ""}
+        </div>`;
+    })
+    .join("");
+}
+
+function renderEvolutionLogsHtml(allLogs = []) {
+  if (!Array.isArray(allLogs) || allLogs.length === 0) {
+    return `<p><em>Sem evoluções registradas para este paciente.</em></p>`;
+  }
+  return `
+    <div class="logs-sub report-block">
+      <strong>Histórico Completo de Evoluções Registradas (${allLogs.length}):</strong>
+      <ul>
+        ${allLogs.map((l) => `
+          <li>
+            <strong>${escapeHtml(safeText(l.data || l.date))}</strong>
+            ${l.moduleId ? ` · [${escapeHtml(l.moduleId)}]` : ""}
+            (EVA ${escapeHtml(formatEva(l.eva))})
+            ${l.recordedAt ? ` · <em>Registrado em ${escapeHtml(formatTimestampPtBr(l.recordedAt))}</em>` : ""}
+            ${l.recordedBy?.nome ? ` · <em>Por ${escapeHtml(l.recordedBy.nome)}${l.recordedBy.crefito ? ` (${escapeHtml(l.recordedBy.crefito)})` : ""}</em>` : ""}
+            ${Array.isArray(l.procedimentos) && l.procedimentos.length > 0 ? ` · <strong>Condutas:</strong> ${escapeHtml(safeList(l.procedimentos))}` : ""}
+            ${l.evolucao ? ` — ${escapeHtml(l.evolucao)}` : ""}
+            ${l.metas ? ` · <em>Meta: ${escapeHtml(l.metas)}</em>` : ""}
+            ${l.contentHash ? ` <span class="seal">[SHA-256: ${escapeHtml(formatShortHash(l.contentHash, 12))}]</span>` : ""}
+          </li>`).join("")}
+      </ul>
+    </div>`;
 }
 
 /**
@@ -77,61 +321,79 @@ export function buildCompleteDossierHTML(bundle = collectAllClinicalRecords()) {
     : "CREFITO não informado (preencher no perfil profissional — Res. COFFITO nº 414/2012)";
   const exportedStr = formatTimestampPtBr(bundle?.exportedAt || new Date().toISOString());
   const records = Array.isArray(bundle?.records) ? bundle.records : [];
+  const totalAssessments = bundle?.totalAssessments ?? records.reduce((s, r) => s + (r.orthoAssessments?.length || 0), 0);
+  const totalEvolutions = bundle?.totalEvolutions ?? records.reduce((s, r) => s + (r.orthoLogs?.length || 0), 0);
 
   const patientsHtml = records.length > 0
     ? records.map((rec, idx) => {
         const pt = rec.patient || {};
         const specs = rec.unified?.specialties || [];
+        const existingSpecIds = new Set(specs.map((s) => s.moduleId));
         const orthoAssessments = rec.orthoAssessments || [];
         const orthoLogs = rec.orthoLogs || [];
+        const moduleRecords = rec.moduleRecords || [];
+        const cloudAi = rec.aiAnalyses || [];
+        const addenda = rec.addenda || [];
 
         const specsHtml = specs.length > 0
           ? specs.map((spec) => {
-              const logs = Array.isArray(spec.logs) ? spec.logs : [];
               const a = spec.assessment || {};
               const scales = Array.isArray(spec.scales) ? spec.scales : [];
               return `
                 <div class="spec-box report-block">
                   <h3>${escapeHtml(safeText(spec.title || spec.moduleId))}</h3>
-                  <p><strong>Queixa Principal:</strong> ${escapeHtml(safeText(a.queixa))}</p>
-                  ${a.hda ? `<p><strong>HDA:</strong> ${escapeHtml(a.hda)}</p>` : ""}
-                  ${a.diagnosticoCinesio ? `<p><strong>Diagnóstico Cinesioterapêutico:</strong> ${escapeHtml(a.diagnosticoCinesio)}</p>` : ""}
+                  <p><strong>Queixa Principal:</strong> ${escapeHtml(safeText(a.queixa || a.queixaCardio))}</p>
+                  ${(a.hda || a.hdaCardio) ? `<p><strong>HDA:</strong> ${escapeHtml(a.hda || a.hdaCardio)}</p>` : ""}
+                  ${(a.diagnosticoCinesio || a.diagnosticoCinesioCardio) ? `<p><strong>Diagnóstico Cinesioterapêutico:</strong> ${escapeHtml(a.diagnosticoCinesio || a.diagnosticoCinesioCardio)}</p>` : ""}
                   <p><strong>EVA Movimento:</strong> ${escapeHtml(formatEva(spec.evaMov))} &nbsp;|&nbsp; <strong>EVA Repouso:</strong> ${escapeHtml(formatEva(spec.evaRep))}</p>
                   ${(spec.pain?.localDor || []).length ? `<p><strong>Regiões de Dor:</strong> ${escapeHtml(safeList(spec.pain.localDor))}</p>` : ""}
                   ${scales.length > 0 ? `<p><strong>Escalas Aplicadas:</strong> ${escapeHtml(scales.map((s) => typeof s === "string" ? s : `${safeText(s.name || s.shortName)}: ${safeText(s.score ?? s.pct)}`).join(" ; "))}</p>` : ""}
-                  ${logs.length > 0 ? `
-                    <div class="logs-sub">
-                      <strong>Evoluções Registradas (${logs.length}):</strong>
-                      <ul>
-                        ${logs.map((l) => `
-                          <li>
-                            <strong>${escapeHtml(safeText(l.data || l.date))}</strong>
-                            (EVA ${escapeHtml(formatEva(l.eva))})
-                            ${l.recordedAt ? ` · <em>Registrado em ${escapeHtml(formatTimestampPtBr(l.recordedAt))}</em>` : ""}
-                            ${l.recordedBy?.nome ? ` · <em>Por ${escapeHtml(l.recordedBy.nome)}${l.recordedBy.crefito ? ` (${escapeHtml(l.recordedBy.crefito)})` : ""}</em>` : ""}
-                            ${l.evolucao ? ` — ${escapeHtml(l.evolucao)}` : ""}
-                          </li>`).join("")}
-                      </ul>
-                    </div>` : `<p><em>Sem evoluções registradas neste módulo.</em></p>`}
                 </div>`;
             }).join("")
-          : `<p><em>Sem registros clínicos por especialidade para este paciente (${orthoAssessments.length} avaliação(ões), ${orthoLogs.length} evolução(ões)).</em></p>`;
+          : "";
 
-        const aiNotes = orthoAssessments
-          .map((a) => sanitizeAiForReport(a?.aiRes || a?.impressaoClinica || ""))
-          .filter(Boolean);
+        const orthoHtml = renderOrthoAssessmentsHtml(orthoAssessments);
+        const cloudSpecsHtml = renderCloudModuleRecordsHtml(moduleRecords, existingSpecIds);
+
+        const combinedLogs = dedupeByKey(
+          [
+            ...orthoLogs,
+            ...specs.flatMap((s) => (s.logs || []).map((l) => ({ ...l, moduleId: l.moduleId || s.moduleId }))),
+          ],
+          (l) => String(l.contentHash || l.id || `${l.moduleId || ""}:${l.recordedAt || l.data || ""}:${l.evolucao || ""}`)
+        );
+        const logsHtml = renderEvolutionLogsHtml(combinedLogs);
+
+        const aiTexts = dedupeByKey(
+          [
+            ...cloudAi.map((ai) => sanitizeAiForReport(ai.responseText || "")),
+            ...orthoAssessments.map((a) => sanitizeAiForReport(a?.aiRes || a?.impressaoClinica || "")),
+          ].filter(Boolean),
+          (txt) => txt.slice(0, 120)
+        );
+
+        const addendaHtml = addenda.length > 0
+          ? `<div class="spec-box report-block"><h3>Adendos / Retificações Registrados (${addenda.length})</h3><ul>${addenda.map((ad) => `<li><strong>${escapeHtml(formatTimestampPtBr(ad.createdAt))}</strong>${ad.reason ? ` (${escapeHtml(ad.reason)})` : ""}: ${escapeHtml(ad.content)} ${ad.contentHash ? `<span class="seal">[SHA-256: ${escapeHtml(formatShortHash(ad.contentHash, 12))}]</span>` : ""}</li>`).join("")}</ul></div>`
+          : "";
 
         return `
           <section class="patient-section report-block">
-            <h2>${idx + 1}. Paciente: ${escapeHtml(safeText(pt.nome))}</h2>
+            <h2>
+              ${idx + 1}. Paciente: ${escapeHtml(safeText(pt.nome))}
+              ${pt.archivedAt ? `<span class="archived-badge">Arquivado em ${escapeHtml(formatTimestampPtBr(pt.archivedAt))}</span>` : ""}
+            </h2>
             <p class="meta">
               <strong>Nasc.:</strong> ${escapeHtml(safeText(pt.dataNasc))} &nbsp;|&nbsp;
               <strong>Sexo:</strong> ${escapeHtml(safeText(pt.sexo))} &nbsp;|&nbsp;
               <strong>Convênio:</strong> ${escapeHtml(safeText(pt.convenio))} &nbsp;|&nbsp;
               <strong>Telefone:</strong> ${escapeHtml(safeText(pt.telefone))}
             </p>
+            ${orthoHtml}
             ${specsHtml}
-            ${aiNotes.length > 0 ? `<div class="ai-note"><strong>Registros com apoio de IA:</strong><br/>${escapeHtml(aiNotes[0])}<div class="ai-disclaimer">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div></div>` : ""}
+            ${cloudSpecsHtml}
+            ${logsHtml}
+            ${addendaHtml}
+            ${aiTexts.length > 0 ? `<div class="ai-note"><strong>Registros com apoio de IA:</strong><br/>${escapeHtml(aiTexts[0])}<div class="ai-disclaimer">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div></div>` : ""}
           </section>`;
       }).join("")
     : `<div class="report-block"><p>Nenhum paciente cadastrado até o momento desta exportação.</p></div>`;
@@ -148,8 +410,11 @@ p{margin:3px 0}
 .meta{font-size:11.5px;color:#475569;margin-bottom:8px}
 .patient-section{border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;margin-bottom:16px}
 .spec-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;margin-top:8px}
+.logs-sub{margin-top:8px}
 .logs-sub ul{margin:4px 0 0 18px;padding:0}
-.logs-sub li{margin:3px 0}
+.logs-sub li{margin:4px 0}
+.seal{font-size:10.5px;color:#0F766E;font-family:monospace}
+.archived-badge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:10px;background:#fef3c7;color:#92400e;font-weight:700}
 .ai-note{margin-top:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:10px}
 .ai-disclaimer{margin-top:8px;padding:8px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}
 .report-block{break-inside:avoid;page-break-inside:avoid}
@@ -161,7 +426,9 @@ p{margin:3px 0}
   <div style="text-align:right;font-size:11.5px;color:#475569">
     <h1>PORTABILIDADE DE PRONTUÁRIOS (LGPD / COFFITO)</h1>
     <div><strong>Profissional Controlador:</strong> ${escapeHtml(profName)} · ${profCrefito}</div>
-    <div><strong>Total de Pacientes:</strong> ${records.length} &nbsp;|&nbsp; <strong>Exportado em:</strong> ${escapeHtml(exportedStr)}</div>
+    <div><strong>Pacientes:</strong> ${records.length} &nbsp;|&nbsp; <strong>Avaliações:</strong> ${totalAssessments} &nbsp;|&nbsp; <strong>Evoluções:</strong> ${totalEvolutions}</div>
+    <div><strong>Fonte:</strong> ${escapeHtml(safeText(bundle?.source, "localStorage"))} &nbsp;|&nbsp; <strong>Exportado em:</strong> ${escapeHtml(exportedStr)}</div>
+    ${bundle?.bundleIntegrityHash ? `<div class="seal"><strong>Selo SHA-256 do Dossiê:</strong> ${escapeHtml(formatShortHash(bundle.bundleIntegrityHash, 16))}</div>` : ""}
   </div>
 </div>
 <div class="ai-disclaimer report-block" style="margin-bottom:14px">
@@ -189,7 +456,7 @@ function triggerFileDownload(content, filename, mimeType) {
 }
 
 export function downloadCompleteDossierHTML(professional = null, extraData = {}) {
-  const bundle = collectAllClinicalRecords({ professional, ...extraData });
+  const bundle = extraData?.precomputedBundle || collectAllClinicalRecords({ professional, ...extraData });
   const html = buildCompleteDossierHTML(bundle);
   const dateSlug = new Date().toISOString().slice(0, 10);
   triggerFileDownload(html, `SASYRA_Dossie_Completo_Prontuarios_${dateSlug}.html`, "text/html;charset=utf-8");
@@ -197,7 +464,7 @@ export function downloadCompleteDossierHTML(professional = null, extraData = {})
 }
 
 export function downloadCompleteBackupJSON(professional = null, extraData = {}) {
-  const bundle = collectAllClinicalRecords({ professional, ...extraData });
+  const bundle = extraData?.precomputedBundle || collectAllClinicalRecords({ professional, ...extraData });
   const dateSlug = new Date().toISOString().slice(0, 10);
   triggerFileDownload(JSON.stringify(bundle, null, 2), `SASYRA_Backup_LGPD_${dateSlug}.json`, "application/json;charset=utf-8");
   return bundle;

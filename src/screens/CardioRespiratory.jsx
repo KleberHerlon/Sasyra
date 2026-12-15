@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import CifSection from "../components/CifSection";
@@ -193,7 +194,17 @@ function generateCIFCardio({ evaMov, sintomas, limitacoes }) {
   return result;
 }
 
-export default function CardioRespiratory({ student, students, allPatients, currentModuleId, onSelectStudent, onAddStudent, onUpdateStudent, onDeleteStudent, onUpdateStudentById, plan, onAgenda, onFinanceiro, onSubscription, planLabel }) {
+export default function CardioRespiratory({ user, student, students, allPatients, currentModuleId, onSelectStudent, onAddStudent, onUpdateStudent, onDeleteStudent, onUpdateStudentById, plan, onAgenda, onFinanceiro, onSubscription, planLabel, canExportFullReport = true, onPaywallExport }) {
+  const resolvedUser = useMemo(() => {
+    if (user?.id || user?.nome) return user;
+    try {
+      const raw = localStorage.getItem("sasyra_auth_user");
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }, [user]);
+  const userId = resolvedUser?.id || null;
   const [studentListView, setStudentListView] = useState(!(student?.id || student?.nome));
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteStep, setDeleteStep] = useState(1);
@@ -257,11 +268,35 @@ export default function CardioRespiratory({ student, students, allPatients, curr
   const toggleSection = (id) => { setExpandedSections(prev => prev.includes(id) ? prev.filter(x=>x!==id) : [...prev, id]); };
   const sid = student?.id || student?.nome;
   const enhancer = useEnhancer("cardiorespiratorio", sid, `cardio_enhancer_${sid}`);
-  const [savedScales, setSavedScales] = useState(() => { try { const d = localStorage.getItem(`cardio_scales_${sid}`); return d ? JSON.parse(d) : []; } catch { return []; } });
+  const [savedScales, setSavedScales] = useState([]);
+
+  const buildCardioPayload = (overrides = {}) => ({
+    queixaCardio, hdaCardio, diagnosticoCinesioCardio, historicoTabagismo, comorbidadesCardio, medicamentosCardio,
+    cirurgiasCardio, alergiasCardio, historicoFamiliarCardio, sintomasCardio, limitacoesCardio,
+    fc, fr, paSist, paDiast, spo2, auscultaPulmonar, auscultaCardiaca,
+    padraoRespiratorio, tosse, secrecao, edema, jugular,
+    nyha, borg, mrcDispneia, tc6mDistancia, tc6mSpO2, cvf, vef1, relacaoVEF1CVF,
+    minnesotaScores, minnesotaResult,
+    evolucaoCardio, localDor, savedScales,
+    fcAlvo, pctFcReserva, borgAlvo, tipoExercicio, duracaoExercicio, freqExercicio, spo2Alvo, obsExercicio,
+    pain: enhancer.pain, logs: enhancer.logs, redFlags: enhancer.redFlags, aiRes: enhancer.aiRes,
+    data: new Date().toISOString().slice(0, 10),
+    ...overrides,
+  });
+
+  const persistCardio = (overrides = {}) => {
+    if (!sid) return null;
+    const payload = buildCardioPayload(overrides);
+    saveCardioData(sid, payload);
+    try { localStorage.setItem(`cardio_scales_${sid}`, JSON.stringify(payload.savedScales || [])); } catch {}
+    saveModuleJsonData(userId, sid, "cardio", payload).catch(() => {});
+    return payload;
+  };
+
   const handleScaleSave = (result) => {
     const next = [...savedScales, { ...result, savedAt: new Date().toISOString() }];
     setSavedScales(next);
-    try { localStorage.setItem(`cardio_scales_${sid}`, JSON.stringify(next)); } catch {}
+    persistCardio({ savedScales: next });
   };
   const cardioColors = { ...C, accent: C.red, font: F };
   const isMobile = useMediaQuery("(max-width:767px)");
@@ -290,60 +325,128 @@ export default function CardioRespiratory({ student, students, allPatients, curr
     conditionKey: matchedCif?.[0] || queixaCardio,
   });
 
-  useEffect(() => {
-    if (student?.id || student?.nome) {
-      const saved = loadCardioData(sid);
-      if (saved) {
-        setQueixaCardio(saved.queixaCardio || "");
-        setHistoricoTabagismo(saved.historicoTabagismo || "");
-        setComorbidadesCardio(saved.comorbidadesCardio || []);
-        setMedicamentosCardio(saved.medicamentosCardio || "");
-        setCirurgiasCardio(saved.cirurgiasCardio || "");
-        setAlergiasCardio(saved.alergiasCardio || "");
-        setHistoricoFamiliarCardio(saved.historicoFamiliarCardio || "");
-        setSintomasCardio(saved.sintomasCardio || []);
-        setLimitacoesCardio(saved.limitacoesCardio || []);
-        setFc(saved.fc || "");
-        setFr(saved.fr || "");
-        setPaSist(saved.paSist || "");
-        setPaDiast(saved.paDiast || "");
-        setSpo2(saved.spo2 || "");
-        setAuscultaPulmonar(saved.auscultaPulmonar || "");
-        setAuscultaCardiaca(saved.auscultaCardiaca || "");
-        setPadraoRespiratorio(saved.padraoRespiratorio || []);
-        setTosse(saved.tosse || []);
-        setSecrecao(saved.secrecao || []);
-        setEdema(saved.edema || "");
-        setJugular(saved.jugular || "");
-        setNyha(saved.nyha || "");
-        setBorg(saved.borg || "");
-        setMrcDispneia(saved.mrcDispneia || "");
-        setTc6mDistancia(saved.tc6mDistancia || "");
-        setTc6mSpO2(saved.tc6mSpO2 || "");
-        setCvf(saved.cvf || "");
-        setVef1(saved.vef1 || "");
-        setRelacaoVEF1CVF(saved.relacaoVEF1CVF || "");
-        setMinnesotaScores(saved.minnesotaScores || {});
-        setMinnesotaResult(saved.minnesotaResult || null);
-        setEvolucaoCardio(saved.evolucaoCardio || "");
-        setFcAlvo(saved.fcAlvo || "");
-        setPctFcReserva(saved.pctFcReserva || "");
-        setBorgAlvo(saved.borgAlvo || "");
-        setTipoExercicio(saved.tipoExercicio || "");
-        setDuracaoExercicio(saved.duracaoExercicio || "");
-        setFreqExercicio(saved.freqExercicio || "");
-        setSpo2Alvo(saved.spo2Alvo || "");
-        setObsExercicio(saved.obsExercicio || "");
-        setHdaCardio(saved.hdaCardio || "");
-        setDiagnosticoCinesioCardio(saved.diagnosticoCinesioCardio || "");
-        setLocalDor(saved.localDor || []);
-        if (saved.pain) enhancer.setPain(saved.pain);
-        if (saved.logs) enhancer.setLogs(saved.logs);
-        if (saved.redFlags) enhancer.setRedFlags(saved.redFlags);
-        if (saved.aiRes) enhancer.setAiRes(saved.aiRes);
-      }
+  const resetCardioState = () => {
+    setQueixaCardio("");
+    setHistoricoTabagismo("");
+    setComorbidadesCardio([]);
+    setMedicamentosCardio("");
+    setCirurgiasCardio("");
+    setAlergiasCardio("");
+    setHistoricoFamiliarCardio("");
+    setSintomasCardio([]);
+    setLimitacoesCardio([]);
+    setFc("");
+    setFr("");
+    setPaSist("");
+    setPaDiast("");
+    setSpo2("");
+    setAuscultaPulmonar("");
+    setAuscultaCardiaca("");
+    setPadraoRespiratorio([]);
+    setTosse([]);
+    setSecrecao([]);
+    setEdema("");
+    setJugular("");
+    setNyha("");
+    setBorg("");
+    setMrcDispneia("");
+    setTc6mDistancia("");
+    setTc6mSpO2("");
+    setCvf("");
+    setVef1("");
+    setRelacaoVEF1CVF("");
+    setMinnesotaScores({});
+    setMinnesotaResult(null);
+    setEvolucaoCardio("");
+    setFcAlvo("");
+    setPctFcReserva("");
+    setBorgAlvo("");
+    setTipoExercicio("");
+    setDuracaoExercicio("");
+    setFreqExercicio("");
+    setSpo2Alvo("");
+    setObsExercicio("");
+    setHdaCardio("");
+    setDiagnosticoCinesioCardio("");
+    setLocalDor([]);
+    setSavedScales([]);
+    setExpandedSections([]);
+  };
+
+  const hydrateCardioState = (saved) => {
+    if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
+    setQueixaCardio(saved.queixaCardio || "");
+    setHistoricoTabagismo(saved.historicoTabagismo || "");
+    setComorbidadesCardio(saved.comorbidadesCardio || []);
+    setMedicamentosCardio(saved.medicamentosCardio || "");
+    setCirurgiasCardio(saved.cirurgiasCardio || "");
+    setAlergiasCardio(saved.alergiasCardio || "");
+    setHistoricoFamiliarCardio(saved.historicoFamiliarCardio || "");
+    setSintomasCardio(saved.sintomasCardio || []);
+    setLimitacoesCardio(saved.limitacoesCardio || []);
+    setFc(saved.fc || "");
+    setFr(saved.fr || "");
+    setPaSist(saved.paSist || "");
+    setPaDiast(saved.paDiast || "");
+    setSpo2(saved.spo2 || "");
+    setAuscultaPulmonar(saved.auscultaPulmonar || "");
+    setAuscultaCardiaca(saved.auscultaCardiaca || "");
+    setPadraoRespiratorio(saved.padraoRespiratorio || []);
+    setTosse(saved.tosse || []);
+    setSecrecao(saved.secrecao || []);
+    setEdema(saved.edema || "");
+    setJugular(saved.jugular || "");
+    setNyha(saved.nyha || "");
+    setBorg(saved.borg || "");
+    setMrcDispneia(saved.mrcDispneia || "");
+    setTc6mDistancia(saved.tc6mDistancia || "");
+    setTc6mSpO2(saved.tc6mSpO2 || "");
+    setCvf(saved.cvf || "");
+    setVef1(saved.vef1 || "");
+    setRelacaoVEF1CVF(saved.relacaoVEF1CVF || "");
+    setMinnesotaScores(saved.minnesotaScores || {});
+    setMinnesotaResult(saved.minnesotaResult || null);
+    setEvolucaoCardio(saved.evolucaoCardio || "");
+    setFcAlvo(saved.fcAlvo || "");
+    setPctFcReserva(saved.pctFcReserva || "");
+    setBorgAlvo(saved.borgAlvo || "");
+    setTipoExercicio(saved.tipoExercicio || "");
+    setDuracaoExercicio(saved.duracaoExercicio || "");
+    setFreqExercicio(saved.freqExercicio || "");
+    setSpo2Alvo(saved.spo2Alvo || "");
+    setObsExercicio(saved.obsExercicio || "");
+    setHdaCardio(saved.hdaCardio || "");
+    setDiagnosticoCinesioCardio(saved.diagnosticoCinesioCardio || "");
+    setLocalDor(saved.localDor || []);
+    if (Array.isArray(saved.savedScales)) {
+      setSavedScales(saved.savedScales);
     }
-  }, [student?.id, student?.nome]);
+    if (saved.pain) enhancer.setPain(saved.pain);
+    if (saved.logs) enhancer.setLogs(saved.logs);
+    if (saved.redFlags) enhancer.setRedFlags(saved.redFlags);
+    if (saved.aiRes) enhancer.setAiRes(saved.aiRes);
+  };
+
+  useEffect(() => {
+    resetCardioState();
+    if (!sid) return;
+    let active = true;
+    const saved = loadCardioData(sid);
+    if (saved) {
+      hydrateCardioState(saved);
+    } else {
+      try {
+        const legacyScales = JSON.parse(localStorage.getItem(`cardio_scales_${sid}`) || "[]");
+        setSavedScales(Array.isArray(legacyScales) ? legacyScales : []);
+      } catch { setSavedScales([]); }
+    }
+
+    fetchModuleJsonData(userId, sid, "cardio").then((remoteSaved) => {
+      if (!active || !remoteSaved || Object.keys(remoteSaved).length === 0) return;
+      hydrateCardioState(remoteSaved);
+    });
+    return () => { active = false; };
+  }, [sid, userId]);
 
   const { entities } = useClinicalScan(queixaCardio);
   const { detected } = useSemanticScanner(queixaCardio, {});
@@ -354,20 +457,7 @@ export default function CardioRespiratory({ student, students, allPatients, curr
   }, [queixaCardio]);
 
   const handleSave = () => {
-    if (!student?.id && !student?.nome) return;
-    const sid = student.id || student.nome;
-    saveCardioData(sid, {
-      queixaCardio, hdaCardio, diagnosticoCinesioCardio, historicoTabagismo, comorbidadesCardio, medicamentosCardio,
-      cirurgiasCardio, alergiasCardio, historicoFamiliarCardio, sintomasCardio, limitacoesCardio,
-      fc, fr, paSist, paDiast, spo2, auscultaPulmonar, auscultaCardiaca,
-      padraoRespiratorio, tosse, secrecao, edema, jugular,
-      nyha, borg, mrcDispneia, tc6mDistancia, tc6mSpO2, cvf, vef1, relacaoVEF1CVF,
-      minnesotaScores, minnesotaResult,
-      evolucaoCardio, localDor,
-      fcAlvo, pctFcReserva, borgAlvo, tipoExercicio, duracaoExercicio, freqExercicio, spo2Alvo, obsExercicio,
-      pain: enhancer.pain, logs: enhancer.logs, redFlags: enhancer.redFlags, aiRes: enhancer.aiRes,
-      data: new Date().toISOString().slice(0,10),
-    });
+    persistCardio();
   };
 
   if (studentListView) return (
@@ -832,8 +922,25 @@ export default function CardioRespiratory({ student, students, allPatients, curr
 
         {tab === "relatorio" && (
           <ReportSection pain={enhancer.pain} logs={enhancer.logs} redFlags={enhancer.redFlags}
-            aiRes={enhancer.aiRes} patientName={student?.nome || "—"}
-            moduleLabel="Cardio-Respiratória" colors={cardioColors} />
+            aiRes={enhancer.aiRes} patientName={student?.nome || "—"} patient={student}
+            professional={resolvedUser} scales={savedScales} cifList={autoCifCardio}
+            clinicalData={{
+              queixa: queixaCardio,
+              hda: hdaCardio,
+              diagnosticoCinesio: diagnosticoCinesioCardio,
+              examFindings: [
+                fc ? ["FC (bpm)", fc] : null,
+                fr ? ["FR (irpm)", fr] : null,
+                (paSist || paDiast) ? ["PA (mmHg)", `${paSist || "—"}/${paDiast || "—"}`] : null,
+                spo2 ? ["SpO₂ (%)", spo2] : null,
+                nyha ? ["NYHA", nyha] : null,
+                borg ? ["Borg", borg] : null,
+                mrcDispneia ? ["mMRC", mrcDispneia] : null,
+                tc6mDistancia ? ["TC6M", `${tc6mDistancia} m`] : null,
+              ].filter(Boolean),
+            }}
+            moduleLabel="Fisioterapia Cardiorrespiratória" colors={cardioColors}
+            canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} />
         )}
 
         {tab === "evidencias" && (() => {

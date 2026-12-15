@@ -36,6 +36,9 @@ import { ModuleActivateConfirmModal, ManageModulesModal } from "./components/Mod
 import LanguageSwitcher from "./components/LanguageSwitcher";
 import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
+import { clearCache } from "./data/supabaseService";
+import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
+import { supabase } from "./lib/supabase";
 import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
 import SupportModal from "./components/SupportModal";
@@ -388,18 +391,18 @@ function PatientList({
             <div style={{ width: 44, height: 44, borderRadius: 12, background: C.redBg, color: C.red, display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
               <AlertTriangle size={22} strokeWidth={1.75} />
             </div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: C.red, marginBottom: 8 }}>Excluir paciente</div>
-            <div style={{ fontSize: 13, color: C.textSub, marginBottom: 8, lineHeight: 1.55 }}> Tem certeza que deseja excluir permanentemente o prontuário deste paciente?
+            <div style={{ fontSize: 16, fontWeight: 700, color: C.red, marginBottom: 8 }}>Arquivar paciente</div>
+            <div style={{ fontSize: 13, color: C.textSub, marginBottom: 8, lineHeight: 1.55 }}> Deseja arquivar este paciente da sua lista de atendimentos ativos?
             </div>
             <div style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 14, padding: "8px 12px", background: C.cardAlt, borderRadius: 8, border: `1px solid ${C.border}` }}> {deleteTarget.nome}
             </div>
-            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 18, lineHeight: 1.5 }}> Esta ação removerá avaliações, evoluções e relatórios associados e <strong style={{ color: C.red }}>não pode ser desfeita</strong>.
+            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 18, lineHeight: 1.5 }}> Em conformidade com a <strong>Resolução COFFITO nº 414/2012</strong> (guarda mínima de 5 anos), todas as avaliações, evoluções e laudos permanecem preservados na nuvem e disponíveis para download no Dossiê de Portabilidade.
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
               <button onClick={() => setDeleteTarget(null)} style={ghostBtn({ padding: "10px 20px" })}> Cancelar
               </button>
               <button onClick={() => { onDelete(deleteTarget); setDeleteTarget(null); }}
-                style={{ background: C.red, border: "none", borderRadius: 9, padding: "10px 20px", fontSize: 13, fontWeight: 600, color: "#fff", cursor: "pointer", fontFamily: F }}> Confirmar exclusão
+                style={{ background: C.red, border: "none", borderRadius: 9, padding: "10px 20px", fontSize: 13, fontWeight: 600, color: "#fff", cursor: "pointer", fontFamily: F }}> Confirmar arquivamento
               </button>
             </div>
           </div>
@@ -427,7 +430,7 @@ function PatientList({
 // ── Executive Fisioterapia Module Picker ──────────────────────────────────────
 function FisioSubModulePicker({
   user, onSelect, onLogout, theme, onToggleTheme,
-  unlockedModules = [], maxModules = 2, isAllAccess = false, onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel,
+  unlockedModules = [], maxModules = 2, isAllAccess = false, billingStatus = "active", onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel,
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
@@ -668,6 +671,31 @@ function FisioSubModulePicker({
             <span>{swapNotice}</span>
           </div>
         )}
+        {(billingStatus === "canceled" || billingStatus === "past_due_or_canceled") && (
+          <div style={{
+            display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
+            background: C.amberBg, color: C.amber,
+            border: `1px solid ${C.amber}`,
+            borderRadius: 12, padding: "14px 16px", marginBottom: 18,
+            fontSize: 12.5, lineHeight: 1.5,
+          }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <strong>Modo Portabilidade (Assinatura Cancelada):</strong> Não há novas cobranças ativas. Todos os seus prontuários, avaliações e evoluções seguem preservados no banco de dados para resgate integral (LGPD / COFFITO 5 anos).
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {onSubscription && (
+                <button type="button" onClick={onSubscription} style={primaryBtn({ padding: "8px 14px", fontSize: 12 })}>
+                  Baixar Meus Prontuários
+                </button>
+              )}
+              {onUpgrade && (
+                <button type="button" onClick={onUpgrade} style={ghostBtn({ padding: "8px 12px", fontSize: 12 })}>
+                  Reativar Plano
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {/* Active Trio Section */}
         <section>
           <div style={{
@@ -890,9 +918,16 @@ class ErrorBoundary extends React.Component {
         </div>
         <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Algo deu errado</h1>
         <p style={{ fontSize: 13, color: C.textSub, margin: 0 }}>O SASYRA encontrou um erro inesperado. Os dados permanecem salvos no navegador.</p>
-        <button onClick={() => { this.setState({ hasError: false }); window.location.reload(); }} style={primaryBtn()}>
-          <RotateCw size={14} strokeWidth={1.75} /> Recarregar
-        </button>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+          {this.props.onReset && (
+            <button onClick={() => { this.setState({ hasError: false }); this.props.onReset(); }} style={ghostBtn()}>
+              <ArrowLeft size={14} strokeWidth={1.75} /> Voltar ao Painel
+            </button>
+          )}
+          <button onClick={() => { this.setState({ hasError: false }); window.location.reload(); }} style={primaryBtn()}>
+            <RotateCw size={14} strokeWidth={1.75} /> Recarregar
+          </button>
+        </div>
       </div>
     );
   }
@@ -916,9 +951,9 @@ export default function Sasyra() {
   }, [theme]);
 
   const userId = user?.id || user?.nome;
-  const { patients: supabasePatients, addPatient: persistNewPatient, updatePatient: persistUpdatedPatient } = useSupabasePatients(userId);
-  const { assessments: supabaseAssessments } = useSupabaseAssessments(userId);
-  const { logs: supabaseLogs } = useSupabaseLogs(userId);
+  const { patients: supabasePatients, addPatient: persistNewPatient, updatePatient: persistUpdatedPatient, deletePatient: persistArchivePatient } = useSupabasePatients(userId);
+  const { assessments: supabaseAssessments, addAssessment: persistNewAssessment } = useSupabaseAssessments(userId);
+  const { logs: supabaseLogs, addLog: persistNewLog } = useSupabaseLogs(userId);
 
   const [patients, setPatients] = useState(() => { try { const d = localStorage.getItem("sasyra_patients"); return d ? JSON.parse(d) : []; } catch { return []; } });
   const [patientView, setPatientViewState] = useState(true);
@@ -995,13 +1030,25 @@ export default function Sasyra() {
       setPaywallOpen(true);
       return;
     }
-    const normalized = { assignedModules: [], ...normalizePatientAnthropometrics(p) };
+    const tempId = p.id || Date.now();
+    const normalized = { assignedModules: ["ortopedica"], ...normalizePatientAnthropometrics(p), id: tempId, _tempId: true };
     setPatients(ps => {
       const nextList = [...ps, normalized];
       try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
       return nextList;
     });
-    persistNewPatient?.(normalized);
+    const pending = persistNewPatient?.(normalized);
+    if (pending && typeof pending.then === "function") {
+      pending.then((saved) => {
+        if (!saved?.id || saved.id === tempId) return;
+        setPatients((ps) => {
+          const nextList = ps.map((item) => ((item.id || item.nome) === tempId ? { ...item, ...saved, _tempId: false } : item));
+          try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+          return nextList;
+        });
+        setPt((curr) => ((curr.id || curr.nome) === tempId ? { ...curr, ...saved, _tempId: false } : curr));
+      }).catch(() => {});
+    }
   };
 
   const updatePatientById = (id, updates) => {
@@ -1018,18 +1065,35 @@ export default function Sasyra() {
   const deletePatient = (p) => {
     const pid = p.id || p.nome;
     setPatients(ps => ps.filter(x => (x.id || x.nome) !== pid));
-    setAssessmentHistory(prev => prev.filter(a => a.patientId !== pid));
-    setLogs(l => l.filter(x => x.patientId !== pid));
+    persistArchivePatient?.(pid);
   };
 
-  const handleLogout = () => {
-    try { localStorage.removeItem("sasyra_auth_user"); } catch {}
+  const handleLogout = async () => {
+    try { await supabase.auth.signOut(); } catch {}
+    clearEHRCache();
+    clearCache();
+    try {
+      const preservedPrefixes = ["sasyra_theme", "sasyra_lang"];
+      const clinicalPrefixes = [
+        "sasyra_", "neuro_", "cardio_", "ped_", "pediatria_", "uro_", "geriatria_",
+        "dermato_", "reumato_", "esportiva_", "onco_", "pe_", "cf_", "to_", "nutri_",
+      ];
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if (preservedPrefixes.some((p) => key.startsWith(p))) continue;
+        if (clinicalPrefixes.some((p) => key.startsWith(p))) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch {}
     setUser(null);
     setModule("fisioterapia");
     setSubModule(null);
     setPatientView(true);
     setPatients([]);
     setAssessmentHistory([]);
+    setLogs([]);
     setAppView("patients");
     navigate("/login", { replace: true });
   };
@@ -1054,7 +1118,7 @@ export default function Sasyra() {
     canAddPatient, canUseFeature, plan, label: planLabel,
     useAI, buyAndUseAI, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion,
     unlockedModules, moduleSwapAnchors, moduleSwapStatus, maxModules, isAllAccess,
-    canAccessModule, confirmActivateModule, deactivateModule, nextBilling,
+    canAccessModule, confirmActivateModule, deactivateModule, nextBilling, billingStatus,
     trialStatus, canExportFullReport,
   } = useSubscription();
   const [paywallOpen, setPaywallOpen] = useState(false);
@@ -1144,25 +1208,32 @@ export default function Sasyra() {
     const pid = pt.id || pt.nome;
     const vs = expressData.vitalSigns;
     if (vs?.spo2 || vs?.glucose || vs?.heartRate || vs?.bpSystolic) {
-      setLogs(l => [{
-        id: Date.now() + 1, patientId: pid,
+      const vitalLog = {
+        id: Date.now() + 1, patientId: pid, moduleId: "ortopedica",
         data: new Date().toISOString().slice(0, 10),
+        recordedAt: new Date().toISOString(),
+        recordedBy: { nome: user?.nome || "Fisioterapeuta", crefito: user?.crefito || "" },
         eva: null, procedimentos: [], resposta: "", evolucao: "",
         metas: "", escalas: "", escalaData: null,
         pa: vs.bpSystolic && vs.bpDiastolic ? `${vs.bpSystolic}/${vs.bpDiastolic}` : "",
         spo2: vs.spo2 || "", glucose: vs.glucose || "", heartRate: vs.heartRate || "",
         isExpressVital: true,
-      }, ...l]);
+      };
+      setLogs(l => [vitalLog, ...l]);
+      persistNewLog?.(vitalLog);
     }
-    setAssessmentHistory(prev => [...prev, {
+    const expressEntry = {
       id: Date.now(), date: new Date().toISOString().slice(0, 10), patientId: pid,
       queixa: expressData.queixa, localDor: expressData.localDor, regiao: expressData.regiao,
       vitalSigns: expressData.vitalSigns, redFlags: expressData.redFlags,
       impressaoClinica: expressData.impressaoClinica,
       autoCIF: expressData.autoCIF, recommendedScales: expressData.recommendedScales,
       honorario: expressData.honorario,
+      recordedBy: { nome: user?.nome || "Fisioterapeuta", crefito: user?.crefito || "" },
       isExpress: true, status: "Incompleto/Triagem",
-    }]);
+    };
+    setAssessmentHistory(prev => [...prev, expressEntry]);
+    persistNewAssessment?.(expressEntry);
     setPatients(ps => ps.map(p =>
       (p.id || p.nome) === pid ? { ...p, hasExpress: true, expressDate: new Date().toISOString().slice(0, 10) } : p
     ));
@@ -1189,6 +1260,7 @@ export default function Sasyra() {
           unlockedModules={unlockedModules}
           maxModules={maxModules}
           isAllAccess={isAllAccess}
+          billingStatus={billingStatus}
           trialStatus={trialStatus}
           planLabel={planLabel}
           swapNotice={swapNotice}
@@ -1261,7 +1333,7 @@ export default function Sasyra() {
     if (mod && Comp) {
       const filteredPatients = filterPatientsByModule(patients, subModule);
       return (
-        <ErrorBoundary>
+        <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}>
           <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)}>
             <Suspense fallback={<LazyFallback />}>
               <Comp key={subModule}
@@ -1396,7 +1468,7 @@ export default function Sasyra() {
 
   const OrthopedicsComp = getLazyModuleComponent("ortopedica");
   return (
-    <ErrorBoundary>
+    <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}>
       <Suspense fallback={<LazyFallback />}> {OrthopedicsComp && (
           <OrthopedicsComp
             user={user}
@@ -1410,6 +1482,8 @@ export default function Sasyra() {
             setAssessmentHistory={setAssessmentHistory}
             logs={logs}
             setLogs={setLogs}
+            onPersistAssessment={persistNewAssessment}
+            onPersistLog={persistNewLog}
             isExpress={isExpress}
             setIsExpress={setIsExpress}
             saveExpressAssessment={saveExpressAssessment}

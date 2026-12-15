@@ -32,6 +32,7 @@ import SasyraLogo, { getSasyraLogoPrintSvg } from "../components/SasyraLogo";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { formatDisplayName } from "../components/ClinicalIcon";
 import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "../utils/clinicalDetection";
+import { computeClinicalRecordHash, formatShortHash } from "../utils/integrityHash";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
@@ -210,6 +211,8 @@ export default function Orthopedics({
   setAssessmentHistory,
   logs,
   setLogs,
+  onPersistAssessment,
+  onPersistLog,
   isExpress,
   setIsExpress,
   saveExpressAssessment,
@@ -315,6 +318,7 @@ export default function Orthopedics({
     setGonio(a.gonio || [{ id: 1, joint: "", movement: "", value: "" }]);
     setTests(a.tests || {}); setObs(a.obs || ""); setRegiao(a.regiao || "Centro-Oeste");
     setDiagnosticoCinesio(a.diagnosticoCinesio || "");
+    if (a.aiRes || a.impressaoClinica) setAiRes(a.aiRes || a.impressaoClinica || "");
   };
 
   const resetAssessment = () => {
@@ -326,19 +330,33 @@ export default function Orthopedics({
     setReflexos(""); setForca([]);
     setGonio([{ id: 1, joint: "", movement: "", value: "" }]);
     setTests({}); setObs(""); setRegiao("Centro-Oeste");
-    setDiagnosticoCinesio(""); setAiRes("");
+    setDiagnosticoCinesio(""); setAiRes(""); setImpressaoClinica("");
+    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
   };
 
+  const lastPidRef = useRef(null);
+  const hydratedPidsRef = useRef(new Set());
   useEffect(() => {
     if (!pid) return;
     const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
-    if (patientAssessments.length > 0) {
+    const pidChanged = lastPidRef.current !== pid;
+    if (pidChanged) {
+      lastPidRef.current = pid;
+      if (patientAssessments.length > 0) {
+        const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+        loadAssessment(sorted[0]);
+        hydratedPidsRef.current.add(pid);
+      } else {
+        resetAssessment();
+      }
+      return;
+    }
+    if (!hydratedPidsRef.current.has(pid) && patientAssessments.length > 0) {
       const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
       loadAssessment(sorted[0]);
-    } else {
-      resetAssessment();
+      hydratedPidsRef.current.add(pid);
     }
-  }, [pid]);
+  }, [pid, assessmentHistory]);
 
   useEffect(() => {
     if (!queixa) return;
@@ -401,38 +419,46 @@ export default function Orthopedics({
   const saveAssessment = () => {
     if (!pid) return;
     const nowIso = new Date().toISOString();
-    setAssessmentHistory(prev => {
-      const idx = [...prev].reverse().findIndex(a => a.patientId === pid);
-      const prevEntry = idx !== -1 ? prev[prev.length - 1 - idx] : null;
-      const prevTrail = Array.isArray(prevEntry?.auditTrail) ? prevEntry.auditTrail : [];
-      const entry = {
-        id: Date.now(),
-        date: nowIso.slice(0, 10),
-        createdAt: prevEntry?.createdAt || nowIso,
-        updatedAt: nowIso,
-        auditTrail: [
-          ...prevTrail.slice(-19),
-          {
-            at: nowIso,
-            action: prevEntry ? "updated" : "created",
-            by: user?.nome || "Fisioterapeuta",
-            crefito: user?.crefito || "",
-          },
-        ],
-        patientId: pid,
-        queixa, queixaKey, localDor, caraterDor, tempoDor, melhora, piora, hda,
-        comorbid, antec, meds, yellowFlagsState, selectedRedFlags, evaMov, evaRep, avds, objTrat, nivelAti,
-        postura, marcha, edema, palpacao, sensib, reflexos, forca, gonio, tests, obs, regiao,
-        diagnosticoCinesio,
-      };
-      if (idx !== -1) {
-        const realIdx = prev.length - 1 - idx;
-        const next = [...prev];
-        next[realIdx] = entry;
-        return next;
-      }
-      return [...prev, entry];
-    });
+    const prevEntries = assessmentHistory.filter(a => a.patientId === pid);
+    const prevEntry = prevEntries.length > 0 ? prevEntries[prevEntries.length - 1] : null;
+    const prevTrail = Array.isArray(prevEntry?.auditTrail) ? prevEntry.auditTrail : [];
+    const recordedBy = {
+      nome: user?.nome || "Fisioterapeuta",
+      crefito: user?.crefito || "",
+    };
+    const coreFields = {
+      patientId: pid,
+      queixa, queixaKey, localDor, caraterDor, tempoDor, melhora, piora, hda,
+      comorbid, antec, meds, yellowFlagsState, selectedRedFlags, evaMov, evaRep, avds, objTrat, nivelAti,
+      postura, marcha, edema, palpacao, sensib, reflexos, forca, gonio, tests, obs, regiao,
+      diagnosticoCinesio, aiRes,
+    };
+    const contentHash = computeClinicalRecordHash({ ...coreFields, data: nowIso.slice(0, 10), recordedBy });
+    const entry = {
+      id: Date.now(),
+      date: nowIso.slice(0, 10),
+      data: nowIso.slice(0, 10),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      supersedesId: prevEntry?.id || null,
+      recordedBy,
+      contentHash,
+      isLocked: true,
+      auditTrail: [
+        ...prevTrail.slice(-19),
+        {
+          at: nowIso,
+          action: prevEntry ? "new_version" : "created",
+          by: recordedBy.nome,
+          crefito: recordedBy.crefito,
+          contentHash,
+        },
+      ],
+      ...coreFields,
+    };
+    setAssessmentHistory(prev => [...prev, entry]);
+    hydratedPidsRef.current.add(pid);
+    onPersistAssessment?.(entry);
   };
 
   const runAI = async (payPerUse = false) => {
@@ -537,21 +563,25 @@ export default function Orthopedics({
 
   const addLog = () => {
     const nowIso = new Date().toISOString();
-    setLogs(l => [
-      {
-        ...df,
-        id: Date.now(),
-        patientId: pid,
-        sessaoNum: l.filter(x => x.patientId === pid).length + 1,
-        recordedAt: nowIso,
-        recordedBy: {
-          nome: user?.nome || "Fisioterapeuta",
-          crefito: user?.crefito || "",
-        },
-        immutableNotice: true,
-      },
-      ...l,
-    ]);
+    const recordedBy = {
+      nome: user?.nome || "Fisioterapeuta",
+      crefito: user?.crefito || "",
+    };
+    const nextLogBase = {
+      ...df,
+      id: Date.now(),
+      patientId: pid,
+      moduleId: "ortopedica",
+      sessaoNum: logs.filter(x => x.patientId === pid).length + 1,
+      recordedAt: nowIso,
+      recordedBy,
+      immutableNotice: true,
+      isLocked: true,
+    };
+    const contentHash = computeClinicalRecordHash(nextLogBase);
+    const newLog = { ...nextLogBase, contentHash };
+    setLogs(l => [newLog, ...l]);
+    onPersistLog?.(newLog);
     setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
   };
 
@@ -1001,6 +1031,11 @@ export default function Orthopedics({
                           <span style={{ fontSize: 10, color: C.textDim }}>
                             · Reg. {new Date(log.recordedAt).toLocaleString("pt-BR")}
                             {log.recordedBy?.crefito ? ` (${log.recordedBy.crefito})` : ""}
+                          </span>
+                        )}
+                        {log.contentHash && (
+                          <span title={`SHA-256: ${log.contentHash}`} style={{ fontSize: 9.5, fontWeight: 700, color: "#0F766E", background: "#CCFBF1", borderRadius: 5, padding: "1px 6px" }}>
+                            Imutável · {formatShortHash(log.contentHash, 8)}
                           </span>
                         )}
                         {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>PA: {log.pa}</span>}

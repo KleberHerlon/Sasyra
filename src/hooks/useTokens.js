@@ -2,11 +2,37 @@ import { useState, useCallback, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 
 const API_BASE = "";
+const EMPTY_BUCKET = { inputTokens: 0, outputTokens: 0, totalTokens: 0, analyses: 0, totalAnalyses: 0 };
 const EMPTY_TOKEN_SUMMARY = {
-  currentMonth: { inputTokens: 0, outputTokens: 0, analyses: 0 },
-  allTime: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+  currentMonth: { ...EMPTY_BUCKET },
+  allTime: { ...EMPTY_BUCKET },
   months: [],
 };
+
+function normalizeBucket(bucket = {}) {
+  const inputTokens = Number(bucket?.inputTokens || 0);
+  const outputTokens = Number(bucket?.outputTokens || 0);
+  const totalTokens = bucket?.totalTokens != null ? Number(bucket.totalTokens) : (inputTokens + outputTokens);
+  const analyses = Number(bucket?.analyses ?? bucket?.totalAnalyses ?? 0);
+  const totalAnalyses = bucket?.totalAnalyses != null ? Number(bucket.totalAnalyses) : analyses;
+  return {
+    ...(bucket && typeof bucket === "object" ? bucket : {}),
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    analyses,
+    totalAnalyses,
+  };
+}
+
+function normalizeTokenSummary(raw) {
+  if (!raw || typeof raw !== "object") return EMPTY_TOKEN_SUMMARY;
+  return {
+    currentMonth: normalizeBucket(raw.currentMonth),
+    allTime: normalizeBucket(raw.allTime),
+    months: Array.isArray(raw.months) ? raw.months.map(normalizeBucket) : [],
+  };
+}
 
 export function useTokens() {
   const [summary, setSummary] = useState(EMPTY_TOKEN_SUMMARY);
@@ -31,7 +57,7 @@ export function useTokens() {
         return;
       }
       const data = await res.json();
-      setSummary(data || EMPTY_TOKEN_SUMMARY);
+      setSummary(normalizeTokenSummary(data));
     } catch {
       setSummary(EMPTY_TOKEN_SUMMARY);
     } finally {

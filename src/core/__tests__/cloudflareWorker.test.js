@@ -359,8 +359,8 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
-      currentMonth: { inputTokens: 0, outputTokens: 0, analyses: 0 },
-      allTime: { inputTokens: 0, outputTokens: 0, analyses: 0 },
+      currentMonth: { inputTokens: 0, outputTokens: 0, totalTokens: 0, analyses: 0, totalAnalyses: 0 },
+      allTime: { inputTokens: 0, outputTokens: 0, totalTokens: 0, analyses: 0, totalAnalyses: 0 },
       months: [],
     });
   });

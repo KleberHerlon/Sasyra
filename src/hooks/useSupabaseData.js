@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
-  fetchPatients, savePatient, deletePatient as deletePatientService, findPatient,
+  fetchPatients, savePatient, archivePatient, findPatient,
   fetchAssessments, saveAssessment, deleteAssessment,
   fetchLogs, saveLog, deleteLog,
   clearCache,
@@ -84,14 +84,33 @@ export function useSupabasePatients(userId) {
   }, [page, search, userId, load]);
 
   const addPatient = useCallback((p) => {
-    const newP = { ...p, id: p.id || Date.now(), data: new Date().toISOString().slice(0, 10) };
+    const tempId = p.id || Date.now();
+    const newP = { ...p, id: tempId, _tempId: true, data: p.data || new Date().toISOString().slice(0, 10) };
     setPatients(prev => [newP, ...prev]);
     if (!import.meta.env.VITE_SUPABASE_URL) {
-      const list = lsGet(LOCAL_PATIENTS); list.push(newP); lsSet(LOCAL_PATIENTS, list);
-    } else {
-      const key = newP.id || newP.nome;
-      debouncerRef.current.schedule(key, () => savePatient(userId, newP).catch(console.error));
+      const clean = { ...newP };
+      delete clean._tempId;
+      const list = lsGet(LOCAL_PATIENTS);
+      list.push(clean);
+      lsSet(LOCAL_PATIENTS, list);
+      return Promise.resolve(clean);
     }
+    if (!userId) return Promise.resolve(newP);
+    return savePatient(userId, newP)
+      .then((saved) => {
+        if (saved && saved.id) {
+          setPatients((prev) => {
+            const next = prev.map((item) => ((item.id || item.nome) === tempId ? { ...item, ...saved, _tempId: false } : item));
+            lsSet(LOCAL_PATIENTS, next);
+            return next;
+          });
+        }
+        return saved;
+      })
+      .catch((err) => {
+        console.error("[useSupabasePatients.addPatient]", err);
+        return newP;
+      });
   }, [userId]);
 
   const updatePatient = useCallback((id, updates) => {
@@ -112,9 +131,9 @@ export function useSupabasePatients(userId) {
     setPatients(prev => prev.filter(p => (p.id || p.nome) !== id));
     if (!import.meta.env.VITE_SUPABASE_URL) {
       const list = lsGet(LOCAL_PATIENTS);
-      lsSet(LOCAL_PATIENTS, list.filter(p => (p.id || p.nome) !== id));
+      lsSet(LOCAL_PATIENTS, list.map(p => ((p.id || p.nome) === id ? { ...p, archivedAt: new Date().toISOString() } : p)));
     } else {
-      deletePatientService(userId, id).catch(console.error);
+      archivePatient(userId, id).catch(console.error);
     }
   }, [userId]);
 
@@ -147,24 +166,38 @@ export function useSupabaseAssessments(userId) {
   }, [userId, page]);
 
   const addAssessment = useCallback((a) => {
-    setAssessments(prev => [a, ...prev]);
+    const clientTempId = a.id || Date.now();
+    const optimistic = { ...a, id: clientTempId, _tempId: true };
+    setAssessments(prev => [optimistic, ...prev]);
     if (!import.meta.env.VITE_SUPABASE_URL) {
+      const clean = { ...optimistic };
+      delete clean._tempId;
       const list = lsGet(LOCAL_ASSESSMENTS);
-      list.unshift(a); lsSet(LOCAL_ASSESSMENTS, list);
-    } else {
-      const key = a.patientId || a.id;
-      debouncerRef.current.schedule(key, () => saveAssessment(userId, a).catch(console.error));
+      list.unshift(clean);
+      lsSet(LOCAL_ASSESSMENTS, list);
+      return Promise.resolve(clean);
     }
+    if (!userId) return Promise.resolve(optimistic);
+    return saveAssessment(userId, optimistic)
+      .then((saved) => {
+        if (saved) {
+          setAssessments((prev) => {
+            const next = prev.map((item) => (item.id === clientTempId ? { ...saved, _tempId: false } : item));
+            lsSet(LOCAL_ASSESSMENTS, next);
+            return next;
+          });
+        }
+        return saved;
+      })
+      .catch((err) => {
+        console.error("[useSupabaseAssessments.addAssessment]", err);
+        return optimistic;
+      });
   }, [userId]);
 
   const deleteA = useCallback((id) => {
-    setAssessments(prev => prev.filter(a => a.id !== id));
-    if (!import.meta.env.VITE_SUPABASE_URL) {
-      const list = lsGet(LOCAL_ASSESSMENTS);
-      lsSet(LOCAL_ASSESSMENTS, list.filter(a => a.id !== id));
-    } else {
-      deleteAssessment(userId, id).catch(console.error);
-    }
+    // Imutabilidade COFFITO nº 414/2012: não remove avaliação do servidor.
+    return deleteAssessment(userId, id).catch(console.error);
   }, [userId]);
 
   return { assessments, setAssessments, addAssessment, deleteAssessment: deleteA, loading, page, setPage, totalPages };
@@ -196,24 +229,38 @@ export function useSupabaseLogs(userId) {
   }, [userId, page]);
 
   const addLog = useCallback((l) => {
-    setLogs(prev => [l, ...prev]);
+    const clientTempId = l.id || Date.now();
+    const optimistic = { ...l, id: clientTempId, _tempId: true };
+    setLogs(prev => [optimistic, ...prev]);
     if (!import.meta.env.VITE_SUPABASE_URL) {
+      const clean = { ...optimistic };
+      delete clean._tempId;
       const list = lsGet(LOCAL_LOGS);
-      list.unshift(l); lsSet(LOCAL_LOGS, list);
-    } else {
-      const key = `${l.patientId || "p"}:${l.id || Date.now()}`;
-      debouncerRef.current.schedule(key, () => saveLog(userId, l).catch(console.error));
+      list.unshift(clean);
+      lsSet(LOCAL_LOGS, list);
+      return Promise.resolve(clean);
     }
+    if (!userId) return Promise.resolve(optimistic);
+    return saveLog(userId, optimistic)
+      .then((saved) => {
+        if (saved) {
+          setLogs((prev) => {
+            const next = prev.map((item) => (item.id === clientTempId ? { ...saved, _tempId: false } : item));
+            lsSet(LOCAL_LOGS, next);
+            return next;
+          });
+        }
+        return saved;
+      })
+      .catch((err) => {
+        console.error("[useSupabaseLogs.addLog]", err);
+        return optimistic;
+      });
   }, [userId]);
 
   const deleteL = useCallback((id) => {
-    setLogs(prev => prev.filter(l => l.id !== id));
-    if (!import.meta.env.VITE_SUPABASE_URL) {
-      const list = lsGet(LOCAL_LOGS);
-      lsSet(LOCAL_LOGS, list.filter(l => l.id !== id));
-    } else {
-      deleteLog(userId, id).catch(console.error);
-    }
+    // Imutabilidade COFFITO nº 414/2012: evoluções não podem ser apagadas do servidor.
+    return deleteLog(userId, id).catch(console.error);
   }, [userId]);
 
   return { logs, setLogs, addLog, deleteLog: deleteL, loading, page, setPage, totalPages };
