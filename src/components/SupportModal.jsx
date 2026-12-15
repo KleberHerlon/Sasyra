@@ -2,15 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, CircleAlert, Headphones, Loader2, Mail, Send, ShieldCheck, X } from "lucide-react";
 import { SITE_COMPANY, SITE_EMAILS } from "../config/site";
+import { supabase } from "../lib/supabase";
 
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
-
-const WEB3FORMS_SUBMIT_URL = "https://api.web3forms.com/submit";
-
-// Chave pública do Web3Forms usada para enviar o formulário de suporte.
-// Defina VITE_WEB3FORMS_KEY no arquivo .env (ex.: VITE_WEB3FORMS_KEY=sua_chave).
-// Enquanto não configurada, o formulário orienta o contato pelo e-mail oficial.
-const WEB3FORMS_ACCESS_KEY = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_WEB3FORMS_KEY) || "";
 
 const inputStyle = {
   width: "100%",
@@ -32,12 +26,14 @@ const labelStyle = {
   marginBottom: 4,
 };
 
-export default function SupportModal({ isOpen, onClose, userEmail = "", userName = "" }) {
+export default function SupportModal({ isOpen, onClose, userEmail = "" }) {
   const [replyEmail, setReplyEmail] = useState(userEmail || "");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [protocol, setProtocol] = useState("");
+  const [sentAt, setSentAt] = useState("");
 
   if (!isOpen) return null;
 
@@ -55,33 +51,35 @@ export default function SupportModal({ isOpen, onClose, userEmail = "", userName
       return;
     }
 
-    const key = WEB3FORMS_ACCESS_KEY.trim();
-    if (!key || /placeholder|cole_sua/i.test(key)) {
-      setStatus("error");
-      setErrorMsg(`Envio indisponível neste ambiente. Escreva para ${SITE_EMAILS.contact}.`);
-      return;
-    }
-
     setStatus("sending");
     setErrorMsg("");
 
     try {
-      const res = await fetch(WEB3FORMS_SUBMIT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          access_key: key,
-          from_name: userName || "SASYRA — Suporte",
-          email,
-          subject: `[SASYRA] ${subjectText}`,
-          message: messageText,
-          botcheck: "",
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.success !== true) {
-        throw new Error(data?.message || "Falha ao enviar a mensagem.");
+      let userId = null;
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        userId = sessionData?.session?.user?.id ?? null;
+      } catch {
+        userId = null;
       }
+
+      const { data, error } = await supabase
+        .from("support_tickets")
+        .insert({
+          user_id: userId,
+          email,
+          subject: subjectText,
+          message: messageText,
+          page_url: typeof window !== "undefined" ? window.location.href : null,
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      const ticketId = data?.id || "";
+      setProtocol(ticketId ? ticketId.slice(0, 8).toUpperCase() : "");
+      setSentAt(new Date().toLocaleString("pt-BR"));
       setStatus("success");
       setMessage("");
       setSubject("");
@@ -257,7 +255,7 @@ export default function SupportModal({ isOpen, onClose, userEmail = "", userName
           {status === "success" && (
             <div style={{
               display: "flex",
-              alignItems: "center",
+              alignItems: "flex-start",
               gap: 8,
               background: "var(--greenBg)",
               color: "var(--emerald)",
@@ -268,8 +266,12 @@ export default function SupportModal({ isOpen, onClose, userEmail = "", userName
               fontWeight: 600,
               marginBottom: 10,
             }}>
-              <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
-              Mensagem enviada com sucesso! Responderemos no e-mail informado.
+              <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+              <div style={{ lineHeight: 1.5 }}>
+                <div>Mensagem registrada com sucesso! Responderemos no e-mail informado.</div>
+                {protocol && <div style={{ fontWeight: 700 }}>Protocolo: {protocol}</div>}
+                {sentAt && <div style={{ fontWeight: 500 }}>Enviada em: {sentAt}</div>}
+              </div>
             </div>
           )}
 
