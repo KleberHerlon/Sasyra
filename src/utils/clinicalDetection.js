@@ -357,7 +357,7 @@ const CONDITION_TEST_FALLBACK = {
 
 function resolveRegionFallbackKeys(regions = []) {
   const keys = [];
-  const joined = normalizeText(regions.join(" "));
+  const joined = normalizeText(regions.join(""));
   if (/ombro|braco|escapul/.test(joined)) keys.push("ombralgia");
   if (/cotovelo|antebraco/.test(joined)) keys.push("cotovelo");
   if (/mao|punho/.test(joined)) keys.push("tunel-carpo");
@@ -514,7 +514,7 @@ function detectMuscles(txt) {
   const t = normalizeText(txt);
   const found = [];
   for (const [slug] of Object.entries(MUSCLE_TO_REGION)) {
-    const display = slug.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const display = slug.replace(/_/g, "").replace(/\b\w/g, c => c.toUpperCase());
     if (new RegExp(slug.replace(/_/g, "[\\s-]?"), "i").test(t)) {
       if (!found.includes(display)) found.push(display);
     }
@@ -554,7 +554,7 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }) {
       "insuficiencia-cardiaca":"Insuficiência Cardíaca",
       "pos-covid":"Pós-COVID",
     };
-    parts.push(nameMap[conditionKey] || conditionKey.replace(/-/g, " "));
+    parts.push(nameMap[conditionKey] || conditionKey.replace(/-/g, ""));
   }
   if (muscles.length > 0) {
     parts.push(`envolvendo ${muscles.join(" e ")}`);
@@ -567,7 +567,7 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }) {
   if (laterality && laterality !== "Bilateral") {
     parts.push(`(${laterality})`);
   }
-  return parts.length > 0 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) + (parts.length > 1 ? ", " + parts.slice(1).join(" ") : "") : "";
+  return parts.length > 0 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) + (parts.length > 1 ? ", " + parts.slice(1).join("") : "") : "";
 }
 
 // ── Main entity extraction function ─────────────────────────────────────────

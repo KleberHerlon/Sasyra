@@ -1,4 +1,30 @@
 import { useState, useEffect, Fragment } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Bot,
+  Brain,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Dna,
+  FileText,
+  Flag,
+  FlaskConical,
+  FolderOpen,
+  Lock,
+  MessageSquare,
+  Microscope,
+  RotateCcw,
+  Ruler,
+  Save,
+  Search,
+  Sparkles,
+  Target,
+  User,
+} from "lucide-react";
 import { AudioField, NumericDrum, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, SessionCounter, HonorariosCard, Section, Row, Field, BodyMap, useMediaQuery } from "./components";
 import { useClinicalScan } from "./hooks/useClinicalScan";
 import { useSemanticScanner } from "./hooks/useSemanticScanner";
@@ -21,25 +47,39 @@ const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const inp = (extra = {}) => ({ width: "100%", boxSizing: "border-box", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, fontSize: 13, padding: "9px 12px", outline: "none", fontFamily: F, ...extra });
 const sel = (extra = {}) => ({ ...inp(), cursor: "pointer", ...extra });
 const lbl = (extra = {}) => ({ display: "block", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: C.textMuted, marginBottom: 5, ...extra });
-const primaryBtn = (extra = {}) => ({ background: C.green, color: "#061A0C", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
+const primaryBtn = (extra = {}) => ({ background: "var(--primary)", color: "var(--primaryText)", border: "none", borderRadius: 8, padding: "9px 18px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
 
 import CREFITO_REGIOES from "./data/crefito";
 import { CIF } from "./data/cif";
 
-const cardStyle = (extra = {}) => ({ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14, ...extra });
+const cardStyle = (extra = {}) => ({ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14, boxShadow: "var(--shadow-card)", ...extra });
 
-function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }) {
+function CollapsibleSection({ id, title, icon, badge, status, statusLabels, expanded, onToggle, children }) {
   const isMobile = useMediaQuery("(max-width:767px)");
+  const isDone = status === "completed";
   return (
-    <div style={{ ...cardStyle(), padding: isMobile ? "14px 12px" : "20px 22px" }}>
+    <div id={id} style={{ ...cardStyle(), padding: isMobile ? "14px 12px" : "20px 22px", scrollMarginTop: 112 }}>
       <div onClick={onToggle}
         style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3>
-        {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
-      </div>
-      {expanded && <div>{children}</div>}
+        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+        {status && (
+          <span style={{
+            fontSize: 10,
+            fontWeight: 700,
+            letterSpacing: "0.04em",
+            borderRadius: 999,
+            padding: "3px 9px",
+            background: isDone ? "var(--emeraldBg)" : "var(--cardAlt)",
+            color: isDone ? "var(--emerald)" : "var(--textMuted)",
+            border: `1px solid ${isDone ? "rgba(5, 150, 105, 0.25)" : "var(--border)"}`,
+            whiteSpace: "nowrap",
+          }}>
+            {isDone ? (statusLabels?.completed || "Preenchido") : (statusLabels?.pending || "Pendente")}
+          </span>
+        )}
+      </div> {expanded && <div>{children}</div>}
     </div>
   );
 }
@@ -53,8 +93,7 @@ function CollapsibleSub({ title, defaultOpen = true, children }) {
         style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", userSelect: "none", paddingBottom: open ? 8 : 0, borderBottom: open ? `1px solid ${C.border}` : "none", marginBottom: open ? 10 : 0 }}>
         <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
         <span style={{ fontSize: 11, fontWeight: 800, color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", flex: 1 }}>{title}</span>
-      </div>
-      {open && <div>{children}</div>}
+      </div> {open && <div>{children}</div>}
     </div>
   );
 }
@@ -79,10 +118,15 @@ export default function Assessment({
   kb, kbList, queixaKeys, cifSuggestions, autoCIF, imc,
   mergedRedFlags, mergedEscalas,
   progSteps, detectKB,
-  assessmentHistory, saveAssessment, loadAssessment, resetAssessment, patientId,
+  assessmentHistory, saveAssessment, loadAssessment, resetAssessment, patientId, focusedSection,
   tryFeature, plan, onUpgrade, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, canUseFeature,
   diagnosticoCinesio, setDiagnosticoCinesio,
 }) {
+  const { t } = useTranslation();
+  const statusLabels = {
+    completed: t("common.statusCompleted"),
+    pending: t("common.statusPending"),
+  };
   const { entities, dcSuggestion } = useClinicalScan(queixa);
   const { handleComorbidChange, handleAntecChange, detected: medicalDetected } = useSemanticScanner(queixa, { setComorbid, setAntec });
   const patientAssessments = assessmentHistory
@@ -102,8 +146,7 @@ export default function Assessment({
     const value = state[key] || "";
     return (
       <select value={value} onChange={e => setter({...state, [key]: e.target.value})} style={{...sel(), fontSize:11, padding:"4px 8px", flex:1}}>
-        <option value="">—</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
+        <option value="">—</option> {options.map(o =><option key={o} value={o}>{o}</option>)}
       </select>
     );
   };
@@ -114,74 +157,111 @@ export default function Assessment({
       setExpandedSections(p => p.includes(firstKey) ? p : [...p, firstKey]);
     }
   }, [kbList, queixaKeys]);
+
+  useEffect(() => {
+    if (!focusedSection?.key) return;
+    const stepMap = {
+      ident: "identificacao",
+      queixa: "queixa",
+      dor: "dor",
+      fisico: "exame",
+      gonio: "gonio",
+      testes: kbList.length > 0 ? "testes-" + (queixaKeys[0] || "0") : "queixa",
+    };
+    const targetSection = stepMap[focusedSection.key] || "identificacao";
+    setExpandedSections(p => (p.includes(targetSection) ? p : [...p, targetSection]));
+    setTimeout(() => {
+      const elId = targetSection.startsWith("testes-") ? "section-testes" : `section-${targetSection}`;
+      document.getElementById(elId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }, [focusedSection, kbList.length, queixaKeys]);
+
+  const identDone = Boolean(pt.nome && pt.dataNasc && pt.sexo);
+  const queixaDone = Boolean(queixa && queixa.trim().length > 5);
+  const dorDone = evaMov !== null && evaMov !== "";
+  const exameDone = Boolean(pt.peso && pt.altura) || Boolean(marcha || edema || palpacao || postura?.length || forca?.some(f => f.value));
+  const gonioDone = Boolean(gonio?.some(g => g?.joint && g?.movement && Number(g?.value) > 0));
+  const neuroDone = Boolean(
+    Object.values(neuroDermatomos).some(Boolean) ||
+    Object.values(neuroMiotomos).some(Boolean) ||
+    Object.values(neuroReflexos).some(Boolean) ||
+    Object.values(neuroPatologicos).some(Boolean)
+  );
+  const obsDone = Boolean(obs && obs.trim().length > 0);
+  const aiDone = Boolean(aiRes);
+
   return (
-    <>
-      {/* Histórico de Avaliações */}
-      <Section title="Histórico de Avaliações" icon="📂">
+    <> {/* Histórico de Avaliações */}
+      <Section title={t("moduleData.ortopedica.sections.history")} icon={<FolderOpen size={15} strokeWidth={1.75} />}>
         <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
           <select
-            value=""
-            onChange={e => { const idx = Number(e.target.value); if (idx >= 0) loadAssessment(assessmentHistory[idx]); }}
+            value="" onChange={e => { const idx = Number(e.target.value); if (idx >= 0) loadAssessment(assessmentHistory[idx]); }}
             style={sel({ maxWidth:260, fontSize:12 })}
           >
-            <option value="">Selecionar avaliação anterior…</option>
-            {patientAssessments.map(a => (
-              <option key={a.id} value={assessmentHistory.indexOf(a)}>
-                {a.date} — {a.queixa?.slice(0,50) || "Sem queixa"}
+            <option value="">{t("moduleData.ortopedica.fields.selectPrevious")}</option> {patientAssessments.map(a => (
+              <option key={a.id} value={assessmentHistory.indexOf(a)}> {a.date} — {a.queixa?.slice(0,50) || "—"}
               </option>
             ))}
           </select>
-          <button onClick={saveAssessment} style={{ ...primaryBtn({ padding:"8px 16px", fontSize:12 }) }}>💾 Salvar avaliação</button>
-          <button onClick={resetAssessment} style={{ background:"transparent", color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6 }}>🔄 Nova avaliação</button>
-        </div>
-        {patientAssessments.length > 0 && (
+          <button onClick={saveAssessment} style={{ ...primaryBtn({ padding:"8px 16px", fontSize:12 }) }}>
+            <Save size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.saveAssessment")}
+          </button>
+          <button onClick={resetAssessment} style={{ background:"transparent", color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6 }}>
+            <RotateCcw size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.newAssessment")}
+          </button>
+        </div> {patientAssessments.length > 0 && (
           <div style={{ fontSize:11, color:C.textMuted, marginTop:8 }}>
-            {patientAssessments.length} avaliação(ões) salva(s) para este paciente
+            {t("moduleData.ortopedica.fields.savedCount", { count: patientAssessments.length })}
           </div>
         )}
-      </Section>
-      {/* Identificação */}
-      <CollapsibleSection title="Identificação do Paciente" icon="👤" expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")}>
+      </Section> {/* Identificação */}
+      <CollapsibleSection
+        id="section-identificacao"
+        title={t("moduleData.ortopedica.sections.identification")}
+        icon={<User size={15} strokeWidth={1.75} />}
+        status={identDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("identificacao")}
+        onToggle={()=>toggleSection("identificacao")}
+      >
         <Row cols="1fr 1fr 1fr">
-          <Field l="Nome completo" span={2}><input value={pt.nome} onChange={e => up("nome", e.target.value)} style={inp()} placeholder="Nome completo do paciente" /></Field>
-          <Field l="Data da avaliação"><input type="date" value={pt.data} onChange={e => up("data", e.target.value)} style={inp()} /></Field>
+          <Field l={t("moduleData.ortopedica.fields.fullName")} span={2}><input value={pt.nome} onChange={e => up("nome", e.target.value)} style={inp()} placeholder={t("moduleData.ortopedica.fields.fullNamePlaceholder")} /></Field>
+          <Field l={t("moduleData.ortopedica.fields.assessmentDate")}><input type="date" value={pt.data} onChange={e => up("data", e.target.value)} style={inp()} /></Field>
         </Row>
         <Row cols="1fr 1fr 1fr">
-          <Field l="Data de nascimento"><input type="date" value={pt.dataNasc} onChange={e => up("dataNasc", e.target.value)} style={inp()} /></Field>
-          <Field l="Sexo"><SingleSelect options={["Masculino", "Feminino", "Outro"]} value={pt.sexo} onChange={v => up("sexo", v)} /></Field>
-          <Field l="Lateralidade"><SingleSelect options={["Destro", "Canhoto", "Ambidestro"]} value={pt.lateralidade} onChange={v => up("lateralidade", v)} /></Field>
+          <Field l={t("moduleData.ortopedica.fields.birthDate")}><input type="date" value={pt.dataNasc} onChange={e => up("dataNasc", e.target.value)} style={inp()} /></Field>
+          <Field l={t("moduleData.ortopedica.fields.sex")}><SingleSelect options={["Masculino", "Feminino", "Outro"]} value={pt.sexo} onChange={v => up("sexo", v)} /></Field>
+          <Field l={t("moduleData.ortopedica.fields.laterality")}><SingleSelect options={["Destro", "Canhoto", "Ambidestro"]} value={pt.lateralidade} onChange={v => up("lateralidade", v)} /></Field>
         </Row>
         <Row cols="1fr 1fr 1fr">
-          <Field l="Estado civil">
+          <Field l={t("moduleData.ortopedica.fields.maritalStatus")}>
             <select value={pt.estadoCivil} onChange={e => up("estadoCivil", e.target.value)} style={sel()}>
-              <option value="">Selecionar…</option>
-              {["Solteiro(a)", "Casado(a)", "Divorciado(a)", "Viúvo(a)", "União estável"].map(v => <option key={v}>{v}</option>)}
+              <option value="">Selecionar…</option> {["Solteiro(a)", "Casado(a)", "Divorciado(a)", "Viúvo(a)", "União estável"].map(v =><option key={v}>{v}</option>)}
             </select>
           </Field>
-          <Field l="Profissão"><input value={pt.profissao} onChange={e => up("profissao", e.target.value)} style={inp()} placeholder="Ocupação atual" /></Field>
-          <Field l="Telefone"><input value={pt.telefone} onChange={e => up("telefone", e.target.value)} style={inp()} placeholder="(00) 00000-0000" /></Field>
+          <Field l={t("moduleData.ortopedica.fields.profession")}><input value={pt.profissao} onChange={e => up("profissao", e.target.value)} style={inp()} placeholder={t("moduleData.ortopedica.fields.professionPlaceholder")} /></Field>
+          <Field l={t("moduleData.ortopedica.fields.phone")}><input value={pt.telefone} onChange={e => up("telefone", e.target.value)} style={inp()} placeholder="(00) 00000-0000" /></Field>
         </Row>
 
-        <CollapsibleSub title="Dados administrativos e financeiros">
+        <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 18, paddingTop: 18 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: C.textMuted, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12 }}>
+            {t("moduleData.ortopedica.subdivisions.adminFinancial")}
+          </div>
           <Row cols="1fr 1fr 1fr" mobileCols="1fr">
-            <Field l="Convênio / Particular">
+            <Field l={t("moduleData.ortopedica.fields.insurance")}>
               <select value={pt.convenio} onChange={e => up("convenio", e.target.value)} style={sel()}>
-                <option value="">Selecionar…</option>
-                {["Particular", "Unimed", "Bradesco Saúde", "Amil", "SulAmérica", "Hapvida", "NotreDame", "IPSEMG", "SUS / NASF", "Outro"].map(v => <option key={v}>{v}</option>)}
+                <option value="">Selecionar…</option> {["Particular", "Unimed", "Bradesco Saúde", "Amil", "SulAmérica", "Hapvida", "NotreDame", "IPSEMG", "SUS / NASF", "Outro"].map(v =><option key={v}>{v}</option>)}
               </select>
             </Field>
             <div>
               <SessionCounter value={pt.sessoesAuth} onChange={v => up("sessoesAuth", v)} />
-            </div>
-            {pt.convenio === "Particular" && (
-              <Field l="Região CREFITO">
-                <select value={regiao} onChange={e => setRegiao(e.target.value)} style={sel()}>
-                  {Object.keys(CREFITO_REGIOES).map(r => <option key={r} value={r}>{r}</option>)}
+            </div> {pt.convenio === "Particular" && (
+              <Field l={t("moduleData.ortopedica.fields.region")}>
+                <select value={regiao} onChange={e => setRegiao(e.target.value)} style={sel()}> {Object.keys(CREFITO_REGIOES).map(r =><option key={r} value={r}>{r}</option>)}
                 </select>
               </Field>
             )}
-          </Row>
-          {pt.convenio && pt.convenio !== "Particular" && (() => {
+          </Row> {pt.convenio && pt.convenio !== "Particular" && (() => {
             const cv = loadConvenioValores();
             const key = pt.id || pt.nome;
             const saved = cv[key] || {};
@@ -213,38 +293,45 @@ export default function Assessment({
             );
           })()}
           <HonorariosCard convenio={pt.convenio} regiao={regiao} sessoesAuth={pt.sessoesAuth} />
-        </CollapsibleSub>
+        </div>
 
-        <CollapsibleSub title="Antropometria">
+        <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 18, paddingTop: 18 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: C.textMuted, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12 }}>
+            {t("moduleData.ortopedica.subdivisions.anthropometry")}
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: 14 }}>
-            <NumericDrum label="Peso" value={pt.peso} onChange={v => up("peso", String(v))} min={30} max={250} step={0.5} unit="kg" />
-            <NumericDrum label="Altura" value={pt.altura} onChange={v => up("altura", String(v))} min={100} max={220} step={1} unit="cm" />
+            <NumericDrum label={t("moduleData.ortopedica.fields.weight")} value={pt.peso} onChange={v => up("peso", String(v))} min={30} max={250} step={0.5} unit="kg" />
+            <NumericDrum label={t("moduleData.ortopedica.fields.height")} value={pt.altura} onChange={v => up("altura", String(v))} min={100} max={220} step={1} unit="cm" />
             <div>
-              <span style={lbl()}>IMC calculado</span>
-              <div style={{ background: C.surface, border: `1px solid ${imc ? imc.c + "50" : C.border}`, borderRadius: 10, height: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                {imc ? <><span style={{ fontSize: 22, fontWeight: 900, color: imc.c }}>{imc.value}</span><span style={{ fontSize: 11, color: imc.c, fontWeight: 700 }}>{imc.l}</span></> : <span style={{ fontSize: 12, color: C.textDim }}>Preencha peso e altura</span>}
+              <span style={lbl()}>{t("moduleData.ortopedica.fields.bmiCalculated")}</span>
+              <div style={{ background: C.surface, border: `1px solid ${imc ? imc.c + "50" : C.border}`, borderRadius: 10, height: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}> {imc ? <><span style={{ fontSize: 22, fontWeight: 900, color: imc.c }}>{imc.value}</span><span style={{ fontSize: 11, color: imc.c, fontWeight: 700 }}>{imc.l}</span></> : <span style={{ fontSize: 12, color: C.textDim }}>Preencha peso e altura</span>}
               </div>
             </div>
           </div>
-        </CollapsibleSub>
-      </CollapsibleSection>
-
-      {/* Queixa e Anamnese */}
-      <CollapsibleSection title="Queixa Principal e Anamnese" icon="📝" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
-        <div style={{ background:"var(--redBg)", border:"1.5px solid var(--red)", borderRadius:12, padding:"14px 16px", marginBottom:16 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8, flexWrap:"wrap" }}>
-            <span style={{ background:"var(--red)", color:"#fff", fontSize:9, fontWeight:900, letterSpacing:"0.08em", padding:"2px 10px", borderRadius:4, lineHeight:"18px" }}>OBRIGATÓRIO</span>
-            <span style={{ fontSize:11, fontWeight:800, color:"var(--red)", letterSpacing:"0.1em", textTransform:"uppercase" }}>Queixa principal</span>
-            <span style={{ fontSize:11, color:"var(--textSub)", fontWeight:400 }}>— digite ou use o microfone</span>
-          </div>
-          <AudioField value={queixa} onChange={v => { const t = typeof v === "function" ? v(queixa) : v; setQueixa(t); setQueixaKey(detectKB(t)); const regions = detectLocalDor(t); if (regions.length > 0) setLocalDor(regions); const { painChars } = extractClinicalEntities(t); if (painChars.length > 0) setCaraterDor(prev => { const toAdd = painChars.filter(c => !prev.includes(c)); return toAdd.length > 0 ? [...prev, ...toAdd] : prev; }); }} placeholder="Ex: Lombalgia com irradiação para MMII há 3 semanas após queda…" rows={2} />
         </div>
-
-        {queixa && (entities.muscles.length > 0 || entities.laterality || entities.painChars.length > 0 || (entities.acronyms && entities.acronyms.length > 0)) && (
+      </CollapsibleSection> {/* Queixa e Anamnese */}
+      <CollapsibleSection
+        id="section-queixa"
+        title={t("moduleData.ortopedica.sections.complaint")}
+        icon={<FileText size={15} strokeWidth={1.75} />}
+        status={queixaDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("queixa")}
+        onToggle={()=>toggleSection("queixa")}
+      >
+        <div style={{ background:"var(--cardAlt)", border:"1px solid var(--border)", borderLeft:"4px solid var(--primary)", borderRadius:10, padding:"14px 16px", marginBottom:16 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8, flexWrap:"wrap" }}>
+            <span style={{ background:"var(--primary)", color:"var(--primaryText)", fontSize:9, fontWeight:700, letterSpacing:"0.08em", padding:"2px 9px", borderRadius:999, lineHeight:"18px", textTransform:"uppercase" }}>{t("moduleData.ortopedica.fields.chiefComplaintBadge")}</span>
+            <span style={{ fontSize:11, fontWeight:800, color:"var(--primary)", letterSpacing:"0.08em", textTransform:"uppercase" }}>{t("moduleData.ortopedica.fields.chiefComplaintTitle")}</span>
+            <span style={{ fontSize:11, color:"var(--textSub)", fontWeight:400 }}>{t("moduleData.ortopedica.fields.chiefComplaintHint")}</span>
+          </div>
+          <AudioField value={queixa} onChange={v => { const t = typeof v === "function" ? v(queixa) : v; setQueixa(t); setQueixaKey(detectKB(t)); const regions = detectLocalDor(t); if (regions.length > 0) setLocalDor(regions); const { painChars } = extractClinicalEntities(t); if (painChars.length > 0) setCaraterDor(prev => { const toAdd = painChars.filter(c => !prev.includes(c)); return toAdd.length > 0 ? [...prev, ...toAdd] : prev; }); }} placeholder={t("moduleData.ortopedica.fields.chiefComplaintPlaceholder")} rows={2} />
+        </div> {queixa && (entities.muscles.length > 0 || entities.laterality || entities.painChars.length > 0 || (entities.acronyms && entities.acronyms.length > 0)) && (
           <div style={{ background: C.blueBg, border: `1px solid ${C.blue}40`, borderRadius: 10, padding: "10px 14px", margin: "12px 0" }}>
-            <div style={{ fontSize: 10, fontWeight: 800, color: C.blue, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>🔍 Varredura Semântica</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 12 }}>
-              {entities.muscles.length > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 700, color: C.blue, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
+              <Search size={12} strokeWidth={2} /> Varredura Semântica
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 12 }}> {entities.muscles.length > 0 && (
                 <span style={{ color: C.textSub }}>Músculos: <strong style={{ color: C.text }}>{entities.muscles.join(", ")}</strong></span>
               )}
               {entities.laterality && (
@@ -253,10 +340,8 @@ export default function Assessment({
               {entities.painChars.length > 0 && (
                 <span style={{ color: C.textSub }}>Caráter: <strong style={{ color: C.text }}>{entities.painChars.join(", ")}</strong></span>
               )}
-            </div>
-            {entities.acronyms?.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
-                {entities.acronyms.map(a => (
+            </div> {entities.acronyms?.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}> {entities.acronyms.map(a => (
                   <span key={a.acronym} style={{ fontSize: 10, background: C.surface, border: `1px solid ${C.blue}35`, color: C.textSub, borderRadius: 6, padding: "2px 8px" }}>
                     <strong style={{ color: C.blue }}>{a.acronym}</strong>: {a.meaning}
                   </span>
@@ -268,26 +353,23 @@ export default function Assessment({
 
         {kb && (
           <div style={{ background: C.greenBg, border: `1px solid ${C.green}40`, borderRadius: 10, padding: "12px 14px", margin: "12px 0" }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.green, marginBottom: 10 }}>
-              ✓ Condição{queixaKeys.length > 1 ? "ões" : ""} identificada{queixaKeys.length > 1 ? "s" : ""}: {kbList.slice(0,2).map((k,i) => <strong key={i}>{k.label}{i < kbList.slice(0,2).length-1 ? " + " : ""}</strong>)}{kbList.length > 2 && <span style={{fontSize:10,color:C.textMuted}}> e +{kbList.length-2}</span>} — protocolos carregados automaticamente
-            </div>
-
-            {!canUseFeature?.("cif") ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: C.green, marginBottom: 10 }}>
+              <CheckCircle2 size={14} strokeWidth={1.75} />
+              <span>Condição{queixaKeys.length > 1 ? "ões" : ""} identificada{queixaKeys.length > 1 ? "s" : ""}: {kbList.slice(0,2).map((k,i) =><strong key={i}>{k.label}{i < kbList.slice(0,2).length-1 ? " + " : ""}</strong>)}{kbList.length > 2 && <span style={{fontSize:10,color:C.textMuted}}> e +{kbList.length-2}</span>} — protocolos carregados automaticamente</span>
+            </div> {!canUseFeature?.("cif") ? (
               <div style={{ background: C.card, borderRadius: 8, padding: "12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF sugeridos pela condição</div>
                 <div style={{ fontSize: 12, color: C.textMuted, display:"flex", alignItems:"center", gap:8 }}>
-                  🔒 Sugestão CIF disponível nos planos <strong style={{color:C.green}}>1 Especialidade</strong>, <strong style={{color:C.green}}>Combo 2</strong> e <strong style={{color:C.green}}>All Access</strong>.
+                  <Lock size={13} strokeWidth={1.75} style={{ color: C.amber }} /> Sugestão CIF disponível nos planos <strong style={{color:C.green}}>1 Especialidade</strong>, <strong style={{color:C.green}}>Combo 2</strong> e <strong style={{color:C.green}}>All Access</strong>.
                   <button onClick={() => onUpgrade?.()}
-                    style={{ background:"transparent", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:12, fontFamily:F, textDecoration:"underline" }}>
-                    Desbloquear
+                    style={{ background:"transparent", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:12, fontFamily:F, textDecoration:"underline" }}> Desbloquear
                   </button>
                 </div>
               </div>
             ) : cifSuggestions.length > 0 && (
               <div style={{ background: C.card, borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF sugeridos pela condição</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {cifSuggestions.map(code => (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}> {cifSuggestions.map(code => (
                     <span key={code} style={{ fontSize: 11, color: C.blue, background: C.blueBg, border: `1px solid ${C.blue}30`, borderRadius: 6, padding: "3px 10px" }}>
                       <strong>{code}</strong> — {CIF[code]}
                     </span>
@@ -300,18 +382,16 @@ export default function Assessment({
               <div style={{ background: C.surface, borderRadius: 8, padding: "12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF identificados automaticamente (baseados nos dados preenchidos)</div>
                 <div style={{ fontSize: 12, color: C.textMuted, display:"flex", alignItems:"center", gap:8 }}>
-                  🔒 CIF automática com qualificadores disponível nos planos <strong style={{color:C.green}}>1 Especialidade</strong>, <strong style={{color:C.green}}>Combo 2</strong> e <strong style={{color:C.green}}>All Access</strong>.
+                  <Lock size={13} strokeWidth={1.75} style={{ color: C.amber }} /> CIF automática com qualificadores disponível nos planos <strong style={{color:C.green}}>1 Especialidade</strong>, <strong style={{color:C.green}}>Combo 2</strong> e <strong style={{color:C.green}}>All Access</strong>.
                   <button onClick={() => onUpgrade?.()}
-                    style={{ background:"transparent", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:12, fontFamily:F, textDecoration:"underline" }}>
-                    Desbloquear
+                    style={{ background:"transparent", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:12, fontFamily:F, textDecoration:"underline" }}> Desbloquear
                   </button>
                 </div>
               </div>
             ) : autoCIF.length > 0 && (
               <div style={{ background: C.surface, borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF identificados automaticamente (baseados nos dados preenchidos)</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {autoCIF.map(item => (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}> {autoCIF.map(item => (
                     <span key={`${item.code}-${item.qualifier}`} style={{ fontSize: 11, color: C.purple, background: C.purpleBg, border: `1px solid ${C.purple}30`, borderRadius: 6, padding: "3px 10px" }}>
                       <strong>{item.code}</strong> — {item.desc} | Q:{item.qualifier}
                     </span>
@@ -321,34 +401,32 @@ export default function Assessment({
             )}
 
             <div style={{ background: C.redBg, border: `1px solid ${C.red}40`, borderRadius: 8, padding: "8px 12px", marginBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 800, color: C.red, letterSpacing: "0.1em", marginBottom: 6 }}>🚩 RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR</div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                {mergedRedFlags.map(f => {
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 800, color: C.red, letterSpacing: "0.1em", marginBottom: 6 }}>
+                <Flag size={12} strokeWidth={2} /> RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}> {mergedRedFlags.map(f => {
                   const active = selectedRedFlags?.includes(f);
                   return (
                     <button key={f} onClick={() => setSelectedRedFlags(prev => prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f])}
-                      style={{ fontSize: 11, color: active ? "#fff" : C.red, background: active ? C.red : C.redBg, border: `1px solid ${C.red}50`, borderRadius: 6, padding: "3px 10px", cursor: "pointer", fontFamily: F, fontWeight: active ? 700 : 400, transition: "all 0.12s" }}>
-                      {active && "✓ "}{f}
+                      style={{ fontSize: 11, color: active ? "#fff" : C.red, background: active ? C.red : C.redBg, border: `1px solid ${C.red}50`, borderRadius: 6, padding: "3px 10px", cursor: "pointer", fontFamily: F, fontWeight: active ? 700 : 400, transition: "all 0.12s", display: "inline-flex", alignItems: "center", gap: 4 }}> {active && <Check size={11} strokeWidth={2.2} />}{f}
                     </button>
                   );
                 })}
-              </div>
-              {selectedRedFlags?.length > 0 && (
-                <div style={{ marginTop: 6, fontSize: 10, color: C.red, fontWeight: 600 }}>
-                  ⚠ {selectedRedFlags.length} red flag(s) selecionada(s) — serão incluídas no Relatório e na Evolução do paciente
+              </div> {selectedRedFlags?.length > 0 && (
+                <div style={{ marginTop: 6, fontSize: 10, color: C.red, fontWeight: 600, display: "flex", alignItems: "center", gap: 5 }}>
+                  <AlertTriangle size={12} strokeWidth={2} /> {selectedRedFlags.length} red flag(s) selecionada(s) — serão incluídas no Relatório e na Evolução do paciente
                 </div>
               )}
             </div>
 
             <div style={{ fontSize: 11, color: C.textSub, lineHeight: 1.7 }}>
               <strong style={{ color: C.greenDim }}>Padrão-ouro: </strong>{kb.goldStandard}
-            </div>
-
-            {mergedEscalas?.length > 0 && (
+            </div> {mergedEscalas?.length > 0 && (
               <div style={{ marginTop: 10, background: C.card, borderRadius: 8, padding: "8px 12px" }}>
-                <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>📏 Escalas recomendadas para esta(s) condição(ões)</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                  {mergedEscalas.map(e => (
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>
+                  <Ruler size={12} strokeWidth={1.75} /> Escalas recomendadas para esta(s) condição(ões)
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}> {mergedEscalas.map(e => (
                     <span key={e} style={{ fontSize: 11, color: C.amber, background: C.amberBg, border: `1px solid ${C.amber}30`, borderRadius: 6, padding: "2px 8px" }}>{e}</span>
                   ))}
                 </div>
@@ -359,11 +437,9 @@ export default function Assessment({
 
         <CollapsibleSub title="Caracterização da dor">
           <Row cols="1fr 1fr">
-            <Field l="Localização da dor — clique nas áreas do corpo">
-              {localDor.length > 0 && (
-                <div style={{ fontSize: 10, color: C.green, marginBottom: 6, fontWeight: 600, display: "flex", gap: 4, flexWrap: "wrap" }}>
-                  <span>✓ Detectado:</span>
-                  {localDor.map(p => <span key={p} style={{ background: C.greenBg, border: `1px solid ${C.green}30`, borderRadius: 4, padding: "1px 7px", fontWeight: 700 }}>{p}</span>)}
+            <Field l="Localização da dor — clique nas áreas do corpo"> {localDor.length > 0 && (
+                <div style={{ fontSize: 10, color: C.green, marginBottom: 6, fontWeight: 600, display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+                  <Check size={12} strokeWidth={2} /><span>Detectado:</span> {localDor.map(p =><span key={p} style={{ background: C.greenBg, border: `1px solid ${C.green}30`, borderRadius: 4, padding: "1px 7px", fontWeight: 700 }}>{p}</span>)}
                 </div>
               )}
               <BodyMap value={localDor} onChange={setLocalDor} sex={pt.sexo} />
@@ -376,8 +452,7 @@ export default function Assessment({
           <Row cols="1fr 1fr 1fr">
             <Field l="Duração / tempo de dor">
               <select value={tempoDor} onChange={e => setTempoDor(e.target.value)} style={sel()}>
-                <option value="">Selecionar…</option>
-                {["< 2 semanas (aguda)", "2–6 semanas (subaguda)", "6 sem – 3 meses (subcrônica)", "3–6 meses (crônica)", "6–12 meses", "1–2 anos", "> 2 anos (crônica complexa)"].map(v => <option key={v}>{v}</option>)}
+                <option value="">Selecionar…</option> {["< 2 semanas (aguda)", "2–6 semanas (subaguda)", "6 sem – 3 meses (subcrônica)", "3–6 meses (crônica)", "6–12 meses", "1–2 anos", "> 2 anos (crônica complexa)"].map(v =><option key={v}>{v}</option>)}
               </select>
             </Field>
             <Field l="Fatores de melhora">
@@ -397,17 +472,14 @@ export default function Assessment({
           <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 }}>Diagnóstico Cinesioterapêutico (DCT)</div>
           <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
             <input value={diagnosticoCinesio} onChange={e => setDiagnosticoCinesio(e.target.value)}
-              style={{ ...inp(), flex: 1 }} placeholder="Ex: Lombalgia mecânica com disfunção de controle motor e fraqueza de glúteo médio D" />
-            {dcSuggestion && !diagnosticoCinesio && (
+              style={{ ...inp(), flex: 1 }} placeholder="Ex: Lombalgia mecânica com disfunção de controle motor e fraqueza de glúteo médio D" /> {dcSuggestion && !diagnosticoCinesio && (
               <button onClick={() => setDiagnosticoCinesio(dcSuggestion)}
                 style={{ background: C.blueBg, border: `1px solid ${C.blue}40`, borderRadius: 8, padding: "9px 14px", fontSize: 11, fontWeight: 700, color: C.blue, cursor: "pointer", fontFamily: F, whiteSpace: "nowrap" }}>
                 ← Sugestão
               </button>
             )}
-          </div>
-          {dcSuggestion && !diagnosticoCinesio && (
-            <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4, fontStyle: "italic" }}>
-              Baseado na queixa: <strong>{dcSuggestion}</strong>
+          </div> {dcSuggestion && !diagnosticoCinesio && (
+            <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4, fontStyle: "italic" }}> Baseado na queixa: <strong>{dcSuggestion}</strong>
             </div>
           )}
         </div>
@@ -416,21 +488,17 @@ export default function Assessment({
           <Row cols="1fr 1fr">
             <Field l="Comorbidades">
               <TagSelect options={["HAS", "DM2", "Obesidade", "Osteoporose", "Artrite/AR", "Fibromialgia", "Depressão", "Ansiedade", "Doença cardíaca", "DPOC", "Neoplasia", "Imunossupressão", "Nenhuma"]}
-                value={comorbid} onChange={handleComorbidChange} />
-              {medicalDetected.comorbid.length > 0 && (
-                <div style={{ fontSize: 9, color: C.textDim, marginTop: 4, display: "flex", gap: 4 }}>
-                  <span>🧬 Detectado:</span>
-                  {medicalDetected.comorbid.map(d => <span key={d} style={{ color: C.green, fontWeight: 600 }}>{d}</span>)}
+                value={comorbid} onChange={handleComorbidChange} /> {medicalDetected.comorbid.length > 0 && (
+                <div style={{ fontSize: 9, color: C.textDim, marginTop: 4, display: "flex", gap: 4, alignItems: "center" }}>
+                  <Dna size={11} strokeWidth={1.75} /><span>Detectado:</span> {medicalDetected.comorbid.map(d =><span key={d} style={{ color: C.green, fontWeight: 600 }}>{d}</span>)}
                 </div>
               )}
             </Field>
             <Field l="Antecedentes / cirurgias">
               <TagSelect options={["Cirurgia prévia (área)", "Trauma anterior", "Fratura óssea", "Imobilização prolongada", "Fisioterapia anterior", "Infiltração corticoide", "Nenhum relevante"]}
-                value={antec} onChange={handleAntecChange} />
-              {medicalDetected.antec.length > 0 && (
-                <div style={{ fontSize: 9, color: C.textDim, marginTop: 4, display: "flex", gap: 4 }}>
-                  <span>📋 Detectado:</span>
-                  {medicalDetected.antec.map(d => <span key={d} style={{ color: C.green, fontWeight: 600 }}>{d}</span>)}
+                value={antec} onChange={handleAntecChange} /> {medicalDetected.antec.length > 0 && (
+                <div style={{ fontSize: 9, color: C.textDim, marginTop: 4, display: "flex", gap: 4, alignItems: "center" }}>
+                  <ClipboardList size={11} strokeWidth={1.75} /><span>Detectado:</span> {medicalDetected.antec.map(d =><span key={d} style={{ color: C.green, fontWeight: 600 }}>{d}</span>)}
                 </div>
               )}
             </Field>
@@ -442,17 +510,23 @@ export default function Assessment({
 
         <CollapsibleSub title="Yellow Flags — Fatores Psicossociais">
           <TagSelect options={["Catastrofização", "Cinesiofobia", "Baixa autoeficácia", "Insatisfação no trabalho", "Depressão/ansiedade", "Baixa expectativa de recuperação", "Comportamento de doença", "Conflitos familiares", "Litígio / afastamento laboral", "Trabalho sedentário"]}
-            value={yellowFlagsState} onChange={setYellowFlagsState} activeColor={C.amber} />
-          {yellowFlagsState.length >= 3 && (
-            <div style={{ marginTop: 8, padding: "8px 12px", background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 8, fontSize: 11, color: C.amber }}>
-              ⚠️ <strong>{yellowFlagsState.length} yellow flags identificados.</strong> Considerar abordagem biopsicossocial (CFT, PNE) e avaliação psicológica.
+            value={yellowFlagsState} onChange={setYellowFlagsState} activeColor={C.amber} /> {yellowFlagsState.length >= 3 && (
+            <div style={{ marginTop: 8, padding: "8px 12px", background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 8, fontSize: 11, color: C.amber, display: "flex", alignItems: "center", gap: 6 }}>
+              <AlertTriangle size={14} strokeWidth={1.75} style={{ flexShrink: 0 }} />
+              <span><strong>{yellowFlagsState.length} yellow flags identificados.</strong> Considerar abordagem biopsicossocial (CFT, PNE) e avaliação psicológica.</span>
             </div>
           )}
         </CollapsibleSub>
-      </CollapsibleSection>
-
-      {/* Dor e Funcionalidade */}
-      <CollapsibleSection title="Dor e Funcionalidade" icon="⚡" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
+      </CollapsibleSection> {/* Dor e Funcionalidade */}
+      <CollapsibleSection
+        id="section-dor"
+        title={t("moduleData.ortopedica.sections.painFunction")}
+        icon={<Activity size={15} strokeWidth={1.75} />}
+        status={dorDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("dor")}
+        onToggle={()=>toggleSection("dor")}
+      >
         <Row cols="1fr 1fr">
           <CollapsibleSub title="Escala de Dor (EVA)">
             <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} />
@@ -478,10 +552,16 @@ export default function Assessment({
             </div>
           </CollapsibleSub>
         </Row>
-      </CollapsibleSection>
-
-      {/* Exame Físico */}
-      <CollapsibleSection title="Exame Físico" icon="🔬" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
+      </CollapsibleSection> {/* Exame Físico */}
+      <CollapsibleSection
+        id="section-exame"
+        title={t("moduleData.ortopedica.sections.physicalExam")}
+        icon={<Microscope size={15} strokeWidth={1.75} />}
+        status={exameDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("exame")}
+        onToggle={()=>toggleSection("exame")}
+      >
         <CollapsibleSub title="Inspeção e marcha">
           <Row cols="1fr 1fr">
             <Field l="Alterações posturais">
@@ -491,31 +571,27 @@ export default function Assessment({
             <div>
               <Field l="Padrão de marcha">
                 <select value={marcha} onChange={e => setMarcha(e.target.value)} style={sel()}>
-                  <option value="">Selecionar…</option>
-                  {["Normal", "Antálgica", "Trendelenburg", "Equina", "Hemiplégica", "Atáxica", "Claudicação intermitente", "Não avaliado"].map(v => <option key={v}>{v}</option>)}
+                  <option value="">Selecionar…</option> {["Normal", "Antálgica", "Trendelenburg", "Equina", "Hemiplégica", "Atáxica", "Claudicação intermitente", "Não avaliado"].map(v =><option key={v}>{v}</option>)}
                 </select>
               </Field>
               <div style={{ marginTop: 12 }}>
                 <Field l="Edema / Sinais flogísticos">
                   <select value={edema} onChange={e => setEdema(e.target.value)} style={sel()}>
-                    <option value="">Selecionar…</option>
-                    {["Ausente", "Edema leve (1+)", "Edema moderado (2+)", "Edema importante (3+)", "Calor local", "Rubor", "Derrame articular", "Crepitação"].map(v => <option key={v}>{v}</option>)}
+                    <option value="">Selecionar…</option> {["Ausente", "Edema leve (1+)", "Edema moderado (2+)", "Edema importante (3+)", "Calor local", "Rubor", "Derrame articular", "Crepitação"].map(v =><option key={v}>{v}</option>)}
                   </select>
                 </Field>
               </div>
               <div style={{ marginTop: 12 }}>
                 <Field l="Sensibilidade">
                   <select value={sensib} onChange={e => setSensib(e.target.value)} style={sel()}>
-                    <option value="">Selecionar…</option>
-                    {["Normal", "Hipoestesia", "Hiperestesia", "Parestesia", "Anestesia", "Alodínia"].map(v => <option key={v}>{v}</option>)}
+                    <option value="">Selecionar…</option> {["Normal", "Hipoestesia", "Hiperestesia", "Parestesia", "Anestesia", "Alodínia"].map(v =><option key={v}>{v}</option>)}
                   </select>
                 </Field>
               </div>
               <div style={{ marginTop: 12 }}>
                 <Field l="Reflexos osteotendinosos">
                   <select value={reflexos} onChange={e => setReflexos(e.target.value)} style={sel()}>
-                    <option value="">Selecionar…</option>
-                    {["Normais (2+)", "Hiporreflexia (1+)", "Arreflexia (0)", "Hiperreflexia (3+/4+)", "Assimétricos"].map(v => <option key={v}>{v}</option>)}
+                    <option value="">Selecionar…</option> {["Normais (2+)", "Hiporreflexia (1+)", "Arreflexia (0)", "Hiperreflexia (3+/4+)", "Assimétricos"].map(v =><option key={v}>{v}</option>)}
                   </select>
                 </Field>
               </div>
@@ -529,43 +605,50 @@ export default function Assessment({
         </CollapsibleSub>
 
         <CollapsibleSub title="Força Muscular — Escala MRC (0–5)">
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 100px" : "2fr 200px", gap: 8, paddingBottom: 8, borderBottom: `1px solid ${C.border}`, marginBottom: 4 }}>
-            {["Músculo", "Grau"].map((h, i) => (
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 100px" : "2fr 200px", gap: 8, paddingBottom: 8, borderBottom: `1px solid ${C.border}`, marginBottom: 4 }}> {["Músculo", "Grau"].map((h, i) => (
               <span key={i} style={{ fontSize: 9, fontWeight: 700, color: C.textDim, letterSpacing: "0.08em", textTransform: "uppercase", textAlign: i >= 1 ? "center" : "left" }}>{h}</span>
             ))}
-          </div>
-          {forca.map(row => (
+          </div> {forca.map(row => (
             <MRCRow key={row.id} row={row} onUpdate={u => updF(row.id, u)} onRemove={() => remF(row.id)} />
           ))}
           <button onClick={addF} style={{ background:"transparent", color:C.green, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, marginTop:12 }}>+ Adicionar músculo</button>
         </CollapsibleSub>
-      </CollapsibleSection>
-
-      {/* Goniometria */}
-      <CollapsibleSection title="Goniometria" icon="📐" badge={`${gonio.filter(g => g.value).length} med.`} expanded={expandedSections.includes("gonio")} onToggle={()=>toggleSection("gonio")}>
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr 50px" : "1.8fr 1.8fr 76px 72px 28px", gap: 8, paddingBottom: 8, borderBottom: `1px solid ${C.border}`, marginBottom: 4 }}>
-          {(isMobile ? ["Articulação", "Movimento", "Grau"] : ["Articulação", "Movimento", "Grau", "Ref.", ""]).map((h, i) => (
+      </CollapsibleSection> {/* Goniometria */}
+      <CollapsibleSection
+        id="section-gonio"
+        title={t("moduleData.ortopedica.sections.goniometry")}
+        icon={<Ruler size={15} strokeWidth={1.75} />}
+        badge={`${gonio.filter(g => g.value).length} med.`}
+        status={gonioDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("gonio")}
+        onToggle={()=>toggleSection("gonio")}
+      >
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr 50px" : "1.8fr 1.8fr 76px 72px 28px", gap: 8, paddingBottom: 8, borderBottom: `1px solid ${C.border}`, marginBottom: 4 }}> {(isMobile ? ["Articulação", "Movimento", "Grau"] : ["Articulação", "Movimento", "Grau", "Ref.", ""]).map((h, i) => (
             <span key={i} style={{ fontSize: 9, fontWeight: 700, color: C.textDim, letterSpacing: "0.08em", textTransform: "uppercase", textAlign: i >= 2 ? "center" : "left" }}>{h}</span>
           ))}
-        </div>
-        {gonio.map(row => (
+        </div> {gonio.map(row => (
           <GonioRow key={row.id} row={row} onUpdate={u => updG(row.id, u)} onRemove={() => remG(row.id)} />
         ))}
         <button onClick={addG} style={{ ...primaryBtn({ background: "transparent", color: C.green, border: `1px solid ${C.border}`, padding: "8px 16px", fontSize: 12 }), marginTop: 12 }}>+ Adicionar medida</button>
-      </CollapsibleSection>
-
-      {/* Avaliação Neurológica Periférica */}
-      <CollapsibleSection title="Avaliação Neurológica Periférica" icon="🧠" expanded={expandedSections.includes("neuro")} onToggle={()=>toggleSection("neuro")}>
+      </CollapsibleSection> {/* Avaliação Neurológica Periférica */}
+      <CollapsibleSection
+        id="section-neuro"
+        title={t("moduleData.ortopedica.sections.neuroExam")}
+        icon={<Brain size={15} strokeWidth={1.75} />}
+        status={neuroDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("neuro")}
+        onToggle={()=>toggleSection("neuro")}
+      >
 
         <CollapsibleSub title="Dermátomos — MMSS (C5–T1) e MMII (L1–S2)">
           <div style={{display:"grid", gridTemplateColumns:"minmax(80px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Raiz</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
-            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span>
-            {["C5","C6","C7","C8","T1","L1","L2","L3","L4","L5","S1","S2"].map(d => (
+            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span> {["C5","C6","C7","C8","T1","L1","L2","L3","L4","L5","S1","S2"].map(d => (
               <Fragment key={d}>
-                <span style={{fontSize:12, fontWeight:700, color:C.text, padding:"4px 0"}}>{d}</span>
-                {nSel(`${d}_D`, neuroDermatomos, setNeuroDermatomos, ["Normal","Hipoestesia","Hiperestesia","Parestesia","Anestesia","Alodínia"])}
+                <span style={{fontSize:12, fontWeight:700, color:C.text, padding:"4px 0"}}>{d}</span> {nSel(`${d}_D`, neuroDermatomos, setNeuroDermatomos, ["Normal","Hipoestesia","Hiperestesia","Parestesia","Anestesia","Alodínia"])}
                 {nSel(`${d}_E`, neuroDermatomos, setNeuroDermatomos, ["Normal","Hipoestesia","Hiperestesia","Parestesia","Anestesia","Alodínia"])}
               </Fragment>
             ))}
@@ -576,16 +659,14 @@ export default function Assessment({
           <div style={{display:"grid", gridTemplateColumns:"minmax(120px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Raiz / Movimento</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
-            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span>
-            {[
+            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span> {[
               {k:"C5",m:"Abdução de ombro"},{k:"C6",m:"Flexão de cotovelo"},{k:"C7",m:"Extensão de cotovelo"},
               {k:"C8",m:"Extensão do polegar"},{k:"T1",m:"Abdução dos dedos"},{k:"L2",m:"Flexão de quadril"},
               {k:"L3",m:"Extensão de joelho"},{k:"L4",m:"Dorsiflexão de tornozelo"},{k:"L5",m:"Extensão do hálux"},
               {k:"S1",m:"Flexão plantar / Extensão de quadril"},
             ].map(({k,m}) => (
               <Fragment key={k}>
-                <span style={{fontSize:11, color:C.text, padding:"4px 0"}}><strong>{k}</strong> <span style={{color:C.textSub,fontSize:10}}>— {m}</span></span>
-                {nSel(`${k}_D`, neuroMiotomos, setNeuroMiotomos, ["0","1","2","3","4","5"])}
+                <span style={{fontSize:11, color:C.text, padding:"4px 0"}}><strong>{k}</strong><span style={{color:C.textSub,fontSize:10}}>— {m}</span></span> {nSel(`${k}_D`, neuroMiotomos, setNeuroMiotomos, ["0","1","2","3","4","5"])}
                 {nSel(`${k}_E`, neuroMiotomos, setNeuroMiotomos, ["0","1","2","3","4","5"])}
               </Fragment>
             ))}
@@ -596,14 +677,12 @@ export default function Assessment({
           <div style={{display:"grid", gridTemplateColumns:"minmax(100px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Reflexo</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
-            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span>
-            {[
+            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span> {[
               {k:"Bicipital",l:"C5–C6"},{k:"Estilorradial",l:"C6"},{k:"Tricipital",l:"C7"},
               {k:"Patelar",l:"L3–L4"},{k:"Aquileu",l:"S1"},
             ].map(({k,l}) => (
               <Fragment key={k}>
-                <span style={{fontSize:11, color:C.text, padding:"4px 0"}}><strong>{k}</strong> <span style={{color:C.textSub,fontSize:10}}>({l})</span></span>
-                {nSel(`${k}_D`, neuroReflexos, setNeuroReflexos, ["0","1+","2+","3+","4+"])}
+                <span style={{fontSize:11, color:C.text, padding:"4px 0"}}><strong>{k}</strong><span style={{color:C.textSub,fontSize:10}}>({l})</span></span> {nSel(`${k}_D`, neuroReflexos, setNeuroReflexos, ["0","1+","2+","3+","4+"])}
                 {nSel(`${k}_E`, neuroReflexos, setNeuroReflexos, ["0","1+","2+","3+","4+"])}
               </Fragment>
             ))}
@@ -614,57 +693,46 @@ export default function Assessment({
           <div style={{display:"grid", gridTemplateColumns:"minmax(80px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Reflexo</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
-            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span>
-            {["Babinski","Hoffman"].map(r => (
+            <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Esquerdo</span> {["Babinski","Hoffman"].map(r => (
               <Fragment key={r}>
-                <span style={{fontSize:11, fontWeight:700, color:C.text, padding:"4px 0"}}>{r}</span>
-                {nSel(`${r}_D`, neuroPatologicos, setNeuroPatologicos, ["Ausente","Presente"])}
+                <span style={{fontSize:11, fontWeight:700, color:C.text, padding:"4px 0"}}>{r}</span> {nSel(`${r}_D`, neuroPatologicos, setNeuroPatologicos, ["Ausente","Presente"])}
                 {nSel(`${r}_E`, neuroPatologicos, setNeuroPatologicos, ["Ausente","Presente"])}
               </Fragment>
             ))}
           </div>
         </CollapsibleSub>
 
-      </CollapsibleSection>
-
-      {/* Testes especiais */}
+      </CollapsibleSection> {/* Testes especiais */}
       {kbList.length > 0 && (
-        <>
+        <div id="section-testes" style={{ scrollMarginTop: 112 }}>
           <style>{`
             @keyframes fadeSlideDown { from { opacity:0; max-height:0; transform:translateY(-6px) } to { opacity:1; max-height:2000px; transform:translateY(0) } }
             @keyframes fadeSlideUp { from { opacity:1; max-height:2000px; transform:translateY(0) } to { opacity:0; max-height:0; transform:translateY(-6px) } }
             .teste-accordion-content { overflow:hidden; transition:all 0.3s ease; }
             .teste-accordion-content.open { animation:fadeSlideDown 0.3s ease forwards; }
             .teste-accordion-content.closed { animation:fadeSlideUp 0.2s ease forwards; }
-          `}</style>
-          {kbList.map((kbItem, idx) => {
+          `}</style> {kbList.map((kbItem, idx) => {
             const condKey = queixaKeys[idx] || kbItem.label;
             const isExpanded = expandedSections.includes("testes-" + condKey);
             return (
               <div key={condKey} style={{ ...cardStyle(), padding: isMobile?"14px 12px":"20px 22px", marginBottom:10 }}>
                 <div onClick={() => toggleSection("testes-" + condKey)} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", cursor:"pointer", userSelect:"none" }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                    <span style={{ fontSize:16 }}>🧪</span>
-                    <span style={{ fontWeight:700, fontSize:14, color:C.text }}>
-                      Testes Especiais — {kbItem.label}{entities.laterality ? ` (${entities.laterality})` : ""}
+                    <FlaskConical size={16} strokeWidth={1.75} style={{ color: C.primary }} />
+                    <span style={{ fontWeight:700, fontSize:14, color:C.text }}> Testes Especiais — {kbItem.label}{entities.laterality ? ` (${entities.laterality})` : ""}
                     </span>
-                    <span style={{ fontSize:10, color:C.textMuted, background:C.surface, borderRadius:4, padding:"1px 6px" }}>
-                      {kbItem.tests?.length || 0} testes
+                    <span style={{ fontSize:10, color:C.textMuted, background:C.surface, borderRadius:4, padding:"1px 6px" }}> {kbItem.tests?.length || 0} testes
                     </span>
                   </div>
                   <span style={{ fontSize:18, color:C.textMuted, transition:"transform 0.25s ease", transform:isExpanded?"rotate(180deg)":"rotate(0deg)" }}>
                     ▼
                   </span>
                 </div>
-                <div className={`teste-accordion-content ${isExpanded ? "open" : "closed"}`} style={isExpanded ? {} : { maxHeight:0, opacity:0 }}>
-                  {isExpanded && (
-                    <div style={{ marginTop:14 }}>
-                      {kbItem.tests?.length > 0 && (
+                <div className={`teste-accordion-content ${isExpanded ? "open" : "closed"}`} style={isExpanded ? {} : { maxHeight:0, opacity:0 }}> {isExpanded && (
+                    <div style={{ marginTop:14 }}> {kbItem.tests?.length > 0 && (
                         <>
-                          <p style={{ fontSize: 12, color: C.textMuted, margin: "0 0 14px" }}>
-                            Selecione o resultado de cada teste. Clique em ▼ para ver a execução detalhada ou ▶ Vídeo para demonstração.
-                          </p>
-                          {kbItem.tests.map(t => {
+                          <p style={{ fontSize: 12, color: C.textMuted, margin: "0 0 14px" }}> Selecione o resultado de cada teste. Clique em ▼ para ver a execução detalhada ou ▶ Vídeo para demonstração.
+                          </p> {kbItem.tests.map(t => {
                             const testKey = condKey + "|" + t.name;
                             return (
                               <TestCard key={testKey} test={t} result={tests[testKey] || ""} onResult={v => setTests(tr => ({ ...tr, [testKey]: v }))} />
@@ -681,19 +749,33 @@ export default function Assessment({
               </div>
             );
           })}
-        </>
+        </div>
       )}
 
       {/* Observações */}
-      <CollapsibleSection title="Observações Clínicas" icon="💬" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
+      <CollapsibleSection
+        id="section-obs"
+        title={t("moduleData.ortopedica.sections.notes")}
+        icon={<MessageSquare size={15} strokeWidth={1.75} />}
+        status={obsDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("obs")}
+        onToggle={()=>toggleSection("obs")}
+      >
         <AudioField value={obs} onChange={v => setObs(typeof v === "function" ? v(obs) : v)}
           placeholder="Comportamento do paciente, achados adicionais, exames de imagem relevantes, considerações clínicas…" rows={4} />
-      </CollapsibleSection>
-
-      {/* IA */}
-      <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" icon="🤖" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
+      </CollapsibleSection> {/* IA */}
+      <CollapsibleSection
+        id="section-ia"
+        title={t("moduleData.ortopedica.sections.aiAnalysis")}
+        icon={<Bot size={15} strokeWidth={1.75} />}
+        status={aiDone ? "completed" : "pending"}
+        statusLabels={statusLabels}
+        expanded={expandedSections.includes("ia")}
+        onToggle={()=>toggleSection("ia")}
+      >
         <p style={{ fontSize: 12, color: C.textMuted, margin: "0 0 14px", lineHeight: 1.7 }}>
-          Preencha os campos da avaliação e clique em analisar. A IA cruzará os dados com evidências científicas atualizadas (PEDro, Cochrane, CPGs) e gerará um plano de tratamento personalizado e baseado em evidências.
+          {t("moduleData.ortopedica.fields.aiDescription")}
         </p>
         <div style={{ display: "flex", flexDirection:"column", gap:8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -703,33 +785,28 @@ export default function Assessment({
                 runAI(true); return;
               }
               runAI();
-            }} disabled={aiLoad || !queixa} style={{ ...primaryBtn({ background: C.green, color: "#061A0C" }), opacity: aiLoad || !queixa ? 0.45 : 1 }}>
-              {aiLoad ? "⏳ Analisando…" : "🔍"} Gerar análise clínica
+            }} disabled={aiLoad || !queixa} style={{ ...primaryBtn(), opacity: aiLoad || !queixa ? 0.45 : 1 }}> {aiLoad ? <><Sparkles size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.analyzingAI")}</> : <><Search size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.generateAI")}</>}
             </button>
-            <div style={{ display: "flex", gap: 6 }}>
-              {progSteps.filter(s => !s.done).map(s => (
+            <div style={{ display: "flex", gap: 6 }}> {progSteps.filter(s => !s.done).map(s => (
                 <span key={s.key} style={{ fontSize: 10, color: C.amber, background: C.amberBg, border: `1px solid ${C.amber}30`, borderRadius: 6, padding: "2px 8px" }}>Pendente: {s.label}</span>
               ))}
             </div>
-          </div>
-          {canUseFeature?.("ai") && (
-            <div style={{ fontSize: 11, color: aiRemaining < 10 ? C.amber : C.textMuted, fontFamily:F }}>
-              📊 {aiRemaining}/{aiLimit} análises restantes neste mês
+          </div> {canUseFeature?.("ai") && (
+            <div style={{ fontSize: 11, color: aiRemaining < 10 ? C.amber : C.textMuted, fontFamily:F, display: "flex", alignItems: "center", gap: 5 }}>
+              <BarChart3 size={12} strokeWidth={1.75} /> {aiRemaining}/{aiLimit} análises restantes neste mês
             </div>
           )}
           {!canUseFeature?.("ai") && (
-            <div style={{ fontSize: 11, color: C.textMuted, fontFamily:F, display:"flex", alignItems:"center", gap:6 }}>
-              {hasExpansion && aiRemaining > 0 ? (
-                <span style={{ color:C.green }}>✅ {aiRemaining} crédito(s) restante(s)</span>
+            <div style={{ fontSize: 11, color: C.textMuted, fontFamily:F, display:"flex", alignItems:"center", gap:6 }}> {hasExpansion && aiRemaining > 0 ? (
+                <span style={{ color:C.green, display:"inline-flex", alignItems:"center", gap:4 }}><CheckCircle2 size={12} strokeWidth={1.75} /> {aiRemaining} crédito(s) restante(s)</span>
               ) : plan === "trial" ? (
-                <span style={{ color:C.amber, fontWeight:600 }}>🎯 Fim do teste gratuito. <button onClick={() => onUpgrade?.()} style={{ background:"none", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:11, fontFamily:F, textDecoration:"underline", padding:0 }}>Escolher plano</button></span>
+                <span style={{ color:C.amber, fontWeight:600, display:"inline-flex", alignItems:"center", gap:5 }}><Target size={12} strokeWidth={1.75} /> Fim do teste gratuito. <button onClick={() => onUpgrade?.()} style={{ background:"none", border:"none", color:C.green, fontWeight:700, cursor:"pointer", fontSize:11, fontFamily:F, textDecoration:"underline", padding:0 }}>Escolher plano</button></span>
               ) : (
                 <span>Ao clicar em <strong>Gerar análise clínica</strong>, você será cobrado <strong>R$ 5,90</strong> por esta análise avulsa.</span>
               )}
             </div>
           )}
-        </div>
-        {aiRes && (
+        </div> {aiRes && (
           <div style={{ marginTop: 16, background: C.surface, border: `1px solid ${C.green}30`, borderRadius: 10, padding: 18 }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}>ANÁLISE CLÍNICA — SASYRA IA</div>
             <pre style={{ fontSize: 13, color: C.text, whiteSpace: "pre-wrap", margin: 0, lineHeight: 1.85, fontFamily: F }}>{aiRes}</pre>

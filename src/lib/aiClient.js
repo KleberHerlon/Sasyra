@@ -1,4 +1,5 @@
 import { getSystemPromptForSpecialty } from "../core/ai/promptRegistry";
+import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../core/ai/lgpdAnonymizer";
 import { supabase } from "./supabase";
 
 /**
@@ -34,21 +35,23 @@ function resolveEnvKey(name) {
   }
 }
 
-async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, signal) {
+async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, signal, language = "pt-BR", knownPii = {}) {
   const config = getAIConfig();
   const apiKey = config.geminiKey || resolveEnvKey("VITE_GEMINI_API_KEY");
   if (!apiKey) throw new Error("GEMINI_KEY_MISSING");
 
-  const basePrompt = getSystemPromptForSpecialty(specialty);
-  const fullSystem = basePrompt + (systemExtra ? "\n\n" + systemExtra : "");
+  const basePrompt = getSystemPromptForSpecialty(specialty, language);
+  const cleanExtra = anonymizeClinicalText(systemExtra, knownPii);
+  const fullSystem = basePrompt + (cleanExtra ? "\n\n" + cleanExtra : "");
 
-  const contents = (messages || []).map(m => ({
+  const anonymizedMsgs = anonymizeMessagesForExternalAI(messages || [], knownPii);
+  const contents = anonymizedMsgs.map(m => ({
     role: m.role === "assistant" ? "model" : "user",
     parts: [{ text: typeof m.content === "string" ? m.content : JSON.stringify(m.content) }],
   }));
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -56,33 +59,48 @@ async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, sig
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: fullSystem }] },
         contents,
-        generationConfig: { maxOutputTokens: Math.min(maxTokens, 4000), temperature: 0.3 },
+        generationConfig: {
+          maxOutputTokens: Math.min(maxTokens, 4000),
+          temperature: 0.15,
+          topP: 0.85,
+        },
       }),
     },
   );
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(`Gemini erro ${res.status}: ${JSON.stringify(err)}`);
+    const error = new Error(
+      res.status === 429
+        ? "Limite temporário de requisições da IA atingido (HTTP 429). Aguarde alguns segundos e tente novamente — nenhuma avaliação do seu Trial foi descontada."
+        : `Gemini erro ${res.status}: ${JSON.stringify(err)}`
+    );
+    error.status = res.status;
+    error.code = res.status === 429 ? "AI_RATE_LIMIT" : "GEMINI_ERROR";
+    throw error;
   }
 
   const data = await res.json();
-  const text = data.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "";
+  const text =
+    data.candidates?.[0]?.content?.parts
+      ?.filter(p => !p.thought && typeof p.text === "string")
+      .map(p => p.text)
+      .join("") || "";
 
   return {
     text,
     inputTokens: data.usageMetadata?.promptTokenCount || 0,
     outputTokens: data.usageMetadata?.candidatesTokenCount || 0,
-    model: "gemini-2.0-flash",
+    model: "gemini-3.5-flash-lite",
   };
 }
 
-async function callDeepSeekDirect(messages, maxTokens, systemExtra, specialty, signal) {
+async function callDeepSeekDirect(messages, maxTokens, systemExtra, specialty, signal, language = "pt-BR") {
   const config = getAIConfig();
   const apiKey = config.deepseekKey || resolveEnvKey("VITE_DEEPSEEK_API_KEY");
   if (!apiKey) throw new Error("DEEPSEEK_KEY_MISSING");
 
-  const basePrompt = getSystemPromptForSpecialty(specialty);
+  const basePrompt = getSystemPromptForSpecialty(specialty, language);
   const fullSystem = basePrompt + (systemExtra ? "\n\n" + systemExtra : "");
 
   const res = await fetch("https://api.deepseek.com/v1/chat/completions", {
@@ -143,7 +161,10 @@ async function callProxy(payload, signal) {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(`Proxy erro ${res.status}: ${JSON.stringify(err)}`);
+    const error = new Error(`Proxy erro ${res.status}: ${err.error || JSON.stringify(err)}`);
+    error.status = res.status;
+    error.code = err.code || null;
+    throw error;
   }
 
   const d = await res.json();
@@ -163,37 +184,49 @@ export async function runAIAnalysis(payload, signal) {
   const maxTokens = Math.min(payload.max_tokens || 2800, 4000);
   const systemExtra = payload.system || "";
   const specialty = payload.specialty || payload.domain || "fisioterapia";
+  const language = payload.language || "pt-BR";
+  const knownPii = { patientName: payload._patientName };
+  const anonymizedMsgs = anonymizeMessagesForExternalAI(m, knownPii);
 
   const proxyPayload = {
     ...payload,
     specialty,
-    model: payload.model || "deepseek-chat",
+    language,
+    _patientName: "Paciente Anonimizado",
+    model: payload.model?.startsWith("gemini") ? payload.model : "gemini-3.5-flash-lite",
     max_tokens: maxTokens,
-    messages: m,
+    messages: anonymizedMsgs,
   };
 
   try {
     return await callProxy(proxyPayload, signal);
   } catch (proxyErr) {
-    if (proxyErr.name === "AbortError") throw proxyErr;
+    if (
+      proxyErr.name === "AbortError" ||
+      proxyErr.status === 401 ||
+      proxyErr.status === 403 ||
+      proxyErr.status === 429
+    ) {
+      throw proxyErr;
+    }
     console.warn("Proxy indisponível, tentando APIs configuradas:", proxyErr.message);
   }
 
   try {
-    return await callDeepSeekDirect(m, maxTokens, systemExtra, specialty, signal);
-  } catch (dsErr) {
-    if (dsErr.name === "AbortError") throw dsErr;
-    if (dsErr.message !== "DEEPSEEK_KEY_MISSING") {
-      console.warn("DeepSeek direto falhou:", dsErr.message);
+    return await callGeminiDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language, knownPii);
+  } catch (gmErr) {
+    if (gmErr.name === "AbortError" || gmErr.status === 429) throw gmErr;
+    if (gmErr.message !== "GEMINI_KEY_MISSING") {
+      console.warn("Gemini direto falhou:", gmErr.message);
     }
   }
 
   try {
-    return await callGeminiDirect(m, maxTokens, systemExtra, specialty, signal);
-  } catch (gmErr) {
-    if (gmErr.name === "AbortError") throw gmErr;
-    if (gmErr.message !== "GEMINI_KEY_MISSING") {
-      console.warn("Gemini direto falhou:", gmErr.message);
+    return await callDeepSeekDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language);
+  } catch (dsErr) {
+    if (dsErr.name === "AbortError") throw dsErr;
+    if (dsErr.message !== "DEEPSEEK_KEY_MISSING") {
+      console.warn("DeepSeek direto falhou:", dsErr.message);
     }
   }
 

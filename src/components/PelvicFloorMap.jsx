@@ -74,20 +74,17 @@ export default function PelvicFloorMap({ value = [], onChange, sexo, colors }) {
 
   return (
     <div style={{ background: surface, border: `1px solid ${border}`, borderRadius: 10, padding: "14px 16px" }}>
-      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 10 }}>
-        Mapa do Assoalho Pélvico — {isMale ? "Masculino" : "Feminino"}
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 10 }}> Mapa do Assoalho Pélvico — {isMale ? "Masculino" : "Feminino"}
       </div>
 
-      <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexDirection: zoomed ? "column" : "row" }}>
-        {/* Imagem anatômica à esquerda */}
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexDirection: zoomed ? "column" : "row" }}> {/* Imagem anatômica à esquerda */}
         <div style={{ position: "relative", background: "#fff", borderRadius: 8, border: `1px solid ${border}`, overflow: "hidden", width: zoomed ? "100%" : 240, flexShrink: 0 }}>
           <img
             src={isMale ? "/pelvic-floor-male.png" : "/pelvic-floor-female.png"}
             alt={`Assoalho Pélvico — ${isMale ? "Masculino" : "Feminino"}`}
             style={{ width: "100%", height: "auto", display: "block", cursor: "zoom-out" }}
             onClick={(e) => { if (zoomed) { e.stopPropagation(); setZoomed(false); } }}
-          />
-          {/* Botão de zoom */}
+          /> {/* Botão de zoom */}
           <button
             onClick={() => setZoomed(!zoomed)}
             title={zoomed ? "Reduzir" : "Ampliar"}
@@ -98,10 +95,8 @@ export default function PelvicFloorMap({ value = [], onChange, sexo, colors }) {
               cursor: "pointer", fontSize: 14, display: "flex",
               alignItems: "center", justifyContent: "center",
               fontFamily: font, lineHeight: 1, padding: 0,
-            }}>
-            {zoomed ? "−" : "+"}
-          </button>
-          {/* Zonas clicáveis */}
+            }}> {zoomed ? "−" : "+"}
+          </button> {/* Zonas clicáveis */}
           {zones.map(z => {
             const active = value?.some(e => e.zona === z.id);
             const d = getZone(z.id);
@@ -127,31 +122,25 @@ export default function PelvicFloorMap({ value = [], onChange, sexo, colors }) {
                   transition: "all 0.12s",
                   display: "flex", alignItems: "center", justifyContent: "center",
                   boxSizing: "border-box",
-                }}>
-                {active && (
+                }}> {active && (
                   <span style={{
                     background: col, color: "#fff",
                     borderRadius: "50%", width: 16, height: 16,
                     display: "flex", alignItems: "center", justifyContent: "center",
                     fontSize: 10, fontWeight: 800,
                     boxShadow: "0 1px 4px rgba(0,0,0,0.3)", lineHeight: 1,
-                  }}>✓</span>
+                  }}></span>
                 )}
                 {hov && !active && (
-                  <span style={{ fontSize: 8, color: col, fontWeight: 600, opacity: 0.8, background: "rgba(255,255,255,0.7)", borderRadius: 3, padding: "1px 4px" }}>
-                    {z.label}
+                  <span style={{ fontSize: 8, color: col, fontWeight: 600, opacity: 0.8, background: "rgba(255,255,255,0.7)", borderRadius: 3, padding: "1px 4px" }}> {z.label}
                   </span>
                 )}
               </div>
             );
           })}
-        </div>
-
-        {/* Lista de zonas + sintomas à direita */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-          {/* Botões de zona */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            {zones.map(z => {
+        </div> {/* Lista de zonas + sintomas à direita */}
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}> {/* Botões de zona */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}> {zones.map(z => {
               const d = getZone(z.id);
               const col = d ? sc(d.sintoma) : textDim;
               const isA = activeZone === z.id;
@@ -167,32 +156,25 @@ export default function PelvicFloorMap({ value = [], onChange, sexo, colors }) {
                     cursor: "pointer", fontFamily: font, transition: "all 0.12s",
                     textAlign: "left",
                   }}>
-                  <span style={{ minWidth: 16, fontWeight: 800, fontSize: 11, color: d ? col : textDim }}>
-                    {d ? "✓" : "○"}
+                  <span style={{ minWidth: 16, fontWeight: 800, fontSize: 11, color: d ? col : textDim }}> {d ? "" : "○"}
                   </span>
-                  <span>{z.label}</span>
-                  {d && (
-                    <span style={{ marginLeft: "auto", fontSize: 10, opacity: 0.8 }}>
-                      {d.sintoma}
+                  <span>{z.label}</span> {d && (
+                    <span style={{ marginLeft: "auto", fontSize: 10, opacity: 0.8 }}> {d.sintoma}
                     </span>
                   )}
                 </button>
               );
             })}
-          </div>
-
-          {/* Painel de edição de sintoma */}
+          </div> {/* Painel de edição de sintoma */}
           {activeZone && (
             <div style={{ background: card, border: `1px solid ${accent}30`, borderRadius: 6, padding: "8px 10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: accent, fontFamily: font }}>
-                  {zones.find(z => z.id === activeZone)?.label}
+                <span style={{ fontSize: 11, fontWeight: 700, color: accent, fontFamily: font }}> {zones.find(z => z.id === activeZone)?.label}
                 </span>
                 <button onClick={() => setActiveZone(null)}
                   style={{ background: "none", border: "none", color: textMuted, cursor: "pointer", fontSize: 14, fontFamily: font, lineHeight: 1 }}>×</button>
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
-                {sintomas.map(st => {
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}> {sintomas.map(st => {
                   const cur = activeData?.sintoma;
                   const isCur = cur === st.v;
                   return (
@@ -203,8 +185,7 @@ export default function PelvicFloorMap({ value = [], onChange, sexo, colors }) {
                         color: isCur ? st.color : textMuted,
                         borderRadius: 4, padding: "3px 8px", fontSize: 10, fontWeight: isCur ? 700 : 400,
                         cursor: "pointer", fontFamily: font,
-                      }}>
-                      {isCur && "✓ "}{st.v}
+                      }}> {isCur && ""}{st.v}
                     </button>
                   );
                 })}
@@ -213,8 +194,7 @@ export default function PelvicFloorMap({ value = [], onChange, sexo, colors }) {
           )}
 
           {/* Legenda */}
-          <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4, fontSize: 9, color: textMuted, fontFamily: font }}>
-            {sintomas.map(st => (
+          <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4, fontSize: 9, color: textMuted, fontFamily: font }}> {sintomas.map(st => (
               <span key={st.v} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
                 <span style={{ width: 7, height: 7, background: st.color, borderRadius: 1 }} /> {st.v}
               </span>

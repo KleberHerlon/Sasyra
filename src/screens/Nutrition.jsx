@@ -24,7 +24,7 @@ const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surf
 const sel = (e={}) => ({...inp(), cursor:"pointer", ...e });
 const lbl = (e={}) => ({ display:"block", fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:C.textMuted, marginBottom:5, ...e });
 const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, ...e });
-const primaryBtn = (e={}) => ({ background:C.amber, color:"#061A0C", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
+const primaryBtn = (e={}) => ({ background:C.amber, color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.amber, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.amber, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
 
@@ -34,8 +34,7 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -47,8 +46,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -60,10 +58,8 @@ function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }
       <div style={{ display:"flex", alignItems:"center", gap:8, paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3>
-        {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
-      </div>
-      {expanded && <div>{children}</div>}
+        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+      </div> {expanded && <div>{children}</div>}
     </div>
   );
 }
@@ -76,8 +72,7 @@ function CollapsibleSub({ title, defaultOpen = true, children }) {
       <div onClick={() => setOpen(!open)} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", userSelect:"none", paddingBottom:open?8:0, borderBottom:open?`1px solid ${C.border}`:"none", marginBottom:open?10:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:open?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:11, fontWeight:800, color:C.textMuted, letterSpacing:"0.08em", textTransform:"uppercase", flex:1 }}>{title}</span>
-      </div>
-      {open && <div>{children}</div>}
+      </div> {open && <div>{children}</div>}
     </div>
   );
 }
@@ -180,11 +175,11 @@ const NUTRI_EVIDENCE = {
 
 // ── KB DETECT ────────────────────────────────────────────────────────────────
 function detectKBList(doencas) {
-  const text = doencas.join(" ").toLowerCase();
+  const text = doencas.join("").toLowerCase();
   return Object.entries(NUTRI_EVIDENCE)
     .filter(([key]) => {
       const map = { obesidade:"obes", diabetes:"diabetes", desnutricao:"desnutri", dislipidemia:"dislipid", hipertensao:"hiperten", drc:"renal|drc" };
-      const pattern = map[key] || key.replace(/_/g, " ").split(" ")[0];
+      const pattern = map[key] || key.replace(/_/g, "").split("")[0];
       return doencas.some(d => d.toLowerCase().includes(pattern));
     })
     .map(([key, val]) => ({ key, label: val.label, ...val }));
@@ -490,7 +485,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding: isMobile ? 12 : 24 }}>
       <div style={{ maxWidth:680, margin:"0 auto" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
-          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}>🥗 Nutrição Clínica</span>
+          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}> Nutrição Clínica</span>
           <button onClick={() => { localStorage.removeItem("sasyra_module"); window.location.reload(); }} style={ghostBtn({ fontSize:12 })}>Sair</button>
         </div>
         <div style={{ fontSize:13, color:C.textMuted, marginBottom:6 }}>Selecione um paciente para iniciar o acompanhamento nutricional</div>
@@ -499,19 +494,14 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
             <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} />
-            <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-              {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Paciente"}
+            <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
             </button>
           </div>
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.amber}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -522,10 +512,8 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -542,8 +530,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => { onSelectStudent(p); setStudentListView(false); }} style={{
                 flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer",
@@ -552,29 +539,25 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
                 <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}>{p.nome[0]?.toUpperCase()}</div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}{p.dataNasc && <span>Nasc: {p.dataNasc}</span>}{p.convenio && <span>{p.convenio}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}{p.dataNasc && <span>Nasc: {p.dataNasc}</span>}{p.convenio && <span>{p.convenio}</span>}
                   </div>
                 </div>
                 <span style={{ color:C.amber, fontSize:16 }}>→</span>
               </button>
               <div style={{ display:"flex", gap:4 }}>
-                <button onClick={() => setEditTarget(p)} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }}>✏️</button>
-                <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }}>🗑</button>
+                <button onClick={() => setEditTarget(p)} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }}>Editar </button>
+                <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }}>Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && (
+      </div> {deleteTarget && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center" }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>{deleteStep===1?"⚠️":"🔴"}</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>{deleteStep===1?"Alerta: ":""}</div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>{deleteStep===1?"Excluir paciente":"Confirmação final"}</div>
-            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8 }}>{deleteTarget.nome}</div>
-            {deleteStep===1 ? (
+            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8 }}>{deleteTarget.nome}</div> {deleteStep===1 ? (
               <><div style={{ fontSize:13, color:C.textSub, marginBottom:18 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
               <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
                 <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:700, color:C.textSub, cursor:"pointer", fontFamily:F }}>Cancelar</button>
@@ -594,13 +577,13 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.amber}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center" }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.amber, marginBottom:8 }}>Editar dados</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18 }}>Deseja editar os dados de <strong>{editTarget.nome}</strong>?</div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => setEditTarget(null)} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:700, color:C.textSub, cursor:"pointer", fontFamily:F }}>Cancelar</button>
               <button onClick={() => { setF({ nome:editTarget.nome||"",dataNasc:editTarget.dataNasc||"",sexo:editTarget.sexo||"",profissao:editTarget.profissao||"",convenio:editTarget.convenio||"",telefone:editTarget.telefone||"",peso:editTarget.peso||"",altura:editTarget.altura||"" }); setEditingStudent(editTarget); setEditTarget(null); setShowForm(true); }}
-                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"#061A0C", cursor:"pointer", fontFamily:F }}>Continuar</button>
+                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"var(--primaryText)", cursor:"pointer", fontFamily:F }}>Continuar</button>
             </div>
           </div>
         </div>
@@ -614,10 +597,9 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding: isMobile ? "0 8px" : "0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", height: isMobile ? 50 : 60 }}>
         <div style={{ display:"flex", alignItems:"center", gap: isMobile ? 6 : 12 }}>
           <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 8px", fontSize: isMobile ? 10 : 11 })}>← {isMobile ? "" : "Pacientes"}</button>
-          <span style={{ fontSize: isMobile ? 10 : 11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}>{isMobile ? "🥗" : "🥗 Nutrição"}</span>
+          <span style={{ fontSize: isMobile ? 10 : 11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}>{isMobile ? "" : " Nutrição"}</span>
         </div>
-        <div style={{ display:"flex", gap:4, overflowX: isMobile ? "auto" : "visible", flexShrink:1, msOverflowStyle:"none", scrollbarWidth:"none" }}>
-          {[["avaliacao","📋",isMobile?"":"Avaliação"],["evolucao","📈",isMobile?"":"Evolução"],["relatorio","📊",isMobile?"":"Relatório"],["evidencias","🔬",isMobile?"":"Evidências"]].map(([k,ic,lb]) => (
+        <div style={{ display:"flex", gap:4, overflowX: isMobile ? "auto" : "visible", flexShrink:1, msOverflowStyle:"none", scrollbarWidth:"none" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.amberBg : "transparent", border: `1px solid ${tab === k ? C.amber + "50" : "transparent"}`,
               borderRadius: 8, padding: isMobile ? "6px 10px" : "7px 14px", fontSize: isMobile ? 10 : 12,
@@ -626,19 +608,16 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
             }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {student?.nome && (
-            <><div style={{ width: isMobile ? 24 : 30, height: isMobile ? 24 : 30, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: isMobile ? 10 : 13, fontWeight:800, color:C.amber }}>{student.nome[0]?.toUpperCase()}</div>
-              {!isMobile && <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>}</>
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {student?.nome && (
+            <><div style={{ width: isMobile ? 24 : 30, height: isMobile ? 24 : 30, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: isMobile ? 10 : 13, fontWeight:800, color:C.amber }}>{student.nome[0]?.toUpperCase()}</div> {!isMobile && <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>}</>
           )}
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}>
-        {/* ════════ TAB: AVALIAÇÃO ════════ */}
+      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
         {tab === "avaliacao" && (
           <>
-            <Section title="Anamnese Nutricional" icon="📋">
+            <Section title="Anamnese Nutricional">
               <span style={lbl()}>Queixa principal / Demanda nutricional</span>
               <AudioField value={queixaNutri} onChange={v=>{const t=typeof v==="function"?v(queixaNutri):v;setQueixaNutri(t)}}
                 placeholder="Ex: Ganho de peso nos últimos meses, dificuldade para controlar glicemia..." rows={2}
@@ -693,10 +672,8 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
                 <span style={lbl()}>Tabagismo / Etilismo</span>
                 <TagSelect options={["Tabagista ativo","Ex-tabagista","Nunca fumou","Consumo álcool ≤1x/sem","Consumo álcool ≥2x/sem","Ex-etilista"]} value={tabagismo} onChange={setTabagismo} activeColor={C.amber} />
               </div>
-            </Section>
-
-            {/* MUST */}
-            <Section title="MUST — Malnutrition Universal Screening Tool" icon="⚠️">
+            </Section> {/* MUST */}
+            <Section title="MUST — Malnutrition Universal Screening Tool" icon="Alerta: ">
               <div style={{ marginBottom:10, fontSize:12, color:C.textMuted }}>Score automático: {mustScore !== null ? <span style={{ fontWeight:700, color: mustScore.riscos[mustScore.indice] === "Baixo" ? C.green : mustScore.riscos[mustScore.indice] === "Médio" ? C.amber : C.red }}>{mustScore.total} — {mustScore.riscos[mustScore.indice]}</span> : "Preencha peso e altura"}</div>
               <div style={{ marginBottom:10 }}>
                 <span style={lbl()}>Perda de peso não intencional (kg)</span>
@@ -706,11 +683,8 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
                 <span style={lbl()}>Paciente agudamente doente / em jejum &gt;5 dias</span>
                 <SingleSelect options={[{v:true,l:"Sim"},{v:"",l:"Não"}]} value={doenteAgudo} onChange={v => setDoenteAgudo(v === true)} activeColor={C.amber} />
               </div>
-            </Section>
-
-            {/* SARC-F */}
-            <Section title="SARC-F — Triagem de Sarcopenia" icon="💪">
-              {SARCF_QUESTIONS.map(q => (
+            </Section> {/* SARC-F */}
+            <Section title="SARC-F — Triagem de Sarcopenia"> {SARCF_QUESTIONS.map(q => (
                 <div key={q.id} style={{ marginBottom:10 }}>
                   <span style={{ ...lbl({ fontSize:10 }) }}>{q.label}</span>
                   <SingleSelect options={q.options} value={sarcfAnswers[q.id] || ""} onChange={v => setSarcfAnswers(p=>({...p,[q.id]:v}))} activeColor={C.amber} />
@@ -721,22 +695,15 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
                   <div style={{ fontSize:11, color:C.textMuted }}>SARC-F: <strong style={{ fontSize:18, color:sarcfScore.color }}>{sarcfScore.total}/10</strong> — <span style={{ color:sarcfScore.color }}>{sarcfScore.level}</span></div>
                 </div>
               )}
-            </Section>
-
-            {/* CIF + DCT */}
-            <Section title="CIF — Classificação Internacional de Funcionalidade" icon="🏛️">
-              {cifKeys.length > 0 && <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-                {cifEntries.slice(0, 10).map(c => <span key={c.code} style={{ fontSize:11, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"3px 10px", lineHeight:1.6 }}><strong>{c.code}</strong>: {c.desc}</span>)}
+            </Section> {/* CIF + DCT */}
+            <Section title="CIF — Classificação Internacional de Funcionalidade"> {cifKeys.length > 0 && <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {cifEntries.slice(0, 10).map(c =><span key={c.code} style={{ fontSize:11, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"3px 10px", lineHeight:1.6 }}><strong>{c.code}</strong>: {c.desc}</span>)}
               </div>}
               <div style={{ marginTop:12 }}>
                 <span style={lbl()}>Diagnóstico Cinesioterapêutico (DCT)</span>
-                <input type="text" value={diagnosticoCinesio} onChange={e => setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Obesidade grau I com alterações metabólicas" />
-                {!diagnosticoCinesio && dctSuggestion && <button onClick={() => setDiagnosticoCinesio(dctSuggestion)} style={{ ...ghostBtn({ fontSize:10, marginTop:6 }), borderStyle:"dashed" }}>💡 Sugerir DCT</button>}
+                <input type="text" value={diagnosticoCinesio} onChange={e => setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Obesidade grau I com alterações metabólicas" /> {!diagnosticoCinesio && dctSuggestion && <button onClick={() => setDiagnosticoCinesio(dctSuggestion)} style={{ ...ghostBtn({ fontSize:10, marginTop:6 }), borderStyle:"dashed" }}> Sugerir DCT</button>}
               </div>
-            </Section>
-
-            {/* Dor + Yellow Flags + BodyMap */}
-            <Section title="Dor, Bandeiras Amarelas e Condições" icon="⚠️">
+            </Section> {/* Dor + Yellow Flags + BodyMap */}
+            <Section title="Dor, Bandeiras Amarelas e Condições" icon="Alerta: ">
               <Row cols={isMobile ? "1fr" : "1fr 1fr"} gap="12px 16px">
                 <div><span style={lbl()}>EVA Movimento</span><EvaSlider value={evaMov} onChange={setEvaMov} color={C.amber} /></div>
                 <div><span style={lbl()}>EVA Repouso</span><EvaSlider value={evaRep} onChange={setEvaRep} color={C.amber} /></div>
@@ -748,19 +715,17 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
               <div style={{ marginTop:12 }}>
                 <span style={lbl()}>Bandeiras Amarelas</span>
                 <TagSelect options={YELLOW_FLAGS_NUTRI.map(f => f.label)} value={yellowFlags} onChange={setYellowFlags} activeColor={C.amber} />
-              </div>
-              {kbList.length > 0 && <div style={{ marginTop:12, background:C.cardAlt, borderRadius:10, padding:"14px 16px" }}>
+              </div> {kbList.length > 0 && <div style={{ marginTop:12, background:C.cardAlt, borderRadius:10, padding:"14px 16px" }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Condições identificadas pelo KB</div>
-                <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>{kbList.map(k => <span key={k.key} style={{ fontSize:10, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"2px 8px" }}>{k.label}</span>)}</div>
+                <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>{kbList.map(k =><span key={k.key} style={{ fontSize:10, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"2px 8px" }}>{k.label}</span>)}</div>
               </div>}
             </Section>
 
-            <CollapsibleSection title="BodyMap — Mapa Corporal de Dor" icon="🧍" expanded={expandedSections.includes("bodymap")} onToggle={() => toggleSection("bodymap")}>
+            <CollapsibleSection title="BodyMap — Mapa Corporal de Dor" expanded={expandedSections.includes("bodymap")} onToggle={() => toggleSection("bodymap")}>
               <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:C.amber, ...C }} sex={student?.sexo} />
             </CollapsibleSection>
 
-            <CollapsibleSection title="Histórico de Avaliações" icon="📚" expanded={expandedSections.includes("history")} onToggle={() => toggleSection("history")}>
-              {assessmentHistory.length === 0 && <div style={{ fontSize:13, color:C.textMuted }}>Nenhuma avaliação salva ainda.</div>}
+            <CollapsibleSection title="Histórico de Avaliações" expanded={expandedSections.includes("history")} onToggle={() => toggleSection("history")}> {assessmentHistory.length === 0 && <div style={{ fontSize:13, color:C.textMuted }}>Nenhuma avaliação salva ainda.</div>}
               {assessmentHistory.slice(0, 10).map((entry, i) => (
                 <div key={entry.id} style={{ display:"flex", justifyContent:"space-between", background:C.cardAlt, borderRadius:8, padding:"8px 12px", marginBottom:6 }}>
                   <div><span style={{ fontSize:11, fontWeight:700, color:C.text }}>#{i+1}</span><span style={{ fontSize:11, color:C.textSub, marginLeft:8 }}>{entry.data}</span><span style={{ fontSize:10, color:C.textMuted, marginLeft:8 }}>{entry.queixa?.slice(0, 40)}</span></div>
@@ -770,9 +735,9 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
             </CollapsibleSection>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleReset} style={ghostBtn({ color:C.red, borderColor:C.red+"50", padding:"10px 20px" })}>🔄 Resetar</button>
-              <button onClick={handleSaveAssessment} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar</button>
+              <button onClick={handleReset} style={ghostBtn({ color:C.red, borderColor:C.red+"50", padding:"10px 20px" })}> Resetar</button>
+              <button onClick={handleSaveAssessment} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar</button>
             </div>
 
           </>
@@ -788,8 +753,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
 
         {/* ════════ TAB: EVOLUÇÃO ════════ */}
         {tab === "evolucao" && (
-          <>
-            {enhancer.redFlags.length > 0 && (
+          <> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
                 flags={mergedRedFlags} colors={nutriColors} />
             )}
@@ -798,7 +762,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
               summaryText={`Paciente: ${student?.nome || "—"}\nQueixa: ${queixaNutri}\nDoenças: ${doencas.join(", ")}\nAlergias: ${alergias.join(", ")}\nRestrições: ${restricoes.join(", ")}\nPeso: ${pesoAtual || "—"}kg\nIMC: ${imcCalc?.imc || "—"}\nRCQ: ${rcqCalc?.rcq || "—"}\nMUST: ${mustScore?.total || "—"}\nSARC-F: ${sarcfScore?.total || "—"}\nTMB: ${tmbResult?.tmb || "—"}kcal\nGET: ${tmbResult?.get || "—"}kcal\n%Gordura: ${biaResult?.percentualGordura || pollockResult?.percentualGordura || "—"}%\nEVA Mov: ${enhancer.pain.evaMov || evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep || evaRep}/10\nDor local: ${enhancer.pain.localDor || localDor}\nYellow Flags: ${yellowFlags.join(", ")}\nIPAQ: ${ipaq}\nEvolução: ${evolucao}\nConduta: ${conduta}`}
               colors={nutriColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
@@ -812,19 +776,15 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
 
         {/* ════════ TAB: EVIDÊNCIAS ════════ */}
         {tab === "evidencias" && (
-          <Section title="Evidências em Nutrição" icon="🔬">
-            {Object.entries(NUTRI_EVIDENCE).map(([key, condition]) => {
-              const active = kbList.some(k => k.key === key) || doencas.some(d => new RegExp(key.replace(/_/g, " ").split(" ")[0], "i").test(d));
+          <Section title="Evidências em Nutrição"> {Object.entries(NUTRI_EVIDENCE).map(([key, condition]) => {
+              const active = kbList.some(k => k.key === key) || doencas.some(d => new RegExp(key.replace(/_/g, "").split("")[0], "i").test(d));
               return (
                 <div key={key} style={{ ...card({ marginBottom:8 }), border: active ? `1px solid ${C.amber}50` : `1px solid ${C.border}`, opacity: active ? 1 : 0.6 }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                    {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                  <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                     <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                   </div>
-                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div>
-                  {condition.escalas && (
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                      {condition.escalas.map(s => (
+                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (
+                    <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                         <span key={s} style={{ fontSize:10, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                       ))}
                     </div>

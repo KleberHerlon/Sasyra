@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
+import { evaluateTrialStatus } from "../core/licensing/moduleEntitlements";
 import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
@@ -14,8 +15,7 @@ const STYLE = {
 function TagSelect({ options, value, onChange, colors }) {
   const toggle = (v) => onChange(value.includes(v) ? value.filter(x => x !== v) : [...value, v]);
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-      {options.map((o) => {
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}> {options.map((o) => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
         return (
           <button key={v} type="button" onClick={() => toggle(v)}
@@ -27,8 +27,7 @@ function TagSelect({ options, value, onChange, colors }) {
               fontWeight: active ? 700 : 400, cursor: "pointer",
               fontFamily: colors.font || "'Inter',sans-serif",
               transition: "all 0.12s",
-            }}>
-            {active && "✓ "}{l}
+            }}> {active && ""}{l}
           </button>
         );
       })}
@@ -96,18 +95,50 @@ export function useEnhancer(moduleName, studentId, storageKey) {
   const legacyKey = storageKey || `${moduleName}_enhancer_${studentId}`;
   const ehr = useClinicalEnhancer(moduleName, studentId, legacyKey);
 
-  const quotaHandler = useCallback(({ moduleId }) => {
+  const quotaHandler = useCallback(({ moduleId, forceOverage = false, phase = "check" }) => {
+    const sub = loadSub();
+    if (sub.plan === "trial") {
+      const trial = evaluateTrialStatus(sub);
+      if (phase === "check") {
+        if (!trial.canRunEvaluation) {
+          return {
+            allowed: false,
+            reason: trial.expiredByTime
+              ? "Período de 7 dias do Trial Gratuito encerrado. Assine um plano para continuar usando a IA."
+              : "Limite de 5 avaliações completas do Trial Gratuito atingido. Assine um plano para desbloquear novas análises.",
+          };
+        }
+        return { allowed: true, deferredCommit: true };
+      }
+      if (phase === "commit") {
+        const curMonth = monthKey();
+        const used = sub.aiPeriodStart !== curMonth ? 0 : (sub.aiAnalysesUsed || 0);
+        sub.aiAnalysesUsed = used + 1;
+        sub.trialEvaluationsUsed = (sub.trialEvaluationsUsed || 0) + 1;
+        sub.aiPeriodStart = curMonth;
+        localStorage.setItem("sasyra_subscription", JSON.stringify(sub));
+        window.dispatchEvent(new CustomEvent("sasyra-sub-changed"));
+      }
+      return { allowed: true };
+    }
+
     const { plan, remaining } = readQuota();
     const baseLimit = AI_LIMITS[plan] || 0;
     const overage = AI_OVERAGE[plan] || AI_OVERAGE.avulso;
 
+    if (phase === "check") {
+      return { allowed: true, deferredCommit: true };
+    }
+
     if (remaining > 0 && baseLimit > 0) {
       consumeQuota();
-    } else if (plan === "avulso" || baseLimit === 0) {
-      addInvoice(overage.pricePerAnalysis, `1 análise avulsa IA (${moduleId}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
-    } else if (remaining <= 0 && baseLimit > 0) {
-      addInvoice(overage.pricePerAnalysis, `1 análise extra IA (${moduleId}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
+      return { allowed: true };
     }
+    if (!forceOverage && (plan === "avulso" || remaining <= 0)) {
+      addInvoice(overage.pricePerAnalysis, `1 análise avulsa/extra IA (${moduleId}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
+      return { allowed: true };
+    }
+    addInvoice(overage.pricePerAnalysis, `1 análise extra IA (${moduleId}) — R$ ${overage.pricePerAnalysis.toFixed(2)}`);
     return { allowed: true };
   }, []);
 
@@ -139,7 +170,7 @@ export function PainSection({ pain, setPain, colors }) {
   return (
     <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14 }}>
       <h3 style={{ margin: "0 0 16px", fontSize: 14, fontWeight: 700, color: colors.text, display: "flex", alignItems: "center", gap: 8 }}>
-        <span>⚡</span> Dor e Funcionalidade
+        <span></span> Dor e Funcionalidade
       </h3>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
         <EvaSlider label="EVA — Movimento" value={pain.evaMov} onChange={(v) => setPain(p => ({ ...p, evaMov: v }))} colors={colors} />
@@ -176,11 +207,10 @@ export function RedFlagsSection({ redFlags, setRedFlags, flags, colors }) {
   return (
     <div style={{ background: colors.redBg || "rgba(239,68,68,0.06)", border: `1px solid ${colors.red || "#ef4444"}40`, borderRadius: 14, padding: "16px 20px", marginBottom: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <span style={{ fontSize: 16 }}>🚩</span>
+        <span style={{ fontSize: 16 }}>Red Flag: </span>
         <span style={{ fontSize: 12, fontWeight: 800, color: colors.red || "#ef4444", textTransform: "uppercase", letterSpacing: "0.08em" }}>Red Flags — Investigar antes de prosseguir</span>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {flags.map((f) => (
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}> {flags.map((f) => (
           <button key={f} type="button" onClick={() => toggle(f)}
             style={{
               background: redFlags.includes(f) ? `${colors.red || "#ef4444"}18` : "transparent",
@@ -188,8 +218,7 @@ export function RedFlagsSection({ redFlags, setRedFlags, flags, colors }) {
               color: redFlags.includes(f) ? (colors.red || "#ef4444") : colors.textMuted,
               borderRadius: 10, padding: "5px 12px", fontSize: 11,
               fontWeight: redFlags.includes(f) ? 700 : 400, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-            }}>
-            {f}{redFlags.includes(f) ? " ⚠" : ""}
+            }}> {f}{redFlags.includes(f) ? " Alerta: " : ""}
           </button>
         ))}
       </div>
@@ -212,8 +241,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   const cats = categories || PROCEDIMENTOS_CATEGORIES;
   const [expanded, setExpanded] = useState([]);
   return (
-    <div>
-      {cats.map(cat => {
+    <div> {cats.map(cat => {
         const open = expanded.includes(cat.category);
         return (
           <div key={cat.category} style={{ marginBottom: 6 }}>
@@ -222,8 +250,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
               <span style={{ fontSize: 10, color: colors.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
               <span style={{ fontSize: 12, fontWeight: 700, color: colors.text, flex: 1 }}>{cat.category}</span>
               <span style={{ fontSize: 10, color: colors.textMuted }}>{cat.items.length} procedimento{cat.items.length > 1 ? "s" : ""}</span>
-            </div>
-            {open && (
+            </div> {open && (
               <div style={{ padding: "8px 4px 4px 10px" }}>
                 <TagSelect options={cat.items} value={value} onChange={onChange} colors={colors} />
               </div>
@@ -251,17 +278,14 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   return (
     <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14 }}>
       <h3 style={{ margin: "0 0 16px", fontSize: 14, fontWeight: 700, color: colors.text, display: "flex", alignItems: "center", gap: 8 }}>
-        <span>📅</span> {sessionLabel === "Evolução" ? "Registro de Evoluções" : "Registro de Sessões"}
-      </h3>
-
-      {!showForm ? (
+        <span></span> {sessionLabel === "Evolução" ? "Registro de Evoluções" : "Registro de Sessões"}
+      </h3> {!showForm ? (
         <button type="button" onClick={() => setShowForm(true)}
           style={{
             background: colors.accent || colors.green, color: "#fff", border: "none",
             borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          }}>
-          + Nova {sessionLabel}
+          }}> + Nova {sessionLabel}
         </button>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -276,32 +300,27 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Resposta</span>
               <select value={f.resposta} onChange={e => setF(p => ({ ...p, resposta: e.target.value }))}
                 style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.text, fontSize: 12, padding: "9px 12px", outline: "none", cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}>
-                <option value="">Selecionar…</option>
-                {["Excelente melhora", "Boa melhora", "Melhora parcial", "Sem melhora", "Piora", "Intercorrência"].map(o => <option key={o} value={o}>{o}</option>)}
+                <option value="">Selecionar…</option> {["Excelente melhora", "Boa melhora", "Melhora parcial", "Sem melhora", "Piora", "Intercorrência"].map(o =><option key={o} value={o}>{o}</option>)}
               </select>
             </div>
-          </div>
-
-          {/* ── Extensões de Sessão (dirigido por protocolo/extensões) ── */}
+          </div> {/* ── Extensões de Sessão (dirigido por protocolo/extensões) ── */}
           {hasNeuroFields && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, background: colors.card, borderRadius: 10, padding: "12px 14px", border: `1px solid ${colors.border}` }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase" }}>🧠 Status de Entrada — Avaliação Neurológica</div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase" }}> Status de Entrada — Avaliação Neurológica</div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Flutuação diária de tônus</span>
                   <select value={f.tonusHoje} onChange={e => setF(p => ({ ...p, tonusHoje: e.target.value }))}
                     style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.text, fontSize: 12, padding: "9px 12px", outline: "none", cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}>
-                    <option value="">Selecionar…</option>
-                    {["Normal", "Aumentado", "Reduzido", "Variável"].map(o => <option key={o} value={o}>{o}</option>)}
+                    <option value="">Selecionar…</option> {["Normal", "Aumentado", "Reduzido", "Variável"].map(o =><option key={o} value={o}>{o}</option>)}
                   </select>
                 </div>
                 <div>
                   <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Tolerância ortostática</span>
                   <select value={f.toleranciaOrtostatica} onChange={e => setF(p => ({ ...p, toleranciaOrtostatica: e.target.value }))}
                     style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.text, fontSize: 12, padding: "9px 12px", outline: "none", cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}>
-                    <option value="">Selecionar…</option>
-                    {["Boa", "Regular", "Limitada", "Intolerante"].map(o => <option key={o} value={o}>{o}</option>)}
+                    <option value="">Selecionar…</option> {["Boa", "Regular", "Limitada", "Intolerante"].map(o =><option key={o} value={o}>{o}</option>)}
                   </select>
                 </div>
               </div>
@@ -315,20 +334,16 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               <div>
                 <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Queixa do dia</span>
                 <input value={f.queixaDia} onChange={e => setF(p => ({ ...p, queixaDia: e.target.value }))}
-                  placeholder="Relato do paciente sobre o dia..."
-                  style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.text, fontSize: 13, padding: "10px 12px", outline: "none", fontFamily: colors.font || "'Inter',sans-serif" }} />
+                  placeholder="Relato do paciente sobre o dia..." style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.text, fontSize: 13, padding: "10px 12px", outline: "none", fontFamily: colors.font || "'Inter',sans-serif" }} />
               </div>
 
               <div>
                 <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Sinais de fadiga central</span>
                 <TagSelect options={["Bocejo", "Dormência", "Irritabilidade", "Perda de atenção", "Cefaleia", "Nenhum"]} value={f.fadigaCentral} onChange={v => setF(p => ({ ...p, fadigaCentral: v }))} colors={colors} />
-              </div>
-
-              {/* Vitais */}
+              </div> {/* Vitais */}
               <div style={{ marginTop: 6 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 6 }}>💓 Sinais Vitais</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-                  {[
+                <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 6 }}> Sinais Vitais</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}> {[
                     { k: "pa", label: "PA (mmHg)", placeholder: "120x80", alert: (v) => { if (!v) return null; const [s, d] = (v || "").split(/[xX/]/).map(Number); if (!s || !d) return null; if (s < 90 || d < 60) return { color: "#F87171", text: "Hipotensão" }; if (s > 140 || d > 90) return { color: "#F87171", text: "Hipertensão" }; return s > 130 || d > 85 ? { color: "#FBBF24", text: "Elevado" } : null; } },
                     { k: "heartRate", label: "FC (bpm)", placeholder: "72", type: "number", alert: (v) => { const n = Number(v); if (!n) return null; if (n < 50 || n > 120) return { color: "#F87171", text: "Alerta" }; if (n < 60 || n > 100) return { color: "#FBBF24", text: "Atenção" }; return null; } },
                     { k: "spo2", label: "SpO₂ (%)", placeholder: "98", type: "number", alert: (v) => { const n = Number(v); if (!n) return null; if (n < 90) return { color: "#F87171", text: "Hipoxemia" }; if (n < 95) return { color: "#FBBF24", text: "Baixo" }; return null; } },
@@ -338,8 +353,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                       <div key={k}>
                         <span style={{ fontSize: 9, fontWeight: 700, color: colors.textSub, marginBottom: 3, display: "block" }}>{label}</span>
                         <input type={type || "text"} value={f[k] ?? ""} onChange={e => setF(p => ({ ...p, [k]: e.target.value }))} placeholder={placeholder}
-                          style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1.5px solid ${a ? a.color : colors.border}`, borderRadius: 10, color: colors.text, fontSize: 12, padding: "7px 8px", outline: "none", fontFamily: colors.font || "'Inter',sans-serif", textAlign: "center" }} />
-                        {a && <span style={{ fontSize: 8, fontWeight: 700, color: a.color, display: "block", marginTop: 2 }}>{a.text}</span>}
+                          style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1.5px solid ${a ? a.color : colors.border}`, borderRadius: 10, color: colors.text, fontSize: 12, padding: "7px 8px", outline: "none", fontFamily: colors.font || "'Inter',sans-serif", textAlign: "center" }} /> {a && <span style={{ fontSize: 8, fontWeight: 700, color: a.color, display: "block", marginTop: 2 }}>{a.text}</span>}
                       </div>
                     );
                   })}
@@ -348,15 +362,14 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
             </div>
           )}
 
-          {/* ⚡ Dor e Funcionalidade — colapsado */}
+          {/*  Dor e Funcionalidade — colapsado */}
           {hasNeuroFields && pain && setPain && (
             <div style={{ background: colors.card, borderRadius: 10, border: `1px solid ${colors.border}` }}>
               <div onClick={() => setF(p => ({ ...p, _showPain: !p._showPain }))}
                 style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "10px 14px", userSelect: "none" }}>
                 <span style={{ fontSize: 10, color: colors.textMuted, transition: "transform 0.15s", transform: f._showPain ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
-                <span style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", flex: 1 }}>⚡ Dor e Funcionalidade</span>
-              </div>
-              {f._showPain && (
+                <span style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", flex: 1 }}> Dor e Funcionalidade</span>
+              </div> {f._showPain && (
                 <div style={{ padding: "0 14px 12px" }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                     <EvaSlider label="EVA — Movimento" value={pain.evaMov} onChange={(v) => setPain(p => ({ ...p, evaMov: v }))} colors={colors} />
@@ -406,52 +419,42 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
 
           <div style={{ display: "flex", gap: 14, marginTop: 4, marginBottom: 6 }}>
             <span style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
-              onClick={() => setF(p => ({ ...p, _showAdm: !p._showAdm }))}>
-              📐 ADM {f._showAdm ? "▲" : "▼"}
+              onClick={() => setF(p => ({ ...p, _showAdm: !p._showAdm }))}> ADM {f._showAdm ? "▲" : "▼"}
             </span>
             <span style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
-              onClick={() => setF(p => ({ ...p, _showMrc: !p._showMrc }))}>
-              💪 MRC {f._showMrc ? "▲" : "▼"}
-            </span>
-            {hasNeuroFields && (
+              onClick={() => setF(p => ({ ...p, _showMrc: !p._showMrc }))}> MRC {f._showMrc ? "▲" : "▼"}
+            </span> {hasNeuroFields && (
               <span style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
-                onClick={() => setF(p => ({ ...p, _showMas: !p._showMas }))}>
-                🦵 MAS {f._showMas ? "▲" : "▼"}
+                onClick={() => setF(p => ({ ...p, _showMas: !p._showMas }))}> MAS {f._showMas ? "▲" : "▼"}
               </span>
             )}
-          </div>
-          {f._showAdm && (
+          </div> {f._showAdm && (
             <div style={{ background: colors.card, borderRadius: 10, padding: "10px 12px" }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>Registrar ADM desta sessão</div>
-              {f.adms.map((row, i) => (
+              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>Registrar ADM desta sessão</div> {f.adms.map((row, i) => (
                 <GonioRow key={row._id || i} row={row} onUpdate={(u) => setF(p => {
                   const next = [...p.adms]; next[i] = u; return { ...p, adms: next };
                 })} onRemove={() => setF(p => ({ ...p, adms: p.adms.filter((_, j) => j !== i) }))} />
               ))}
               <button onClick={() => setF(p => ({ ...p, adms: [...p.adms, { _id: Date.now() + Math.random(), joint: JOINTS[0], movement: Object.keys(MVMT)[0], value: "" }] }))}
-                style={{ background: "transparent", border: `1px dashed ${colors.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: colors.textMuted, cursor: "pointer", width: "100%", fontFamily: colors.font || "'Inter',sans-serif", marginTop: 4 }}>
-                + ADM
+                style={{ background: "transparent", border: `1px dashed ${colors.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: colors.textMuted, cursor: "pointer", width: "100%", fontFamily: colors.font || "'Inter',sans-serif", marginTop: 4 }}> + ADM
               </button>
             </div>
           )}
           {f._showMrc && (
             <div style={{ background: colors.card, borderRadius: 10, padding: "10px 12px" }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>Registrar Força MRC desta sessão</div>
-              {f.mrcs.map((row, i) => (
+              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>Registrar Força MRC desta sessão</div> {f.mrcs.map((row, i) => (
                 <MRCRow key={row._id || i} row={row} onUpdate={(u) => setF(p => {
                   const next = [...p.mrcs]; next[i] = u; return { ...p, mrcs: next };
                 })} onRemove={() => setF(p => ({ ...p, mrcs: p.mrcs.filter((_, j) => j !== i) }))} />
               ))}
               <button onClick={() => setF(p => ({ ...p, mrcs: [...p.mrcs, { _id: Date.now() + Math.random(), muscle: (MUSCLES[0]?.id || MUSCLES[0]), value: "" }] }))}
-                style={{ background: "transparent", border: `1px dashed ${colors.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: colors.textMuted, cursor: "pointer", width: "100%", fontFamily: colors.font || "'Inter',sans-serif", marginTop: 4 }}>
-                + MRC
+                style={{ background: "transparent", border: `1px dashed ${colors.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: colors.textMuted, cursor: "pointer", width: "100%", fontFamily: colors.font || "'Inter',sans-serif", marginTop: 4 }}> + MRC
               </button>
             </div>
           )}
           {f._showMas && (
             <div style={{ background: colors.card, borderRadius: 10, padding: "10px 12px" }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>MAS — Espasticidade (0-4) — Abreviado</div>
-              {[
+              <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, marginBottom: 6 }}>MAS — Espasticidade (0-4) — Abreviado</div> {[
                 { id: "flexoresCotoveloD", label: "Flexores cotovelo D" },
                 { id: "flexoresCotoveloE", label: "Flexores cotovelo E" },
                 { id: "extensoresJoelhoD", label: "Extensores joelho D" },
@@ -463,8 +466,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                   <span style={{ fontSize: 10, color: colors.textSub, flex: 1 }}>{q.label}</span>
                   <select value={(f.masSession || {})[q.id] || ""} onChange={e => setF(p => ({ ...p, masSession: { ...(p.masSession || {}), [q.id]: e.target.value } }))}
                     style={{ background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "4px 8px", outline: "none", cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif", width: 60 }}>
-                    <option value="">—</option>
-                    {[0,1,2,3,4].map(g => <option key={g} value={String(g)}>{g}</option>)}
+                    <option value="">—</option> {[0,1,2,3,4].map(g =><option key={g} value={String(g)}>{g}</option>)}
                   </select>
                 </div>
               ))}
@@ -491,8 +493,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
       {logs.length >= 2 && (
         <div style={{ marginTop: 20 }}>
           <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}>Evolução da Dor (EVA)</span>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 60, padding: "0 4px" }}>
-            {[...logs].reverse().map((l, i) => {
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 60, padding: "0 4px" }}> {[...logs].reverse().map((l, i) => {
               const h = (l.eva / 10) * 52;
               const c = STYLE.evaColor(l.eva);
               return (
@@ -510,10 +511,8 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
       {/* Logs History */}
       {logs.length > 0 && (
         <div style={{ marginTop: 16 }}>
-          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}>
-            Histórico — {logs.length} {sessionLabel.toLowerCase()}(ões)
-          </span>
-          {logs.map((log) => (
+          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}> Histórico — {logs.length} {sessionLabel.toLowerCase()}(ões)
+          </span> {logs.map((log) => (
             <div key={log.id} style={{
               background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10,
               padding: "12px 14px", marginBottom: 8,
@@ -524,39 +523,34 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                   <span style={{ fontSize: 11, color: colors.textMuted }}>{log.data || log.date}</span>
                 </div>
                 <span style={{ fontSize: 18, fontWeight: 900, color: STYLE.evaColor(log.eva), lineHeight: 1 }}>{log.eva}<span style={{ fontSize: 9, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
-              </div>
-              {log.procedimentos?.length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 4 }}>
-                  {log.procedimentos.map((p) => (
+              </div> {log.procedimentos?.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 4 }}> {log.procedimentos.map((p) => (
                     <span key={p} style={{ fontSize: 9, color: colors.textMuted, background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 6, padding: "2px 7px" }}>{p}</span>
                   ))}
                 </div>
               )}
-              {log.resposta && <p style={{ margin: "4px 0", fontSize: 11, color: colors.amber }}>📋 {log.resposta}</p>}
+              {log.resposta && <p style={{ margin: "4px 0", fontSize: 11, color: colors.amber }}> {log.resposta}</p>}
               {log.evolucao && <p style={{ margin: "4px 0", fontSize: 12, color: colors.text, lineHeight: 1.5 }}>{log.evolucao}</p>}
               {log.metas && <p style={{ margin: "4px 0 0", fontSize: 10, color: colors.textMuted }}>→ {log.metas}</p>}
               {(log.adms?.length > 0 || log.mrcs?.length > 0) && (
-                <div style={{ marginTop: 6, display: "flex", gap: 8, fontSize: 10, color: colors.textMuted }}>
-                  {log.adms?.length > 0 && <span>📐 {log.adms.filter(a => a.value).map(a => `${a.joint} ${a.movement}:${a.value}°`).join(", ")}</span>}
-                  {log.mrcs?.length > 0 && <span>💪 {log.mrcs.filter(m => m.value).map(m => `${m.muscle}:${m.value}`).join(", ")}</span>}
+                <div style={{ marginTop: 6, display: "flex", gap: 8, fontSize: 10, color: colors.textMuted }}> {log.adms?.length > 0 && <span> {log.adms.filter(a => a.value).map(a => `${a.joint} ${a.movement}:${a.value}°`).join(", ")}</span>}
+                  {log.mrcs?.length > 0 && <span> {log.mrcs.filter(m => m.value).map(m => `${m.muscle}:${m.value}`).join(", ")}</span>}
                 </div>
               )}
               {/* ── Neuro chips ── */}
               {(log.fadiga || log.tonusHoje || log.pa || log.heartRate || log.spo2 || (log.masSession && Object.values(log.masSession).some(v=>v))) && (
-                <div style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 4, fontSize: 9 }}>
-                  {log.fadiga > 0 && <span style={{ color: log.fadiga <= 3 ? "#4ADE80" : log.fadiga <= 6 ? "#FBBF24" : "#F87171", background: `${log.fadiga <= 3 ? "#4ADE80" : log.fadiga <= 6 ? "#FBBF24" : "#F87171"}15`, borderRadius: 4, padding: "2px 6px", fontWeight: 700 }}>⚡ Fadiga {log.fadiga}/10</span>}
-                  {log.tonusHoje && <span style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 4, padding: "2px 6px", color: colors.textMuted }}>🦵 {log.tonusHoje}</span>}
+                <div style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 4, fontSize: 9 }}> {log.fadiga > 0 && <span style={{ color: log.fadiga <= 3 ? "#4ADE80" : log.fadiga <= 6 ? "#FBBF24" : "#F87171", background: `${log.fadiga <= 3 ? "#4ADE80" : log.fadiga <= 6 ? "#FBBF24" : "#F87171"}15`, borderRadius: 4, padding: "2px 6px", fontWeight: 700 }}> Fadiga {log.fadiga}/10</span>}
+                  {log.tonusHoje && <span style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 4, padding: "2px 6px", color: colors.textMuted }}> {log.tonusHoje}</span>}
                   {log.toleranciaOrtostatica && <span style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 4, padding: "2px 6px", color: colors.textMuted }}>↕ {log.toleranciaOrtostatica}</span>}
-                  {log.pa && <span style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 4, padding: "2px 6px", color: colors.textMuted }}>💓 {log.pa}</span>}
+                  {log.pa && <span style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 4, padding: "2px 6px", color: colors.textMuted }}> {log.pa}</span>}
                   {log.heartRate && <span style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 4, padding: "2px 6px", color: colors.textMuted }}>{log.heartRate} bpm</span>}
                   {log.spo2 && <span style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 4, padding: "2px 6px", color: colors.textMuted }}>SpO₂ {log.spo2}%</span>}
                   {log.masSession && Object.values(log.masSession).filter(v=>v).length > 0 && (
-                    <span style={{ background: `${colors.accent || "#4ADE80"}15`, border: `1px solid ${(colors.accent || "#4ADE80")}40`, borderRadius: 4, padding: "2px 6px", color: colors.accent || "#4ADE80", fontWeight: 700 }}>
-                      🦵 MAS {Object.values(log.masSession).filter(v=>v).reduce((a,b)=>a+Number(b),0)}
+                    <span style={{ background: `${colors.accent || "#4ADE80"}15`, border: `1px solid ${(colors.accent || "#4ADE80")}40`, borderRadius: 4, padding: "2px 6px", color: colors.accent || "#4ADE80", fontWeight: 700 }}> MAS {Object.values(log.masSession).filter(v=>v).reduce((a,b)=>a+Number(b),0)}
                     </span>
                   )}
                   {log.fadigaCentral?.length > 0 && log.fadigaCentral.filter(f=>f!=="Nenhum").length > 0 && (
-                    <span style={{ background: "#FBBF2415", border: "1px solid #FBBF2440", borderRadius: 4, padding: "2px 6px", color: "#FBBF24", fontWeight: 700 }}>😵 {log.fadigaCentral.filter(f=>f!=="Nenhum").length} fadiga(s)</span>
+                    <span style={{ background: "#FBBF2415", border: "1px solid #FBBF2440", borderRadius: 4, padding: "2px 6px", color: "#FBBF24", fontWeight: 700 }}> {log.fadigaCentral.filter(f=>f!=="Nenhum").length} fadiga(s)</span>
                   )}
                 </div>
               )}
@@ -597,7 +591,7 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
       .header{color:#7c8fa6;font-size:12px;margin:8px 0 24px}
       .footer{text-align:center;color:#7c8fa6;font-size:11px;margin-top:40px;padding-top:16px;border-top:1px solid #e2e8f0}
       @media print{body{padding:20px}}</style></head><body>
-      <h1>🤖 Análise Clínica — SASYRA IA</h1>
+      <h1> Análise Clínica — SASYRA IA</h1>
       <div class="header">Paciente: ${patientName || "—"} | ${moduleLabel || "Clínico"} | ${new Date().toLocaleDateString("pt-BR")}</div>
       <pre>${aiRes || "Nenhuma análise disponível."}</pre>
       <div class="footer">SASYRA — Sistema de Assistência e Análise em Saúde<br/>Documento gerado em ${new Date().toLocaleString("pt-BR")}</div>
@@ -630,12 +624,10 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
 <body>
 <div class="page">
   <div class="letterhead">
-    <div class="logo">
-      SASYRA
+    <div class="logo"> SASYRA
       <span>Reabilitação e Evidência</span>
     </div>
-    <div class="doc-info">
-      ANÁLISE CLÍNICA POR IA<br/>
+    <div class="doc-info"> ANÁLISE CLÍNICA POR IA<br/>
       ${moduleLabel || "Clínico"}<br/>
       ${new Date().toLocaleDateString("pt-BR", {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
     </div>
@@ -652,10 +644,7 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   </div>
 
   <div class="footer">
-    <strong>SASYRA</strong> — Sistema de Assistência e Análise em Saúde<br/>
-    Documento gerado automaticamente com inteligência artificial baseada em evidências científicas (PEDro, Cochrane, CPGs).<br/>
-    Este documento é complementar à avaliação clínica e não substitui o julgamento profissional.<br/>
-    Gerado em ${new Date().toLocaleString("pt-BR")}
+    <strong>SASYRA</strong> — Sistema de Assistência e Análise em Saúde<br/> Documento gerado automaticamente com inteligência artificial baseada em evidências científicas (PEDro, Cochrane, CPGs).<br/> Este documento é complementar à avaliação clínica e não substitui o julgamento profissional.<br/> Gerado em ${new Date().toLocaleString("pt-BR")}
   </div>
 </div>
 </body></html>`;
@@ -685,10 +674,9 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   return (
     <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14 }}>
       <h3 style={{ margin: "0 0 16px", fontSize: 14, fontWeight: 700, color: colors.text, display: "flex", alignItems: "center", gap: 8 }}>
-        <span>🤖</span> Análise por IA — Baseada em Evidências
+        <span></span> Análise por IA — Baseada em Evidências
       </h3>
-      <p style={{ fontSize: 11, color: colors.textMuted, margin: "0 0 12px", lineHeight: 1.6 }}>
-        A IA cruzará os dados preenchidos com evidências científicas e gerará hipótese diagnóstica, plano de tratamento e prognóstico.
+      <p style={{ fontSize: 11, color: colors.textMuted, margin: "0 0 12px", lineHeight: 1.6 }}> A IA cruzará os dados preenchidos com evidências científicas e gerará hipótese diagnóstica, plano de tratamento e prognóstico.
       </p>
       <button type="button" onClick={handleRun} disabled={loading}
         style={{
@@ -696,38 +684,31 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
           borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
           cursor: loading ? "wait" : "pointer", fontFamily: colors.font || "'Inter',sans-serif",
           opacity: loading ? 0.6 : 1,
-        }}>
-        {loading ? "⏳ Analisando..." : "🔍 Gerar análise"}
-      </button>
-      {aiRes && (
+        }}> {loading ? "⏳ Analisando..." : " Gerar análise"}
+      </button> {aiRes && (
         <div style={{ marginTop: 16, background: "#fff", border: `1px solid ${(colors.accent || colors.green)}40`, borderRadius: 12, overflow: "hidden" }}>
           <div style={{ background: `linear-gradient(135deg, ${colors.accent || "#0f6e56"}15, ${colors.accent || "#0f6e56"}08)`, borderBottom: `1px solid ${(colors.accent || colors.green)}30`, padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap:"wrap", gap:8 }}>
             <div>
               <div style={{ fontSize: 14, fontWeight: 800, color: colors.accent || "#0f6e56", letterSpacing: "-0.3px" }}>SASYRA</div>
               <div style={{ fontSize: 8, fontWeight: 700, color: colors.textMuted, letterSpacing: "2px", textTransform: "uppercase" }}>Análise Clínica Baseada em Evidências</div>
             </div>
-            <div style={{ textAlign: "right", fontSize: 10, color: colors.textMuted }}>
-              {patientName || "—"}<br/>{new Date().toLocaleDateString("pt-BR")}
+            <div style={{ textAlign: "right", fontSize: 10, color: colors.textMuted }}> {patientName || "—"}<br/>{new Date().toLocaleDateString("pt-BR")}
             </div>
           </div>
-          <div style={{ padding: 18 }}>
-            {aiRes === "Carregando..." ? (
+          <div style={{ padding: 18 }}> {aiRes === "Carregando..." ? (
               <div style={{ fontSize: 12, color: colors.textMuted }}>Carregando...</div>
             ) : (
               <pre style={{ fontSize: 12, color: colors.text, whiteSpace: "pre-wrap", margin: 0, lineHeight: 1.7, fontFamily: colors.font || "'Inter','Segoe UI',sans-serif" }}>{aiRes}</pre>
             )}
             <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap", borderTop: `1px solid ${colors.borderLight || "#e2e8f0"}`, paddingTop: 12 }}>
               <button type="button" onClick={handleDownloadAi}
-                style={{ background: colors.accent || colors.green, color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}>
-                {downloaded ? "✓ Baixado!" : "📥 Baixar Análise"}
+                style={{ background: colors.accent || colors.green, color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}> {downloaded ? "Baixado!" : " Baixar Análise"}
               </button>
               <button type="button" onClick={handlePrintAi}
-                style={{ background: colors.text, color: colors.card, border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}>
-                🖨️ Imprimir
+                style={{ background: colors.text, color: colors.card, border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}> Imprimir
               </button>
               <button type="button" onClick={handleCopy}
-                style={{ background: "transparent", color: colors.accent || colors.green, border: `1px solid ${(colors.accent || colors.green)}50`, borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}>
-                {copied ? "✓ Copiado!" : "📋 Copiar"}
+                style={{ background: "transparent", color: colors.accent || colors.green, border: `1px solid ${(colors.accent || colors.green)}50`, borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif" }}> {copied ? "Copiado!" : " Copiar"}
               </button>
             </div>
           </div>
@@ -770,26 +751,21 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
   return (
     <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14 }}>
       <h3 style={{ margin: "0 0 16px", fontSize: 14, fontWeight: 700, color: colors.text, display: "flex", alignItems: "center", gap: 8 }}>
-        <span>📊</span> Relatório
+        <span></span> Relatório
       </h3>
       <div style={{ background: "#fff", borderRadius: 12, padding: 20, color: "#1a202c", fontSize: 12, lineHeight: 1.6, marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 16, color: "#0e141b", marginBottom: 4 }}>
-          {safeText(moduleLabel)} — SASYRA
+        <div style={{ fontWeight: 800, fontSize: 16, color: "#0e141b", marginBottom: 4 }}> {safeText(moduleLabel)} — SASYRA
         </div>
-        <div style={{ color: "#7c8fa6", marginBottom: 14 }}>
-          Paciente: {safeText(patientName)} | {new Date().toLocaleDateString("pt-BR")}
+        <div style={{ color: "#7c8fa6", marginBottom: 14 }}> Paciente: {safeText(patientName)} | {new Date().toLocaleDateString("pt-BR")}
         </div>
         <hr style={{ border: "none", borderTop: "1px solid #e2e8f0", margin: "10px 0" }} />
-        <div><strong style={{ color: "#0f6e56" }}>⚡ Dor:</strong> EVA Mov {formatEva(safePain.evaMov)}, EVA Rep {formatEva(safePain.evaRep)}</div>
-        {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
-        {safeFlags.length > 0 && <div style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>🚩 Red Flags:</strong> {safeFlags.join(" • ")}</div>}
+        <div><strong style={{ color: "#0f6e56" }}> Dor:</strong> EVA Mov {formatEva(safePain.evaMov)}, EVA Rep {formatEva(safePain.evaRep)}</div> {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
+        {safeFlags.length > 0 && <div style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flag: Red Flags:</strong> {safeFlags.join(" • ")}</div>}
         {safeLogs.length > 0 && (
           <div style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}>📅 {safeLogs.length} sessão(ões)</strong>
-            {[...safeLogs].reverse().slice(0, 5).map((l) => (
+            <strong style={{ color: "#0f6e56" }}> {safeLogs.length} sessão(ões)</strong> {[...safeLogs].reverse().slice(0, 5).map((l) => (
               <div key={l.id || `${l.data || l.date}-${Math.random()}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
-                <div style={{ fontSize: 11, color: "#7c8fa6" }}>{safeText(l.data || l.date)} — EVA {formatEva(l.eva)}</div>
-                {l.evolucao && <div style={{ fontSize: 12 }}>{l.evolucao}</div>}
+                <div style={{ fontSize: 11, color: "#7c8fa6" }}>{safeText(l.data || l.date)} — EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12 }}>{l.evolucao}</div>}
               </div>
             ))}
             {safeLogs.length > 5 && <div style={{ fontSize: 11, color: "#7c8fa6", marginTop: 4 }}>...e mais {safeLogs.length - 5} sessões</div>}
@@ -797,7 +773,7 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
         )}
         {aiRes && aiRes !== "Carregando..." && (
           <div style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}>🤖 Análise IA:</strong>
+            <strong style={{ color: "#0f6e56" }}> Análise IA:</strong>
             <pre style={{ fontSize: 11, whiteSpace: "pre-wrap", margin: "4px 0 0", color: "#374151", fontFamily: "Inter,sans-serif" }}>{aiRes}</pre>
           </div>
         )}
@@ -808,8 +784,7 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
             background: colors.accent || colors.green, color: "#fff", border: "none",
             borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          }}>
-          {canExportFullReport ? "🖨️ Imprimir / PDF" : "🔒 Imprimir / PDF (Planos Pagos)"}
+          }}> {canExportFullReport ? " Imprimir / PDF" : "[Pro] Imprimir / PDF (Planos Pagos)"}
         </button>
         <button type="button" onClick={() => {
           const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(patientName)}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\nEVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\nRed Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\nSessões: ${safeLogs.length}\n\nAnálise IA:\n${aiRes || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
@@ -823,8 +798,7 @@ export function ReportSection({ pain = {}, logs = [], redFlags = [], aiRes = "",
             border: `1px solid ${(colors.accent || colors.green)}50`,
             borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 600,
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          }}>
-          {copiedReport ? "✓ Copiado!" : "📋 Copiar"}
+          }}> {copiedReport ? "Copiado!" : " Copiar"}
         </button>
       </div>
     </div>

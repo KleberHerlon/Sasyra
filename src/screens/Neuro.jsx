@@ -6,6 +6,7 @@ import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { detectLocalDor, extractClinicalEntities } from "../utils/clinicalDetection.js";
 import { CIF } from "../data/cif.js";
+import { generateNeuroCIF } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
 import GeneralAssessment from "../components/GeneralAssessment";
 import { calcMAS, calcBBS, calcMIF, calcGlasgow, calcTIS } from "../data/neuroScales";
@@ -17,12 +18,30 @@ import DermatomeMap from "../components/DermatomeMap";
 import ReflexMatrix from "../components/ReflexMatrix";
 
 const C = {
-  bg:"#0E141B",surface:"#111822",card:"#19243A",cardAlt:"#162030",
-  border:"#1F2E45",borderLight:"#2A3F5C",green:"#4ADE80",greenDim:"#22C55E",
-  greenDeep:"#0D9E5C",greenBg:"rgba(74,222,128,0.09)",greenBgHov:"rgba(74,222,128,0.16)",
-  amber:"#FBBF24",amberBg:"rgba(251,191,36,0.10)",red:"#F87171",redBg:"rgba(248,113,113,0.09)",
-  blue:"#60A5FA",blueBg:"rgba(96,165,250,0.09)",purple:"#A78BFA",purpleBg:"rgba(167,139,250,0.09)",
-  text:"#DDE6F0",textSub:"#A8BECC",textMuted:"#5E7A96",textDim:"#364D62",white:"#FFFFFF",
+  bg: "var(--bg)",
+  surface: "var(--surface)",
+  card: "var(--card)",
+  cardAlt: "var(--cardAlt)",
+  border: "var(--border)",
+  borderLight: "var(--borderLight)",
+  green: "var(--green)",
+  greenDim: "var(--greenDim)",
+  greenDeep: "var(--greenDeep)",
+  greenBg: "var(--greenBg)",
+  greenBgHov: "var(--greenBgHov)",
+  amber: "var(--amber)",
+  amberBg: "var(--amberBg)",
+  red: "var(--red)",
+  redBg: "var(--redBg)",
+  blue: "var(--blue)",
+  blueBg: "var(--blueBg)",
+  purple: "var(--purple)",
+  purpleBg: "var(--purpleBg)",
+  text: "var(--text)",
+  textSub: "var(--textSub)",
+  textMuted: "var(--textMuted)",
+  textDim: "var(--textDim)",
+  white: "var(--white)",
 };
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:13, padding:"9px 12px", outline:"none", fontFamily:F, ...e });
@@ -46,13 +65,10 @@ function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }
   const mobile = useMediaQuery("(max-width:767px)");
   return (
     <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:mobile?"14px 12px":"20px 22px", marginBottom:14 }}>
-      <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:10, cursor:"pointer", userSelect:"none" }}>
-        {icon && <span style={{ fontSize:16 }}>{icon}</span>}
-        <span style={{ flex:1, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.purple }}>{title}</span>
-        {badge && <span style={{ background:C.amberBg, color:C.amber, fontSize:9, fontWeight:700, padding:"2px 8px", borderRadius:6 }}>{badge}</span>}
+      <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:10, cursor:"pointer", userSelect:"none" }}> {icon && <span style={{ fontSize:16 }}>{icon}</span>}
+        <span style={{ flex:1, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.purple }}>{title}</span> {badge && <span style={{ background:C.amberBg, color:C.amber, fontSize:9, fontWeight:700, padding:"2px 8px", borderRadius:6 }}>{badge}</span>}
         <span style={{ fontSize:12, color:C.textMuted, transform:expanded ? "rotate(90deg)" : "rotate(0deg)", transition:"transform 0.15s" }}>▶</span>
-      </div>
-      {expanded && <div style={{ marginTop:16 }}>{children}</div>}
+      </div> {expanded && <div style={{ marginTop:16 }}>{children}</div>}
     </div>
   );
 }
@@ -65,8 +81,7 @@ function CollapsibleSub({ title, defaultOpen, children }) {
       <div onClick={()=>setOpen(!open)} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", userSelect:"none" }}>
         <span style={{ flex:1, fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.textMuted }}>{title}</span>
         <span style={{ fontSize:10, color:C.textMuted, transform:open?"rotate(90deg)":"rotate(0deg)", transition:"transform 0.15s" }}>▶</span>
-      </div>
-      {open && <div style={{ marginTop:10 }}>{children}</div>}
+      </div> {open && <div style={{ marginTop:10 }}>{children}</div>}
     </div>
   );
 }
@@ -164,41 +179,31 @@ const PROCEDIMENTOS_CATEGORIES_NEURO = [
 // ── CIF Neuro ────────────────────────────────────────────────────────────────
 const CIF_NEURO = {
   ...CIF,
-  b110:{desc:"Funções da consciência",cat:"funcoes"},
-  b167:{desc:"Funções mentais da linguagem",cat:"funcoes"},
-  b280:{desc:"Sensação de dor",cat:"funcoes"},
-  b265:{desc:"Função tátil",cat:"funcoes"},
-  b7350:{desc:"Tônus de grupos musculares isolados",cat:"funcoes"},
-  b735:{desc:"Funções tônus muscular",cat:"funcoes"},
-  b770:{desc:"Padrão de marcha",cat:"funcoes"},
-  b144:{desc:"Funções da memória",cat:"funcoes"},
-  b164:{desc:"Funções cognitivas superiores",cat:"funcoes"},
-  b152:{desc:"Funções emocionais",cat:"funcoes"},
-  b755:{desc:"Funções de reação ao movimento",cat:"funcoes"},
-  b760:{desc:"Controle motor voluntário",cat:"funcoes"},
-  d540:{desc:"Vestir-se",cat:"atividades"},
-  d510:{desc:"Lavar-se",cat:"atividades"},
-  d420:{desc:"Transferir-se",cat:"atividades"},
-  d465:{desc:"Deslocar-se usando transporte",cat:"atividades"},
-  d450:{desc:"Andar",cat:"atividades"},
-  d330:{desc:"Falar",cat:"atividades"},
-  s120:{desc:"Medula espinhal",cat:"estruturas"},
-  s110:{desc:"Estrutura do cérebro",cat:"estruturas"},
+  b110:{desc:CIF.b110 || "Funções da consciência",cat:"funcoes"},
+  b167:{desc:CIF.b167 || "Funções mentais da linguagem",cat:"funcoes"},
+  b280:{desc:CIF.b280 || "Sensação de dor",cat:"funcoes"},
+  b265:{desc:CIF.b265 || "Função tátil",cat:"funcoes"},
+  b7300:{desc:CIF.b7300 || "Força de músculos isolados e grupos musculares",cat:"funcoes"},
+  b7350:{desc:CIF.b7350 || "Tônus de grupos musculares isolados",cat:"funcoes"},
+  b735:{desc:CIF.b735 || "Funções relacionadas ao tônus muscular",cat:"funcoes"},
+  b770:{desc:CIF.b770 || "Padrão de marcha",cat:"funcoes"},
+  b144:{desc:CIF.b144 || "Funções da memória",cat:"funcoes"},
+  b164:{desc:CIF.b164 || "Funções cognitivas superiores",cat:"funcoes"},
+  b152:{desc:CIF.b152 || "Funções emocionais",cat:"funcoes"},
+  b755:{desc:CIF.b755 || "Funções de reação ao movimento",cat:"funcoes"},
+  b760:{desc:CIF.b760 || "Controle motor voluntário",cat:"funcoes"},
+  d540:{desc:CIF.d540 || "Vestir-se",cat:"atividades"},
+  d510:{desc:CIF.d510 || "Lavar-se",cat:"atividades"},
+  d420:{desc:CIF.d420 || "Transferir-se",cat:"atividades"},
+  d465:{desc:CIF.d465 || "Deslocar-se usando transporte",cat:"atividades"},
+  d450:{desc:CIF.d450 || "Andar",cat:"atividades"},
+  d330:{desc:CIF.d330 || "Falar",cat:"atividades"},
+  s120:{desc:CIF.s120 || "Medula espinhal e estruturas relacionadas",cat:"estruturas"},
+  s110:{desc:CIF.s110 || "Estrutura do cérebro",cat:"estruturas"},
+  e120:{desc:CIF.e120 || "Produtos e tecnologias para mobilidade",cat:"ambientais"},
+  e310:{desc:CIF.e310 || "Família imediata",cat:"ambientais"},
+  e355:{desc:CIF.e355 || "Profissionais da saúde",cat:"ambientais"},
 };
-const CIF_AUTO_KEYS = [
-  {code:"b28013",label:"Dor no dorso",map:()=>{}},
-  {code:"b110",label:"Consciência alterada",map:(d)=>d.gcsResult?.total<13?2:0},
-  {code:"b167",label:"Alteração de linguagem",map:(d)=>(d.comunicacao&&d.comunicacao!=="Fluente")?2:0},
-  {code:"b7350",label:"Tônus muscular alterado",map:(d)=>d.tono&&d.tono!=="Normal"?2:0},
-  {code:"b770",label:"Alteração da marcha",map:(d)=>d.tipoMarcha?.length>0?2:0},
-  {code:"b7300",label:"Força muscular reduzida",map:(d)=>Object.values(d.forcaNeuro||{}).filter(v=>v!==0&&v!==5).length>0?2:0},
-  {code:"d450",label:"Andar",map:(d)=>d.bbsResult?.total<=20?3:d.bbsResult?.total<41?1:0},
-  {code:"d540",label:"Vestir-se",map:(d)=>d.mifResult?.total<36?2:0},
-  {code:"d420",label:"Transferir-se",map:(d)=>d.avdsNeuro?.includes("Transferências")?2:0},
-  {code:"d510",label:"Lavar-se",map:(d)=>d.avdsNeuro?.includes("Banho")?2:0},
-  {code:"b144",label:"Comprometimento de memória",map:(d)=>d.sintomas?.includes("Alteração cognitiva")?2:0},
-  {code:"b152",label:"Comprometimento emocional",map:(d)=>0},
-];
 const CIF_SUGGESTIONS_BY_COND = {
   avc:{codes:["b7300","b7350","b770","d540","d510","s110","b167","b110"]},
   "lesão medular":{codes:["b7300","b7350","d420","d465","s120","b28013"]},
@@ -220,7 +225,7 @@ const NEURO_KB = [
     goldStandard:"Marcha com suporte parcial de peso corporal (Evidência A). CIMT para membro superior: 200-600 reps/sessão. FES para drop foot. Treino orientado a tarefa repetitiva. Reabilitação intensiva precoce <48h melhora desfecho funcional (AVERT Trial 2015, Lancet). PNF para controle motor.",
     escalas:["MIF","NIHSS","Berg Balance Scale","MAS","Fugl-Meyer","Barthel Index","HAQ"],
     redFlags:["Déficit motor focal súbito","Perda de consciência","Cefaleia súbita intensa","Disfagia progressiva"],
-    cifCodes:["b7300","b7350","b770","d540","d510","s110"],
+    cifCodes:["b7300","b7350","b755","b770","s110","d450","d540","d510","e120","e310","e355"],
     testes:["romberg","mingazzini","barré","babinski","fingerToNose","marchaTandem"],
   },
   {
@@ -229,7 +234,7 @@ const NEURO_KB = [
     goldStandard:"Treino de transferências e mobilidade funcional. Fortalecimento de MMSS para cadeira de rodas. FES para membro superior (C6-C7). Treino de marcha com suporte parcial (lesão incompleta). Cuidados com integridade cutânea. Reabilitação respiratória (C1-C4). Órteses para punho e mão. AVDs adaptadas com tecnologia assistiva (Cochrane 2021 - Evidência A).",
     escalas:["MIF","SCIM","HAQ","Barthel Index","DASH","Berg Balance Scale"],
     redFlags:["Perda de força súbita","Disfagia progressiva","Piora progressiva"],
-    cifCodes:["b7300","b7350","d420","d465","s120"],
+    cifCodes:["b7300","b7350","s120","d420","d465","e120","e355"],
     testes:["romberg","schober","lasègue","babinski","fingerToNose"],
   },
   {
@@ -553,15 +558,31 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
     if (painChars.length > 0) setCaraterDor(prev => [...new Set([...prev, ...painChars])]);
   }, [queixa]);
 
-  // ── CIF auto calculation ──────────────────────────────────────────────────────
+  // ── CIF auto calculation (OMS / COFFITO 4 domínios) ──────────────────────────
   useEffect(() => {
-    const data = { tono, tipoMarcha, forcaNeuro, bbsResult, mifResult, avdsNeuro, sintomas, evaMov, evaRep, localDor, gcsResult, comunicacao };
-    const computed = CIF_AUTO_KEYS.map(({code,label,map}) => {
-      const q = map(data) || 1;
-      return q > 0 ? { code, label, qualifier: q } : null;
-    }).filter(Boolean);
+    const computed = generateNeuroCIF({
+      evaMov: enhancer.pain.evaMov,
+      tono,
+      tipoMarcha,
+      forcaNeuro,
+      bbsResult,
+      masResult,
+      mifResult,
+      gcsResult,
+      tisResult,
+      avdsNeuro,
+      sintomas,
+      comunicacao,
+      conditionKey: kbList[0]?.key || queixa,
+    }).map(item => ({
+      code: item.code,
+      label: item.desc,
+      qualifier: item.qualifier,
+      formatted: item.formatted,
+      domain: item.domain,
+    }));
     setCifAuto(computed);
-  }, [tono, tipoMarcha, forcaNeuro, bbsResult, mifResult, avdsNeuro, sintomas, evaMov, evaRep, gcsResult, comunicacao]);
+  }, [enhancer.pain.evaMov, tono, tipoMarcha, forcaNeuro, bbsResult, masResult, mifResult, gcsResult, tisResult, avdsNeuro, sintomas, comunicacao, kbList, queixa]);
 
   // ── Load saved data ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -735,23 +756,17 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
       <div style={{ maxWidth:680, margin:"0 auto" }}>
         <div style={{ fontSize:13, color:C.textMuted, marginBottom:6 }}>Selecione um paciente para iniciar o atendimento</div>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
-          <span style={{ fontSize:15, fontWeight:700, color:C.text }}>
-            Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}
+          <span style={{ fontSize:15, fontWeight:700, color:C.text }}> Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}
           </span>
           <button onClick={()=>{setShowForm(!showForm); setEditingStudent(null); if(!showForm) setF({nome:"",dataNasc:"",sexo:"",profissao:"",convenio:"",telefone:"",peso:"",altura:""})}}
-            style={primaryBtn({padding:"9px 18px",fontSize:13})}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Paciente"}
+            style={primaryBtn({padding:"9px 18px",fontSize:13})}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
           </button>
         </div>
-        <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.purple} />
-
-        {showForm && (
+        <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.purple} /> {showForm && (
           <div style={{...card(), marginBottom:16, border:`1px solid ${C.purple}50`}}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -761,9 +776,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 {k:"peso",l:"Peso (kg)",pl:"kg"},
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts})=>(
-                <div key={k}><span style={lbl()}>{l}</span>
-                  {opts ? <select value={f[k]} onChange={e=>setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                    {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                <div key={k}><span style={lbl()}>{l}</span> {opts ? <select value={f[k]} onChange={e=>setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                   </select> : <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e=>setF(p=>({...p,[k]:e.target.value}))} style={inp()} />}
                 </div>
               ))}
@@ -773,14 +786,12 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
               if (editingStudent) { onUpdateStudentById(editingStudent.id||editingStudent.nome, f); Object.entries(f).forEach(([k,v])=>onUpdateStudent(k,v)); setEditingStudent(null); }
               else { onAddStudent({...f, id:Date.now(), data:new Date().toISOString().slice(0,10), assignedModules: [currentModuleId]}); }
               setF({nome:"",dataNasc:"",sexo:"",profissao:"",convenio:"",telefone:"",peso:"",altura:""}); setShowForm(false);
-            }} disabled={!f.nome.trim()} style={{...primaryBtn({width:"100%",justifyContent:"center",padding:"11px",fontSize:14}),opacity:f.nome.trim()?1:0.4,cursor:f.nome.trim()?"pointer":"not-allowed"}}>
-              {editingStudent ? "Salvar Alterações" : "Cadastrar Paciente"}
+            }} disabled={!f.nome.trim()} style={{...primaryBtn({width:"100%",justifyContent:"center",padding:"11px",fontSize:14}),opacity:f.nome.trim()?1:0.4,cursor:f.nome.trim()?"pointer":"not-allowed"}}> {editingStudent ? "Salvar Alterações" : "Cadastrar Paciente"}
             </button>
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={()=>{onSelectStudent(p); setStudentListView(false)}}
                 style={{flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer", textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, transition:"all 0.12s"}}>
@@ -792,18 +803,17 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 <span style={{color:C.purple,fontSize:16}}>→</span>
               </button>
               <div style={{display:"flex",gap:4}}>
-                <button onClick={()=>setEditTarget(p)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",width:40,height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:C.textDim,fontFamily:F,flexShrink:0}} title="Editar">✏️</button>
-                <button onClick={()=>{setDeleteTarget(p);setDeleteStep(1)}} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",width:40,height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:C.textDim,fontFamily:F,flexShrink:0}} title="Excluir">🗑</button>
+                <button onClick={()=>setEditTarget(p)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",width:40,height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:C.textDim,fontFamily:F,flexShrink:0}} title="Editar">Editar </button>
+                <button onClick={()=>{setDeleteTarget(p);setDeleteStep(1)}} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",width:40,height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:C.textDim,fontFamily:F,flexShrink:0}} title="Excluir">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-      {/* Delete modals */}
+      </div> {/* Delete modals */}
       {deleteTarget && deleteStep===1 && (
         <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000}} onClick={()=>{setDeleteTarget(null);setDeleteStep(1)}}>
           <div onClick={e=>e.stopPropagation()} style={{background:C.surface,border:`1px solid ${C.red}`,borderRadius:16,padding:"24px 28px",maxWidth:420,width:"90%",textAlign:"center",fontFamily:F}}>
-            <div style={{fontSize:40,marginBottom:12}}>⚠️</div>
+            <div style={{fontSize:40,marginBottom:12}}>Alerta: </div>
             <div style={{fontSize:16,fontWeight:800,color:C.red,marginBottom:8}}>Excluir paciente</div>
             <div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:16,padding:"8px 12px",background:C.card,borderRadius:8,border:`1px solid ${C.border}`}}>{deleteTarget.nome}</div>
             <div style={{fontSize:13,color:C.textSub,marginBottom:18,lineHeight:1.6}}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -817,7 +827,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
       {deleteTarget && deleteStep===2 && (
         <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000}} onClick={()=>{setDeleteTarget(null);setDeleteStep(1)}}>
           <div onClick={e=>e.stopPropagation()} style={{background:C.surface,border:`1px solid ${C.red}`,borderRadius:16,padding:"24px 28px",maxWidth:420,width:"90%",textAlign:"center",fontFamily:F}}>
-            <div style={{fontSize:40,marginBottom:12}}>🔴</div>
+            <div style={{fontSize:40,marginBottom:12}}></div>
             <div style={{fontSize:16,fontWeight:800,color:C.red,marginBottom:8}}>Confirmação final</div>
             <div style={{fontSize:13,color:C.textSub,marginBottom:16,lineHeight:1.6}}>Todos os dados de <strong>{deleteTarget.nome}</strong> serão perdidos. <strong style={{color:C.red}}>Não pode ser desfeito</strong>.</div>
             <div style={{display:"flex",gap:10,justifyContent:"center"}}>
@@ -830,7 +840,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
       {editTarget && (
         <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000}} onClick={()=>setEditTarget(null)}>
           <div onClick={e=>e.stopPropagation()} style={{background:C.surface,border:`1px solid ${C.purple}`,borderRadius:16,padding:"24px 28px",maxWidth:420,width:"90%",textAlign:"center",fontFamily:F}}>
-            <div style={{fontSize:40,marginBottom:12}}>✏️</div>
+            <div style={{fontSize:40,marginBottom:12}}>Editar </div>
             <div style={{fontSize:16,fontWeight:800,color:C.purple,marginBottom:8}}>Editar paciente</div>
             <div style={{fontSize:13,color:C.textSub,marginBottom:18,lineHeight:1.6}}>Deseja editar <strong>{editTarget.nome}</strong>?</div>
             <div style={{display:"flex",gap:10,justifyContent:"center"}}>
@@ -847,55 +857,42 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
   //  MAIN VIEW
   // ── ──────────────────────────────────────────────────────────────────────────
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
-      {/* Header */}
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}> {/* Header */}
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:isMobile?"10px 12px":"0 24px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", minHeight:isMobile?"auto":60, gap:isMobile?8:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">📅 Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">💰 Financeiro</button>}
+          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
         </div>
-        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
-          {[["avaliacao","📋",isMobile?"":"Avaliação"],["evolucao","📈",isMobile?"":"Evolução"],["relatorio","📊",isMobile?"":"Relatório"],["evidencias","🔬",isMobile?"":"Evidências"]].map(([k,ic,lb])=>(
+        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb])=>(
             <button key={k} onClick={()=>setTab(k)} style={{background:tab===k?C.purpleBg:"transparent",border:`1px solid ${tab===k?C.purple+"50":"transparent"}`,borderRadius:8,padding:isMobile?"5px 10px":"7px 16px",fontSize:isMobile?11:13,fontWeight:tab===k?700:400,color:tab===k?C.purple:C.textMuted,cursor:"pointer",fontFamily:F}}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
-            <><div style={{width:isMobile?24:30,height:isMobile?24:30,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:isMobile?10:13,fontWeight:800,color:C.purple}}>{student.nome[0]?.toUpperCase()}</div>
-              {!isMobile && <span style={{fontSize:12,color:C.textSub,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{student.nome}</span>}</>
+            <><div style={{width:isMobile?24:30,height:isMobile?24:30,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:isMobile?10:13,fontWeight:800,color:C.purple}}>{student.nome[0]?.toUpperCase()}</div> {!isMobile && <span style={{fontSize:12,color:C.textSub,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{student.nome}</span>}</>
           )}
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding:isMobile?"12px 8px":"20px 16px" }}>
-
-        {/* ════════ TAB: AVALIAÇÃO ════════ */}
-        {tab === "avaliacao" && <>
-          {/* 📂 Histórico de Avaliações */}
-          <Section title="Histórico de Avaliações" icon="📂">
+      <div style={{ maxWidth:960, margin:"0 auto", padding:isMobile?"12px 8px":"20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
+        {tab === "avaliacao" && <> {/*  Histórico de Avaliações */}
+          <Section title="Histórico de Avaliações">
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])loadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
-                <option value="">Selecionar avaliação anterior...</option>
-                {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.date} — {(a.queixa||"").slice(0,50)}</option>)}
+                <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.date} — {(a.queixa||"").slice(0,50)}</option>)}
               </select>
-              <button onClick={saveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}>💾 Salvar avaliação</button>
-              <button onClick={resetAssessment} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}>🔄 Nova avaliação</button>
-              {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
+              <button onClick={saveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}> Salvar avaliação</button>
+              <button onClick={resetAssessment} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button> {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
             </div>
           </Section>
 
-          <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-
-          {/* 📝 Queixa Principal e Anamnese */}
-          <CollapsibleSection title="Queixa Principal e Anamnese" icon="📝" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
+          <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} /> {/*  Queixa Principal e Anamnese */}
+          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:10,lineHeight:1.5}}>Registre a queixa principal, histórico e comorbidades do paciente neurológico. A IA cruzará os dados com evidências científicas.</div>
             <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
@@ -906,13 +903,10 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 <span style={{ fontSize:10, color:C.red, opacity:0.7 }}>— digite ou use o microfone</span>
               </div>
               <AudioField value={queixa} onChange={v=>{const t=typeof v==="function"?v(queixa):v;setQueixa(t)}} placeholder="Ex: Hemiparesia espástica esquerda pós-AVC isquêmico..." rows={2} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-            </div>
-
-            {entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+            </div> {entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
               <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px", margin:"12px 0" }}>
-                <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}>🔍 Varredura Semântica</div>
-                <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}>
-                  {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
+                <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
+                <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
                   {entities.laterality && <span style={{color:C.textSub}}>Lateralidade: <strong style={{color:C.text}}>{entities.laterality}</strong></span>}
                   {entities.painChars?.length>0 && <span style={{color:C.textSub}}>Caráter: <strong style={{color:C.text}}>{entities.painChars.join(", ")}</strong></span>}
                 </div>
@@ -921,8 +915,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
 
             {kbList.length > 0 && (
               <div style={{background:`${C.green}08`,border:`1px solid ${C.green}30`,borderRadius:10,padding:"14px 16px",marginTop:12}}>
-                <div style={{fontSize:11,fontWeight:700,color:C.green,marginBottom:6}}>✓ Condição(ões) identificada(s): {kbList.slice(0,2).map(k=>k.label).join(", ")}{kbList.length>2&&` +${kbList.length-2}`}</div>
-                {kbList[0]?.goldStandard&&<div style={{fontSize:11,color:C.textSub,lineHeight:1.6,marginBottom:8}}><strong style={{color:C.green}}>Padrão-ouro:</strong> {kbList[0].goldStandard}</div>}
+                <div style={{fontSize:11,fontWeight:700,color:C.green,marginBottom:6}}>Condição(ões) identificada(s): {kbList.slice(0,2).map(k=>k.label).join(", ")}{kbList.length>2&&` +${kbList.length-2}`}</div> {kbList[0]?.goldStandard&&<div style={{fontSize:11,color:C.textSub,lineHeight:1.6,marginBottom:8}}><strong style={{color:C.green}}>Padrão-ouro:</strong> {kbList[0].goldStandard}</div>}
                 {canUseFeature?.("cif") ? (
                   kbList[0]?.cifCodes?.length>0 && (
                     <div style={{marginTop:6}}><span style={{fontSize:9,fontWeight:700,color:C.blue,textTransform:"uppercase",letterSpacing:"0.08em"}}>CIF Sugeridos:</span>
@@ -931,20 +924,19 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                   )
                 ) : (
                   <div style={{background:C.amberBg,borderRadius:8,padding:"8px 12px",fontSize:11,color:C.amber,marginTop:8,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:6}}>
-                    <span>🔒 Sugestão CIF nos planos <strong style={{color:C.green}}>Evidência</strong> e <strong style={{color:C.green}}>Clínica</strong></span>
+                    <span>[Pro] Sugestão CIF disponível nos planos <strong style={{color:C.green}}>1 Especialidade</strong>, <strong style={{color:C.green}}>Combo 2</strong> e <strong style={{color:C.green}}>All Access</strong></span>
                     <button onClick={() => onUpgrade?.()}
-                      style={{background:"transparent",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",whiteSpace:"nowrap"}}>
-                      Desbloquear
+                      style={{background:"transparent",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",whiteSpace:"nowrap"}}> Desbloquear
                     </button>
                   </div>
                 )}
                 {canUseFeature?.("cif") && cifAuto.length > 0 && (
-                  <div style={{marginTop:8}}><span style={{fontSize:9,fontWeight:700,color:C.purple,textTransform:"uppercase",letterSpacing:"0.08em"}}>CIF Automáticos:</span>
-                    <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{cifAuto.map(c=><span key={c.code} style={{fontSize:10,background:C.purpleBg,color:C.purple,border:`1px solid ${C.purple}30`,borderRadius:6,padding:"2px 8px"}}>{c.code}({c.qualifier}) — {c.label}</span>)}</div>
+                  <div style={{marginTop:8}}><span style={{fontSize:9,fontWeight:700,color:C.purple,textTransform:"uppercase",letterSpacing:"0.08em"}}>CIF Automáticos (OMS 4 Domínios):</span>
+                    <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{cifAuto.map(c=><span key={c.code} style={{fontSize:10,background:C.purpleBg,color:C.purple,border:`1px solid ${C.purple}30`,borderRadius:6,padding:"2px 8px"}}>{c.formatted || `${c.code}.${c.qualifier}`} — {c.label}</span>)}</div>
                   </div>
                 )}
                 {mergedEscalas.length > 0 && (
-                  <div style={{marginTop:8}}><span style={{fontSize:9,fontWeight:700,color:C.amber,textTransform:"uppercase",letterSpacing:"0.08em"}}>📏 Escalas:</span>
+                  <div style={{marginTop:8}}><span style={{fontSize:9,fontWeight:700,color:C.amber,textTransform:"uppercase",letterSpacing:"0.08em"}}> Escalas:</span>
                     <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{mergedEscalas.map(s=><span key={s} style={{fontSize:10,background:C.amberBg,color:C.amber,border:`1px solid ${C.amber}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>
                   </div>
                 )}
@@ -952,11 +944,9 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
             )}
 
             <div style={{ background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:8, padding:"8px 12px", marginBottom:10, marginTop:12 }}>
-              <div style={{ fontSize:10, fontWeight:800, color:C.red, letterSpacing:"0.1em", marginBottom:6 }}>
-                🚩 RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR
+              <div style={{ fontSize:10, fontWeight:800, color:C.red, letterSpacing:"0.1em", marginBottom:6 }}> Red Flag: RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR
               </div>
-              <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}>
-                {mergedRedFlags.map(f => {
+              <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}> {mergedRedFlags.map(f => {
                   const active = enhancer.redFlags.includes(f);
                   return (
                     <button key={f} onClick={() => enhancer.setRedFlags(active ? enhancer.redFlags.filter(x=>x!==f) : [...enhancer.redFlags, f])}
@@ -964,15 +954,12 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                         fontSize:11, color:active?"#fff":C.red, background:active?C.red:C.redBg,
                         border:`1px solid ${C.red}50`, borderRadius:6, padding:"3px 10px",
                         cursor:"pointer", fontFamily:F, fontWeight:active?700:400, transition:"all 0.12s",
-                      }}>
-                      {active && "✓ "}{f}
+                      }}> {active && ""}{f}
                     </button>
                   );
                 })}
-              </div>
-              {enhancer.redFlags.length > 0 && (
-                <div style={{ marginTop:6, fontSize:10, color:C.red, fontWeight:600 }}>
-                  ⚠ {enhancer.redFlags.length} red flag(s) selecionada(s)
+              </div> {enhancer.redFlags.length > 0 && (
+                <div style={{ marginTop:6, fontSize:10, color:C.red, fontWeight:600 }}> Alerta: {enhancer.redFlags.length} red flag(s) selecionada(s)
                 </div>
               )}
             </div>
@@ -985,10 +972,8 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
 
             <CollapsibleSub title="Diagnóstico Cinesioterapêutico (DCT)">
               <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
-                <div style={{flex:1}}><span style={lbl()}>DCT</span><input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Hemiparesia D com espasticidade e disfunção de marcha" /></div>
-                {dcSuggestion && !diagnosticoCinesio && <button onClick={()=>setDiagnosticoCinesio(dcSuggestion)} style={{...ghostBtn({padding:"9px 14px",fontSize:11,flexShrink:0}),marginBottom:5}}>← Sugestão</button>}
-              </div>
-              {dcSuggestion && !diagnosticoCinesio && <div style={{fontSize:10,color:C.textMuted,fontStyle:"italic",marginTop:2}}>Baseado na queixa: {dcSuggestion}</div>}
+                <div style={{flex:1}}><span style={lbl()}>DCT</span><input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Hemiparesia D com espasticidade e disfunção de marcha" /></div> {dcSuggestion && !diagnosticoCinesio && <button onClick={()=>setDiagnosticoCinesio(dcSuggestion)} style={{...ghostBtn({padding:"9px 14px",fontSize:11,flexShrink:0}),marginBottom:5}}>← Sugestão</button>}
+              </div> {dcSuggestion && !diagnosticoCinesio && <div style={{fontSize:10,color:C.textMuted,fontStyle:"italic",marginTop:2}}>Baseado na queixa: {dcSuggestion}</div>}
             </CollapsibleSub>
 
             <CollapsibleSub title="Histórico Clínico e Comorbidades">
@@ -1010,10 +995,8 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} />
-
-          {/* ⚡ Dor e Funcionalidade */}
-          <CollapsibleSection title="Dor e Funcionalidade" icon="⚡" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
+          <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} /> {/*  Dor e Funcionalidade */}
+          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
             <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} />
@@ -1024,10 +1007,8 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 <div style={{marginTop:10}}><span style={lbl()}>AVDs comprometidas</span><TagSelect options={["Andar","Subir escadas","Agachar","Sentar/levantar","Vestir-se","Higiene pessoal","Dormir","Dirigir","Trabalho","Esporte","Carregar peso","Vida sexual","Sem limitações"]} value={avdsNeuro} onChange={setAvdsNeuro} activeColor={C.purple} /></div>
               </CollapsibleSub>
             </Row>
-          </CollapsibleSection>
-
-          {/* 🧠 Estado Cognitivo e Consciência */}
-          <CollapsibleSection title="Estado Cognitivo e Consciência" icon="🧠" expanded={expandedSections.includes("cognitivo")} onToggle={()=>toggleSection("cognitivo")}>
+          </CollapsibleSection> {/*  Estado Cognitivo e Consciência */}
+          <CollapsibleSection title="Estado Cognitivo e Consciência" expanded={expandedSections.includes("cognitivo")} onToggle={()=>toggleSection("cognitivo")}>
             <CollapsibleSub title="Escala de Coma de Glasgow (GCS) — Cálculo em tempo real">
               <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>Avaliação do nível de consciência: 3-15. Use os seletores abaixo.</div>
               <Row cols={isMobile ? "1fr" : "1fr 1fr 1fr"} gap="8px 14px">
@@ -1061,8 +1042,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                     { value: "1", label: "1 — Nenhuma" },
                   ]} value={gcsScores.respostaMotora || ""} onChange={v => { const next = { ...gcsScores, respostaMotora: v }; setGcsScores(next); setGcsResult(calcGlasgow(next)); }} activeColor={C.purple} />
                 </div>
-              </Row>
-              {gcsResult && (
+              </Row> {gcsResult && (
                 <div style={{ marginTop: 10, background: C.purpleBg, border: `1px solid ${C.purple}40`, borderRadius: 10, padding: "12px", textAlign: "center" }}>
                   <div style={{ fontSize: 10, color: C.textMuted, fontWeight: 700, textTransform: "uppercase" }}>Glasgow</div>
                   <div style={{ fontSize: 28, fontWeight: 900, color: gcsResult.color }}>{gcsResult.total}/15</div>
@@ -1095,10 +1075,8 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
               <span style={lbl()}>Reações posturais</span>
               <TagSelect options={["Endireitamento", "Equilíbrio", "Proteção", "Anfíbia", "Ausentes"]} value={reacoesPosturais} onChange={setReacoesPosturais} activeColor={C.purple} />
             </div>
-          </CollapsibleSection>
-
-          {/* 🔬 Exame Físico */}
-          <CollapsibleSection title="Exame Físico" icon="🔬" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
+          </CollapsibleSection> {/*  Exame Físico */}
+          <CollapsibleSection title="Exame Físico" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
             <CollapsibleSub title="Inspeção, Tônus e Marcha">
               <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
                 <div><span style={lbl()}>Tônus</span><SingleSelect options={["Normal","Hipotonia","Espasticidade","Rigidez plástica","Rigidez em roda denteada"]} value={tono} onChange={setTono} activeColor={C.purple} /></div>
@@ -1114,22 +1092,15 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
               </div>
               <div style={{marginTop:8}}><span style={lbl()}>Coordenação</span><TagSelect options={["Normal","Dismetria","Ataxia apendicular","Ataxia de marcha","Disdiadococinesia","Tremor intencional"]} value={coordenacao} onChange={setCoordenacao} activeColor={C.purple} /></div>
               <div style={{marginTop:8}}><span style={lbl()}>Edema</span><select value={edema} onChange={e=>setEdema(e.target.value)} style={sel()}>{["","Ausente","Edema leve (1+)","Edema moderado (2+)","Edema importante (3+)","Calor local","Rubor"].map(o=><option key={o} value={o}>{o||"Selecionar…"}</option>)}</select></div>
-            </CollapsibleSub>
-
-            {/* Sensibilidade — DermatomeMap */}
+            </CollapsibleSub> {/* Sensibilidade — DermatomeMap */}
             <CollapsibleSub title="Sensibilidade — Mapa de Dermátomos" defaultOpen={false}>
               <DermatomeMap value={sensibilidadeMap} onChange={setSensibilidadeMap} colors={{...C, accent: C.purple, font: F}} />
-            </CollapsibleSub>
-
-            {/* Reflexos — Matriz Interativa */}
+            </CollapsibleSub> {/* Reflexos — Matriz Interativa */}
             <CollapsibleSub title="Reflexos Osteotendíneos e Patológicos" defaultOpen={false}>
               <ReflexMatrix reflexos={reflexosMatriz} onChange={setReflexosMatriz} colors={{...C, accent: C.purple, font: F}} />
-            </CollapsibleSub>
-
-            {/* MAS */}
+            </CollapsibleSub> {/* MAS */}
             <CollapsibleSub title="Escala de Ashworth (MAS)">
-              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Espasticidade: 0=Sem aumento, 4=Rigidez.</div>
-              {MAS_QUESTIONS.map(q => (
+              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Espasticidade: 0=Sem aumento, 4=Rigidez.</div> {MAS_QUESTIONS.map(q => (
                 <div key={q.id} style={{marginBottom:6}}>
                   <span style={{...lbl({fontSize:10,marginBottom:2})}}>{q.label}</span>
                   <SingleSelect options={MAS_OPTIONS} value={masScores[q.id]||""} onChange={v=>{const next={...masScores,[q.id]:v};setMasScores(next);setMasResult(calcMAS(next))}} activeColor={C.purple} />
@@ -1140,12 +1111,9 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 <div style={{fontSize:28,fontWeight:900,color:masResult.color}}>{masResult.total}/{masResult.max}</div>
                 <div style={{fontSize:13,fontWeight:700,color:masResult.color}}>{masResult.level}</div>
               </div>}
-            </CollapsibleSub>
-
-            {/* BBS */}
+            </CollapsibleSub> {/* BBS */}
             <CollapsibleSub title="Berg Balance Scale (BBS)">
-              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Equilíbrio: 0=Incapaz, 4=Independente (14 itens). Max 56.</div>
-              {BBS_QUESTIONS.map(q => (
+              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Equilíbrio: 0=Incapaz, 4=Independente (14 itens). Max 56.</div> {BBS_QUESTIONS.map(q => (
                 <div key={q.id} style={{marginBottom:6}}>
                   <span style={{...lbl({fontSize:10,marginBottom:2})}}>{q.label}</span>
                   <SingleSelect options={BBS_OPTIONS} value={bbsScores[q.id]||""} onChange={v=>{const next={...bbsScores,[q.id]:v};setBbsScores(next);setBbsResult(calcBBS(next))}} activeColor={C.purple} />
@@ -1156,23 +1124,16 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 <div style={{fontSize:28,fontWeight:900,color:bbsResult.color}}>{bbsResult.total}/{bbsResult.max}</div>
                 <div style={{fontSize:13,fontWeight:700,color:bbsResult.color}}>{bbsResult.level}</div>
               </div>}
-            </CollapsibleSub>
-
-            {/* TUG */}
+            </CollapsibleSub> {/* TUG */}
             <CollapsibleSub title="Timed Up and Go (TUG) — Cronômetro Integrado" defaultOpen={false}>
               <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>Avalia mobilidade funcional e risco de queda. Paciente levanta, anda 3m, vira, retorna e senta.</div>
-              <StopwatchField value={tugSegundos} onChange={setTugSegundos} label="TUG — Timed Up and Go" unit="s" colors={{...C, accent: C.purple, font: F}} />
-              {tugSegundos && (
-                <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: Number(tugSegundos) <= 10 ? C.green : Number(tugSegundos) <= 20 ? C.amber : C.red }}>
-                  {Number(tugSegundos) <= 10 ? "✓ Normal (<10s)" : Number(tugSegundos) <= 20 ? "⚠ Risco moderado de queda (10–20s)" : "🚩 Alto risco de queda (>20s)"}
+              <StopwatchField value={tugSegundos} onChange={setTugSegundos} label="TUG — Timed Up and Go" unit="s" colors={{...C, accent: C.purple, font: F}} /> {tugSegundos && (
+                <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: Number(tugSegundos) <= 10 ? C.green : Number(tugSegundos) <= 20 ? C.amber : C.red }}> {Number(tugSegundos) <= 10 ? "Normal (<10s)" : Number(tugSegundos) <= 20 ? "Alerta: Risco moderado de queda (10–20s)" : "Red Flag: Alto risco de queda (>20s)"}
                 </div>
               )}
-            </CollapsibleSub>
-
-            {/* MIF */}
+            </CollapsibleSub> {/* MIF */}
             <CollapsibleSub title="Medida de Independência Funcional (MIF)">
-              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Funcionalidade: 1=Dep. total, 7=Indep. completa (18 itens). Min 18, Max 126.</div>
-              {MIF_QUESTIONS.map(q => (
+              <div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>Funcionalidade: 1=Dep. total, 7=Indep. completa (18 itens). Min 18, Max 126.</div> {MIF_QUESTIONS.map(q => (
                 <div key={q.id} style={{marginBottom:6}}>
                   <span style={{...lbl({fontSize:10,marginBottom:2})}}>{q.label}</span>
                   <SingleSelect options={MIF_OPTIONS} value={mifScores[q.id]||""} onChange={v=>{const next={...mifScores,[q.id]:v};setMifScores(next);setMifResult(calcMIF(next))}} activeColor={C.purple} />
@@ -1183,12 +1144,9 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 <div style={{fontSize:28,fontWeight:900,color:mifResult.color}}>{mifResult.total}/{mifResult.max}</div>
                 <div style={{fontSize:13,fontWeight:700,color:mifResult.color}}>{mifResult.level}</div>
               </div>}
-            </CollapsibleSub>
-
-            {/* TIS */}
+            </CollapsibleSub> {/* TIS */}
             <CollapsibleSub title="Trunk Impairment Scale (TIS) — Controle de Tronco" defaultOpen={false}>
-              <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>Avalia controle de tronco: sentado estático (0-7), dinâmico (0-10), transferências (0-6). Max 23.</div>
-              {[
+              <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>Avalia controle de tronco: sentado estático (0-7), dinâmico (0-10), transferências (0-6). Max 23.</div> {[
                 { id: "sentadoEstatico", label: "Sentado estático (0-7)" },
                 { id: "sentadoDinamico", label: "Sentado dinâmico (0-10)" },
                 { id: "transferencias", label: "Transferências (0-6)" },
@@ -1206,17 +1164,13 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                   <div style={{ fontSize: 13, fontWeight: 700, color: tisResult.color }}>{tisResult.level}</div>
                 </div>
               )}
-            </CollapsibleSub>
-
-            {/* MRC */}
-            <CollapsibleSub title="Força Muscular — MRC (0-5)">
-              {forcaRows.map((row,i)=>(
+            </CollapsibleSub> {/* MRC */}
+            <CollapsibleSub title="Força Muscular — MRC (0-5)"> {forcaRows.map((row,i)=>(
                 <MRCRow key={row.id||i} value={row} onChange={v=>setForcaRows(p=>p.map((r,j)=>j===i?{...r,...v}:r))} onRemove={()=>setForcaRows(p=>p.filter((_,j)=>j!==i))}
                   muscleOptions={["Deltoide D","Deltoide E","Bíceps D","Bíceps E","Extensor punho D","Extensor punho E","Flexor quadril D","Flexor quadril E","Quadríceps D","Quadríceps E","Tibial anterior D","Tibial anterior E","Trapézio D","Trapézio E","Peitoral D","Peitoral E","Tríceps D","Tríceps E","Glúteo D","Glúteo E","Isquiotibiais D","Isquiotibiais E","Gastrocnêmio D","Gastrocnêmio E"]}
                   colors={{surface:C.surface,border:C.border,text:C.text,textMuted:C.textMuted,red:C.red,font:F}} />
               ))}
-              <button onClick={()=>setForcaRows(p=>[...p,{id:Date.now(),muscle:"",value:""}])} style={ghostBtn({fontSize:11,marginTop:4})}>+ Adicionar músculo</button>
-              {forcaRows.filter(r=>r.value).length >= 2 && (()=>{
+              <button onClick={()=>setForcaRows(p=>[...p,{id:Date.now(),muscle:"",value:""}])} style={ghostBtn({fontSize:11,marginTop:4})}>+ Adicionar músculo</button> {forcaRows.filter(r=>r.value).length >= 2 && (()=>{
                 const withVals = forcaRows.filter(r=>r.value);
                 const avg = (withVals.reduce((a,r)=>a+Number(r.value),0)/withVals.length).toFixed(1);
                 const c = avg >= 4 ? C.green : avg >= 3 ? C.amber : C.red;
@@ -1229,21 +1183,15 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 );
               })()}
             </CollapsibleSub>
-          </CollapsibleSection>
-
-          {/* 📐 Goniometria */}
-          <CollapsibleSection title="Goniometria" icon="📐" expanded={expandedSections.includes("gonio")} onToggle={()=>toggleSection("gonio")} badge={`${gonioRows.filter(g=>g.value).length} med.`}>
-            {gonioRows.map((row,i)=>(
+          </CollapsibleSection> {/*  Goniometria */}
+          <CollapsibleSection title="Goniometria" expanded={expandedSections.includes("gonio")} onToggle={()=>toggleSection("gonio")} badge={`${gonioRows.filter(g=>g.value).length} med.`}> {gonioRows.map((row,i)=>(
               <GonioRow key={row.id||i} value={row} onChange={v=>setGonioRows(p=>p.map((r,j)=>j===i?{...r,...v}:r))} onRemove={()=>setGonioRows(p=>p.filter((_,j)=>j!==i))}
                 colors={{surface:C.surface,border:C.border,text:C.text,textMuted:C.textMuted,red:C.red,font:F}} />
             ))}
             <button onClick={()=>setGonioRows(p=>[...p,{id:Date.now(),joint:"",movement:"",value:""}])} style={ghostBtn({fontSize:11,marginTop:4})}>+ Adicionar medida</button>
-          </CollapsibleSection>
-
-          {/* 🧪 Testes Especiais */}
+          </CollapsibleSection> {/*  Testes Especiais */}
           {kbList.length > 0 && kbList[0]?.testes?.length > 0 && (
-            <CollapsibleSection title={`Testes Especiais — ${kbList[0].label}`} icon="🧪" expanded={expandedSections.includes("testes")} onToggle={()=>toggleSection("testes")}>
-              {kbList[0].testes.map(tKey => {
+            <CollapsibleSection title={`Testes Especiais — ${kbList[0].label}`} expanded={expandedSections.includes("testes")} onToggle={()=>toggleSection("testes")}> {kbList[0].testes.map(tKey => {
                 const test = NEURO_TESTES[tKey];
                 if (!test) return null;
                 const testKey = `${kbList[0].key}|${tKey}`;
@@ -1253,8 +1201,8 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
             </CollapsibleSection>
           )}
 
-          {/* 💬 Observações Clínicas */}
-          <CollapsibleSection title="Observações Clínicas" icon="💬" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
+          {/*  Observações Clínicas */}
+          <CollapsibleSection title="Observações Clínicas" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
             <span style={lbl()}>Palpação</span>
             <textarea value={palpacao} onChange={e=>setPalpacao(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Pontos gatilho, espasmo, dor à palpação..." />
             <div style={{marginTop:10}}>
@@ -1265,52 +1213,40 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
               <span style={lbl()}>Evolução clínica</span>
               <textarea value={evolucaoNeuro} onChange={e=>setEvolucaoNeuro(e.target.value)} rows={3} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Evolução desde a última sessão..." />
             </div>
-          </CollapsibleSection>
-
-          {/* 🎯 Metas e Plano de Ação */}
-          <CollapsibleSection title="Metas e Plano de Ação" icon="🎯" expanded={expandedSections.includes("metas")} onToggle={()=>toggleSection("metas")}>
+          </CollapsibleSection> {/*  Metas e Plano de Ação */}
+          <CollapsibleSection title="Metas e Plano de Ação" expanded={expandedSections.includes("metas")} onToggle={()=>toggleSection("metas")}>
             <CollapsibleSub title="Metas de Curto Prazo">
               <div style={{fontSize:11,color:C.textMuted,marginBottom:6}}>Selecione as metas para as próximas 4-8 semanas.</div>
               <TagSelect options={["Ganhar ADM", "Sentar sem apoio", "Deambular com bengala", "Reduzir EVA em 2 pts", "Melhorar equilíbrio estático", "Melhorar equilíbrio dinâmico", "Transferências independentes", "Vestir-se com mín. assistência", "Higiene pessoal independente", "Reduzir fadiga", "Aumentar cadência"]} value={metasCurtoPrazo} onChange={setMetasCurtoPrazo} activeColor={C.purple} />
             </CollapsibleSub>
             <CollapsibleSub title="Metas de Longo Prazo" defaultOpen={false}>
-              <textarea value={metasLongoPrazo} onChange={e=>setMetasLongoPrazo(e.target.value)} rows={3} placeholder="Ex: Marcha independente em 6 meses, retorno ao trabalho, independência funcional..."
-                style={{...inp({resize:"vertical",lineHeight:1.5})}} />
+              <textarea value={metasLongoPrazo} onChange={e=>setMetasLongoPrazo(e.target.value)} rows={3} placeholder="Ex: Marcha independente em 6 meses, retorno ao trabalho, independência funcional..." style={{...inp({resize:"vertical",lineHeight:1.5})}} />
             </CollapsibleSub>
             <CollapsibleSub title="Plano de Ação — Fases do Tratamento" defaultOpen={false}>
-              <div style={{fontSize:11,color:C.textMuted,marginBottom:8}}>Defina as fases do plano de reabilitação. Cada fase contém objetivos, número de sessões e intervenções.</div>
-              {planoAcao.map((fase, i) => (
+              <div style={{fontSize:11,color:C.textMuted,marginBottom:8}}>Defina as fases do plano de reabilitação. Cada fase contém objetivos, número de sessões e intervenções.</div> {planoAcao.map((fase, i) => (
                 <div key={i} style={{background:C.cardAlt,border:`1px solid ${C.border}`,borderRadius:8,padding:"10px 12px",marginBottom:8}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
                     <span style={{fontSize:11,fontWeight:700,color:C.purple}}>Fase {i+1}</span>
                     <button onClick={()=>setPlanoAcao(p=>p.filter((_,j)=>j!==i))} style={{background:"none",border:"none",color:C.textDim,cursor:"pointer",fontSize:14,fontFamily:F}}>×</button>
                   </div>
-                  <input value={fase.nomeFase||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],nomeFase:e.target.value};setPlanoAcao(next)}} placeholder="Nome da fase (ex: Fase 1 — Analgesia e Controle Motor)"
-                    style={{...inp({fontSize:12,marginBottom:6})}} />
+                  <input value={fase.nomeFase||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],nomeFase:e.target.value};setPlanoAcao(next)}} placeholder="Nome da fase (ex: Fase 1 — Analgesia e Controle Motor)" style={{...inp({fontSize:12,marginBottom:6})}} />
                   <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:6}}>
-                    <input value={fase.numSessoes||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],numSessoes:e.target.value};setPlanoAcao(next)}} placeholder="Nº de sessões (ex: 1-4)"
-                      style={{...inp({fontSize:11})}} />
-                    <input value={fase.frequencia||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],frequencia:e.target.value};setPlanoAcao(next)}} placeholder="Frequência semanal (ex: 2x/semana)"
-                      style={{...inp({fontSize:11})}} />
+                    <input value={fase.numSessoes||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],numSessoes:e.target.value};setPlanoAcao(next)}} placeholder="Nº de sessões (ex: 1-4)" style={{...inp({fontSize:11})}} />
+                    <input value={fase.frequencia||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],frequencia:e.target.value};setPlanoAcao(next)}} placeholder="Frequência semanal (ex: 2x/semana)" style={{...inp({fontSize:11})}} />
                   </div>
-                  <textarea value={fase.intervencoes||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],intervencoes:e.target.value};setPlanoAcao(next)}} rows={2} placeholder="Intervenções detalhadas da fase..."
-                    style={{...inp({resize:"vertical",lineHeight:1.4,marginTop:6,fontSize:11})}} />
+                  <textarea value={fase.intervencoes||""} onChange={e=>{const next=[...planoAcao];next[i]={...next[i],intervencoes:e.target.value};setPlanoAcao(next)}} rows={2} placeholder="Intervenções detalhadas da fase..." style={{...inp({resize:"vertical",lineHeight:1.4,marginTop:6,fontSize:11})}} />
                 </div>
               ))}
               <button onClick={()=>setPlanoAcao(p=>[...p,{nomeFase:"",numSessoes:"",frequencia:"",intervencoes:""}])} style={ghostBtn({fontSize:11})}>+ Adicionar fase</button>
             </CollapsibleSub>
-          </CollapsibleSection>
-
-          {/* 📊 Escalas Padronizadas */}
-          <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+          </CollapsibleSection> {/*  Escalas Padronizadas */}
+          <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
              <ScaleSelector scaleNames={["Fugl-Meyer Assessment","NIH Stroke Scale (NIHSS)","SCIM III","EDSS","Barthel Index","Glasgow Coma Scale (GCS)","Trunk Impairment Scale (TIS)"]}
-              onSave={handleScaleSave} savedResults={savedScales} />
-            {savedScales.length > 0 && (
+              onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
               <div style={{marginTop:12}}>
-                <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                  {savedScales.slice().reverse().map((r,i) => (
+                <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                     <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                       <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                       <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -1319,24 +1255,19 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
                 </div>
               </div>
             )}
-          </CollapsibleSection>
-
-          {/* 🤖 Análise por IA */}
-          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" icon="🤖" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
+          </CollapsibleSection> {/*  Análise por IA */}
+          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.6}}>Preencha os campos da avaliação e clique em analisar. A IA cruzará os dados com evidências científicas atualizadas para sugerir intervenções, prognosticar e gerar relatório.</div>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <button onClick={()=>{
                 if (aiRemaining <= 0 && !canUseFeature?.("ai")) { if (plan==="trial") { onUpgrade?.(); return; } enhancer.runAI(true); return; }
                 enhancer.runAI();
-              }} style={primaryBtn({padding:"10px 20px"})}>🔍 Gerar análise clínica</button>
-              {canUseFeature?.("ai") && <span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}>📊 {aiRemaining}/{aiLimit} análises restantes</span>}
-              {!canUseFeature?.("ai") && <span style={{fontSize:11,color:C.textMuted}}>
-                {hasExpansion && aiRemaining > 0 ? `✅ ${aiRemaining} crédito(s) restante(s)` :
-                  plan==="trial" ? <><span style={{color:C.amber,fontWeight:600}}>🎯 Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></> :
+              }} style={primaryBtn({padding:"10px 20px"})}> Gerar análise clínica</button> {canUseFeature?.("ai") && <span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}> {aiRemaining}/{aiLimit} análises restantes</span>}
+              {!canUseFeature?.("ai") && <span style={{fontSize:11,color:C.textMuted}}> {hasExpansion && aiRemaining > 0 ? `${aiRemaining} crédito(s) restante(s)` :
+                  plan==="trial" ? <><span style={{color:C.amber,fontWeight:600}}> Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></> :
                   <span>Ao clicar, será cobrado <strong>R$ 5,90</strong> por esta análise avulsa.</span>}
               </span>}
-            </div>
-            {enhancer.aiRes && (
+            </div> {enhancer.aiRes && (
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
                 <div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div>
                 <pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre>
@@ -1345,18 +1276,16 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
           </CollapsibleSection>
 
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={()=>{handleSave(); saveAssessment()}} style={primaryBtn({padding:"11px 26px",fontSize:14})}>💾 Salvar Avaliação Completa</button>
+            <button onClick={()=>{handleSave(); saveAssessment()}} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Avaliação Completa</button>
           </div>
         </>}
 
         {/* ════════ TAB: SESSÕES ════════ */}
-        {tab === "evolucao" && <>
-          {(() => {
+        {tab === "evolucao" && <> {(() => {
             const rfEval = evaluateRedFlags(enhancer.redFlags, "neurologica");
             if (!rfEval.urgentReferral) return null;
             return (
-              <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 700 }}>
-                🚨 {rfEval.bannerMessage}
+              <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 700 }}> Alerta urgente: {rfEval.bannerMessage}
               </div>
             );
           })()}
@@ -1366,7 +1295,7 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
           )}
           <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSave} style={primaryBtn({padding:"11px 26px",fontSize:14})}>💾 Salvar Tudo</button>
+            <button onClick={handleSave} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Tudo</button>
           </div>
         </>}
 
@@ -1379,18 +1308,15 @@ export default function Neuro({ student, students, onSelectStudent, onAddStudent
 
         {/* ════════ TAB: EVIDÊNCIAS ════════ */}
         {tab === "evidencias" && (
-          <Section title="Diretrizes e Evidências em Reabilitação Neurológica" icon="🔬">
-            <div style={{fontSize:13,color:C.textMuted,marginBottom:14,lineHeight:1.6}}>Diretrizes baseadas em evidências para reabilitação neurológica, organizadas por condição.</div>
-            {Object.entries(NEURO_EVIDENCE).map(([key,condition])=>{
-              const active = diagnosticoMedico.toLowerCase().includes(key.replace(/_/g," "))||comorbidadesNeuro.some(c=>c.toLowerCase().includes(key.replace(/_/g," ")));
+          <Section title="Diretrizes e Evidências em Reabilitação Neurológica">
+            <div style={{fontSize:13,color:C.textMuted,marginBottom:14,lineHeight:1.6}}>Diretrizes baseadas em evidências para reabilitação neurológica, organizadas por condição.</div> {Object.entries(NEURO_EVIDENCE).map(([key,condition])=>{
+              const active = diagnosticoMedico.toLowerCase().includes(key.replace(/_/g,""))||comorbidadesNeuro.some(c=>c.toLowerCase().includes(key.replace(/_/g,"")));
               return (
                 <div key={key} style={{...card(),border:active?`1px solid ${C.purple}50`:`1px solid ${C.border}`,opacity:active?1:0.6,cursor:"pointer"}}>
-                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-                    {active&&<span style={{fontSize:10,fontWeight:800,color:C.purple,background:C.purpleBg,padding:"2px 8px",borderRadius:6}}>Condição identificada ✓</span>}
+                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}> {active&&<span style={{fontSize:10,fontWeight:800,color:C.purple,background:C.purpleBg,padding:"2px 8px",borderRadius:6}}>Condição identificada </span>}
                     <span style={{fontWeight:700,fontSize:14,color:C.text}}>{condition.label}</span>
                   </div>
-                  <div style={{fontSize:12,color:C.textSub,lineHeight:1.7,marginBottom:8}}>{condition.goldStandard}</div>
-                  {condition.escalas&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{condition.escalas.map(s=><span key={s} style={{fontSize:10,color:C.purple,background:C.purpleBg,border:`1px solid ${C.purple}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
+                  <div style={{fontSize:12,color:C.textSub,lineHeight:1.7,marginBottom:8}}>{condition.goldStandard}</div> {condition.escalas&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{condition.escalas.map(s=><span key={s} style={{fontSize:10,color:C.purple,background:C.purpleBg,border:`1px solid ${C.purple}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
                   {condition.referencias?.map((ref,i)=>(
                     <div key={i} style={{marginTop:6,fontSize:10,color:C.blue}}><a href={ref.url} target="_blank" rel="noopener noreferrer" style={{color:C.blue}}>{ref.id} — {ref.title}</a></div>
                   ))}

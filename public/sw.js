@@ -1,8 +1,8 @@
-const CACHE_NAME = "sasyra-v1";
+const CACHE_NAME = "sasyra-v2";
 const ASSETS = [
-  "/Sasyra/",
-  "/Sasyra/index.html",
-  "/Sasyra/manifest.json",
+  "/",
+  "/index.html",
+  "/manifest.json",
 ];
 
 self.addEventListener("install", (event) => {
@@ -23,6 +23,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (event.request.url.includes("/api/")) return;
   if (event.request.url.includes("supabase.co")) return;
   if (event.request.url.includes("chrome-extension")) return;
 

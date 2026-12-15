@@ -139,8 +139,7 @@ function mapPatientToDB(p, userId) {
 // ASSESSMENTS (com normalized sub-tables)
 // ════════════════════════════════════════════════════════════
 
-const ASSESSMENT_FIELDS = `
-  id, user_id, patient_id, data, queixa, queixa_key, local_dor, carater_dor,
+const ASSESSMENT_FIELDS = ` id, user_id, patient_id, data, queixa, queixa_key, local_dor, carater_dor,
   tempo_dor, melhora, piora, hda, comorbid, antec, meds,
   yellow_flags, selected_red_flags, eva_mov, eva_rep, avds, obj_trat,
   nivel_ati, postura, marcha, edema, palpacao, sensib, reflexos,

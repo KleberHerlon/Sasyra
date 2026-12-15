@@ -1,111 +1,188 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { ArrowLeft, Sparkles, Star } from "lucide-react";
 import { PlanCard } from "../components";
 import { PLANS, PLAN_ORDER, AI_LIMITS } from "../data/plans";
 import { useSubscription } from "../hooks/useSubscription";
+import { supabase } from "../lib/supabase";
 import { getActiveModules, getComingSoonModules } from "../core/modules/moduleRegistry";
+import SasyraLogo from "../components/SasyraLogo";
+import LanguageSwitcher from "../components/LanguageSwitcher";
+import { ModuleIconBadge } from "../components/ClinicalIcon";
 
 const C = {
-  bg:          "var(--bg)",
-  surface:     "var(--surface)",
-  card:        "var(--card)",
-  border:      "var(--border)",
-  green:       "var(--green)",
-  greenBg:     "var(--greenBg)",
-  text:        "var(--text)",
-  textSub:     "var(--textSub)",
-  textMuted:   "var(--textMuted)",
-  amber:       "var(--amber)",
-  amberBg:     "var(--amberBg)",
+  bg:        "var(--bg)",
+  surface:   "var(--surface)",
+  card:      "var(--card)",
+  cardAlt:   "var(--cardAlt)",
+  border:    "var(--border)",
+  green:     "var(--green)",
+  greenBg:   "var(--greenBg)",
+  emerald:   "var(--emerald)",
+  text:      "var(--text)",
+  textSub:   "var(--textSub)",
+  textMuted: "var(--textMuted)",
+  amber:     "var(--amber)",
+  amberBg:   "var(--amberBg)",
+  primary:   "var(--primary)",
+  primaryText: "var(--primaryText)",
 };
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 
-const ghostBtn = (extra={}) => ({ background:"transparent", color:C.green, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
+const ghostBtn = (extra = {}) => ({
+  background: C.surface,
+  color: C.textSub,
+  border: `1px solid ${C.border}`,
+  borderRadius: 9,
+  padding: "7px 12px",
+  fontSize: 12,
+  fontWeight: 600,
+  cursor: "pointer",
+  fontFamily: F,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  ...extra,
+});
 
 export default function Plans({ onNavigate }) {
-  const { sub, plan: currentPlan, setPlan, trialStatus } = useSubscription();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { sub, plan: currentPlan, trialStatus } = useSubscription();
   const [annual, setAnnual] = useState(sub.billing === "yearly");
-  const [justBought, setJustBought] = useState(null);
+  const [checkoutBusy, setCheckoutBusy] = useState(null);
+  const [checkoutNote, setCheckoutNote] = useState("");
 
   const activeModules = getActiveModules();
   const comingSoonModules = getComingSoonModules();
 
-  const handleSelect = (key) => {
-    if (key === currentPlan) {
-      onNavigate?.("back");
+  const handleBack = () => {
+    if (typeof onNavigate === "function") {
+      onNavigate("back");
       return;
     }
-    setPlan(key, annual ? "yearly" : "monthly");
-    setJustBought(key);
-    setTimeout(() => onNavigate?.("back"), 600);
+    const hasSession = Boolean(localStorage.getItem("sasyra_auth_user"));
+    navigate(hasSession ? "/dashboard" : "/login");
+  };
+
+  const handleSelect = async (key) => {
+    if (key === currentPlan || key === "trial") {
+      handleBack();
+      return;
+    }
+
+    const billingCycle = annual ? "yearly" : "monthly";
+    setCheckoutBusy(key);
+    setCheckoutNote("");
+    try {
+      const headers = { "Content-Type": "application/json" };
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
+      const token = data?.session?.access_token;
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ planKey: key, billing: billingCycle }),
+      });
+
+      const checkout = await res.json().catch(() => ({}));
+      if (res.ok && checkout.checkoutUrl) {
+        window.location.href = checkout.checkoutUrl;
+        return;
+      }
+
+      setCheckoutNote(checkout.message || checkout.error || t("plans.checkoutPendingNotice"));
+    } catch {
+      setCheckoutNote(t("plans.checkoutPendingNotice"));
+    } finally {
+      setCheckoutBusy(null);
+    }
   };
 
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
-      <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", minHeight:60 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-          <button onClick={()=>onNavigate?.("back")} style={ghostBtn({ padding:"6px 10px", fontSize:11 })}>← Voltar</button>
-          <span style={{ fontWeight:700, fontSize:14, color:C.textMuted }}>Planos Sasyra Fisioterapia</span>
+    <div style={{ background: C.bg, minHeight: "100vh", fontFamily: F, color: C.text }}>
+      <header style={{
+        background: C.surface, borderBottom: `1px solid ${C.border}`,
+        padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between",
+        minHeight: 64, gap: 12, flexWrap: "wrap",
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <button onClick={handleBack} style={ghostBtn()}>
+            <ArrowLeft size={14} strokeWidth={1.75} /> {t("modules.back")}
+          </button>
+          <SasyraLogo size="sm" showSubtitle={false} />
         </div>
-        <span style={{ fontWeight:700, fontSize:14, color:C.text }}>
-          ⭐ {PLANS[currentPlan]?.name || currentPlan}
-          {trialStatus.isTrial && ` (${trialStatus.evaluationsRemaining}/${trialStatus.maxEvaluations} aval.)`}
-        </span>
-      </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <LanguageSwitcher />
+          <span style={{
+            display: "inline-flex", alignItems: "center", gap: 6,
+            fontWeight: 600, fontSize: 12, color: C.primary,
+            background: C.greenBg, padding: "5px 12px", borderRadius: 999,
+          }}>
+            <Star size={13} strokeWidth={1.75} /> {PLANS[currentPlan]?.name || currentPlan}
+            {trialStatus.isTrial && ` (${trialStatus.evaluationsRemaining}/${trialStatus.maxEvaluations})`}
+          </span>
+        </div>
+      </header>
 
-      <div style={{ maxWidth:1240, margin:"0 auto", padding:"32px 16px" }}>
-        <div style={{ textAlign:"center", marginBottom:24 }}>
-          <h1 style={{ fontSize:24, fontWeight:800, margin:"0 0 6px", color:C.text }}>Planos para Fisioterapeutas</h1>
-          <p style={{ fontSize:13, color:C.textMuted, margin:0, lineHeight:1.6 }}>
-            Comece grátis e desbloqueie os {activeModules.length} módulos ativos ({activeModules.map(m => m.title.replace("Fisioterapia ", "")).join(" · ")}) conforme sua clínica cresce.
+      <div style={{ maxWidth: 1240, margin: "0 auto", padding: "36px 20px 56px" }}>
+        <div style={{ textAlign: "center", marginBottom: 24 }}>
+          <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px", color: C.text }}>
+            {t("plans.pageTitle")}
+          </h1>
+          <p style={{ fontSize: 14, color: C.textSub, margin: 0, lineHeight: 1.6 }}>
+            {t("plans.pageSubtitle", {
+              count: activeModules.length,
+              list: activeModules.map(m => t(`moduleData.${m.id}.shortTitle`, { defaultValue: m.title })).join(" · "),
+            })}
           </p>
         </div>
 
-        <div style={{ display:"flex", justifyContent:"center", marginBottom:28 }}>
-          <div style={{ display:"inline-flex", background:C.surface, border:`1px solid ${C.border}`, borderRadius:99, padding:3 }}>
-            <button onClick={()=>setAnnual(false)}
-              style={{ padding:"7px 18px", borderRadius:99, fontSize:12, fontWeight:700, border:"none", cursor:"pointer", background:!annual?C.green:"transparent", color:!annual?"#061A0C":C.textMuted, fontFamily:F, transition:"all 0.15s" }}>
-              Mensal
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 28 }}>
+          <div style={{ display: "inline-flex", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: 4, boxShadow: "var(--shadow-card)" }}>
+            <button onClick={() => setAnnual(false)}
+              style={{ padding: "7px 18px", borderRadius: 999, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", background: !annual ? C.primary : "transparent", color: !annual ? C.primaryText : C.textSub, fontFamily: F, transition: "all 0.15s" }}>
+              {t("plans.monthly")}
             </button>
-            <button onClick={()=>setAnnual(true)}
-              style={{ padding:"7px 18px", borderRadius:99, fontSize:12, fontWeight:700, border:"none", cursor:"pointer", background:annual?C.green:"transparent", color:annual?"#061A0C":C.textMuted, fontFamily:F, transition:"all 0.15s" }}>
-              Anual <span style={{ fontSize:10, background:annual?`${C.amber}30`:"transparent", color:annual?C.amber:C.textMuted, borderRadius:4, padding:"1px 5px", marginLeft:4 }}>−20%</span>
+            <button onClick={() => setAnnual(true)}
+              style={{ padding: "7px 18px", borderRadius: 999, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", background: annual ? C.primary : "transparent", color: annual ? C.primaryText : C.textSub, fontFamily: F, transition: "all 0.15s" }}>
+              {t("plans.yearly")}
             </button>
           </div>
         </div>
 
-        <div style={{ display:"flex", flexWrap:"wrap", gap:14, justifyContent:"center", alignItems:"stretch" }}>
-          {PLAN_ORDER.map(key => {
+        {checkoutNote && (
+          <div style={{ maxWidth: 820, margin: "0 auto 18px", padding: "10px 14px", borderRadius: 10, background: C.amberBg, color: C.amber, fontSize: 12, textAlign: "center", fontWeight: 600 }}>
+            {checkoutNote}
+          </div>
+        )}
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center", alignItems: "stretch" }}> {PLAN_ORDER.map(key => {
             const plan = PLANS[key];
             if (!plan) return null;
             const isCurrent = key === currentPlan;
             const aiLimit = AI_LIMITS[key] || 0;
             return (
-              <div key={key} style={{ flex:1, minWidth:245, position:"relative" }}>
-                {justBought === key && (
-                  <div style={{ position:"absolute", inset:0, zIndex:10, background:"rgba(0,0,0,0.5)", backdropFilter:"blur(2px)", borderRadius:16, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                    <div style={{ fontSize:16, fontWeight:800, color:C.green, fontFamily:F }}>✅ Plano ativado!</div>
-                  </div>
-                )}
+              <div key={key} style={{ flex: 1, minWidth: 250, position: "relative", display: "flex", opacity: checkoutBusy && checkoutBusy !== key ? 0.7 : 1 }}>
                 <PlanCard plan={plan} isAnnual={annual} isCurrent={isCurrent} onSelect={handleSelect} aiLimit={aiLimit} />
               </div>
             );
           })}
         </div>
 
-        {/* Expansão futura "Em breve" (não ativável nesta versão) */}
-        <div style={{ marginTop:32, background:C.surface, border:`1px solid ${C.border}`, borderRadius:14, padding:"18px 20px", maxWidth:920, marginLeft:"auto", marginRight:"auto" }}>
-          <div style={{ fontSize:11, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8, textAlign:"center" }}>
-            🚀 Expansão Futura Inclusa no Plano All Access (Em breve)
+        <div style={{ marginTop: 32, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: "20px 22px", maxWidth: 960, marginLeft: "auto", marginRight: "auto", boxShadow: "var(--shadow-card)" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "100%", gap: 7, fontSize: 11, fontWeight: 700, color: C.amber, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
+            <Sparkles size={14} strokeWidth={1.75} /> {t("plans.comingSoonHeading")}
           </div>
-          <p style={{ fontSize:12, color:C.textMuted, textAlign:"center", margin:"0 0 12px", lineHeight:1.5 }}>
-            Assinantes <strong style={{ color:C.green }}>All Access</strong> receberão automaticamente as próximas especialidades sem custo adicional:
-          </p>
-          <div style={{ display:"flex", flexWrap:"wrap", gap:8, justifyContent:"center" }}>
-            {comingSoonModules.map(mod => (
-              <span key={mod.id} style={{ fontSize:11, color:C.textSub, background:C.card, border:`1px solid ${C.border}`, borderRadius:99, padding:"4px 12px", display:"inline-flex", alignItems:"center", gap:6 }}>
-                <span>{mod.icon}</span>
-                <span>{mod.title}</span>
-                <span style={{ fontSize:9, fontWeight:800, color:C.amber, background:C.amberBg, borderRadius:6, padding:"1px 6px" }}>Em breve</span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}> {comingSoonModules.map(mod => (
+              <span key={mod.id} style={{ fontSize: 12, color: C.textSub, background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 999, padding: "5px 12px 5px 7px", display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <ModuleIconBadge moduleId={mod.id} size={24} />
+                <span>{t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })}</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: C.amber, background: C.amberBg, borderRadius: 999, padding: "1px 7px" }}>
+                  {t("plans.comingSoonBadge")}
+                </span>
               </span>
             ))}
           </div>

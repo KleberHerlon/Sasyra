@@ -43,31 +43,22 @@ export default function AssignFromOtherModules({ allPatients, currentModuleId, o
         padding:"7px 14px", fontSize:11, fontWeight:700, color:ac,
         cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:4,
         transition:"all 0.12s",
-      }}>
-        + Atribuir paciente de outro módulo
-      </button>
-
-      {open && (
+      }}> + Atribuir paciente de outro módulo
+      </button> {open && (
         <div style={modalOverlay} onClick={() => setOpen(false)}>
           <div onClick={e => e.stopPropagation()} style={{
             background:C.surface, border:`1px solid ${C.border}`, borderRadius:16,
             padding:"24px 28px", maxWidth:480, width:"90%", fontFamily:F, maxHeight:"80vh",
             display:"flex", flexDirection:"column",
           }}>
-            <div style={{ fontSize:16, fontWeight:800, color:C.text, marginBottom:4 }}>
-              Atribuir paciente existente
+            <div style={{ fontSize:16, fontWeight:800, color:C.text, marginBottom:4 }}> Atribuir paciente existente
             </div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16 }}>
-              Selecione um paciente para atribuir a {MODULE_LABELS[currentModuleId] || currentModuleId}:
-            </div>
-
-            {unassigned.length === 0 ? (
-              <div style={{ padding:"24px", textAlign:"center", color:C.textMuted, fontSize:13 }}>
-                Todos os pacientes já estão atribuídos a este módulo.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16 }}> Selecione um paciente para atribuir a {MODULE_LABELS[currentModuleId] || currentModuleId}:
+            </div> {unassigned.length === 0 ? (
+              <div style={{ padding:"24px", textAlign:"center", color:C.textMuted, fontSize:13 }}> Todos os pacientes já estão atribuídos a este módulo.
               </div>
             ) : (
-              <div style={{ display:"flex", flexDirection:"column", gap:6, overflowY:"auto", flex:1 }}>
-                {unassigned.map(p => (
+              <div style={{ display:"flex", flexDirection:"column", gap:6, overflowY:"auto", flex:1 }}> {unassigned.map(p => (
                   <button key={p.id} onClick={() => { assign(p); setOpen(false); }}
                     style={{
                       display:"flex", alignItems:"center", gap:10, padding:"10px 14px",
@@ -75,8 +66,7 @@ export default function AssignFromOtherModules({ allPatients, currentModuleId, o
                       cursor:"pointer", textAlign:"left", fontFamily:F, color:C.text,
                       transition:"all 0.12s",
                     }}>
-                    <div style={{ width:32,height:32, background:`${ac}20`, borderRadius:"50%", display:"flex",alignItems:"center",justifyContent:"center", fontSize:13, fontWeight:800, color:ac, flexShrink:0 }}>
-                      {p.nome[0]?.toUpperCase()}
+                    <div style={{ width:32,height:32, background:`${ac}20`, borderRadius:"50%", display:"flex",alignItems:"center",justifyContent:"center", fontSize:13, fontWeight:800, color:ac, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                     </div>
                     <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ fontSize:13, fontWeight:700 }}>{p.nome}</div>
@@ -92,8 +82,7 @@ export default function AssignFromOtherModules({ allPatients, currentModuleId, o
               marginTop:16, background:"transparent", border:`1px solid ${C.border}`, borderRadius:10,
               padding:"10px 20px", fontSize:13, fontWeight:700, color:C.textSub,
               cursor:"pointer", fontFamily:F, width:"100%",
-            }}>
-              Cancelar
+            }}> Cancelar
             </button>
           </div>
         </div>

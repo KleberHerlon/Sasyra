@@ -3,6 +3,7 @@ import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysi
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import CifSection from "../components/CifSection";
 import { CIF } from "../data/cif";
+import { generateCardioCIF } from "../data/cifEngine";
 import { calcMinnesota, calcAgeFromBirthDate, calcTC6MPredito, calcSpirometry } from "../data/cardioScales";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { CollapsibleSection, CollapsibleSub, Row, useMediaQuery, AudioField } from "../components";
@@ -17,12 +18,30 @@ import { extractClinicalEntities } from "../utils/clinicalDetection.js";
 import LogoSVG from "../components/LogoSVG";
 
 const C = {
-  bg:"#0E141B",surface:"#111822",card:"#19243A",cardAlt:"#162030",
-  border:"#1F2E45",borderLight:"#2A3F5C",green:"#4ADE80",greenDim:"#22C55E",
-  greenDeep:"#0D9E5C",greenBg:"rgba(74,222,128,0.09)",greenBgHov:"rgba(74,222,128,0.16)",
-  amber:"#FBBF24",amberBg:"rgba(251,191,36,0.10)",red:"#F87171",redBg:"rgba(248,113,113,0.09)",
-  blue:"#60A5FA",blueBg:"rgba(96,165,250,0.09)",purple:"#A78BFA",purpleBg:"rgba(167,139,250,0.09)",
-  text:"#DDE6F0",textSub:"#A8BECC",textMuted:"#5E7A96",textDim:"#364D62",white:"#FFFFFF",
+  bg: "var(--bg)",
+  surface: "var(--surface)",
+  card: "var(--card)",
+  cardAlt: "var(--cardAlt)",
+  border: "var(--border)",
+  borderLight: "var(--borderLight)",
+  green: "var(--green)",
+  greenDim: "var(--greenDim)",
+  greenDeep: "var(--greenDeep)",
+  greenBg: "var(--greenBg)",
+  greenBgHov: "var(--greenBgHov)",
+  amber: "var(--amber)",
+  amberBg: "var(--amberBg)",
+  red: "var(--red)",
+  redBg: "var(--redBg)",
+  blue: "var(--blue)",
+  blueBg: "var(--blueBg)",
+  purple: "var(--purple)",
+  purpleBg: "var(--purpleBg)",
+  text: "var(--text)",
+  textSub: "var(--textSub)",
+  textMuted: "var(--textMuted)",
+  textDim: "var(--textDim)",
+  white: "var(--white)",
 };
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:13, padding:"9px 12px", outline:"none", fontFamily:F, ...e });
@@ -39,8 +58,7 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -48,10 +66,9 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value === v;
-        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.red)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.red)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -60,10 +77,9 @@ function SingleSelect({ options, value, onChange, activeColor }) {
 function TagSelect({ options, value, onChange, activeColor }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value, v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
-        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.red)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.red)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -75,8 +91,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.red, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -114,49 +129,49 @@ const MINNESOTA_QUESTIONS = [
 
 const CARDIO_EVIDENCE = {
   cardiopatia_isquemica: {
-    cif: ["b455","b440","b450","d460","d570"],
+    cif: ["b410","b440","b455","s410","d460","d570","e355"],
     label:"Cardiopatia Isquêmica / IAM",
     goldStandard:"Reabilitação cardíaca fase II (supervisionada): exercício aeróbio 3-5x/sem, 30-60 min, 40-70% FC reserva. Treino resistido complementar 2x/sem. Controle de fatores de risco: cessação tabagismo, dieta mediterrânea, estatinas, antiagregantes. Aconselhamento psicológico para ansiedade/depressão pós-IAM. Retorno ao trabalho com teste ergométrico prévio. Programas de reabilitação cardíaca reduzem mortalidade em 26% (Cochrane 2021 - Evidência A).",
     escalas:["NYHA","Borg (CR10)","Minnesota Living with HF","SF-36","Teste de Caminhada 6 min"],
     referencias:[{ id:"Cochrane CD001800", title:"Exercise-based cardiac rehabilitation for coronary heart disease (Cochrane 2021)", url:"https://www.cochranelibrary.com/cdsr/doi/10.1002/14651858.CD001800.pub4/" }],
   },
   dpoc: {
-    cif: ["b440","b445","b450","d450","d460"],
+    cif: ["b440","b445","b450","b455","b460","s430","d450","d460","e1101","e355"],
     label:"DPOC",
     goldStandard:"Reabilitação pulmonar: exercício aeróbio (esteira/bicicleta) 30 min/dia, 5x/sem. Treino de MMSS para AVDs. Treino de musculatura inspiratória (Threshold IMT) 30% PImáx, 15 min, 2x/dia. Educação em autogestão: técnica de conservação de energia, uso correto de medicação inalatória. Estratégia de tosse assistida e higiene brônquica. Oxigenioterapia se SpO2 < 88% ao esforço. Manutenção de atividade física reduz exacerbações (ATS/ERS 2022 - Evidência A).",
     escalas:["mMRC (Escala de Dispneia)","Borg","CVF","VEF1","VEF1/CVF","Teste de Caminhada 6 min"],
     referencias:[{ id:"ATS/ERS 2022", title:"Pulmonary Rehabilitation Guidelines (ATS/ERS 2022)", url:"https://www.thoracic.org/statements/pulmonary-rehabilitation/" }],
   },
   insuficiencia_cardiaca: {
-    cif: ["b455","b450","b460","d410","d570"],
+    cif: ["b410","b455","b460","s410","d410","d570","e1101","e355"],
     label:"Insuficiência Cardíaca (ICC)",
     goldStandard:"Reabilitação cardíaca com exercício aeróbio: FC alvo = repouso + 20-30 bpm ou 40-60% VO2pico, 3-5x/sem. Treino resistido de baixa-moderada intensidade (40-60% 1RM) 2x/sem. Controle hídrico e restrição de sódio. Monitorização de peso diário. Educação em sinais de descompensação (dispneia, edema, ganho de peso > 2kg/3dias). Otimização medicamentosa com cardiologista. Reabilitação reduz mortalidade e hospitalizações (ESC 2023 - Evidência A).",
     escalas:["NYHA","Minnesota Living with HF","Teste de Caminhada 6 min","Borg","CVF"],
     referencias:[{ id:"ESC 2023", title:"ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure", url:"https://academic.oup.com/eurheartj/article/44/37/3627/7241584" }],
   },
   asma: {
-    cif: ["b440","b445","b450","d460","d240"],
+    cif: ["b440","b445","b450","b455","s430","d460","d240","e1101"],
     label:"Asma",
     goldStandard:"Treino aeróbio (caminhada/ciclismo/natação) 3-5x/sem, 30 min, 60-80% FC máx. Treino de musculatura inspiratória se fraqueza diafragmática. Exercícios de respiração: método Papworth, respiração diafragmática, respiração com lábios franzidos. Aquecimento pré-exercício + resfriamento gradual para prevenir broncoespasmo induzido. Educação sobre uso correto de corticosteroides inalatórios. Atividade física melhora controle da asma e qualidade de vida (GINA 2023 - Evidência A).",
     escalas:["Borg","CVF","VEF1","PEF (Peak Flow)","ACQ (Asthma Control Questionnaire)"],
     referencias:[{ id:"GINA 2023", title:"Global Initiative for Asthma Report 2023", url:"https://ginasthma.org/gina-reports/" }],
   },
   pos_covid: {
-    cif: ["b455","b450","b130","d450","d570","b152"],
+    cif: ["b410","b440","b455","b130","s430","d450","d570","b152","e355"],
     label:"Síndrome Pós-COVID",
     goldStandard:"Reabilitação progressiva iniciar com exercícios de baixa intensidade (caminhada leve, alongamentos, respiração diafragmática). Progressão gradual conforme tolerância e SpO2. Treino aeróbio: 3-5x/sem, 15-30 min, 40-60% FC reserva. Treino resistido leve 2x/sem. Treino de musculatura inspiratória se dispneia persistente. Estratégias de conservação de energia para fadiga. Avaliação de função pulmonar (CVF, DLCO) se sintomas persistentes > 3 meses. Abordagem multidisciplinar (WHO 2023 - Evidência B).",
     escalas:["Borg","mMRC","Teste de Caminhada 6 min","CVF","SF-36"],
     referencias:[{ id:"WHO 2023", title:"Clinical management of COVID-19: rehabilitation", url:"https://www.who.int/publications/i/item/WHO-2019-nCoV-Clinical-2023.2" }],
   },
   hipertensao_pulmonar: {
-    cif: ["b455","b440","b450","d460","d570"],
+    cif: ["b410","b440","b455","s410","s430","d460","d570","e355"],
     label:"Hipertensão Pulmonar",
     goldStandard:"Exercício aeróbio supervisionado 3-5x/sem, 20-40 min, 40-60% VO2pico ou FC < 120 bpm. Treino resistido leve (faixas elásticas, peso corporal). Evitar exercícios com Valsalva. Treino de musculatura inspiratória (Threshold IMT 30% PImáx). Monitorização contínua de SpO2 e sintomas (dispneia, tontura, pré-síncope). Adaptação da intensidade conforme NYHA. Reabilitação melhora capacidade funcional e qualidade de vida (ERS 2022 - Evidência B).",
     escalas:["NYHA","Borg","Teste de Caminhada 6 min","CVF","SF-36"],
     referencias:[{ id:"ERS 2022", title:"ERS statement on exercise training and rehabilitation in pulmonary hypertension", url:"https://erj.ersjournals.com/content/59/1/2101344" }],
   },
   fibrose_pulmonar: {
-    cif: ["b440","b445","b450","d460","d570"],
+    cif: ["b440","b445","b450","b455","s430","d460","d570","e115"],
     label:"Fibrose Pulmonar",
     goldStandard:"Reabilitação pulmonar: exercício aeróbio com oxigenioterapia suplementar se necessário. Treino de MMSS para independência funcional. Alongamento global para prevenir contraturas. Treino de musculatura inspiratória (Threshold IMT). Técnicas de conservação de energia e proteção articular. Estratégia de tosse assistida. Educação sobre progressão da doença e plano avançado de cuidados. Oxigenioterapia ambulatorial se SpO2 < 88%. Transplante pulmonar em casos selecionados (ATS/ERS 2022 - Evidência A).",
     escalas:["mMRC","Borg","CVF","VEF1","DLCO","Teste de Caminhada 6 min"],
@@ -250,13 +265,30 @@ export default function CardioRespiratory({ student, students, allPatients, curr
   };
   const cardioColors = { ...C, accent: C.red, font: F };
   const isMobile = useMediaQuery("(max-width:767px)");
-  // CIF auto
-  const autoCifCardio = generateCIFCardio({ evaMov: enhancer.pain.evaMov, sintomas: sintomasCardio, limitacoes: limitacoesCardio });
+  // CIF auto (OMS 4 domínios b/s/d/e + qualificadores)
   const matchedCif = Object.entries(CARDIO_EVIDENCE).find(([key]) =>
-    (queixaCardio||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-    (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+    (queixaCardio||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+    (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
   );
   const cifSuggestionsCardio = matchedCif ? matchedCif[1].cif || [] : [];
+  const ageYears = calcAgeFromBirthDate(student?.dataNasc);
+  const tc6mPred = (tc6mDistancia && ageYears && student?.peso && student?.altura)
+    ? calcTC6MPredito({ sexo: student?.sexo, idade: ageYears, peso: student?.peso, altura: student?.altura })
+    : null;
+  const tc6mPct = (tc6mDistancia && tc6mPred?.predito)
+    ? Math.round((Number(tc6mDistancia) / tc6mPred.predito) * 100)
+    : null;
+  const autoCifCardio = generateCardioCIF({
+    evaMov: enhancer.pain.evaMov,
+    sintomas: sintomasCardio,
+    limitacoes: limitacoesCardio,
+    tc6mPct,
+    nyha,
+    borg,
+    vef1Pct: vef1,
+    spo2,
+    conditionKey: matchedCif?.[0] || queixaCardio,
+  });
 
   useEffect(() => {
     if (student?.id || student?.nome) {
@@ -345,21 +377,16 @@ export default function CardioRespiratory({ student, students, allPatients, curr
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Paciente"}
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
           </button>
         </div>
         <div style={{ marginTop:8 }}>
           <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.red} />
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.red}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.red, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.red, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -370,10 +397,8 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -397,8 +422,7 @@ export default function CardioRespiratory({ student, students, allPatients, curr
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -408,13 +432,11 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.red, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.red, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -424,21 +446,19 @@ export default function CardioRespiratory({ student, students, allPatients, curr
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">✏️</button>
+                  title="Editar paciente">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">🗑</button>
+                  title="Excluir paciente">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && deleteStep === 1 && (
+      </div> {deleteTarget && deleteStep === 1 && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>⚠️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Alerta: </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Excluir paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -455,10 +475,9 @@ export default function CardioRespiratory({ student, students, allPatients, curr
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>🔴</div>
+            <div style={{ fontSize:40, marginBottom:12 }}></div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Confirmação final</div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-              Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
             </div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -474,7 +493,7 @@ export default function CardioRespiratory({ student, students, allPatients, curr
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Editar dados do paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{editTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
@@ -500,25 +519,20 @@ export default function CardioRespiratory({ student, students, allPatients, curr
   );
 
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
-      {/* Header */}
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}> {/* Header */}
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:isMobile?"10px 12px":"0 24px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", minHeight:isMobile?"auto":60, gap:isMobile?8:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">📅 Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">💰 Financeiro</button>}
+          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
         </div>
-        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
-          {[["avaliacao","🔬","Avaliação"],["evolucao","📈","Evolução"],["relatorio","📊","Relatório"],["evidencias","🔬","Evidências"]].map(([k,ic,lb]) => (
+        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{ background:tab === k ? C.redBg : "transparent", border:`1px solid ${tab === k ? C.red + "50" : "transparent"}`, borderRadius:8, padding:isMobile?"5px 10px":"7px 16px", fontSize:isMobile?11:13, fontWeight:tab === k ? 700 : 400, color:tab === k ? C.red : C.textMuted, cursor:"pointer", fontFamily:F }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
@@ -528,13 +542,11 @@ export default function CardioRespiratory({ student, students, allPatients, curr
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}>
-        {tab === "avaliacao" && (
+      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}> {tab === "avaliacao" && (
           <>
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <Section title="Anamnese Cardiorrespiratória" icon="📋">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Preencha os dados da avaliação cardiorrespiratória, queixa principal, histórico e fatores de risco do paciente.
+            <Section title="Anamnese Cardiorrespiratória">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação cardiorrespiratória, queixa principal, histórico e fatores de risco do paciente.
               </div>
               <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
@@ -545,12 +557,10 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                   <span style={{ fontSize:10, color:C.red, opacity:0.7 }}>— digite ou use o microfone</span>
                 </div>
                 <AudioField value={queixaCardio} onChange={v => setQueixaCardio(typeof v === "function" ? v(queixaCardio) : v)} placeholder="Ex: ICC descompensada, DPOC exacerbação, Pós-IAM..." rows={2} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-              </div>
-              {queixaCardio && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+              </div> {queixaCardio && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px", margin:"0 0 12px 0" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}>🔍 Varredura Semântica</div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}>
-                    {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
+                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
                     {entities.laterality && <span style={{color:C.textSub}}>Lateralidade: <strong style={{color:C.text}}>{entities.laterality}</strong></span>}
                     {entities.painChars?.length>0 && <span style={{color:C.textSub}}>Caráter: <strong style={{color:C.text}}>{entities.painChars.join(", ")}</strong></span>}
                   </div>
@@ -611,7 +621,7 @@ export default function CardioRespiratory({ student, students, allPatients, curr
 
             <CifSection cifSuggestions={cifSuggestionsCardio} autoCif={autoCifCardio} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 
-            <Section title="Exame Físico" icon="🔬">
+            <Section title="Exame Físico">
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
                 <NumericField label="Frequência Cardíaca (FC)" value={fc} onChange={setFc} unit="bpm" min={20} max={220} />
                 <NumericField label="Frequência Respiratória (FR)" value={fr} onChange={setFr} unit="irpm" min={4} max={60} />
@@ -658,7 +668,7 @@ export default function CardioRespiratory({ student, students, allPatients, curr
               </div>
             </Section>
 
-            <Section title="Classificação Funcional" icon="📊">
+            <Section title="Classificação Funcional">
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>NYHA — Classificação Funcional (Insuficiência Cardíaca)</span>
                 <SingleSelect options={[
@@ -701,15 +711,13 @@ export default function CardioRespiratory({ student, students, allPatients, curr
               <div style={{marginTop:8}}><span style={lbl()}>Observações / Precauções</span><textarea value={obsExercicio} onChange={e=>setObsExercicio(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Precauções específicas, progressão planejada, critérios de interrupção..." /></div>
             </CollapsibleSub>
 
-            <Section title="Teste de Caminhada 6 Minutos" icon="🚶">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Avaliação funcional submáxima. Registre a distância percorrida em 6 minutos e SpO₂ final.
+            <Section title="Teste de Caminhada 6 Minutos">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação funcional submáxima. Registre a distância percorrida em 6 minutos e SpO₂ final.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="Distância percorrida" value={tc6mDistancia} onChange={setTc6mDistancia} unit="m" min={0} max={1000} />
                 <NumericField label="SpO₂ final" value={tc6mSpO2} onChange={setTc6mSpO2} unit="%" min={50} max={100} />
-              </div>
-              {student?.altura && student?.peso && tc6mDistancia && (() => {
+              </div> {student?.altura && student?.peso && tc6mDistancia && (() => {
                 const idade = calcAgeFromBirthDate(student?.dataNasc, student?.idade || 60);
                 const tc6m = calcTC6MPredito(student?.altura, student?.peso, idade, student?.sexo || "Masculino", tc6mDistancia);
                 if (!tc6m) return null;
@@ -717,27 +725,23 @@ export default function CardioRespiratory({ student, students, allPatients, curr
               })()}
             </Section>
 
-            <Section title="Espirometria" icon="🫁">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Valores espirométricos para avaliação de função pulmonar.
+            <Section title="Espirometria">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Valores espirométricos para avaliação de função pulmonar.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="CVF (L)" value={cvf} onChange={setCvf} unit="L" min={0} max={10} step={0.1} />
                 <NumericField label="VEF1 (L)" value={vef1} onChange={setVef1} unit="L" min={0} max={10} step={0.1} />
                 <NumericField label="Relação VEF1/CVF" value={relacaoVEF1CVF} onChange={setRelacaoVEF1CVF} unit="%" min={0} max={100} />
-              </div>
-              {(() => {
+              </div> {(() => {
                 const spiro = calcSpirometry(cvf, vef1);
                 if (!spiro) return null;
                 return <div style={{marginTop:10,fontSize:11,color:spiro.color,fontWeight:600}}>VEF1/CVF calculada: {spiro.ratio}% — {spiro.pattern}</div>;
               })()}
             </Section>
 
-            <Section title="Minnesota Living with Heart Failure (MLHFQ)" icon="❤️">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Avaliação de qualidade de vida específica para insuficiência cardíaca. Cada item: 0 (ausente) a 5 (muito). Máximo 105 pontos.
-              </div>
-              {MINNESOTA_QUESTIONS.map(q => (
+            <Section title="Minnesota Living with Heart Failure (MLHFQ)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação de qualidade de vida específica para insuficiência cardíaca. Cada item: 0 (ausente) a 5 (muito). Máximo 105 pontos.
+              </div> {MINNESOTA_QUESTIONS.map(q => (
                 <div key={q.id} style={{ marginBottom:8 }}>
                   <span style={{ ...lbl({ fontSize:10, marginBottom:3 }) }}>{q.label}</span>
                   <SingleSelect options={[
@@ -764,17 +768,14 @@ export default function CardioRespiratory({ student, students, allPatients, curr
             </Section>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-            </div>
-            {/* 📊 Escalas Padronizadas */}
-            <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+            </div> {/*  Escalas Padronizadas */}
+            <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)"]} onSave={handleScaleSave} savedResults={savedScales} />
-              {savedScales.length > 0 && (
+                             <ScaleSelector scaleNames={["BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                    {savedScales.slice().reverse().map((r,i) => (
+                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                         <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                         <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -789,17 +790,15 @@ export default function CardioRespiratory({ student, students, allPatients, curr
 
         {tab === "evolucao" && (
           <>
-            <Section title="Evolução e Reavaliação" icon="📈">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Registre a evolução do paciente cardiorrespiratório, resposta às intervenções e planejamento terapêutico.
+            <Section title="Evolução e Reavaliação">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Registre a evolução do paciente cardiorrespiratório, resposta às intervenções e planejamento terapêutico.
               </div>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>Evolução clínica / Observações</span>
                 <textarea value={evolucaoCardio} onChange={e => setEvolucaoCardio(e.target.value)} rows={4}
                   style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
                   placeholder="Descreva a evolução desde a última sessão, resposta à reabilitação, sinais vitais, tolerância ao exercício..." />
-              </div>
-              {minnesotaResult && (
+              </div> {minnesotaResult && (
                 <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.red, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Última avaliação</div>
                   <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}>
@@ -808,15 +807,13 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                 </div>
               )}
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-                <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Evolução</button>
+                <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Evolução</button>
               </div>
-            </Section>
-            {(() => {
+            </Section> {(() => {
               const rfEval = evaluateRedFlags(enhancer.redFlags, "cardioRespiratoria");
               if (!rfEval.urgentReferral) return null;
               return (
-                <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 700 }}>
-                  🚨 {rfEval.bannerMessage}
+                <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 700 }}> Alerta urgente: {rfEval.bannerMessage}
                 </div>
               );
             })()}
@@ -828,7 +825,7 @@ export default function CardioRespiratory({ student, students, allPatients, curr
               summaryText={`Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${comorbidadesCardio.join(", ")}\nSintomas: ${sintomasCardio.join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`}
               colors={cardioColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
@@ -841,19 +838,17 @@ export default function CardioRespiratory({ student, students, allPatients, curr
 
         {tab === "evidencias" && (() => {
           const matched = Object.entries(CARDIO_EVIDENCE).find(([key]) =>
-            (queixaCardio||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+            (queixaCardio||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
             <>
               <CifAndHonorarios cifCodes={cifCodes} convenio={student?.convenio} regiao={regiao} setRegiao={setRegiao} sessoesAuth={student?.sessoesAuth} color={C.red} />
-              <Section title="Diretrizes e Evidências em Reabilitação Cardiorrespiratória" icon="🔬">
-                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                  Diretrizes baseadas em evidências para reabilitação cardiorrespiratória, organizadas por condição.
-                </div>
-                {Object.entries(CARDIO_EVIDENCE).map(([key, condition]) => {
-                  const active = (queixaCardio||"").toLowerCase().includes(key.replace(/_/g," ")) || (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")));
+              <Section title="Diretrizes e Evidências em Reabilitação Cardiorrespiratória">
+                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Diretrizes baseadas em evidências para reabilitação cardiorrespiratória, organizadas por condição.
+                </div> {Object.entries(CARDIO_EVIDENCE).map(([key, condition]) => {
+                  const active = (queixaCardio||"").toLowerCase().includes(key.replace(/_/g,"")) || (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")));
                   return (
                     <div key={key} style={{
                       ...card(),
@@ -861,14 +856,11 @@ export default function CardioRespiratory({ student, students, allPatients, curr
                       opacity: active ? 1 : 0.6,
                       cursor:"pointer"
                     }}>
-                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                        {active && <span style={{ fontSize:10, fontWeight:800, color:C.red, background:C.redBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.red, background:C.redBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                         <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                       </div>
-                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div>
-                      {condition.escalas && (
-                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                          {condition.escalas.map(s => (
+                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (
+                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                             <span key={s} style={{ fontSize:10, color:C.red, background:C.redBg, border:`1px solid ${C.red}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                           ))}
                         </div>

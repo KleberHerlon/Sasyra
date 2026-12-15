@@ -1,3 +1,5 @@
+import { SASYRA_LOGO_PRINT_SVG } from "../components/SasyraLogo";
+
 export function gerarPDFPerformance({
   student,
   professional,
@@ -47,7 +49,7 @@ export function gerarPDFPerformance({
 
   // Header
   html += `<div class="header">
-    <div><h1>RELATÓRIO DE PERFORMANCE</h1><div style="font-size:11px;color:#666;margin-top:2px;">SASYRA — Sistema de Apoio à Decisão Clínica</div></div>
+    <div>${SASYRA_LOGO_PRINT_SVG}<h1 style="margin-top:8px;">RELATÓRIO DE PERFORMANCE</h1></div>
     <div class="data">${dataStr}</div>
   </div>`;
 
@@ -64,7 +66,7 @@ export function gerarPDFPerformance({
 
   // Assessment cards
   if (assessment) {
-    html += `<h2>📊 Avaliação Física</h2><div class="grid-5">`;
+    html += `<h2>Avaliação Física</h2><div class="grid-5">`;
     const cards = [
       { label: "% Gordura", val: assessment.percentualGordura != null ? `${assessment.percentualGordura}%` : "—" },
       { label: "VO₂ Máx", val: assessment.vo2max != null ? `${assessment.vo2max} ml/kg/min` : "—" },
@@ -86,7 +88,7 @@ export function gerarPDFPerformance({
   // Exercise Prescription
   if (treino && treino.length > 0) {
     html += `<div class="page-break"></div>`;
-    html += `<h2>🏋️ Prescrição de Treino</h2>`;
+    html += `<h2>Prescrição de Treino</h2>`;
     html += `<div class="info-row">
       ${objetivo ? `<div class="block"><div class="label">Objetivo</div><div class="value">${objetivo}</div></div>` : ""}
       ${nivel ? `<div class="block"><div class="label">Nível</div><div class="value">${nivel}</div></div>` : ""}
@@ -109,7 +111,7 @@ export function gerarPDFPerformance({
           <td>${ex.descanso || "—"}</td>
         </tr>`;
         if (ex.restricao) {
-          html += `<tr><td colspan="7" style="color:#d97706;font-size:10px;background:#fffbeb;">⚠ ${ex.restricao}</td></tr>`;
+          html += `<tr><td colspan="7" style="color:#b45309;font-size:10px;background:#fffbeb;">Alerta: ${ex.restricao}</td></tr>`;
         }
       });
       html += `</tbody></table>`;
@@ -122,7 +124,7 @@ export function gerarPDFPerformance({
 
   // PSE History
   if (pseSessoes && pseSessoes.length > 0) {
-    html += `<h2>📈 Monitoramento PSE (${pseSessoes.length} sessões)</h2>`;
+    html += `<h2>Monitoramento PSE (${pseSessoes.length} sessões)</h2>`;
     html += `<table><thead><tr><th>Data</th><th>PSE (CR-10)</th><th>Duração</th><th>Carga Interna (UA)</th></tr></thead><tbody>`;
     const total = pseSessoes.reduce((s, se) => s + (se.cargaInternaUA || 0), 0);
     [...pseSessoes].reverse().forEach(se => {
@@ -139,7 +141,7 @@ export function gerarPDFPerformance({
 
   // Periodization
   if (macrociclo) {
-    html += `<h2>📅 Periodização — ${macrociclo.params?.label || ""}</h2>`;
+    html += `<h2>Periodização — ${macrociclo.params?.label || ""}</h2>`;
     html += `<p style="font-size:11px;color:#333;margin-bottom:8px;">${macrociclo.totalSemanas} semanas · Nível: ${macrociclo.nivel}</p>`;
     macrociclo.mesociclos?.forEach(meso => {
       html += `<div style="background:#f0fdf4;border-radius:6px;padding:8px 12px;margin-bottom:8px;border-left:3px solid #4ADE80;">

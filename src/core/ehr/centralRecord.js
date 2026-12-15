@@ -108,8 +108,7 @@ function readSpecialtyModule(patientId, mod) {
     return null;
   }
 
-  const logs = [...(ehr.logs || [])].sort((a, b) =>
-    String(b.data || b.date || "").localeCompare(String(a.data || a.date || ""))
+  const logs = [...(ehr.logs || [])].sort((a, b) => String(b.data || b.date || "").localeCompare(String(a.data || a.date || ""))
   );
   const redFlags = Array.from(new Set([
     ...toArray(ehr.redFlags),

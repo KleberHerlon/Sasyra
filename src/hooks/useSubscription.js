@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { PLANS, PLAN_LIMITS, PLAN_LABELS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import {
   evaluateModuleAccess,
@@ -7,9 +7,21 @@ import {
   isAllAccessPlan,
 } from "../core/licensing/moduleEntitlements";
 import { getModule } from "../core/modules/moduleRegistry";
+import { supabase } from "../lib/supabase";
 
 const STORAGE_KEY = "sasyra_subscription";
 const SUB_EVENT = "sasyra-sub-changed";
+
+function isSupabaseEnabled() {
+  const url = import.meta.env?.VITE_SUPABASE_URL;
+  const key = import.meta.env?.VITE_SUPABASE_ANON_KEY;
+  return Boolean(
+    url &&
+    url !== "https://sua-url-supabase.supabase.co" &&
+    key &&
+    key !== "sua-anon-key-aqui"
+  );
+}
 
 function today() { return new Date(); }
 
@@ -62,6 +74,78 @@ export function useSubscription() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
     window.dispatchEvent(new CustomEvent(SUB_EVENT));
   }, []);
+
+  const subRef = useRef(sub);
+  subRef.current = sub;
+
+  const refreshFromServer = useCallback(async () => {
+    if (!isSupabaseEnabled()) return null;
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData?.session?.user?.id;
+      if (!userId) return null;
+
+      const [subRes, invRes] = await Promise.all([
+        supabase
+          .from("subscriptions")
+          .select("plan, billing, start_date, next_billing, ai_analyses_used, trial_evaluations_used, ai_period_start, ai_expansion, extra_users, unlocked_modules, billing_status")
+          .eq("user_id", userId)
+          .single(),
+        supabase
+          .from("invoices")
+          .select("amount, status, description, invoice_date")
+          .eq("user_id", userId)
+          .order("invoice_date", { ascending: false })
+          .limit(24),
+      ]);
+
+      if (subRes.error || !subRes.data) return null;
+      const row = subRes.data;
+      const mappedInvoices = Array.isArray(invRes.data)
+        ? invRes.data.map((inv) => ({
+            amount: Number(inv.amount || 0),
+            status: inv.status || "Pago",
+            desc: inv.description || "Assinatura SASYRA",
+            date: inv.invoice_date,
+          }))
+        : (subRef.current.invoices || []);
+
+      const merged = {
+        ...subRef.current,
+        plan: row.plan || subRef.current.plan || "trial",
+        billing: row.billing || subRef.current.billing || "monthly",
+        startDate: row.start_date || subRef.current.startDate,
+        nextBilling: row.next_billing ?? subRef.current.nextBilling,
+        aiAnalysesUsed: row.ai_analyses_used ?? subRef.current.aiAnalysesUsed ?? 0,
+        trialEvaluationsUsed: row.trial_evaluations_used ?? subRef.current.trialEvaluationsUsed ?? 0,
+        aiPeriodStart: row.ai_period_start || subRef.current.aiPeriodStart,
+        aiExpansion: row.ai_expansion || null,
+        extraUsers: Array.isArray(row.extra_users) ? row.extra_users : [],
+        unlockedModules: Array.isArray(row.unlocked_modules) ? row.unlocked_modules : [],
+        billingStatus: row.billing_status || "trialing",
+        invoices: mappedInvoices,
+      };
+      saveSub(merged);
+      return merged;
+    } catch {
+      return null;
+    }
+  }, [saveSub]);
+
+  useEffect(() => {
+    if (!isSupabaseEnabled()) return undefined;
+    refreshFromServer();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+        refreshFromServer();
+      }
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe?.();
+    };
+  }, [refreshFromServer]);
 
   const plan = sub.plan;
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.avulso;
@@ -121,6 +205,20 @@ export function useSubscription() {
     const decision = evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus });
     if (decision.allowed && !decision.isAlreadyUnlocked) {
       saveSub({ ...sub, unlockedModules: decision.nextUnlockedModules });
+      if (isSupabaseEnabled()) {
+        supabase.auth.getSession().then(({ data }) => {
+          const userId = data?.session?.user?.id;
+          if (!userId) return;
+          supabase
+            .rpc("sasyra_activate_module", { p_user_id: userId, p_module_id: targetModuleId })
+            .then(({ data: rpcData }) => {
+              if (rpcData && Array.isArray(rpcData.unlocked_modules)) {
+                saveSub({ ...subRef.current, unlockedModules: rpcData.unlocked_modules });
+              }
+            })
+            .catch(() => {});
+        }).catch(() => {});
+      }
     }
     return decision;
   }, [plan, unlockedModules, sub, saveSub]);
@@ -311,6 +409,8 @@ export function useSubscription() {
     isAllAccess,
     trialStatus,
     canExportFullReport,
+    billingStatus: sub.billingStatus || (isTrial ? "trialing" : "active"),
+    refreshFromServer,
     consumeTrialEvaluation,
     canAccessModule,
     isModuleLocked,

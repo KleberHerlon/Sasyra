@@ -33,8 +33,7 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -46,8 +45,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.purple, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -59,10 +57,8 @@ function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }
       <div style={{ display:"flex", alignItems:"center", gap:8, paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.purple, flex:1 }}>{title}</h3>
-        {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
-      </div>
-      {expanded && <div>{children}</div>}
+        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.purple, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+      </div> {expanded && <div>{children}</div>}
     </div>
   );
 }
@@ -75,8 +71,7 @@ function CollapsibleSub({ title, defaultOpen = true, children }) {
       <div onClick={() => setOpen(!open)} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", userSelect:"none", paddingBottom:open?8:0, borderBottom:open?`1px solid ${C.border}`:"none", marginBottom:open?10:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:open?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:11, fontWeight:800, color:C.textMuted, letterSpacing:"0.08em", textTransform:"uppercase", flex:1 }}>{title}</span>
-      </div>
-      {open && <div>{children}</div>}
+      </div> {open && <div>{children}</div>}
     </div>
   );
 }
@@ -223,9 +218,9 @@ function calcLawton(answers) {
 
 // ── KB CONDITIONS ────────────────────────────────────────────────────────────
 function detectKBList(diagnosticoMedico, queixaTO, condicoesAssociadas) {
-  const text = [diagnosticoMedico, queixaTO, ...condicoesAssociadas].join(" ").toLowerCase();
+  const text = [diagnosticoMedico, queixaTO, ...condicoesAssociadas].join("").toLowerCase();
   return Object.entries(TO_EVIDENCE)
-    .filter(([key]) => text.includes(key.replace(/_/g, " ")) || condicoesAssociadas.some(c => c.toLowerCase().includes(key.replace(/_/g, " "))))
+    .filter(([key]) => text.includes(key.replace(/_/g, "")) || condicoesAssociadas.some(c => c.toLowerCase().includes(key.replace(/_/g, ""))))
     .map(([key, val]) => ({ key, label: val.label, ...val }));
 }
 
@@ -257,7 +252,7 @@ function autoCIFKeys({ barthelResult, lawtonResult, avds, aivds, barreiras, mini
 
 // ── SUGGEST DCT ──────────────────────────────────────────────────────────────
 function suggestDCT(condicoesAssociadas, diagnosticoMedico, barthelResult, copmCount) {
-  const text = [diagnosticoMedico, ...condicoesAssociadas].join(" ").toLowerCase();
+  const text = [diagnosticoMedico, ...condicoesAssociadas].join("").toLowerCase();
   if (text.includes("avc")) return "Hemiparesia/hemiplegia D/E com limitação em AVDs, necessitando de treino de tarefa orientada, adaptações ambientais e órtese para MS espástico.";
   if (text.includes("lesao medular") || text.includes("lesão medular")) return "Tetraplegia/paraplegia nível " + (text.includes("cervical") ? "cervical" : "torácico/lombar") + " com dependência para AVDs e transferências, necessitando de treino funcional e tecnologia assistiva.";
   if (text.includes("demencia") || text.includes("alzheimer")) return "Declínio cognitivo com comprometimento funcional progressivo, necessitando de adaptação ambiental, pistas visuais e supervisão em AVDs para manutenção de autonomia.";
@@ -388,8 +383,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
   const dctSuggestion = suggestDCT(condicoesAssociadas, diagnosticoMedico, barthelResult, copmGoals.filter(g=>g.desc).length);
 
   const toggleSection = (id) => {
-    setExpandedSections(prev =>
-      prev.includes(id) ? prev.filter(x=>x!==id) : [...prev, id]
+    setExpandedSections(prev => prev.includes(id) ? prev.filter(x=>x!==id) : [...prev, id]
     );
   };
 
@@ -539,7 +533,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding: isMobile ? 12 : 24 }}>
       <div style={{ maxWidth:680, margin:"0 auto" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
-          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}>🤲 Terapia Ocupacional</span>
+          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}> Terapia Ocupacional</span>
           <button onClick={() => { localStorage.removeItem("sasyra_module"); window.location.reload(); }} style={ghostBtn({ fontSize:12 })}>Sair</button>
         </div>
         <div style={{ fontSize:13, color:C.textMuted, marginBottom:6 }}>Selecione um paciente para iniciar o atendimento</div>
@@ -548,19 +542,14 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
             <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} />
-            <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-              {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Paciente"}
+            <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
             </button>
           </div>
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.purple}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -571,10 +560,8 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -598,21 +585,18 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => { onSelectStudent(p); setStudentListView(false); }} style={{
                 flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer",
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.purple, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.purple, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -622,24 +606,21 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => setEditTarget(p)}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }}
-                  title="Editar paciente">✏️</button>
+                  title="Editar paciente">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }}
-                  title="Excluir paciente">🗑</button>
+                  title="Excluir paciente">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && (
+      </div> {deleteTarget && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>{deleteStep === 1 ? "⚠️" : "🔴"}</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>{deleteStep === 1 ? "Alerta: " : ""}</div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>{deleteStep === 1 ? "Excluir paciente" : "Confirmação final"}</div>
-            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
-            {deleteStep === 1 ? (
+            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div> {deleteStep === 1 ? (
               <>
                 <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
                 <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
@@ -651,8 +632,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
               </>
             ) : (
               <>
-                <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>
-                  Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. <strong style={{color:C.red}}>Não pode ser desfeito</strong>.
+                <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}> Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. <strong style={{color:C.red}}>Não pode ser desfeito</strong>.
                 </div>
                 <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
                   <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -670,7 +650,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.purple}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.purple, marginBottom:8 }}>Editar dados do paciente</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
@@ -695,10 +675,9 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding: isMobile ? "0 10px" : "0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", height: isMobile ? 50 : 60 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })}>← Pacientes</button>
-          <span style={{ fontSize:11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}>🤲 Terapia Ocupacional</span>
+          <span style={{ fontSize:11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}> Terapia Ocupacional</span>
         </div>
-        <div style={{ display:"flex", gap:4, overflowX: isMobile ? "auto" : "visible", flexShrink:1, msOverflowStyle:"none", scrollbarWidth:"none" }}>
-          {[["avaliacao","📋",isMobile?"":"Avaliação"],["evolucao","📈",isMobile?"":"Evolução"],["relatorio","📊",isMobile?"":"Relatório"],["evidencias","🔬",isMobile?"":"Evidências"]].map(([k,ic,lb]) => (
+        <div style={{ display:"flex", gap:4, overflowX: isMobile ? "auto" : "visible", flexShrink:1, msOverflowStyle:"none", scrollbarWidth:"none" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.purpleBg : "transparent",
               border: `1px solid ${tab === k ? C.purple + "50" : "transparent"}`,
@@ -709,37 +688,28 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
             }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {student?.nome && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {student?.nome && (
             <>
-              <div style={{ width: isMobile ? 24 : 30, height: isMobile ? 24 : 30, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: isMobile ? 10 : 13, fontWeight:800, color:C.purple }}>
-                {student.nome[0]?.toUpperCase()}
-              </div>
-              {!isMobile && <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>}
+              <div style={{ width: isMobile ? 24 : 30, height: isMobile ? 24 : 30, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: isMobile ? 10 : 13, fontWeight:800, color:C.purple }}> {student.nome[0]?.toUpperCase()}
+              </div> {!isMobile && <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>}
             </>
           )}
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}>
-        {/* ════════ TAB: AVALIAÇÃO ════════ */}
+      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
         {tab === "avaliacao" && (
-          <>
-            {/* 📂 Histórico de Avaliações */}
-            <Section title="Histórico de Avaliações" icon="📂">
+          <> {/*  Histórico de Avaliações */}
+            <Section title="Histórico de Avaliações">
               <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
                 <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])handleLoadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
-                  <option value="">Selecionar avaliação anterior...</option>
-                  {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.data} — {(a.queixa||"").slice(0,50)}</option>)}
+                  <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.data} — {(a.queixa||"").slice(0,50)}</option>)}
                 </select>
-                <button onClick={handleSaveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}>💾 Salvar avaliação</button>
-                <button onClick={handleReset} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}>🔄 Nova avaliação</button>
-                {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
+                <button onClick={handleSaveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}> Salvar avaliação</button>
+                <button onClick={handleReset} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button> {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
               </div>
-            </Section>
-
-            {/* 👤 Identificação do Paciente */}
-            <CollapsibleSection title="Identificação do Paciente" icon="👤" expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")}>
+            </Section> {/*  Identificação do Paciente */}
+            <CollapsibleSection title="Identificação do Paciente" expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")}>
               <Row cols={isMobile?"1fr":"1fr 1fr 1fr"} gap="12px 16px">
                 <div style={{gridColumn:isMobile?"1":"span 2"}}>
                   <span style={lbl()}>Nome completo</span>
@@ -753,15 +723,11 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
               </Row>
               <CollapsibleSub title="Dados Administrativos e Financeiros">
                 <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
-                  <div><span style={lbl()}>Convênio</span><select value={student?.convenio||""} style={sel()}>{["","Particular","Unimed","Bradesco Saúde","Amil","SulAmérica","Hapvida","NotreDame","IPSEMG","SUS / NASF","Outro"].map(o=><option key={o} value={o}>{o||"Selecionar…"}</option>)}</select></div>
-                  {student?.convenio==="Particular"&&<div><span style={lbl()}>Região CREFITO</span><select value={regiao} onChange={e=>setRegiao(e.target.value)} style={sel()}>{["",...Object.keys(CREFITO_REGIOES)].map(o=><option key={o} value={o}>{o||"Selecionar…"}</option>)}</select></div>}
-                </Row>
-                {student?.convenio==="Particular"&&regiao&&<HonorariosCard convenio="Particular" regiao={regiao} sessoesAuth={student?.sessoesAuth||0} />}
+                  <div><span style={lbl()}>Convênio</span><select value={student?.convenio||""} style={sel()}>{["","Particular","Unimed","Bradesco Saúde","Amil","SulAmérica","Hapvida","NotreDame","IPSEMG","SUS / NASF","Outro"].map(o=><option key={o} value={o}>{o||"Selecionar…"}</option>)}</select></div> {student?.convenio==="Particular"&&<div><span style={lbl()}>Região CREFITO</span><select value={regiao} onChange={e=>setRegiao(e.target.value)} style={sel()}>{["",...Object.keys(CREFITO_REGIOES)].map(o=><option key={o} value={o}>{o||"Selecionar…"}</option>)}</select></div>}
+                </Row> {student?.convenio==="Particular"&&regiao&&<HonorariosCard convenio="Particular" regiao={regiao} sessoesAuth={student?.sessoesAuth||0} />}
               </CollapsibleSub>
-            </CollapsibleSection>
-
-            {/* 📝 Queixa Principal e Anamnese */}
-            <CollapsibleSection title="Queixa Principal e Anamnese" icon="📝" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
+            </CollapsibleSection> {/*  Queixa Principal e Anamnese */}
+            <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
               <Row cols={isMobile ? "1fr" : "1fr 1fr"} gap="12px 16px">
                 <div>
                   <span style={lbl()}>Diagnóstico médico / Condição principal</span>
@@ -808,10 +774,8 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                   value={condicoesAssociadas} onChange={setCondicoesAssociadas} activeColor={C.purple} />
               </div>
               <div style={{ marginTop:12 }}>
-                <span style={lbl()}>CIF — Classificação Internacional de Funcionalidade</span>
-                {cifKeys.length > 0 && (
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:4 }}>
-                    {cifEntries.slice(0, 10).map(c => (
+                <span style={lbl()}>CIF — Classificação Internacional de Funcionalidade</span> {cifKeys.length > 0 && (
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:4 }}> {cifEntries.slice(0, 10).map(c => (
                       <span key={c.code} style={{ fontSize:11, color:C.purple, background:C.purpleBg, border:`1px solid ${C.purple}30`, borderRadius:6, padding:"3px 10px", lineHeight:1.6 }}>
                         <strong>{c.code}</strong>: {c.desc}
                       </span>
@@ -820,24 +784,19 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                 )}
                 <div style={{ marginTop:8 }}>
                   <span style={lbl()}>Diagnóstico Cinesioterapêutico (DCT)</span>
-                  <input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Dependência em AVDs secundária a AVE com hemiparesia D" />
-                  {!diagnosticoCinesio && dctSuggestion && (
+                  <input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Dependência em AVDs secundária a AVE com hemiparesia D" /> {!diagnosticoCinesio && dctSuggestion && (
                     <button onClick={()=>setDiagnosticoCinesio(dctSuggestion)}
-                      style={{...ghostBtn({fontSize:10,marginTop:6}),borderStyle:"dashed"}}>
-                      💡 Sugerir DCT
+                      style={{...ghostBtn({fontSize:10,marginTop:6}),borderStyle:"dashed"}}> Sugerir DCT
                     </button>
                   )}
                 </div>
               </div>
               <div style={{ marginTop:12 }}>
-                <span style={{...lbl({color:C.red})}}>🚩 RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR</span>
-                <TagSelect options={mergedRedFlags} value={enhancer.redFlags} onChange={enhancer.setRedFlags} activeColor={C.red} />
-                {enhancer.redFlags.length > 0 && <div style={{fontSize:11,color:C.red,marginTop:4}}>⚠ {enhancer.redFlags.length} red flag(s) selecionada(s)</div>}
+                <span style={{...lbl({color:C.red})}}>Red Flag: RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR</span>
+                <TagSelect options={mergedRedFlags} value={enhancer.redFlags} onChange={enhancer.setRedFlags} activeColor={C.red} /> {enhancer.redFlags.length > 0 && <div style={{fontSize:11,color:C.red,marginTop:4}}>Alerta: {enhancer.redFlags.length} red flag(s) selecionada(s)</div>}
               </div>
-            </CollapsibleSection>
-
-            {/* ⚡ Dor e Funcionalidade */}
-            <CollapsibleSection title="Dor e Funcionalidade" icon="⚡" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
+            </CollapsibleSection> {/*  Dor e Funcionalidade */}
+            <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
               <Row cols={isMobile ? "1fr" : "1fr 1fr"} gap="12px 16px">
                 <div>
                   <span style={lbl()}>EVA Movimento</span>
@@ -860,21 +819,17 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
               </div>
               <CollapsibleSub title="BodyMap — Mapa Corporal de Dor">
                 <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:C.purple, ...C }} sex={student?.sexo} />
-              </CollapsibleSub>
-              {kbList.length > 0 && (
+              </CollapsibleSub> {kbList.length > 0 && (
                 <div style={{ marginTop:12, background:C.cardAlt, borderRadius:10, padding:"14px 16px" }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.purple, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Condições identificadas pelo KB</div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                    {kbList.map(k => (
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {kbList.map(k => (
                       <span key={k.key} style={{ fontSize:10, background:C.purpleBg, color:C.purple, border:`1px solid ${C.purple}30`, borderRadius:6, padding:"2px 8px" }}>{k.label}</span>
                     ))}
                   </div>
                 </div>
               )}
-            </CollapsibleSection>
-
-            {/* 🔬 Exame Físico */}
-            <CollapsibleSection title="Exame Físico" icon="🔬" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
+            </CollapsibleSection> {/*  Exame Físico */}
+            <CollapsibleSection title="Exame Físico" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>AVDs (Atividades de Vida Diária) comprometidas</span>
                 <TagSelect options={["Banho","Vestuário","Alimentação","Higiene íntima","Transferências","Mobilidade na cama","Deambulação","Uso do banheiro"]}
@@ -896,11 +851,9 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                   value={trabalhoProd} onChange={setTrabalhoProd} activeColor={C.purple} />
               </div>
 
-              <Section title="Metas Funcionais (COPM)" icon="🎯">
-                <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                  Defina até 5 metas funcionais priorizadas pelo paciente.
-                </div>
-                {copmGoals.map((g, i) => (
+              <Section title="Metas Funcionais (COPM)">
+                <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Defina até 5 metas funcionais priorizadas pelo paciente.
+                </div> {copmGoals.map((g, i) => (
                   <div key={i} style={{ display:"flex", gap:8, alignItems:"center", marginBottom:8, background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px" }}>
                     <span style={{ fontSize:10, fontWeight:800, color:C.textDim, minWidth:20 }}>{i+1}.</span>
                     <div style={{ flex:1 }}>
@@ -923,21 +876,18 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                 ))}
                 {copmGoals.length < 5 && (
                   <button onClick={() => setCopmGoals([...copmGoals, { desc:"", desempenho:"", satisfacao:"" }])}
-                    style={{ background:"transparent", border:`1px dashed ${C.border}`, borderRadius:8, padding:"8px 12px", fontSize:12, color:C.textMuted, cursor:"pointer", width:"100%", fontFamily:F }}>
-                    + Adicionar meta
+                    style={{ background:"transparent", border:`1px dashed ${C.border}`, borderRadius:8, padding:"8px 12px", fontSize:12, color:C.textMuted, cursor:"pointer", width:"100%", fontFamily:F }}> + Adicionar meta
                   </button>
                 )}
                 {copmGoals.filter(g => g.desempenho).length > 0 && (
                   <div style={{ marginTop:12, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:8, padding:"10px 12px" }}>
-                    <div style={{ fontSize:10, fontWeight:700, color:C.purple }}>
-                      COPM — Desempenho: {(copmGoals.filter(g=>g.desempenho).reduce((a,g)=>a+Number(g.desempenho),0)/copmGoals.filter(g=>g.desempenho).length).toFixed(1)} | Satisfação: {(copmGoals.filter(g=>g.satisfacao).reduce((a,g)=>a+Number(g.satisfacao),0)/copmGoals.filter(g=>g.satisfacao).length).toFixed(1)}
+                    <div style={{ fontSize:10, fontWeight:700, color:C.purple }}> COPM — Desempenho: {(copmGoals.filter(g=>g.desempenho).reduce((a,g)=>a+Number(g.desempenho),0)/copmGoals.filter(g=>g.desempenho).length).toFixed(1)} | Satisfação: {(copmGoals.filter(g=>g.satisfacao).reduce((a,g)=>a+Number(g.satisfacao),0)/copmGoals.filter(g=>g.satisfacao).length).toFixed(1)}
                     </div>
                   </div>
                 )}
               </Section>
 
-              <Accordion title="Índice de Barthel (AVDs)" icon="🛁" defaultOpen>
-                {BARTHEL_QUESTIONS.map(q => (
+              <Accordion title="Índice de Barthel (AVDs)" defaultOpen> {BARTHEL_QUESTIONS.map(q => (
                   <div key={q.id} style={{ marginBottom:8 }}>
                     <span style={{ ...lbl({ fontSize:10, marginBottom:3 }) }}>{q.label}</span>
                     <SingleSelect options={q.options.map(o => ({ value:String(o.s), label:o.t }))} value={barthelAnswers[q.id] || ""} onChange={v => {
@@ -954,8 +904,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                   </div>
                 )}
               </Accordion>
-              <Accordion title="Escala Lawton & Brody (AIVDs)" icon="🏠">
-                {LAWTON_QUESTIONS.map(q => (
+              <Accordion title="Escala Lawton & Brody (AIVDs)"> {LAWTON_QUESTIONS.map(q => (
                   <div key={q.id} style={{ marginBottom:8 }}>
                     <span style={{ ...lbl({ fontSize:10, marginBottom:3 }) }}>{q.label}</span>
                     <SingleSelect options={q.options.map(o => ({ value:String(o.s), label:o.t }))} value={lawtonAnswers[q.id] || ""} onChange={v => {
@@ -993,11 +942,9 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                 <span style={lbl()}>MEEM / Mini-Mental (0-30)</span>
                 <Row cols={isMobile ? "1fr" : "1fr 1fr"} gap="12px 16px">
                   <NumericField label="" value={miniMental} onChange={setMiniMental} min={0} max={30} />
-                </Row>
-                {miniMental && (
+                </Row> {miniMental && (
                   <div style={{ background: Number(miniMental) >= 24 ? C.greenBg : Number(miniMental) >= 18 ? C.amberBg : C.redBg, border:`1px solid ${Number(miniMental) >= 24 ? C.green : Number(miniMental) >= 18 ? C.amber : C.red}40`, borderRadius:8, padding:"8px 12px", marginTop:8 }}>
-                    <span style={{ fontSize:12, fontWeight:700, color: Number(miniMental) >= 24 ? C.green : Number(miniMental) >= 18 ? C.amber : C.red }}>
-                      {Number(miniMental) >= 24 ? "🟢 Normal (≥24)" : Number(miniMental) >= 18 ? "🟡 Leve comprometimento (18-23)" : "🔴 Comprometimento significativo (<18)"}
+                    <span style={{ fontSize:12, fontWeight:700, color: Number(miniMental) >= 24 ? C.green : Number(miniMental) >= 18 ? C.amber : C.red }}> {Number(miniMental) >= 24 ? " Normal (≥24)" : Number(miniMental) >= 18 ? " Leve comprometimento (18-23)" : " Comprometimento significativo (<18)"}
                     </span>
                   </div>
                 )}
@@ -1030,27 +977,22 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                 <TagSelect options={["Barra de apoio","Assento sanitário elevado","Cadeira de banho","Rampa","Alargador de porta","Cama hospitalar","Cadeira para box","Tapete antiderrapante"]}
                   value={adaptacoes} onChange={setAdaptacoes} activeColor={C.purple} />
               </div>
-            </CollapsibleSection>
-
-            {/* 📐 Goniometria */}
-            <CollapsibleSection title="Goniometria" icon="📐" expanded={expandedSections.includes("goniometria")} onToggle={()=>toggleSection("goniometria")}>
-              <Section title="Goniometria (MMSS)" icon="📐">
-                {gonioRows.map((row, i) => (
+            </CollapsibleSection> {/*  Goniometria */}
+            <CollapsibleSection title="Goniometria" expanded={expandedSections.includes("goniometria")} onToggle={()=>toggleSection("goniometria")}>
+              <Section title="Goniometria (MMSS)"> {gonioRows.map((row, i) => (
                   <GonioRow key={i} joint={row.joint} ref={row.ref} l={row.l} r={row.r} index={i}
                     onChange={(idx, side, val) => setGonioRows(prev => { const p=[...prev]; p[idx]={...p[idx],[side]:val}; return p; })}
                     style={{ marginBottom:4 }} />
                 ))}
               </Section>
-              <Section title="Força Muscular (MRC 0-5)" icon="💪">
-                {mrcRows.map((row, i) => (
+              <Section title="Força Muscular (MRC 0-5)"> {mrcRows.map((row, i) => (
                   <MRCRow key={i} muscle={row.muscle} value={row.value} index={i}
                     onChange={(idx, val) => setMrcRows(prev => { const p=[...prev]; p[idx]={...p[idx],value:val}; return p; })}
                     style={{ marginBottom:4 }} />
                 ))}
               </Section>
-              <Section title="Testes Especiais em TO" icon="🔬">
-                <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                  {TO_TESTES.map(test => {
+              <Section title="Testes Especiais em TO">
+                <div style={{ display:"flex", flexDirection:"column", gap:6 }}> {TO_TESTES.map(test => {
                     const active = testResults.some(t => t.id === test.id);
                     return (
                       <TestCard key={test.id} test={test} active={active}
@@ -1061,10 +1003,8 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                   })}
                 </div>
               </Section>
-            </CollapsibleSection>
-
-            {/* 💬 Observações Clínicas */}
-            <CollapsibleSection title="Observações Clínicas" icon="💬" expanded={expandedSections.includes("observacoes")} onToggle={()=>toggleSection("observacoes")}>
+            </CollapsibleSection> {/*  Observações Clínicas */}
+            <CollapsibleSection title="Observações Clínicas" expanded={expandedSections.includes("observacoes")} onToggle={()=>toggleSection("observacoes")}>
               <span style={lbl()}>Evolução clínica / Observações</span>
               <textarea value={evolucao} onChange={e=>setEvolucao(e.target.value)} rows={4}
                 style={{...inp({resize:"vertical",lineHeight:1.6})}}
@@ -1074,12 +1014,10 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
                 <textarea value={metas} onChange={e=>setMetas(e.target.value)} rows={3}
                   style={{...inp({resize:"vertical",lineHeight:1.6})}}
                   placeholder="Plano de tratamento, adaptações a serem implementadas, orientações para o paciente/cuidador..." />
-              </div>
-              {kbList.length > 0 && (
+              </div> {kbList.length > 0 && (
                 <div style={{background:C.cardAlt,borderRadius:10,padding:"14px 16px",marginTop:12}}>
                   <div style={{fontSize:10,fontWeight:800,color:C.purple,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>Condições identificadas</div>
-                  <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
-                    {kbList.map(k => (
+                  <div style={{display:"flex",flexWrap:"wrap",gap:4}}> {kbList.map(k => (
                       <span key={k.key} style={{fontSize:11,color:C.purple,background:C.purpleBg,border:`1px solid ${C.purple}30`,borderRadius:6,padding:"2px 8px"}}>{k.label}</span>
                     ))}
                   </div>
@@ -1088,30 +1026,26 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
               {barthelResult && (
                 <div style={{background:C.cardAlt,borderRadius:10,padding:"14px 16px",marginTop:12}}>
                   <div style={{fontSize:10,fontWeight:800,color:C.purple,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>Última avaliação</div>
-                  <div style={{fontSize:13,color:C.textSub,lineHeight:1.7}}>
-                    Barthel: <strong style={{color:barthelResult.color}}>{barthelResult.total}/100</strong> · Lawton: <strong style={{color:lawtonResult?.color}}>{lawtonResult?.total || "—"}/{lawtonResult?.max || "—"}</strong> · MEEM: <strong style={{color:Number(miniMental)>=24?C.green:Number(miniMental)>=18?C.amber:C.red}}>{miniMental || "—"}/30</strong>
+                  <div style={{fontSize:13,color:C.textSub,lineHeight:1.7}}> Barthel: <strong style={{color:barthelResult.color}}>{barthelResult.total}/100</strong> · Lawton: <strong style={{color:lawtonResult?.color}}>{lawtonResult?.total || "—"}/{lawtonResult?.max || "—"}</strong> · MEEM: <strong style={{color:Number(miniMental)>=24?C.green:Number(miniMental)>=18?C.amber:C.red}}>{miniMental || "—"}/30</strong>
                   </div>
                 </div>
               )}
-            </CollapsibleSection>
-
-            {/* 🤖 Análise por IA */}
+            </CollapsibleSection> {/*  Análise por IA */}
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI}
               summaryText={`Paciente: ${student?.nome || "—"}\nDiagnóstico: ${diagnosticoMedico}\nQueixa: ${queixaTO}\nOcupação: ${ocupacao}\nAVDs: ${avds.join(", ")}\nAIVDs: ${aivds.join(", ")}\nTecnologia assistiva: ${tecnologiaAssistiva.join(", ")}\nBarreiras: ${barreiras.join(", ")}\nBarthel: ${barthelResult?.total || "—"}/100\nLawton: ${lawtonResult?.total || "—"}/24\nMEEM: ${miniMental || "—"}/30\nEVA Mov: ${evaMov}/10\nEVA Rep: ${evaRep}/10\nDor local: ${localDor}\nYellow Flags: ${yellowFlags.join(", ")}\nDCT: ${diagnosticoCinesio}\nEvolução: ${evolucao}`}
               colors={toColors} />
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleReset} style={ghostBtn({ color:C.red, borderColor:C.red+"50", padding:"10px 20px" })}>🔄 Resetar</button>
-              <button onClick={handleSaveAssessment} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar</button>
+              <button onClick={handleReset} style={ghostBtn({ color:C.red, borderColor:C.red+"50", padding:"10px 20px" })}> Resetar</button>
+              <button onClick={handleSaveAssessment} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar</button>
             </div>
           </>
         )}
 
         {/* ════════ TAB: EVOLUÇÃO ════════ */}
         {tab === "evolucao" && (
-          <>
-            {enhancer.redFlags.length > 0 && (
+          <> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
                 flags={mergedRedFlags} colors={toColors} />
             )}
@@ -1120,7 +1054,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
               summaryText={`Paciente: ${student?.nome || "—"}\nDiagnóstico: ${diagnosticoMedico}\nQueixa: ${queixaTO}\nOcupação: ${ocupacao}\nAVDs: ${avds.join(", ")}\nAIVDs: ${aivds.join(", ")}\nTecnologia assistiva: ${tecnologiaAssistiva.join(", ")}\nBarreiras: ${barreiras.join(", ")}\nBarthel: ${barthelResult?.total || "—"}/100\nLawton: ${lawtonResult?.total || "—"}/24\nMEEM: ${miniMental || "—"}/30\nEVA Mov: ${enhancer.pain.evaMov || evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep || evaRep}/10\nDor local: ${enhancer.pain.localDor || localDor}\nYellow Flags: ${yellowFlags.join(", ")}\nDCT: ${diagnosticoCinesio}\nEvolução: ${evolucao}`}
               colors={toColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
@@ -1134,19 +1068,15 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
 
         {/* ════════ TAB: EVIDÊNCIAS ════════ */}
         {tab === "evidencias" && (
-          <Section title="Evidências em Terapia Ocupacional" icon="🔬">
-            {Object.entries(TO_EVIDENCE).map(([key, condition]) => {
-              const active = condicoesAssociadas.some(c => c.toLowerCase().includes(key.replace(/_/g," "))) || diagnosticoMedico.toLowerCase().includes(key.replace(/_/g," ")) || queixaTO.toLowerCase().includes(key.replace(/_/g," "));
+          <Section title="Evidências em Terapia Ocupacional"> {Object.entries(TO_EVIDENCE).map(([key, condition]) => {
+              const active = condicoesAssociadas.some(c => c.toLowerCase().includes(key.replace(/_/g,""))) || diagnosticoMedico.toLowerCase().includes(key.replace(/_/g,"")) || queixaTO.toLowerCase().includes(key.replace(/_/g,""));
               return (
                 <div key={key} style={{ ...card({ marginBottom:8 }), border: active ? `1px solid ${C.purple}50` : `1px solid ${C.border}`, opacity: active ? 1 : 0.6 }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                    {active && <span style={{ fontSize:10, fontWeight:800, color:C.purple, background:C.purpleBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                  <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.purple, background:C.purpleBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                     <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                   </div>
-                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div>
-                  {condition.escalas && (
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                      {condition.escalas.map(s => (
+                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (
+                    <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                         <span key={s} style={{ fontSize:10, color:C.purple, background:C.purpleBg, border:`1px solid ${C.purple}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                       ))}
                     </div>

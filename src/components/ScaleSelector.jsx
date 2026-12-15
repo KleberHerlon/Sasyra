@@ -24,8 +24,7 @@ export default function ScaleSelector({ scaleNames, onSave, savedResults = [] })
 
   const isSaved = (name) => {
     const key = name.toLowerCase();
-    return savedResults.some(r =>
-      r.scale?.toLowerCase() === key ||
+    return savedResults.some(r => r.scale?.toLowerCase() === key ||
       r.shortName?.toLowerCase() === key ||
       r.scaleName?.toLowerCase() === key
     );
@@ -33,11 +32,9 @@ export default function ScaleSelector({ scaleNames, onSave, savedResults = [] })
 
   return (
     <div>
-      <div style={{ fontSize:10, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:C.textMuted, marginBottom:8 }}>
-        Escalas Padronizadas
+      <div style={{ fontSize:10, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:C.textMuted, marginBottom:8 }}> Escalas Padronizadas
       </div>
-      <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}>
-        {scaleNames.map(name => {
+      <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}> {scaleNames.map(name => {
           const saved = isSaved(name);
           return (
             <button key={name} onClick={() => handleOpen(name)}
@@ -49,8 +46,7 @@ export default function ScaleSelector({ scaleNames, onSave, savedResults = [] })
                 color: saved ? C.green : C.text,
                 cursor: "pointer", fontFamily: "'Inter',sans-serif",
                 transition: "all 0.1s",
-              }}>
-              {saved ? "✓ " : ""}{name}
+              }}> {saved ? "" : ""}{name}
             </button>
           );
         })}

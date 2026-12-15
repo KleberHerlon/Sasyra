@@ -31,7 +31,7 @@ const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surf
 const sel = (e={}) => ({...inp(), cursor:"pointer", ...e });
 const lbl = (e={}) => ({ display:"block", fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:C.textMuted, marginBottom:5, ...e });
 const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, ...e });
-const primaryBtn = (e={}) => ({ background:C.amber, color:"#061A0C", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
+const primaryBtn = (e={}) => ({ background:C.amber, color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.amber, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.amber, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
 
@@ -41,8 +41,7 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -50,10 +49,9 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value === v;
-        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -62,10 +60,9 @@ function SingleSelect({ options, value, onChange, activeColor }) {
 function TagSelect({ options, value, onChange, activeColor }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value, v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
-        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -77,8 +74,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -221,8 +217,8 @@ export default function UroGynecology({ student, students, allPatients, currentM
   const uroColors = { ...C, accent: C.amber, font: F };
   const autoCifUro = generateCIFUro({ evaMov: enhancer.pain.evaMov, sintomas: doencasUro, limitacoes: [] });
   const matchedCif = Object.entries(URO_EVIDENCE).find(([key]) =>
-    (queixaUro||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-    (doencasUro||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+    (queixaUro||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+    (doencasUro||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
   );
   const cifSuggestionsUro = matchedCif ? matchedCif[1].cif || [] : [];
 
@@ -313,21 +309,16 @@ export default function UroGynecology({ student, students, allPatients, currentM
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Nova Paciente"}
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Nova Paciente"}
           </button>
         </div>
         <div style={{ marginTop:8 }}>
           <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.amber} />
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.amber}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Nova Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Nova Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome da paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -338,10 +329,8 @@ export default function UroGynecology({ student, students, allPatients, currentM
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -365,8 +354,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -376,13 +364,11 @@ export default function UroGynecology({ student, students, allPatients, currentM
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -392,21 +378,19 @@ export default function UroGynecology({ student, students, allPatients, currentM
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">✏️</button>
+                  title="Editar paciente">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">🗑</button>
+                  title="Excluir paciente">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && deleteStep === 1 && (
+      </div> {deleteTarget && deleteStep === 1 && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>⚠️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Alerta: </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Excluir paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -423,10 +407,9 @@ export default function UroGynecology({ student, students, allPatients, currentM
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>🔴</div>
+            <div style={{ fontSize:40, marginBottom:12 }}></div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Confirmação final</div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-              Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
             </div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -442,7 +425,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.amber}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.amber, marginBottom:8 }}>Editar dados da paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{editTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
@@ -459,7 +442,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
                 setEditTarget(null);
                 setShowForm(true);
               }}
-                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"#061A0C", cursor:"pointer", fontFamily:F }}>Continuar</button>
+                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"var(--primaryText)", cursor:"pointer", fontFamily:F }}>Continuar</button>
             </div>
           </div>
         </div>
@@ -472,20 +455,16 @@ export default function UroGynecology({ student, students, allPatients, currentM
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"0 24px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", minHeight:60, gap:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">📅 Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">💰 Financeiro</button>}
+          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
         </div>
-        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
-          {[["avaliacao","🔬","Avaliação"],["evolucao","📈","Evolução"],["relatorio","📊","Relatório"],["evidencias","🔬","Evidências"]].map(([k,ic,lb]) => (
+        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{ background:tab === k ? C.amberBg : "transparent", border:`1px solid ${tab === k ? C.amber + "50" : "transparent"}`, borderRadius:8, padding:"7px 16px", fontSize:13, fontWeight:tab === k ? 700 : 400, color:tab === k ? C.amber : C.textMuted, cursor:"pointer", fontFamily:F }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
@@ -495,13 +474,11 @@ export default function UroGynecology({ student, students, allPatients, currentM
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}>
-        {tab === "avaliacao" && (
+      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}> {tab === "avaliacao" && (
           <>
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <Section title="Anamnese Uro-Ginecológica" icon="📋">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Preencha os dados da avaliação uro-ginecológica, história obstétrica, cirurgias e condições associadas.
+            <Section title="Anamnese Uro-Ginecológica">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação uro-ginecológica, história obstétrica, cirurgias e condições associadas.
               </div>
               <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
@@ -512,12 +489,10 @@ export default function UroGynecology({ student, students, allPatients, currentM
                   <span style={{ fontSize:10, color:C.red, opacity:0.7 }}>— digite ou use o microfone</span>
                 </div>
                 <AudioField value={queixaUro} onChange={v=>setQueixaUro(typeof v==="function"?v(queixaUro):v)} placeholder="Ex: Incontinência urinária de esforço há 2 anos, 3 partos normais..." rows={2} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-              </div>
-              {queixaUro && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+              </div> {queixaUro && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px", margin:"12px 0" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}>🔍 Varredura Semântica</div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}>
-                    {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
+                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
                     {entities.laterality && <span style={{color:C.textSub}}>Lateralidade: <strong style={{color:C.text}}>{entities.laterality}</strong></span>}
                     {entities.painChars?.length>0 && <span style={{color:C.textSub}}>Caráter: <strong style={{color:C.text}}>{entities.painChars.join(", ")}</strong></span>}
                   </div>
@@ -568,7 +543,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
 
             <CifSection cifSuggestions={cifSuggestionsUro} autoCif={autoCifUro} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 
-            <Section title="Sintomas Miccionais" icon="🚽">
+            <Section title="Sintomas Miccionais">
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>Perda de urina</span>
                 <TagSelect options={["Aos esforços","Aos espirros/tosse","Ao levantar peso","Ao correr/pular","Sem perda","Em gotejamento","Em jato","Em grande quantidade"]}
@@ -611,14 +586,12 @@ export default function UroGynecology({ student, students, allPatients, currentM
               </div>
             </Section>
 
-            <BristolStoolScale value={bristolStool} onChange={setBristolStool} colors={{ ...C, accent: C.amber, font: F }} />
-            {student?.sexo === "Masculino" && (
+            <BristolStoolScale value={bristolStool} onChange={setBristolStool} colors={{ ...C, accent: C.amber, font: F }} /> {student?.sexo === "Masculino" && (
               <ErectionRigidityScale value={erectionRigidity} onChange={setErectionRigidity} colors={{ ...C, accent: C.amber, font: F }} />
             )}
 
-            <Section title="Diário Miccional" icon="📝">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Preencha os dados do diário miccional das últimas 24-72h.
+            <Section title="Diário Miccional">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Preencha os dados do diário miccional das últimas 24-72h.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="Diurese dia (ml)" value={diureseDia} onChange={setDiureseDia} min={0} max={5000} unit="ml" />
@@ -629,7 +602,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
               </div>
             </Section>
 
-            <Section title="Avaliação do Assoalho Pélvico" icon="🔍">
+            <Section title="Avaliação do Assoalho Pélvico">
               <CollapsibleSub title="Escala de Oxford">
                 <div style={{ marginBottom:10 }}>
                   <span style={lbl()}>Contração voluntária do MAP</span>
@@ -641,8 +614,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
                     { value:"4", label:"4 — Contração boa" },
                     { value:"5", label:"5 — Contração forte" },
                   ]} value={oxford} onChange={setOxford} activeColor={C.amber} />
-                </div>
-                {oxford && (
+                </div> {oxford && (
                   <div style={{ background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"12px 14px", textAlign:"center" }}>
                     <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>Oxford</div>
                     <div style={{ fontSize:28, fontWeight:900, color:oxfordResult.color }}>{oxfordResult.grade} — {oxfordResult.level}</div>
@@ -650,16 +622,14 @@ export default function UroGynecology({ student, students, allPatients, currentM
                 )}
               </CollapsibleSub>
               <CollapsibleSub title="Esquema PERFECT">
-                <div style={{ fontSize:11, color:C.textMuted, marginBottom:8, lineHeight:1.4 }}>
-                  P (Power/Força 0-5) · E (Endurance/Resistência em segundos) · R (Repetitions/Repetições 0-10+) · F (Fast/Contrações rápidas por 10s)
+                <div style={{ fontSize:11, color:C.textMuted, marginBottom:8, lineHeight:1.4 }}> P (Power/Força 0-5) · E (Endurance/Resistência em segundos) · R (Repetitions/Repetições 0-10+) · F (Fast/Contrações rápidas por 10s)
                 </div>
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr", gap:"10px" }}>
                   <NumericField label="Power (0-5)" value={perfect.power} onChange={v => setPerfect(p=>({...p, power:v}))} min={0} max={5} step={1} />
                   <NumericField label="Endurance (seg)" value={perfect.endurance} onChange={v => setPerfect(p=>({...p, endurance:v}))} min={0} max={120} step={1} />
                   <NumericField label="Repetições" value={perfect.repetitions} onChange={v => setPerfect(p=>({...p, repetitions:v}))} min={0} max={50} step={1} />
                   <NumericField label="Rápidas (10s)" value={perfect.fast} onChange={v => setPerfect(p=>({...p, fast:v}))} min={0} max={50} step={1} />
-                </div>
-                {(perfect.power || perfect.endurance || perfect.repetitions || perfect.fast) && (
+                </div> {(perfect.power || perfect.endurance || perfect.repetitions || perfect.fast) && (
                   <div style={{ marginTop:10, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"12px 14px", textAlign:"center" }}>
                     <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>PERFECT Score</div>
                     <div style={{ fontSize:28, fontWeight:900, color:perfectResult.color }}>{perfectResult.total}</div>
@@ -673,9 +643,8 @@ export default function UroGynecology({ student, students, allPatients, currentM
               </CollapsibleSub>
             </Section>
 
-            <Section title="POP-Q (Prolapso de Órgão Pélvico)" icon="📏">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Medidas do POP-Q em cm. Valores negativos = acima do hímen, positivos = abaixo.
+            <Section title="POP-Q (Prolapso de Órgão Pélvico)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Medidas do POP-Q em cm. Valores negativos = acima do hímen, positivos = abaixo.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr 1fr 1fr", gap:"10px" }}>
                 <NumericField label="Ba" value={popQ.ba} onChange={v => setPopQ(p=>({...p, ba:v}))} min={-10} max={15} step={0.5} unit="cm" />
@@ -688,7 +657,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
               </div>
             </Section>
 
-            <Section title="Questionários Validados" icon="📊">
+            <Section title="Questionários Validados">
               <CollapsibleSub title="ICIQ-SF — Questionário de Incontinência Urinária" defaultOpen={false}>
                 <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>International Consultation on Incontinence Questionnaire — Short Form.</div>
                 <div style={{marginBottom:8}}><span style={lbl()}>1. Com que frequência você perde urina?</span>
@@ -699,8 +668,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
                   <input type="range" min={0} max={10} value={iciqScores?.q3||0} onChange={e=>setIciqScores(p=>({...p,q3:Number(e.target.value)}))} style={{width:"100%",accentColor:C.amber}} />
                   <span style={{fontSize:11,color:C.textSub}}>{iciqScores?.q3||0}/10</span></div>
                 <div style={{marginBottom:8}}><span style={lbl()}>4. Quando você perde urina?</span>
-                  <SingleSelect options={[{value:"0",label:"Nunca — não perco urina"},{value:"1",label:"Antes de chegar ao banheiro"},{value:"2",label:"Quando tusso ou espiro"},{value:"3",label:"Quando estou dormindo"},{value:"4",label:"Quando faço atividade física"},{value:"5",label:"Quando terminei de urinar e já estou vestido(a)"},{value:"6",label:"Sem razão óbvia"},{value:"7",label:"O tempo todo"}]} value={iciqScores?.q4||""} onChange={v=>setIciqScores(p=>({...p,q4:v}))} activeColor={C.amber} /></div>
-                {(()=>{const t=Number(iciqScores?.q1||0)+Number(iciqScores?.q2||0)+Number(iciqScores?.q3||0);return t>0?<div style={{marginTop:6,background:C.amberBg,border:`1px solid ${C.amber}40`,borderRadius:8,padding:"8px 12px",textAlign:"center",fontSize:12,fontWeight:700}}>ICIQ-SF: {t}/21 — {t<=7?"Impacto leve":t<=14?"Impacto moderado":t<=21?"Impacto grave":""}</div>:null})()}
+                  <SingleSelect options={[{value:"0",label:"Nunca — não perco urina"},{value:"1",label:"Antes de chegar ao banheiro"},{value:"2",label:"Quando tusso ou espiro"},{value:"3",label:"Quando estou dormindo"},{value:"4",label:"Quando faço atividade física"},{value:"5",label:"Quando terminei de urinar e já estou vestido(a)"},{value:"6",label:"Sem razão óbvia"},{value:"7",label:"O tempo todo"}]} value={iciqScores?.q4||""} onChange={v=>setIciqScores(p=>({...p,q4:v}))} activeColor={C.amber} /></div> {(()=>{const t=Number(iciqScores?.q1||0)+Number(iciqScores?.q2||0)+Number(iciqScores?.q3||0);return t>0?<div style={{marginTop:6,background:C.amberBg,border:`1px solid ${C.amber}40`,borderRadius:8,padding:"8px 12px",textAlign:"center",fontSize:12,fontWeight:700}}>ICIQ-SF: {t}/21 — {t<=7?"Impacto leve":t<=14?"Impacto moderado":t<=21?"Impacto grave":""}</div>:null})()}
               </CollapsibleSub>
               <CollapsibleSub title="PFDI-20 — Pelvic Floor Distress Inventory" defaultOpen={false}>
                 <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>20 itens em 3 domínios: POPDI-6 (prolapso), CRADI-8 (colorretal), UDI-6 (urinário). Cada item 0-4. Total 0-300.</div>
@@ -708,30 +676,24 @@ export default function UroGynecology({ student, students, allPatients, currentM
                   <NumericField label="POPDI-6 (prolapso)" value={pfdiScores?.popdi||""} onChange={v=>setPfdiScores(p=>({...p,popdi:v}))} min={0} max={120} />
                   <NumericField label="CRADI-8 (colorretal)" value={pfdiScores?.cradi||""} onChange={v=>setPfdiScores(p=>({...p,cradi:v}))} min={0} max={160} />
                   <NumericField label="UDI-6 (urinário)" value={pfdiScores?.udi||""} onChange={v=>setPfdiScores(p=>({...p,udi:v}))} min={0} max={120} />
-                </Row>
-                {(()=>{const t=(Number(pfdiScores?.popdi||0)+Number(pfdiScores?.cradi||0)+Number(pfdiScores?.udi||0));return t>0?<div style={{marginTop:6,fontSize:11,fontWeight:700,color:C.textSub}}>PFDI-20 Total: {t}/300 ({Math.round(t/3)}%)</div>:null})()}
+                </Row> {(()=>{const t=(Number(pfdiScores?.popdi||0)+Number(pfdiScores?.cradi||0)+Number(pfdiScores?.udi||0));return t>0?<div style={{marginTop:6,fontSize:11,fontWeight:700,color:C.textSub}}>PFDI-20 Total: {t}/300 ({Math.round(t/3)}%)</div>:null})()}
               </CollapsibleSub>
               <CollapsibleSub title="FSFI — Female Sexual Function Index" defaultOpen={false}>
                 <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>19 itens em 6 domínios. Cada item 0-5 (ou 1-5). Ponto de corte: ≤26.55 = disfunção sexual.</div>
-                <Row cols={isMobile?"1fr":"1fr 1fr 1fr"} gap="8px 14px">
-                  {[{id:"desejo",label:"Desejo (2 itens)",max:10},{id:"excitacao",label:"Excitação (4 itens)",max:20},{id:"lubrificacao",label:"Lubrificação (4 itens)",max:20},{id:"orgasmo",label:"Orgasmo (3 itens)",max:15},{id:"satisfacao",label:"Satisfação (3 itens)",max:15},{id:"dor",label:"Dor (3 itens)",max:15}].map(d=><div key={d.id}><NumericField label={d.label} value={fsfiScores?.[d.id]||""} onChange={v=>setFsfiScores(p=>({...p,[d.id]:v}))} min={0} max={d.max} step={0.1} /></div>)}
-                </Row>
-                {(()=>{const t=Object.values(fsfiScores||{}).reduce((a,b)=>a+(Number(b)||0),0);return t>0?<div style={{marginTop:6,fontSize:11,fontWeight:700,color:t<=26.55?C.red:C.green}}>FSFI Total: {t.toFixed(1)}/36 — {t<=26.55?"↓ Disfunção sexual":"✓ Função sexual preservada"}</div>:null})()}
+                <Row cols={isMobile?"1fr":"1fr 1fr 1fr"} gap="8px 14px"> {[{id:"desejo",label:"Desejo (2 itens)",max:10},{id:"excitacao",label:"Excitação (4 itens)",max:20},{id:"lubrificacao",label:"Lubrificação (4 itens)",max:20},{id:"orgasmo",label:"Orgasmo (3 itens)",max:15},{id:"satisfacao",label:"Satisfação (3 itens)",max:15},{id:"dor",label:"Dor (3 itens)",max:15}].map(d=><div key={d.id}><NumericField label={d.label} value={fsfiScores?.[d.id]||""} onChange={v=>setFsfiScores(p=>({...p,[d.id]:v}))} min={0} max={d.max} step={0.1} /></div>)}
+                </Row> {(()=>{const t=Object.values(fsfiScores||{}).reduce((a,b)=>a+(Number(b)||0),0);return t>0?<div style={{marginTop:6,fontSize:11,fontWeight:700,color:t<=26.55?C.red:C.green}}>FSFI Total: {t.toFixed(1)}/36 — {t<=26.55?"↓ Disfunção sexual":"Função sexual preservada"}</div>:null})()}
               </CollapsibleSub>
             </Section>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-            </div>
-            {/* 📊 Escalas Padronizadas */}
-            <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+            </div> {/*  Escalas Padronizadas */}
+            <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["ICIQ-OAB","PFIQ-7","PISQ-12","UDI-6","OAB-q"]} onSave={handleScaleSave} savedResults={savedScales} />
-              {savedScales.length > 0 && (
+                             <ScaleSelector scaleNames={["ICIQ-OAB","PFIQ-7","PISQ-12","UDI-6","OAB-q"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                    {savedScales.slice().reverse().map((r,i) => (
+                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                         <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                         <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -746,17 +708,15 @@ export default function UroGynecology({ student, students, allPatients, currentM
 
         {tab === "evolucao" && (
           <>
-            <Section title="Evolução e Reavaliação" icon="📈">
-            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-              Registre a evolução da paciente, resposta às intervenções e planejamento das próximas sessões.
+            <Section title="Evolução e Reavaliação">
+            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Registre a evolução da paciente, resposta às intervenções e planejamento das próximas sessões.
             </div>
             <div style={{ marginBottom:14 }}>
               <span style={lbl()}>Evolução clínica / Observações</span>
               <textarea value={evolucaoUro} onChange={e => setEvolucaoUro(e.target.value)} rows={4}
                 style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
                 placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, adesão ao programa domiciliar..." />
-            </div>
-            {(oxford || perfect.power || Object.keys(iciqScores||{}).length>0) && (
+            </div> {(oxford || perfect.power || Object.keys(iciqScores||{}).length>0) && (
               <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Última avaliação</div>
                 <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}>
@@ -765,10 +725,9 @@ export default function UroGynecology({ student, students, allPatients, currentM
               </div>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Evolução</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Evolução</button>
             </div>
-          </Section>
-            {enhancer.redFlags.length > 0 && (
+          </Section> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags} flags={["Sangramento vaginal anormal pós-menopausa","Dor pélvica aguda intensa","Retenção urinária aguda","Prolapso de órgão pélvico irredutível","Massa pélvica palpável","Fístula urinária/fecal","Sinais de infecção urinária grave (febre, calafrios, dor lombar)"]} colors={uroColors} />
             )}
             <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={uroColors} sessionLabel="Evolução" specialty="uroginecologia" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} />
@@ -776,7 +735,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
               summaryText={`Paciente: ${student?.nome || "—"}\nQueixa: ${queixaUro}\nG/P: ${gesta}/${para}\nCirurgias: ${cirurgiasPelvicas.join(", ")}\nPerda urina: ${perdaUrina.join(", ")}\nUrgência: ${urgenciaMiccional.join(", ")}\nOxford: ${oxfordResult.grade}\nPERFECT: ${perfectResult.total}\nICIQ-SF: ${(()=>{const t=Number(iciqScores?.q1||0)+Number(iciqScores?.q2||0)+Number(iciqScores?.q3||0);return t>0?t:"—"})()}/21\nPFDI-20: ${(()=>{const t=(Number(pfdiScores?.popdi||0)+Number(pfdiScores?.cradi||0)+Number(pfdiScores?.udi||0));return t>0?t:"—"})()}/300\nFSFI: ${(()=>{const t=Object.values(fsfiScores||{}).reduce((a,b)=>a+(Number(b)||0),0);return t>0?t.toFixed(1):"—"})()}/36\nEVA Dor: ${enhancer.pain.evaRep}/10\nEvolução: ${evolucaoUro}`}
               colors={uroColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
@@ -789,16 +748,15 @@ export default function UroGynecology({ student, students, allPatients, currentM
 
         {tab === "evidencias" && (() => {
           const matched = Object.entries(URO_EVIDENCE).find(([key]) =>
-            (queixaUro||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (doencasUro||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+            (queixaUro||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (doencasUro||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
             <>
               <CifAndHonorarios cifCodes={cifCodes} convenio={student?.convenio} regiao={regiao} setRegiao={setRegiao} sessoesAuth={student?.sessoesAuth} color={C.amber} />
-              <Section title="Diretrizes e Evidências em Uro-Ginecologia" icon="🔬">
-            {Object.entries(URO_EVIDENCE).map(([key, condition]) => {
-              const active = queixaUro.toLowerCase().includes(key.replace(/_/g," ")) || doencasUro.some(c => c.toLowerCase().includes(key.replace(/_/g," ")));
+              <Section title="Diretrizes e Evidências em Uro-Ginecologia"> {Object.entries(URO_EVIDENCE).map(([key, condition]) => {
+              const active = queixaUro.toLowerCase().includes(key.replace(/_/g,"")) || doencasUro.some(c => c.toLowerCase().includes(key.replace(/_/g,"")));
               return (
                 <div key={key} style={{
                   ...card(),
@@ -806,14 +764,11 @@ export default function UroGynecology({ student, students, allPatients, currentM
                   opacity: active ? 1 : 0.6,
                   cursor:"pointer"
                 }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                    {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                  <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                     <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                   </div>
-                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div>
-                  {condition.escalas && (
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                      {condition.escalas.map(s => (
+                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (
+                    <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                         <span key={s} style={{ fontSize:10, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                       ))}
                     </div>

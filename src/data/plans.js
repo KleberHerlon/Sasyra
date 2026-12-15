@@ -42,7 +42,7 @@ const PLANS = {
       report:    { label: "Exportar Relatório", value: "Bloqueado no Trial", trial: false, especialidade_1: true, combo_2: true, all_access: true, note: "Libere PDF/impressão ao assinar qualquer plano" },
       future:    { label: "Futuras Atualizações",value: "Somente All Access", trial: false, especialidade_1: false, combo_2: false, all_access: true },
     },
-    featuredNote: "🎁 Teste grátis por 7 dias ou 5 avaliações completas com IA. Exportação de relatório completo e 3º módulo liberados no upgrade.",
+    featuredNote: "Teste grátis por 7 dias ou 5 avaliações completas com IA. Exportação de relatório completo e 3º módulo liberados no upgrade.",
   },
   especialidade_1: {
     key: "especialidade_1",

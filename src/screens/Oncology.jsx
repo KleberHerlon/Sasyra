@@ -28,7 +28,7 @@ const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surf
 const sel = (e={}) => ({...inp(), cursor:"pointer", ...e });
 const lbl = (e={}) => ({ display:"block", fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:C.textMuted, marginBottom:5, ...e });
 const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, ...e });
-const primaryBtn = (e={}) => ({ background:C.amber, color:"#061A0C", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
+const primaryBtn = (e={}) => ({ background:C.amber, color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.amber, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.amber, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
 
@@ -38,8 +38,7 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -47,10 +46,9 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value === v;
-        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -59,10 +57,9 @@ function SingleSelect({ options, value, onChange, activeColor }) {
 function TagSelect({ options, value, onChange, activeColor }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value, v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
-        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -74,8 +71,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -234,8 +230,8 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
   const oncoColors = { ...C, accent: C.amber, font: F };
   const autoCifOnco = generateCIFOnco({ evaMov: enhancer.pain.evaMov, limitacoes: impactoFadiga });
   const matchedCif = Object.entries(ONCO_EVIDENCE).find(([key]) =>
-    (queixaOnco||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-    (tipoCancer||"").toLowerCase().includes(key.replace(/_/g," "))
+    (queixaOnco||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+    (tipoCancer||"").toLowerCase().includes(key.replace(/_/g,""))
   );
   const cifSuggestionsOnco = matchedCif ? matchedCif[1].cif || [] : [];
 
@@ -299,21 +295,16 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Paciente"}
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
           </button>
         </div>
         <div style={{ marginTop:8 }}>
           <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.amber} />
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.amber}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -324,10 +315,8 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -351,8 +340,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -362,13 +350,11 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -378,21 +364,19 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">✏️</button>
+                  title="Editar paciente">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">🗑</button>
+                  title="Excluir paciente">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && deleteStep === 1 && (
+      </div> {deleteTarget && deleteStep === 1 && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>⚠️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Alerta: </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Excluir paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -407,10 +391,9 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>🔴</div>
+            <div style={{ fontSize:40, marginBottom:12 }}></div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Confirmação final</div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-              Todos os dados de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. <strong style={{color:C.red}}>Não pode ser desfeita</strong>.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. <strong style={{color:C.red}}>Não pode ser desfeita</strong>.
             </div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:700, color:C.textSub, cursor:"pointer", fontFamily:F }}>Cancelar</button>
@@ -424,7 +407,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.amber}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.amber, marginBottom:8 }}>Editar dados do paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{editTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
@@ -441,7 +424,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                 setEditTarget(null);
                 setShowForm(true);
               }}
-                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"#061A0C", cursor:"pointer", fontFamily:F }}>Continuar</button>
+                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"var(--primaryText)", cursor:"pointer", fontFamily:F }}>Continuar</button>
             </div>
           </div>
         </div>
@@ -450,25 +433,20 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
   );
 
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
-      {/* Header */}
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}> {/* Header */}
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", height:60 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">📅 Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">💰 Financeiro</button>}
+          <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
         </div>
-        <div style={{ display:"flex", gap:4 }}>
-          {[["avaliacao","🔬","Avaliação"],["evolucao","📈","Evolução"],["relatorio","📊","Relatório"],["evidencias","🔬","Evidências"]].map(([k,ic,lb]) => (
+        <div style={{ display:"flex", gap:4 }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{background:tab===k?C.amberBg:"transparent",border:`1px solid ${tab===k?C.amber+"50":"transparent"}`,borderRadius:8,padding:"7px 14px",fontSize:12,fontWeight:tab===k?700:400,color:tab===k?C.amber:C.textMuted,cursor:"pointer",fontFamily:F}}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
@@ -478,13 +456,11 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}>
-        {tab === "avaliacao" && (
+      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}> {tab === "avaliacao" && (
           <>
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <Section title="Anamnese Oncológica" icon="📋">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Preencha os dados da avaliação oncológica, tipo de câncer, estadiamento e tratamentos realizados.
+            <Section title="Anamnese Oncológica">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação oncológica, tipo de câncer, estadiamento e tratamentos realizados.
               </div>
               <div style={{ background:"C.redBg", border:"1.5px solid C.red", borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
@@ -495,12 +471,10 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                   <span style={{ fontSize:10, color:"C.red", opacity:0.7 }}>— digite ou use o microfone</span>
                 </div>
                 <AudioField value={queixaOnco} onChange={v=>setQueixaOnco(typeof v==="function"?v(queixaOnco):v)} placeholder="Ex: Câncer de mama E, mastectomia há 3 meses, linfedema em MSE..." rows={2} style={{background:"C.surface",border:"1px solid C.border",borderRadius:8,color:"C.text",fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-              </div>
-              {queixaOnco && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+              </div> {queixaOnco && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:"C.blueBg", border:"1px solid rgba(96,165,250,0.25)", borderRadius:10, padding:"10px 14px", margin:"12px 0" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:"C.blue", letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}>🔍 Varredura Semântica</div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}>
-                    {entities.muscles?.length>0 && <span style={{color:"C.textSub"}}>Músculos: <strong style={{color:"C.text"}}>{entities.muscles.join(", ")}</strong></span>}
+                  <div style={{ fontSize:10, fontWeight:800, color:"C.blue", letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:"C.textSub"}}>Músculos: <strong style={{color:"C.text"}}>{entities.muscles.join(", ")}</strong></span>}
                     {entities.laterality && <span style={{color:"C.textSub"}}>Lateralidade: <strong style={{color:"C.text"}}>{entities.laterality}</strong></span>}
                     {entities.painChars?.length>0 && <span style={{color:"C.textSub"}}>Caráter: <strong style={{color:"C.text"}}>{entities.painChars.join(", ")}</strong></span>}
                   </div>
@@ -535,7 +509,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
 
             <CifSection cifSuggestions={cifSuggestionsOnco} autoCif={autoCifOnco} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 
-            <CollapsibleSection title="Contraindicações e Precauções para Exercício" icon="⚠️" expanded={expandedSections.includes("contra")} onToggle={()=>toggleSection("contra")}>
+            <CollapsibleSection title="Contraindicações e Precauções para Exercício" icon="Alerta: " expanded={expandedSections.includes("contra")} onToggle={()=>toggleSection("contra")}>
               <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Preencha antes de prescrever qualquer programa de exercício. Em caso de contraindicação absoluta, o exercício deve ser suspenso ou modificado.</div>
               <CollapsibleSub title="Metástases Ósseas e Risco de Fratura Patológica">
                 <Row cols={isMobile?"1fr":"1fr 1fr"} gap="8px 14px">
@@ -544,22 +518,17 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                 </Row>
                 <div style={{marginTop:8}}><span style={lbl()}>Escore de Mirels (risco de fratura patológica)</span></div>
                 <div style={{fontSize:9,color:C.textMuted,marginBottom:6}}>≤7 baixo risco (exercício permitido), 8 moderado (precaução), ≥9 alto risco (evitar carga, indicar cirurgia profilática)</div>
-                <Row cols={isMobile?"1fr":"1fr 1fr 1fr 1fr"} gap="6px">
-                  {[{id:"mirels_sitio",label:"Sítio",vals:["MMSS (1)","MMII (2)","Peritrocantérica (3)"]},{id:"mirels_dor",label:"Dor",vals:["Leve (1)","Moderada (2)","Forte/mecânica (3)"]},{id:"mirels_tamanho",label:"Tamanho",vals:["<1/3 córtex (1)","1/3-2/3 (2)",">2/3 (3)"]},{id:"mirels_tipo",label:"Tipo",vals:["Blástica (1)","Mista (2)","Lítica (3)"]},].map(fld=>(<div key={fld.id}><span style={lbl({fontSize:8})}>{fld.label}</span><select value={mirels?.[fld.id]||""} onChange={e=>setMirels(p=>({...p,[fld.id]:e.target.value?Number(e.target.value):undefined}))} style={sel({padding:"3px 6px",fontSize:10,borderRadius:6})}><option value="">—</option>{[1,2,3].map(v=><option key={v} value={v}>{fld.vals[v-1]}</option>)}</select></div>))}
-                </Row>
-                {mirels&&Object.keys(mirels).length===4&&(()=>{const t=Object.values(mirels).reduce((a,b)=>a+b,0);return <div style={{marginTop:6,fontSize:11,fontWeight:700,color:t>=9?C.red:t>=8?C.amber:C.green}}>Mirels: {t}/12 — {t>=9?"Alto risco — evitar carga, considerar cirurgia":t>=8?"Moderado — exercício com precaução, sem carga axial":t<=7?"Baixo risco — exercício permitido":""}</div>})()}
+                <Row cols={isMobile?"1fr":"1fr 1fr 1fr 1fr"} gap="6px"> {[{id:"mirels_sitio",label:"Sítio",vals:["MMSS (1)","MMII (2)","Peritrocantérica (3)"]},{id:"mirels_dor",label:"Dor",vals:["Leve (1)","Moderada (2)","Forte/mecânica (3)"]},{id:"mirels_tamanho",label:"Tamanho",vals:["<1/3 córtex (1)","1/3-2/3 (2)",">2/3 (3)"]},{id:"mirels_tipo",label:"Tipo",vals:["Blástica (1)","Mista (2)","Lítica (3)"]},].map(fld=>(<div key={fld.id}><span style={lbl({fontSize:8})}>{fld.label}</span><select value={mirels?.[fld.id]||""} onChange={e=>setMirels(p=>({...p,[fld.id]:e.target.value?Number(e.target.value):undefined}))} style={sel({padding:"3px 6px",fontSize:10,borderRadius:6})}><option value="">—</option>{[1,2,3].map(v=><option key={v} value={v}>{fld.vals[v-1]}</option>)}</select></div>))}
+                </Row> {mirels&&Object.keys(mirels).length===4&&(()=>{const t=Object.values(mirels).reduce((a,b)=>a+b,0);return <div style={{marginTop:6,fontSize:11,fontWeight:700,color:t>=9?C.red:t>=8?C.amber:C.green}}>Mirels: {t}/12 — {t>=9?"Alto risco — evitar carga, considerar cirurgia":t>=8?"Moderado — exercício com precaução, sem carga axial":t<=7?"Baixo risco — exercício permitido":""}</div>})()}
               </CollapsibleSub>
               <CollapsibleSub title="Parâmetros Hematológicos" defaultOpen={false}>
                 <Row cols={isMobile?"1fr":"1fr 1fr 1fr"} gap="8px 14px">
-                  <div><span style={lbl()}>Plaquetas (x10³/µL)</span><input type="number" value={plaquetas} onChange={e=>setPlaquetas(e.target.value)} style={inp()} min={0} placeholder="Ex: 150" />
-                    {plaquetas&&Number(plaquetas)<50&&<div style={{fontSize:9,color:C.red,marginTop:2}}>⚠ Contraindicado exercício resistido/impacto</div>}
-                    {plaquetas&&Number(plaquetas)<20&&<div style={{fontSize:9,color:C.red,marginTop:2}}>⚠ Contraindicado todo exercício ativo</div>}
+                  <div><span style={lbl()}>Plaquetas (x10³/µL)</span><input type="number" value={plaquetas} onChange={e=>setPlaquetas(e.target.value)} style={inp()} min={0} placeholder="Ex: 150" /> {plaquetas&&Number(plaquetas)<50&&<div style={{fontSize:9,color:C.red,marginTop:2}}>Alerta: Contraindicado exercício resistido/impacto</div>}
+                    {plaquetas&&Number(plaquetas)<20&&<div style={{fontSize:9,color:C.red,marginTop:2}}>Alerta: Contraindicado todo exercício ativo</div>}
                   </div>
-                  <div><span style={lbl()}>Neutrófilos (/µL)</span><input type="number" value={neutrofilos} onChange={e=>setNeutrofilos(e.target.value)} style={inp()} min={0} placeholder="Ex: 2500" />
-                    {neutrofilos&&Number(neutrofilos)<1000&&<div style={{fontSize:9,color:C.red,marginTop:2}}>⚠ Contraindicado exercício em grupo (risco infeccioso)</div>}
+                  <div><span style={lbl()}>Neutrófilos (/µL)</span><input type="number" value={neutrofilos} onChange={e=>setNeutrofilos(e.target.value)} style={inp()} min={0} placeholder="Ex: 2500" /> {neutrofilos&&Number(neutrofilos)<1000&&<div style={{fontSize:9,color:C.red,marginTop:2}}>Alerta: Contraindicado exercício em grupo (risco infeccioso)</div>}
                   </div>
-                  <div><span style={lbl()}>Hemoglobina (g/dL)</span><input type="number" value={hemoglobina} onChange={e=>setHemoglobina(e.target.value)} style={inp()} min={0} step={0.1} placeholder="Ex: 12" />
-                    {hemoglobina&&Number(hemoglobina)<8&&<div style={{fontSize:9,color:C.red,marginTop:2}}>⚠ Exercício apenas passivo/assistido</div>}
+                  <div><span style={lbl()}>Hemoglobina (g/dL)</span><input type="number" value={hemoglobina} onChange={e=>setHemoglobina(e.target.value)} style={inp()} min={0} step={0.1} placeholder="Ex: 12" /> {hemoglobina&&Number(hemoglobina)<8&&<div style={{fontSize:9,color:C.red,marginTop:2}}>Alerta: Exercício apenas passivo/assistido</div>}
                   </div>
                 </Row>
               </CollapsibleSub>
@@ -574,15 +543,14 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               <CollapsibleSub title="Fase do Tratamento e Timeline" defaultOpen={false}>
                 <Row cols={isMobile?"1fr":"1fr 1fr 1fr"} gap="8px 14px">
                   <div><span style={lbl()}>Fase atual do tratamento</span><SingleSelect options={["Pré-operatório (pré-habilitação)","Pós-operatório imediato (≤4 sem)","Durante QT/RT ativa","Pós-tratamento (vigilância)","Cuidados paliativos"]} value={faseOnco} onChange={setFaseOnco} activeColor={C.blue} /></div>
-                  <div><span style={lbl()}>% Perda ponderal (6 meses)</span><input type="number" value={perdaPonderal} onChange={e=>setPerdaPonderal(e.target.value)} style={inp()} min={0} max={100} step={0.1} placeholder="%" />
-                    {perdaPonderal&&Number(perdaPonderal)>10&&<div style={{fontSize:9,color:C.red,marginTop:2}}>⚠ Caquexia — suporte nutricional necessário</div>}
+                  <div><span style={lbl()}>% Perda ponderal (6 meses)</span><input type="number" value={perdaPonderal} onChange={e=>setPerdaPonderal(e.target.value)} style={inp()} min={0} max={100} step={0.1} placeholder="%" /> {perdaPonderal&&Number(perdaPonderal)>10&&<div style={{fontSize:9,color:C.red,marginTop:2}}>Alerta: Caquexia — suporte nutricional necessário</div>}
                   </div>
                   <div><span style={lbl()}>MUST (triagem nutricional)</span><input type="number" value={mustOnco} onChange={e=>setMustOnco(e.target.value)} style={inp()} min={0} max={6} placeholder="0-6" /></div>
                 </Row>
               </CollapsibleSub>
             </CollapsibleSection>
 
-            <Section title="Performance Status" icon="🏃">
+            <Section title="Performance Status">
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <div>
                   <span style={lbl()}>ECOG (0-5)</span>
@@ -593,31 +561,25 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                     { value:"3", label:"3 - Autocuidado limitado" },
                     { value:"4", label:"4 - Incapacidade completa" },
                     { value:"5", label:"5 - Óbito" },
-                  ]} value={ecog} onChange={setEcog} activeColor={C.amber} />
-                  {ecog !== "" && (
-                    <div style={{ marginTop:8, padding:"8px 12px", background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:8, fontSize:11, color:C.amber }}>
-                      {calcECOG(ecog).label}
+                  ]} value={ecog} onChange={setEcog} activeColor={C.amber} /> {ecog !== "" && (
+                    <div style={{ marginTop:8, padding:"8px 12px", background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:8, fontSize:11, color:C.amber }}> {calcECOG(ecog).label}
                     </div>
                   )}
                 </div>
                 <div>
                   <span style={lbl()}>KPS — Karnofsky (0-100)</span>
-                  <input type="number" value={kps} onChange={e => setKps(e.target.value)} min={0} max={100} step={10} style={inp()} placeholder="Ex: 70" />
-                  {kps !== "" && (
-                    <div style={{ marginTop:8, padding:"8px 12px", background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:8, fontSize:11, color:calcKPS(kps).color }}>
-                      {calcKPS(kps).value} — {calcKPS(kps).label}
+                  <input type="number" value={kps} onChange={e => setKps(e.target.value)} min={0} max={100} step={10} style={inp()} placeholder="Ex: 70" /> {kps !== "" && (
+                    <div style={{ marginTop:8, padding:"8px 12px", background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:8, fontSize:11, color:calcKPS(kps).color }}> {calcKPS(kps).value} — {calcKPS(kps).label}
                     </div>
                   )}
                 </div>
               </div>
             </Section>
 
-            <Section title="Avaliação de Linfedema" icon="💧">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Perimetria de membros superiores (cm). Medidas seriadas para monitoramento de linfedema.
+            <Section title="Avaliação de Linfedema">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Perimetria de membros superiores (cm). Medidas seriadas para monitoramento de linfedema.
               </div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px", marginBottom:12 }}>
-                {["bracoD1","bracoD2","bracoD3","bracoD4","bracoD5","bracoD6","bracoE1","bracoE2","bracoE3","bracoE4","bracoE5","bracoE6"].map(k => (
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px", marginBottom:12 }}> {["bracoD1","bracoD2","bracoD3","bracoD4","bracoD5","bracoD6","bracoE1","bracoE2","bracoE3","bracoE4","bracoE5","bracoE6"].map(k => (
                   <NumericField key={k} label={`${k.includes("D")?"Braço D":"Braço E"} — Nível ${k.slice(-1)} (cm)`} value={perimetriaMembros[k]} onChange={v => setPerimetriaMembros(p => ({...p,[k]:v}))} min={0} max={80} step={0.1} unit="cm" />
                 ))}
               </div>
@@ -646,18 +608,16 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               </div>
             </Section>
 
-            <Section title="Avaliação de Fadiga Oncológica" icon="😴">
+            <Section title="Avaliação de Fadiga Oncológica">
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:12 }}>
                 <NumericField label="FACT-F (0-52)" value={factFScore} onChange={setFactFScore} min={0} max={52} step={1} unit="pts" />
                 <NumericField label="Escala Numérica de Fadiga (0-10)" value={escalaFadigaNumeric} onChange={setEscalaFadigaNumeric} min={0} max={10} step={1} unit="/10" />
-              </div>
-              {factFScore !== "" && (
+              </div> {factFScore !== "" && (
                 <div style={{ background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"10px 14px", marginBottom:12, textAlign:"center" }}>
                   <span style={{ fontSize:11, color:C.textMuted }}>FACT-F: </span>
                   <span style={{ fontSize:20, fontWeight:900, color:C.amber }}>{factFScore}</span>
                   <span style={{ fontSize:11, color:C.textMuted }}>/52 — </span>
-                  <span style={{ fontSize:12, fontWeight:700, color:Number(factFScore) >= 34 ? C.green : C.red }}>
-                    {Number(factFScore) >= 34 ? "Fadiga leve/ausente" : "Fadiga significativa"}
+                  <span style={{ fontSize:12, fontWeight:700, color:Number(factFScore) >= 34 ? C.green : C.red }}> {Number(factFScore) >= 34 ? "Fadiga leve/ausente" : "Fadiga significativa"}
                   </span>
                 </div>
               )}
@@ -668,7 +628,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               </div>
             </Section>
 
-            <Section title="Avaliação de Dor Oncológica" icon="💊">
+            <Section title="Avaliação de Dor Oncológica">
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:12 }}>
                 <NumericField label="EVA — Dor (0-10)" value={dorEVA} onChange={setDorEVA} min={0} max={10} step={1} unit="/10" />
                 <NumericField label="Escala de Dor Neuropática (DN4)" value={escalaDorNeuropatica} onChange={setEscalaDorNeuropatica} min={0} max={10} step={1} unit="pts" />
@@ -680,34 +640,28 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               </div>
 
               <span style={{ ...lbl({ marginTop:12 }) }}>ADM — Articulações afetadas (graus)</span>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px", marginTop:6, marginBottom:12 }}>
-                {[
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px", marginTop:6, marginBottom:12 }}> {[
                   {k:"ombroFlexaoD",l:"Ombro flexão D°"},{k:"ombroFlexaoE",l:"Ombro flexão E°"},{k:"ombroAducaoD",l:"Ombro abdução D°"},{k:"ombroAducaoE",l:"Ombro abdução E°"},
                   {k:"cotoveloFlexaoD",l:"Cotovelo flexão D°"},{k:"cotoveloFlexaoE",l:"Cotovelo flexão E°"},{k:"cotoveloExtensaoD",l:"Cotovelo extensão D°"},{k:"cotoveloExtensaoE",l:"Cotovelo extensão E°"},
-                ].map(({k,l}) => <NumericField key={k} label={l} value={adms[k]} onChange={v => setAdms(p=>({...p,[k]:v}))} min={0} max={180} step={1} unit="°" />)}
+                ].map(({k,l}) =><NumericField key={k} label={l} value={adms[k]} onChange={v => setAdms(p=>({...p,[k]:v}))} min={0} max={180} step={1} unit="°" />)}
               </div>
 
               <span style={lbl()}>Força muscular (MRC 0-5)</span>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px", marginTop:6 }}>
-                {["deltoideD","deltoideE","bicepsD","bicepsE","tricepsD","tricepsE","quadricepsD","quadricepsE"].map(k =>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px", marginTop:6 }}> {["deltoideD","deltoideE","bicepsD","bicepsE","tricepsD","tricepsE","quadricepsD","quadricepsE"].map(k =>
                   <NumericField key={k} label={`${k} (MRC)`} value={forcaMuscular[k]} onChange={v => setForcaMuscular(p=>({...p,[k]:v}))} min={0} max={5} step={1} />
                 )}
               </div>
             </Section>
 
-            <Section title="Qualidade de Vida — EORTC QLQ-C30" icon="📊">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Funcionais (1-4) e sintomas (1-4). Saúde global (1-7).
+            <Section title="Qualidade de Vida — EORTC QLQ-C30">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Funcionais (1-4) e sintomas (1-4). Saúde global (1-7).
               </div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"10px 16px" }}>
-                {["physical","role","emotional","cognitive","social"].map(k => <NumericField key={k} label={`${k} (1-4)`} value={eortc[k]} onChange={v => setEortc(p=>({...p,[k]:v}))} min={1} max={4} step={1} />)}
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"10px 16px" }}> {["physical","role","emotional","cognitive","social"].map(k =><NumericField key={k} label={`${k} (1-4)`} value={eortc[k]} onChange={v => setEortc(p=>({...p,[k]:v}))} min={1} max={4} step={1} />)}
               </div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr", gap:"10px 16px", marginTop:8 }}>
-                {["fatigue","nauseaVomiting","pain","dyspnea","insomnia","appetiteLoss","constipation","diarrhea"].map(k => <NumericField key={k} label={`${k} (1-4)`} value={eortc[k]} onChange={v => setEortc(p=>({...p,[k]:v}))} min={1} max={4} step={1} />)}
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr", gap:"10px 16px", marginTop:8 }}> {["fatigue","nauseaVomiting","pain","dyspnea","insomnia","appetiteLoss","constipation","diarrhea"].map(k =><NumericField key={k} label={`${k} (1-4)`} value={eortc[k]} onChange={v => setEortc(p=>({...p,[k]:v}))} min={1} max={4} step={1} />)}
               </div>
               <NumericField label="Saúde global/QV (1-7)" value={eortc.global} onChange={v => setEortc(p=>({...p,global:v}))} min={1} max={7} step={1} />
-              <button onClick={() => setEortcResult(calcEORTC(eortc))} style={{ ...primaryBtn({ padding:"9px 20px", fontSize:12, marginTop:8 }) }}>📊 Calcular EORTC</button>
-              {eortcResult && (
+              <button onClick={() => setEortcResult(calcEORTC(eortc))} style={{ ...primaryBtn({ padding:"9px 20px", fontSize:12, marginTop:8 }) }}> Calcular EORTC</button> {eortcResult && (
                 <div style={{ marginTop:12, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"14px 16px" }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>EORTC QLQ-C30</div>
                   <div style={{ display:"flex", gap:16, flexWrap:"wrap", marginBottom:8 }}>
@@ -719,17 +673,14 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               )}
             </Section>
 
-            <Section title="Cuidados Paliativos" icon="🕊️">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                ESAS — Edmonton Symptom Assessment (0-10). PALLIA-10 (0-30).
+            <Section title="Cuidados Paliativos">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> ESAS — Edmonton Symptom Assessment (0-10). PALLIA-10 (0-30).
               </div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"10px 16px" }}>
-                {["dor","fadiga","nausea","depressao","ansiedade","sonolencia","apetite","bemEstar","faltaAr"].map(k =>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"10px 16px" }}> {["dor","fadiga","nausea","depressao","ansiedade","sonolencia","apetite","bemEstar","faltaAr"].map(k =>
                   <NumericField key={k} label={`${k} (0-10)`} value={esas[k]} onChange={v => setEsas(p=>({...p,[k]:v}))} min={0} max={10} step={1} unit="/10" />
                 )}
               </div>
-              <button onClick={() => setEsasResult(calcESAS(esas))} style={{ ...primaryBtn({ padding:"9px 20px", fontSize:12, marginTop:8 }) }}>📊 Calcular ESAS</button>
-              {esasResult && (
+              <button onClick={() => setEsasResult(calcESAS(esas))} style={{ ...primaryBtn({ padding:"9px 20px", fontSize:12, marginTop:8 }) }}> Calcular ESAS</button> {esasResult && (
                 <div style={{ marginTop:12, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"10px 14px", textAlign:"center" }}>
                   <span style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>ESAS Total</span>
                   <div style={{ fontSize:28, fontWeight:900, color:esasResult.color }}>{esasResult.total}/90</div>
@@ -738,8 +689,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               )}
               <div style={{ marginTop:14 }}>
                 <span style={lbl()}>PALLIA-10 (0-30)</span>
-                <input type="number" value={pallia10} onChange={e => setPallia10(e.target.value)} min={0} max={30} step={1} style={inp()} placeholder="0-30" />
-                {pallia10 !== "" && (
+                <input type="number" value={pallia10} onChange={e => setPallia10(e.target.value)} min={0} max={30} step={1} style={inp()} placeholder="0-30" /> {pallia10 !== "" && (
                   <div style={{ marginTop:6, padding:"8px 12px", background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:8, fontSize:11 }}>
                     <span style={{ color:C.textSub }}>PALLIA-10: </span>
                     <span style={{ fontWeight:700, color:Number(pallia10) >= 20 ? C.red : Number(pallia10) >= 10 ? C.amber : C.green }}>{pallia10}/30</span>
@@ -750,17 +700,14 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
             </Section>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-            </div>
-            {/* 📊 Escalas Padronizadas */}
-            <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+            </div> {/*  Escalas Padronizadas */}
+            <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["DN4","Brief Pain Inventory (BPI)","Distress Thermometer"]} onSave={handleScaleSave} savedResults={savedScales} />
-              {savedScales.length > 0 && (
+                             <ScaleSelector scaleNames={["DN4","Brief Pain Inventory (BPI)","Distress Thermometer"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                    {savedScales.slice().reverse().map((r,i) => (
+                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                         <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                         <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -775,21 +722,18 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
 
         {tab === "evolucao" && (
           <>
-            <Section title="Evolução e Reavaliação" icon="📈">
-            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-              Registre a evolução do paciente oncológico, resposta às intervenções, tolerância ao exercício e planejamento.
+            <Section title="Evolução e Reavaliação">
+            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Registre a evolução do paciente oncológico, resposta às intervenções, tolerância ao exercício e planejamento.
             </div>
             <div style={{ marginBottom:14 }}>
               <span style={lbl()}>Evolução clínica / Observações</span>
               <textarea value={evolucaoOnco} onChange={e => setEvolucaoOnco(e.target.value)} rows={4}
                 style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
                 placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, tolerância ao exercício, intercorrências..." />
-            </div>
-            {(ecog !== "" || kps !== "") && (
+            </div> {(ecog !== "" || kps !== "") && (
               <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Últimos indicadores</div>
-                <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}>
-                  {ecog !== "" && <><strong>ECOG:</strong> {calcECOG(ecog).value} · </>}
+                <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}> {ecog !== "" && <><strong>ECOG:</strong> {calcECOG(ecog).value} · </>}
                   {kps !== "" && <><strong>KPS:</strong> {calcKPS(kps).value} · </>}
                   <strong>Fadiga:</strong> {factFScore || "—"}/52 · <strong>Dor EVA:</strong> {dorEVA || "—"}/10
                   {esasResult && <span> · <strong>ESAS:</strong> {esasResult.total}/90</span>}
@@ -797,10 +741,9 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               </div>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Evolução</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Evolução</button>
             </div>
-          </Section>
-            {enhancer.redFlags.length > 0 && (
+          </Section> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags} flags={["Dor óssea noturna progressiva","Linfedema agudo/infeccioso","Déficit neurológico novo","Trombose venosa profunda suspeita","Síndrome de compressão medular","Hipercalcemia suspeita (náusea, constipação, confusão)","Neutropenia febril"]} colors={oncoColors} />
             )}
             <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={oncoColors} sessionLabel="Evolução" specialty="oncologia" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} />
@@ -808,15 +751,15 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               summaryText={`Paciente: ${student?.nome || "—"}\nDiagnóstico: ${diagnosticoOnco}\nTipo câncer: ${tipoCancer}\nEstadiamento: ${estadiamento}\nTratamentos: ${tratamentosRealizados.join(", ")}\nECOG: ${ecog || "—"}\nKPS: ${kps || "—"}\nFACT-F: ${factFScore || "—"}/52\nEVA Dor: ${dorEVA || "—"}/10\nESAS: ${esasResult?.total || "—"}/90\nEvolução: ${evolucaoOnco}`}
               colors={oncoColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
 
         {tab === "relatorio" && (() => {
           const matched = Object.entries(ONCO_EVIDENCE).find(([key]) =>
-            (queixaOnco||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (tipoCancer||"").toLowerCase().includes(key.replace(/_/g," "))
+            (queixaOnco||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (tipoCancer||"").toLowerCase().includes(key.replace(/_/g,""))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
@@ -831,19 +774,17 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
 
         {tab === "evidencias" && (() => {
           const matched = Object.entries(ONCO_EVIDENCE).find(([key]) =>
-            (queixaOnco||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (tipoCancer||"").toLowerCase().includes(key.replace(/_/g," "))
+            (queixaOnco||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (tipoCancer||"").toLowerCase().includes(key.replace(/_/g,""))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
             <>
               <CifAndHonorarios cifCodes={cifCodes} convenio={student?.convenio} regiao={regiao} setRegiao={setRegiao} sessoesAuth={student?.sessoesAuth} color={C.amber} />
-              <Section title="Diretrizes e Evidências em Fisioterapia Oncológica" icon="🔬">
-                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                  Diretrizes baseadas em evidências para reabilitação oncológica, organizadas por condição.
-                </div>
-                {Object.entries(ONCO_EVIDENCE).map(([key, condition]) => {
-                  const active = diagnosticoOnco.toLowerCase().includes(key.replace(/_/g," ")) || tipoCancer.toLowerCase().includes(key.replace(/_/g," "));
+              <Section title="Diretrizes e Evidências em Fisioterapia Oncológica">
+                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Diretrizes baseadas em evidências para reabilitação oncológica, organizadas por condição.
+                </div> {Object.entries(ONCO_EVIDENCE).map(([key, condition]) => {
+                  const active = diagnosticoOnco.toLowerCase().includes(key.replace(/_/g,"")) || tipoCancer.toLowerCase().includes(key.replace(/_/g,""));
                   return (
                     <div key={key} style={{
                       ...card(),
@@ -851,14 +792,11 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                       opacity: active ? 1 : 0.6,
                       cursor:"pointer"
                     }}>
-                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                        {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                         <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                       </div>
-                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div>
-                      {condition.escalas && (
-                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                          {condition.escalas.map(s => (
+                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (
+                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                             <span key={s} style={{ fontSize:10, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                           ))}
                         </div>

@@ -39,8 +39,7 @@ function NumericField({ label, value, onChange, unit, min, max, step, readOnly }
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={onChange ? (e => onChange(e.target.value)) : undefined} readOnly={readOnly || false}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1, ...(readOnly ? { opacity:0.7, cursor:"not-allowed" } : {}) }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1, ...(readOnly ? { opacity:0.7, cursor:"not-allowed" } : {}) }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -48,10 +47,9 @@ function NumericField({ label, value, onChange, unit, min, max, step, readOnly }
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value === v;
-        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.purple)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.purple)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -60,10 +58,9 @@ function SingleSelect({ options, value, onChange, activeColor }) {
 function TagSelect({ options, value, onChange, activeColor }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value, v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
-        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.purple)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.purple)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -75,8 +72,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.purple, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -268,7 +264,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
   const reumatoColors = { ...C, accent: C.purple, font: F };
   const autoCifReuma = generateCIFReuma({ evaMov: enhancer.pain.evaMov, avds: [] });
   const matchedCif = Object.entries(REUMATO_EVIDENCE).find(([key]) =>
-    (queixaReumato||"").toLowerCase().includes(key.replace(/_/g," "))
+    (queixaReumato||"").toLowerCase().includes(key.replace(/_/g,""))
   );
   const cifSuggestionsReuma = matchedCif ? matchedCif[1].cif || [] : [];
 
@@ -357,21 +353,16 @@ export default function Rheumatology({ student, students, allPatients, currentMo
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Paciente"}
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
           </button>
         </div>
         <div style={{ marginTop:8 }}>
           <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.purple} />
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.purple}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -382,10 +373,8 @@ export default function Rheumatology({ student, students, allPatients, currentMo
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -409,8 +398,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -420,13 +408,11 @@ export default function Rheumatology({ student, students, allPatients, currentMo
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.purple, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.purple, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -436,21 +422,19 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">✏️</button>
+                  title="Editar paciente">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">🗑</button>
+                  title="Excluir paciente">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && deleteStep === 1 && (
+      </div> {deleteTarget && deleteStep === 1 && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>⚠️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Alerta: </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Excluir paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -467,10 +451,9 @@ export default function Rheumatology({ student, students, allPatients, currentMo
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>🔴</div>
+            <div style={{ fontSize:40, marginBottom:12 }}></div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Confirmação final</div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-              Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
             </div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -486,7 +469,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.purple}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.purple, marginBottom:8 }}>Editar dados do paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{editTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
@@ -512,17 +495,14 @@ export default function Rheumatology({ student, students, allPatients, currentMo
   );
 
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
-      {/* Header */}
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}> {/* Header */}
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", height:60 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">📅 Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">💰 Financeiro</button>}
+          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
         </div>
-        <div style={{ display:"flex", gap:4 }}>
-          {[["avaliacao","🔬","Avaliação"],["evolucao","📈","Evolução"],["relatorio","📊","Relatório"],["evidencias","🔬","Evidências"]].map(([k,ic,lb]) => (
+        <div style={{ display:"flex", gap:4 }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.purpleBg : "transparent",
               border: `1px solid ${tab === k ? C.purple + "50" : "transparent"}`,
@@ -532,11 +512,9 @@ export default function Rheumatology({ student, students, allPatients, currentMo
             }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
@@ -546,13 +524,11 @@ export default function Rheumatology({ student, students, allPatients, currentMo
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}>
-        {tab === "avaliacao" && (
+      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}> {tab === "avaliacao" && (
           <>
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <Section title="Anamnese Reumatológica" icon="📋">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Preencha os dados da avaliação reumatológica, diagnóstico, tempo de doença, rigidez matinal e articulações envolvidas.
+            <Section title="Anamnese Reumatológica">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação reumatológica, diagnóstico, tempo de doença, rigidez matinal e articulações envolvidas.
               </div>
               <div style={{ background:"C.redBg", border:"1.5px solid C.red", borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
@@ -563,12 +539,10 @@ export default function Rheumatology({ student, students, allPatients, currentMo
                   <span style={{ fontSize:10, color:"C.red", opacity:0.7 }}>— digite ou use o microfone</span>
                 </div>
                 <AudioField value={queixaReumato} onChange={v=>setQueixaReumato(typeof v==="function"?v(queixaReumato):v)} placeholder="Ex: Dor poliarticular simétrica há 6 meses, rigidez matinal >1h..." rows={2} style={{background:"C.surface",border:"1px solid C.border",borderRadius:8,color:"C.text",fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-              </div>
-              {queixaReumato && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+              </div> {queixaReumato && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:"C.blueBg", border:"1px solid rgba(96,165,250,0.25)", borderRadius:10, padding:"10px 14px", margin:"12px 0" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:"C.blue", letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}>🔍 Varredura Semântica</div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}>
-                    {entities.muscles?.length>0 && <span style={{color:"C.textSub"}}>Músculos: <strong style={{color:"C.text"}}>{entities.muscles.join(", ")}</strong></span>}
+                  <div style={{ fontSize:10, fontWeight:800, color:"C.blue", letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:"C.textSub"}}>Músculos: <strong style={{color:"C.text"}}>{entities.muscles.join(", ")}</strong></span>}
                     {entities.laterality && <span style={{color:"C.textSub"}}>Lateralidade: <strong style={{color:"C.text"}}>{entities.laterality}</strong></span>}
                     {entities.painChars?.length>0 && <span style={{color:"C.textSub"}}>Caráter: <strong style={{color:"C.text"}}>{entities.painChars.join(", ")}</strong></span>}
                   </div>
@@ -634,17 +608,15 @@ export default function Rheumatology({ student, students, allPatients, currentMo
 
             <CifSection cifSuggestions={cifSuggestionsReuma} autoCif={autoCifReuma} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 
-            <Section title="DAS28 — Atividade de Doença (AR)" icon="📊">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Disease Activity Score 28 joint count. Avalia atividade da artrite reumatoide. VHS (ESR) em mm/h. Calculado automaticamente.
+            <Section title="DAS28 — Atividade de Doença (AR)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Disease Activity Score 28 joint count. Avalia atividade da artrite reumatoide. VHS (ESR) em mm/h. Calculado automaticamente.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="Nº articulações dolorosas (28)" value={das28Tender} readOnly min={0} max={28} />
                 <NumericField label="Nº articulações edemaciadas (28)" value={das28Swollen} readOnly min={0} max={28} />
                 <NumericField label="VHS / ESR (mm/h)" value={das28ESR} onChange={v => { setDas28ESR(v); setDas28Result(calcDAS28(das28Tender, das28Swollen, v, das28Global)); }} min={0} max={200} />
                 <NumericField label="Saúde global (0-100)" value={das28Global} onChange={v => { setDas28Global(v); setDas28Result(calcDAS28(das28Tender, das28Swollen, das28ESR, v)); }} min={0} max={100} />
-              </div>
-              {das28Result && (
+              </div> {das28Result && (
                 <div style={{ marginTop:12, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:10, padding:"14px 16px", textAlign:"center" }}>
                   <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>DAS28</div>
                   <div style={{ fontSize:32, fontWeight:900, color:das28Result.color }}>{das28Result.total}</div>
@@ -653,11 +625,9 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               )}
             </Section>
 
-            <Section title="BASDAI — Espondilite Anquilosante" icon="📊">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Bath Ankylosing Spondylitis Disease Activity Index. Cada item de 0 (nenhum) a 10 (muito grave). Calculado automaticamente.
-              </div>
-              {[
+            <Section title="BASDAI — Espondilite Anquilosante">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Bath Ankylosing Spondylitis Disease Activity Index. Cada item de 0 (nenhum) a 10 (muito grave). Calculado automaticamente.
+              </div> {[
                 { id:"basdai_fadiga", label:"Fadiga / Cansaço" },
                 { id:"basdai_dorColuna", label:"Dor na coluna (noturna / total)" },
                 { id:"basdai_dorArticular", label:"Dor / inchaço em outras articulações" },
@@ -683,11 +653,9 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               )}
             </Section>
 
-            <Section title="HAQ — Health Assessment Questionnaire" icon="📋">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Avaliação funcional para doenças reumáticas. Cada categoria de 0 (sem dificuldade) a 3 (incapaz). Média de 8 categorias.
-              </div>
-              {HAQ_CATEGORIES.map(cat => (
+            <Section title="HAQ — Health Assessment Questionnaire">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação funcional para doenças reumáticas. Cada categoria de 0 (sem dificuldade) a 3 (incapaz). Média de 8 categorias.
+              </div> {HAQ_CATEGORIES.map(cat => (
                 <div key={cat.id} style={{ marginBottom:8 }}>
                   <span style={{ ...lbl({ fontSize:10, marginBottom:3 }) }}>{cat.label} (0-3)</span>
                   <NumericField value={haqScores[cat.id] || ""} onChange={v => {
@@ -706,12 +674,10 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               )}
             </Section>
 
-            <Section title="WOMAC — Osteoartrite" icon="📋">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Western Ontario and McMaster Universities Arthritis Index. Cada item de 0 (nenhum) a 4 (extremo). Avalia dor, rigidez e função.
+            <Section title="WOMAC — Osteoartrite">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Western Ontario and McMaster Universities Arthritis Index. Cada item de 0 (nenhum) a 4 (extremo). Avalia dor, rigidez e função.
               </div>
-              <div style={{ fontSize:11, fontWeight:800, color:C.purple, marginBottom:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>Dor (0-20)</div>
-              {WOMAC_PAIN.map(item => (
+              <div style={{ fontSize:11, fontWeight:800, color:C.purple, marginBottom:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>Dor (0-20)</div> {WOMAC_PAIN.map(item => (
                 <div key={item.id} style={{ marginBottom:6 }}>
                   <span style={{ ...lbl({ fontSize:10, marginBottom:2 }) }}>{item.label} (0-4)</span>
                   <NumericField value={womacPain[item.id] || ""} onChange={v => {
@@ -721,8 +687,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
                   }} min={0} max={4} />
                 </div>
               ))}
-              <div style={{ fontSize:11, fontWeight:800, color:C.purple, marginTop:12, marginBottom:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>Rigidez (0-8)</div>
-              {WOMAC_STIFFNESS.map(item => (
+              <div style={{ fontSize:11, fontWeight:800, color:C.purple, marginTop:12, marginBottom:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>Rigidez (0-8)</div> {WOMAC_STIFFNESS.map(item => (
                 <div key={item.id} style={{ marginBottom:6 }}>
                   <span style={{ ...lbl({ fontSize:10, marginBottom:2 }) }}>{item.label} (0-4)</span>
                   <NumericField value={womacStiffness[item.id] || ""} onChange={v => {
@@ -733,8 +698,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
                 </div>
               ))}
               <div style={{ fontSize:11, fontWeight:800, color:C.purple, marginTop:12, marginBottom:8, textTransform:"uppercase", letterSpacing:"0.08em" }}>Função (0-68)</div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"4px 12px" }}>
-                {WOMAC_FUNCTION.map(item => (
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"4px 12px" }}> {WOMAC_FUNCTION.map(item => (
                   <div key={item.id} style={{ marginBottom:4 }}>
                     <span style={{ ...lbl({ fontSize:9, marginBottom:2 }) }}>{item.label} (0-4)</span>
                     <NumericField value={womacFunction[item.id] || ""} onChange={v => {
@@ -744,8 +708,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
                     }} min={0} max={4} />
                   </div>
                 ))}
-              </div>
-              {womacResult && (
+              </div> {womacResult && (
                 <div style={{ marginTop:12, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:10, padding:"14px 16px", textAlign:"center" }}>
                   <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>WOMAC</div>
                   <div style={{ fontSize:32, fontWeight:900, color:womacResult.color }}>{womacResult.grandTotal}/96</div>
@@ -759,15 +722,13 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               )}
             </Section>
 
-            <Section title="Fibromialgia — WPI e SSS" icon="📋">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Widespread Pain Index (0-19) e Symptom Severity Scale (0-12) para classificação da fibromialgia segundo critérios ACR 2016.
+            <Section title="Fibromialgia — WPI e SSS">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Widespread Pain Index (0-19) e Symptom Severity Scale (0-12) para classificação da fibromialgia segundo critérios ACR 2016.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <div>
                   <span style={lbl()}>WPI — Índice de Dor Generalizada (0-19)</span>
-                  <input type="number" value={wpiValue} onChange={e => { setWpiValue(e.target.value); setWpiResult(calcWPI(e.target.value)); }} style={inp()} min={0} max={19} placeholder="0-19" />
-                  {wpiResult && (
+                  <input type="number" value={wpiValue} onChange={e => { setWpiValue(e.target.value); setWpiResult(calcWPI(e.target.value)); }} style={inp()} min={0} max={19} placeholder="0-19" /> {wpiResult && (
                     <div style={{ marginTop:8, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:8, padding:"10px 12px", textAlign:"center" }}>
                       <div style={{ fontSize:24, fontWeight:900, color:wpiResult.color }}>{wpiResult.total}/19</div>
                       <div style={{ fontSize:12, fontWeight:700, color:wpiResult.color }}>{wpiResult.level}</div>
@@ -783,17 +744,14 @@ export default function Rheumatology({ student, students, allPatients, currentMo
             </Section>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-            </div>
-            {/* 📊 Escalas Padronizadas */}
-            <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+            </div> {/*  Escalas Padronizadas */}
+            <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["FIQ (Fibromyalgia Impact Questionnaire)","BASFI","SDAI","CDAI"]} onSave={handleScaleSave} savedResults={savedScales} />
-              {savedScales.length > 0 && (
+                             <ScaleSelector scaleNames={["FIQ (Fibromyalgia Impact Questionnaire)","BASFI","SDAI","CDAI"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                    {savedScales.slice().reverse().map((r,i) => (
+                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                         <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                         <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -808,21 +766,18 @@ export default function Rheumatology({ student, students, allPatients, currentMo
 
         {tab === "evolucao" && (
           <>
-            <Section title="Evolução e Reavaliação" icon="📈">
-            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-              Registre a evolução do paciente, resposta às intervenções, mudanças na atividade de doença e planejamento das próximas sessões.
+            <Section title="Evolução e Reavaliação">
+            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Registre a evolução do paciente, resposta às intervenções, mudanças na atividade de doença e planejamento das próximas sessões.
             </div>
             <div style={{ marginBottom:14 }}>
               <span style={lbl()}>Evolução clínica / Observações</span>
               <textarea value={evolucaoReumato} onChange={e => setEvolucaoReumato(e.target.value)} rows={4}
                 style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
                 placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças na rigidez matinal, fadiga, dor articular..." />
-            </div>
-            {(das28Result || basdaiResult || haqResult || womacResult) && (
+            </div> {(das28Result || basdaiResult || haqResult || womacResult) && (
               <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.purple, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Última avaliação</div>
-                <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}>
-                  {das28Result && <>DAS28: {das28Result.total} ({das28Result.level})</>}
+                <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}> {das28Result && <>DAS28: {das28Result.total} ({das28Result.level})</>}
                   {basdaiResult && <> · BASDAI: {basdaiResult.total}/10 ({basdaiResult.level})</>}
                   {haqResult && <> · HAQ: {haqResult.total} ({haqResult.level})</>}
                   {womacResult && <> · WOMAC: {womacResult.grandTotal}/96 ({womacResult.level})</>}
@@ -830,10 +785,9 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               </div>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Evolução</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Evolução</button>
             </div>
-          </Section>
-            {enhancer.redFlags.length > 0 && (
+          </Section> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags} flags={["Artrite séptica suspeita (monoartrite aguda + febre)","Síndrome de cauda equina","Compressão medular","Vasculite ativa (púrpura, mononeurite)","Perda visual súbita (arterite temporal)","Nefrite lúpica ativa (edema, HAS, hematúria)"]} colors={reumatoColors} />
             )}
             <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={reumatoColors} sessionLabel="Evolução" specialty="reumatologia" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} />
@@ -841,15 +795,15 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               summaryText={`Paciente: ${student?.nome || "—"}\nDiagnóstico: ${diagnosticoReumato}\nQueixa: ${queixaReumato}\nTempo diagnóstico: ${tempoDiagnostico}\nRigidez matinal: ${rigidezMatinal} min\nArtic. dolorosas (28): ${articulacoesDolorosas.length}\nArtic. edemaciadas (28): ${articulacoesEdemaciadas.length}\nDAS28: ${das28Result?.total || "—"} (${das28Result?.level || "—"})\nBASDAI: ${basdaiResult?.total || "—"}\nHAQ: ${haqResult?.total || "—"}\nWOMAC: ${womacResult?.grandTotal || "—"}\nWPI: ${wpiResult?.total || "—"}\nFadiga (FACT-F): ${fadigaFACT || "—"}\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nEvolução: ${evolucaoReumato}`}
               colors={reumatoColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
 
         {tab === "relatorio" && (() => {
           const matched = Object.entries(REUMATO_EVIDENCE).find(([key]) =>
-            (queixaReumato||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (diagnosticoReumato||"").toLowerCase().includes(key.replace(/_/g," "))
+            (queixaReumato||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (diagnosticoReumato||"").toLowerCase().includes(key.replace(/_/g,""))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
@@ -864,19 +818,17 @@ export default function Rheumatology({ student, students, allPatients, currentMo
 
         {tab === "evidencias" && (() => {
           const matched = Object.entries(REUMATO_EVIDENCE).find(([key]) =>
-            (queixaReumato||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (diagnosticoReumato||"").toLowerCase().includes(key.replace(/_/g," "))
+            (queixaReumato||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (diagnosticoReumato||"").toLowerCase().includes(key.replace(/_/g,""))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
             <>
               <CifAndHonorarios cifCodes={cifCodes} convenio={student?.convenio} regiao={regiao} setRegiao={setRegiao} sessoesAuth={student?.sessoesAuth} color={C.purple} />
-              <Section title="Diretrizes e Evidências em Reumatologia" icon="🔬">
-                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                  Diretrizes baseadas em evidências para reabilitação reumatológica, organizadas por condição.
-                </div>
-                {Object.entries(REUMATO_EVIDENCE).map(([key, condition]) => {
-                  const active = diagnosticoReumato.toLowerCase().includes(key.replace(/_/g," "));
+              <Section title="Diretrizes e Evidências em Reumatologia">
+                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Diretrizes baseadas em evidências para reabilitação reumatológica, organizadas por condição.
+                </div> {Object.entries(REUMATO_EVIDENCE).map(([key, condition]) => {
+                  const active = diagnosticoReumato.toLowerCase().includes(key.replace(/_/g,""));
                   return (
                     <div key={key} style={{
                       ...card(),
@@ -884,14 +836,11 @@ export default function Rheumatology({ student, students, allPatients, currentMo
                       opacity: active ? 1 : 0.6,
                       cursor:"pointer"
                     }}>
-                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                        {active && <span style={{ fontSize:10, fontWeight:800, color:C.purple, background:C.purpleBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.purple, background:C.purpleBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                         <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                       </div>
-                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div>
-                      {condition.escalas && (
-                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                          {condition.escalas.map(s => (
+                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (
+                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                             <span key={s} style={{ fontSize:10, color:C.purple, background:C.purpleBg, border:`1px solid ${C.purple}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                           ))}
                         </div>

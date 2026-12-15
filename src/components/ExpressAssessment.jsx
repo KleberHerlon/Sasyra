@@ -109,19 +109,14 @@ export default function ExpressAssessment({
   const canSave = queixa.trim().length > 0;
 
   return (
-    <div style={{ maxWidth: 720, margin: "0 auto", padding: isMobile ? "8px" : "12px 16px 40px" }}>
-
-      {/* Header badge */}
+    <div style={{ maxWidth: 720, margin: "0 auto", padding: isMobile ? "8px" : "12px 16px 40px" }}> {/* Header badge */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18, flexWrap: "wrap" }}>
-        <span style={{ background: C.amberBg, color: C.amber, border: `1px solid ${C.amber}50`, borderRadius: 8, padding: "4px 12px", fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", display: "inline-flex", alignItems: "center", gap: 5 }}>
-          ⚡ MODO EXPRESS
+        <span style={{ background: C.amberBg, color: C.amber, border: `1px solid ${C.amber}50`, borderRadius: 8, padding: "4px 12px", fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", display: "inline-flex", alignItems: "center", gap: 5 }}> MODO EXPRESS
         </span>
         <span style={{ fontSize: 12, color: C.textMuted }}>Atendimento rápido · campos essenciais</span>
-      </div>
-
-      {/* ── 1. Basic ID ─────────────────────────────────────────────────── */}
+      </div> {/* ── 1. Basic ID ─────────────────────────────────────────────────── */}
       <div style={card()}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}>📋 IDENTIFICAÇÃO</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}> IDENTIFICAÇÃO</div>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
           <div>
             <span style={lbl()}>Nome completo</span>
@@ -132,32 +127,24 @@ export default function ExpressAssessment({
             <input value={pt.telefone} onChange={e => up("telefone", e.target.value)} placeholder="(00) 00000-0000" style={inp()} />
           </div>
         </div>
-      </div>
-
-      {/* ── 2. Main Complaint ─────────────────────────────────────────────*/}
+      </div> {/* ── 2. Main Complaint ─────────────────────────────────────────────*/}
       <div style={card()}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}>📝 QUEIXA PRINCIPAL</div>
-        <AudioField value={queixa} onChange={handleQueixaChange} placeholder="Ditado por voz: 'Lombalgia com irradiação para perna direita há 2 dias...'" rows={2} />
-        {patologiaSlug && (
+        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> QUEIXA PRINCIPAL</div>
+        <AudioField value={queixa} onChange={handleQueixaChange} placeholder="Ditado por voz: 'Lombalgia com irradiação para perna direita há 2 dias...'" rows={2} /> {patologiaSlug && (
           <div style={{ marginTop: 8, background: C.greenBg, border: `1px solid ${C.green}30`, borderRadius: 8, padding: "8px 12px" }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: C.green }}>✓ Patologia detectada: <strong>{patologiaSlug}</strong></span>
-            {recommendedScales.length > 0 && (
-              <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>
-                Escalas sugeridas: {recommendedScales.join(", ")}
+            <span style={{ fontSize: 10, fontWeight: 700, color: C.green }}>Patologia detectada: <strong>{patologiaSlug}</strong></span> {recommendedScales.length > 0 && (
+              <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}> Escalas sugeridas: {recommendedScales.join(", ")}
               </div>
             )}
             {cifSuggestions.length > 0 && (
-              <div style={{ fontSize: 10, color: C.textSub, marginTop: 2 }}>
-                CIF: {cifSuggestions.join(" · ")}
+              <div style={{ fontSize: 10, color: C.textSub, marginTop: 2 }}> CIF: {cifSuggestions.join(" · ")}
               </div>
             )}
           </div>
         )}
-      </div>
-
-      {/* ── 3. Vital Signs Panel ──────────────────────────────────────────*/}
+      </div> {/* ── 3. Vital Signs Panel ──────────────────────────────────────────*/}
       <div style={card()}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}>❤️ SINAIS VITAIS / MONITORIZAÇÃO RÁPIDA</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}> SINAIS VITAIS / MONITORIZAÇÃO RÁPIDA</div>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "1fr 1fr 1fr", gap: 10 }}>
           <div>
             <span style={lbl()}>Oximetria (SpO₂ %)</span>
@@ -179,15 +166,12 @@ export default function ExpressAssessment({
             <span style={lbl()}>PA Diastólica (mmHg)</span>
             <input type="number" min="0" max="200" value={vital.bpDiastolic} onChange={e => updateVital("bpDiastolic", e.target.value)} placeholder="Ex: 80" style={inp()} />
           </div>
-        </div>
-
-        {showVitalAlert && (
+        </div> {showVitalAlert && (
           <div style={{ marginTop: 12, background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "flex-start", gap: 8 }}>
-            <span style={{ fontSize: 18, flexShrink: 0 }}>🚨</span>
+            <span style={{ fontSize: 18, flexShrink: 0 }}>Alerta urgente: </span>
             <div>
               <div style={{ fontSize: 13, fontWeight: 800, color: C.red }}>Atenção: Valores clínicos fora da faixa de segurança para exercício físico</div>
-              <ul style={{ margin: "4px 0 0 16px", fontSize: 12, color: C.red, lineHeight: 1.6 }}>
-                {vital.spo2 && parseFloat(vital.spo2) < 92 && <li>SpO₂ {vital.spo2}% — abaixo de 92% (risco de hipoxemia)</li>}
+              <ul style={{ margin: "4px 0 0 16px", fontSize: 12, color: C.red, lineHeight: 1.6 }}> {vital.spo2 && parseFloat(vital.spo2) < 92 && <li>SpO₂ {vital.spo2}% — abaixo de 92% (risco de hipoxemia)</li>}
                 {vital.glucose && parseFloat(vital.glucose) < 70 && <li>Glicemia {vital.glucose} mg/dL — abaixo de 70 mg/dL (risco de hipoglicemia)</li>}
                 {vital.glucose && parseFloat(vital.glucose) > 250 && <li>Glicemia {vital.glucose} mg/dL — acima de 250 mg/dL (risco de hiperglicemia)</li>}
               </ul>
@@ -195,101 +179,75 @@ export default function ExpressAssessment({
             </div>
           </div>
         )}
-      </div>
-
-      {/* ── 4. Simplified BodyMap ─────────────────────────────────────────*/}
+      </div> {/* ── 4. Simplified BodyMap ─────────────────────────────────────────*/}
       <div style={card()}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}>🦵 LOCAL DA DOR (BodyMap)</div>
-        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 12 }}>Clique nas regiões anatômicas no mapa abaixo</div>
-
-        {/* Auto-detected region tags */}
+        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> LOCAL DA DOR (BodyMap)</div>
+        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 12 }}>Clique nas regiões anatômicas no mapa abaixo</div> {/* Auto-detected region tags */}
         {localDor.length > 0 && (
-          <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:10 }}>
-            {localDor.map(r => (
-              <span key={r} style={{ fontSize:10, color:C.green, background:C.greenBg, border:`1px solid ${C.green}30`, borderRadius:4, padding:"1px 8px", fontWeight:700 }}>
-                ✓ {r}
+          <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:10 }}> {localDor.map(r => (
+              <span key={r} style={{ fontSize:10, color:C.green, background:C.greenBg, border:`1px solid ${C.green}30`, borderRadius:4, padding:"1px 8px", fontWeight:700 }}> {r}
               </span>
             ))}
           </div>
         )}
 
-        <BodyMap value={localDor} onChange={handleBodyMapChange} sex={pt.sexo} />
-        {localDor.length > 0 && (
+        <BodyMap value={localDor} onChange={handleBodyMapChange} sex={pt.sexo} /> {localDor.length > 0 && (
           <div style={{ marginTop: 10 }}>
             <span style={lbl()}>Lateralidade</span>
-            <div style={{ display: "flex", gap: 6 }}>
-              {["Direito","Esquerdo","Bilateral","Não se aplica"].map(opt => (
+            <div style={{ display: "flex", gap: 6 }}> {["Direito","Esquerdo","Bilateral","Não se aplica"].map(opt => (
                 <button key={opt} onClick={() => setLaterality(opt)}
-                  style={{ background: laterality === opt ? C.greenBg : C.surface, border: `1px solid ${laterality === opt ? C.green+"50" : C.border}`, borderRadius: 6, padding: "6px 12px", fontSize: 12, fontWeight: laterality === opt ? 700 : 400, color: laterality === opt ? C.green : C.textMuted, cursor: "pointer", fontFamily: F }}>
-                  {opt}
+                  style={{ background: laterality === opt ? C.greenBg : C.surface, border: `1px solid ${laterality === opt ? C.green+"50" : C.border}`, borderRadius: 6, padding: "6px 12px", fontSize: 12, fontWeight: laterality === opt ? 700 : 400, color: laterality === opt ? C.green : C.textMuted, cursor: "pointer", fontFamily: F }}> {opt}
                 </button>
               ))}
             </div>
           </div>
         )}
         {cifSuggestions.length > 0 && (
-          <div style={{ marginTop: 8, fontSize: 10, color: C.textDim }}>
-            CIFs associados: {cifSuggestions.join(" · ")}
+          <div style={{ marginTop: 8, fontSize: 10, color: C.textDim }}> CIFs associados: {cifSuggestions.join(" · ")}
           </div>
         )}
-      </div>
-
-      {/* ── 5. Critical Safety Card (Red Flags) ───────────────────────────*/}
+      </div> {/* ── 5. Critical Safety Card (Red Flags) ───────────────────────────*/}
       <div style={card()}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-          <span style={{ fontSize: 16 }}>🚩</span>
+          <span style={{ fontSize: 16 }}>Red Flag: </span>
           <span style={{ fontSize: 11, fontWeight: 800, color: C.red, letterSpacing: "0.1em", textTransform: "uppercase" }}>Card de Segurança Crítica — Red Flags</span>
           <span style={{ fontSize: 9, background: C.redBg, color: C.red, border: `1px solid ${C.red}30`, borderRadius: 4, padding: "1px 6px", fontWeight: 700 }}>OBRIGATÓRIO</span>
         </div>
-        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 10, lineHeight: 1.5 }}>
-            {showVitalAlert && (
-              <div style={{ background: C.redBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 12, color: C.red, fontWeight: 600 }}>
-                🚨 Alerta de segurança: Verifique os sinais vitais antes de prosseguir
+        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 10, lineHeight: 1.5 }}> {showVitalAlert && (
+              <div style={{ background: C.redBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 12, color: C.red, fontWeight: 600 }}> Alerta urgente: Alerta de segurança: Verifique os sinais vitais antes de prosseguir
               </div>
             )}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          {RED_FLAGS_LIST.map(f => (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}> {RED_FLAGS_LIST.map(f => (
             <label key={f} onClick={() => toggleRedFlag(f)}
               style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", background: redFlags.includes(f) ? C.redBg : C.surface, border: `1px solid ${redFlags.includes(f) ? C.red+"50" : C.borderLight}`, borderRadius: 6, cursor: "pointer", fontSize: 12, color: redFlags.includes(f) ? C.red : C.text, userSelect: "none" }}>
-              <span style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${redFlags.includes(f) ? C.red : C.border}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 800, color: redFlags.includes(f) ? "#fff" : "transparent", background: redFlags.includes(f) ? C.red : "transparent" }}>
-                {redFlags.includes(f) && "✓"}
-              </span>
-              {f}
+              <span style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${redFlags.includes(f) ? C.red : C.border}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 800, color: redFlags.includes(f) ? "#fff" : "transparent", background: redFlags.includes(f) ? C.red : "transparent" }}> {redFlags.includes(f) && ""}
+              </span> {f}
             </label>
           ))}
-        </div>
-        {redFlags.length > 0 && (
+        </div> {redFlags.length > 0 && (
           <div style={{ marginTop: 10, background: C.redBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "8px 12px" }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: C.red }}>⚠ {redFlags.length} red flag(s) selecionada(s) — incluídas no relatório.</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: C.red }}>Alerta: {redFlags.length} red flag(s) selecionada(s) — incluídas no relatório.</span>
             <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}>Encaminhamento médico recomendado antes de iniciar terapia manual ou exercícios ativos.</div>
           </div>
         )}
-      </div>
-
-      {/* ── 6. Clinical Impression / Conduct ──────────────────────────────*/}
+      </div> {/* ── 6. Clinical Impression / Conduct ──────────────────────────────*/}
       <div style={card()}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}>💊 IMPRESSÃO CLÍNICA E CONDUTA IMEDIATA</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> IMPRESSÃO CLÍNICA E CONDUTA IMEDIATA</div>
         <AudioField value={impressaoClinica} onChange={setImpressaoClinica} placeholder="Ex: Paciente orientado, sem red flags. Realizado alongamento de isquiotibiais e orientação postural. Retorno em 7 dias para reavaliação." rows={3} />
-      </div>
-
-      {/* ── Background processing info ────────────────────────────────────*/}
+      </div> {/* ── Background processing info ────────────────────────────────────*/}
       <div style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: C.textMuted }}>
-          <span>⚙️</span>
+          <span></span>
           <span>Ao salvar, o sistema processará em segundo plano: classificação CIF automática (rascunho), sugestão de escalas funcionais e vínculo com tabela de honorários CREFITO.</span>
         </div>
-      </div>
-
-      {/* ── Buttons ───────────────────────────────────────────────────────*/}
+      </div> {/* ── Buttons ───────────────────────────────────────────────────────*/}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={handleSave} disabled={!canSave}
-          style={{ flex: 1, background: canSave ? C.green : C.border, color: canSave ? "#061A0C" : C.textDim, border: "none", borderRadius: 8, padding: "13px 20px", fontSize: 14, fontWeight: 800, cursor: canSave ? "pointer" : "not-allowed", fontFamily: F, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-          ⚡ Salvar Atendimento Express
+          style={{ flex: 1, background: canSave ? C.green : C.border, color: canSave ? "#061A0C" : C.textDim, border: "none", borderRadius: 8, padding: "13px 20px", fontSize: 14, fontWeight: 800, cursor: canSave ? "pointer" : "not-allowed", fontFamily: F, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}> Salvar Atendimento Express
         </button>
         <button onClick={onCancel}
-          style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "13px 20px", fontSize: 14, fontWeight: 600, color: C.textMuted, cursor: "pointer", fontFamily: F }}>
-          Cancelar
+          style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "13px 20px", fontSize: 14, fontWeight: 600, color: C.textMuted, cursor: "pointer", fontFamily: F }}> Cancelar
         </button>
       </div>
     </div>

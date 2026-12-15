@@ -46,7 +46,7 @@ export function calcIMC(peso, altura) {
 // ── Evidence (PEDRO / Cochrane / CPG) ────────────────────────────────────────
 export const EVIDENCE = {
   lombalgia: {
-    cif: ["b28013","d410","d415","d450","d850"],
+    cif: ["b28013","s76002","d410","d415","d450","d850","e355"],
     diretrizes: [
       { title:"Diretriz de Prática Clínica para Dor Lombar (APTA/JOSPT)", org:"JOSPT/APTA", year:2025, grade:"A",
         summary:"Exercício ativo (controle motor, McKenzie) + PNE como primeira linha. Evitar imagem em <6 sem sem red flags. Terapia manual como adjuvante de curto prazo.",
@@ -69,7 +69,7 @@ export const EVIDENCE = {
     ],
   },
   cervicalgia: {
-    cif: ["b28010","b710","d445","d430"],
+    cif: ["b28010","b710","s76000","d445","d430","e355"],
     diretrizes: [
       { title:"Diretriz de Prática Clínica para Dor Cervical (APTA/JOSPT)", org:"JOSPT/APTA", year:2023, grade:"A",
         summary:"Manipulação C1-C2 para cefaleia cervicogênica (NNT=2). Exercício de controle motor profundo para cervicalgia crônica. ULTT neurogliding para radiculopatia.",
@@ -87,7 +87,7 @@ export const EVIDENCE = {
     ],
   },
   gonalgia: {
-    cif: ["b28015","b710","b730","d450","d455","d410"],
+    cif: ["b28015","b710","b730","s75011","d450","d455","d410","e355"],
     diretrizes: [
       { title:"Diretriz de Prática Clínica para Dor no Joelho (APTA/JOSPT)", org:"JOSPT/APTA", year:2023, grade:"A",
         summary:"Menisco degenerativo: exercício = cirurgia (ESCAPE trial). LCA: protocolo MOON neuromuscular. Patelofemoral: fortalecimento proximal de quadril. OA: exercício aeróbio + fortalecimento.",
@@ -106,7 +106,7 @@ export const EVIDENCE = {
     ],
   },
   ombralgia: {
-    cif: ["b28014","b710","b715","b730","d445","d430"],
+    cif: ["b28014","b710","b715","b730","s720","d445","d430","e355"],
     diretrizes: [
       { title:"Diretriz de Prática Clínica para Dor no Ombro (APTA/JOSPT)", org:"JOSPT/APTA", year:2022, grade:"A",
         summary:"Impacto subacromial: exercício = cirurgia (CSAW trial). Ruptura do manguito: conservador 3-6 meses antes de cirurgia. Capsulite: mobilização + corticoide intra-articular.",
@@ -125,7 +125,7 @@ export const EVIDENCE = {
     ],
   },
   tornozelo: {
-    cif: ["b28015","b710","b770","d450","d455"],
+    cif: ["b28015","b710","b770","s7502","d450","d455","e355"],
     diretrizes: [
       { title:"Diretriz de Prática Clínica para Tornozelo e Pé (APTA/JOSPT)", org:"JOSPT/APTA", year:2021, grade:"A",
         summary:"Entorse lateral: PEACE & LOVE — carga precoce. Propriocepção reduz recorrência em 46%. Fasciíte plantar: alongamento Windlass + excêntrico de Aquiles.",
@@ -164,7 +164,7 @@ export const EVIDENCE = {
   },
   // ── Top 50 patologias ortopédicas ────────────────────────────────────
   "fascite-plantar":{
-    cif:["b28015","b710","b770","d450","d455"],
+    cif:["b28015","b710","b770","s7502","d450","d455","e115"],
     escalas:["FAAM","VAS / NPRS","Foot Function Index (FFI)"],
     atualizacao:"CPG JOSPT 2021 | Cochrane Foot 2022",
   },
@@ -189,7 +189,7 @@ export const EVIDENCE = {
     atualizacao:"BJSM 2021 | CPG JOSPT 2023",
   },
   lca:{
-    cif:["b28015","b710","b715","b730","b770","d450","d455","d410"],
+    cif:["b28015","b710","b715","b730","b770","s75011","s7703","d450","d455","d410","e355"],
     escalas:["IKDC Subjective Knee Form","Lysholm Knee Score","ACL-RSI","KOOS"],
     atualizacao:"MOON Protocol 2022 | AJSM 2023",
   },
@@ -214,12 +214,12 @@ export const EVIDENCE = {
     atualizacao:"BJSM 2021 | CPG JOSPT 2022",
   },
   coxartrose:{
-    cif:["b28015","b710","b730","d410","d450","d455"],
+    cif:["b28015","b710","b730","s740","d410","d450","d455","e120"],
     escalas:["HOOS (Hip disability and Osteoarthritis Outcome Score)","WOMAC","NPRS"],
     atualizacao:"OARSI 2023 | CPG JOSPT 2022",
   },
   "hernia-disco-lombar":{
-    cif:["b28013","b710","b730","d410","d415","d450","d850"],
+    cif:["b28013","b710","b730","s76002","d410","d415","d450","d850","e355"],
     escalas:["Oswestry Disability Index (ODI)","Roland Morris Disability Questionnaire","NPRS"],
     atualizacao:"CPG NICE 2023 | Cochrane Back 2022",
   },
@@ -834,17 +834,6 @@ export const KB = {
 };
 
 // ── CIF Engine ────────────────────────────────────────────────────────────────
-export function generateCIF({ evaMov, avds, localDor, gonio, tests, yellowFlags, tempoDor }) {
-  void localDor; void gonio; void tests; void tempoDor;
-  const result = [];
-  if (evaMov >= 7) result.push({ code:"b280", desc:"Sensação de dor intensa", qualifier:3 });
-  else if (evaMov >= 4) result.push({ code:"b280", desc:"Sensação de dor moderada", qualifier:2 });
-  else if (evaMov >= 1) result.push({ code:"b280", desc:"Sensação de dor leve", qualifier:1 });
-  if (avds?.includes("Andar")) result.push({ code:"d450", desc:"Andar", qualifier: evaMov >= 7 ? 3 : 2 });
-  if (avds?.includes("Subir escadas")) result.push({ code:"d4551", desc:"Subir/descer escadas", qualifier:2 });
-  if (avds?.includes("Trabalho manual")) result.push({ code:"d850", desc:"Trabalho remunerado", qualifier:2 });
-  if (avds?.includes("Dormir")) result.push({ code:"d4702", desc:"Usar transporte privado / dormir", qualifier:1 });
-  if (avds?.includes("Esporte")) result.push({ code:"d920", desc:"Recreação e lazer", qualifier:2 });
-  if (yellowFlags?.length >= 2) result.push({ code:"b1265", desc:"Otimismo / fatores psicossociais", qualifier:2 });
-  return result;
+export function generateCIF(params = {}) {
+  return generateOrthoCifEngine(params);
 }

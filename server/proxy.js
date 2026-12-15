@@ -3,7 +3,9 @@ import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: join(__dirname, ".env") });
+// Carrega .env da raiz do repositório e depois server/.env (sem expor chaves)
+dotenv.config({ path: join(__dirname, "..", ".env") });
+dotenv.config({ path: join(__dirname, ".env"), override: false });
 
 import express from "express";
 import cors from "cors";
@@ -11,10 +13,12 @@ import { existsSync } from "fs";
 import { createClient } from "@supabase/supabase-js";
 import { saveAnalysis, listAnalyses, getTokenSummary } from "./memoryStore.js";
 import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
+import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../src/core/ai/lgpdAnonymizer.js";
 import { verifyAuthAndQuota, recordAIUsage } from "./authQuotaService.js";
+import { createCheckoutSession, processBillingWebhook, getBillingConfig } from "./billingService.js";
 
 const PORT = process.env.PORT || 3001;
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN?.split(",") || ["http://localhost:5173"];
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN?.split(",") || ["http://localhost:5173", "http://localhost:5174"];
 
 const supabaseAdmin =
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -27,15 +31,27 @@ app.use(cors({ origin: ALLOWED_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "200kb" }));
 
 function resolveBasePrompt(patientInfo) {
-  return getSystemPromptForSpecialty(patientInfo?.specialty || "fisioterapia");
+  return getSystemPromptForSpecialty(
+    patientInfo?.specialty || "fisioterapia",
+    patientInfo?.language || "pt-BR"
+  );
+}
+
+function getAvailableProviders() {
+  const providers = [];
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const deepseekKey = process.env.DEEPSEEK_API_KEY;
+  if (geminiKey && geminiKey.trim() && !/placeholder|cole_sua/i.test(geminiKey)) {
+    providers.push({ provider: "gemini", key: geminiKey.trim() });
+  }
+  if (deepseekKey && deepseekKey.trim() && deepseekKey !== "sk-placeholder") {
+    providers.push({ provider: "deepseek", key: deepseekKey.trim() });
+  }
+  return providers;
 }
 
 function getProvider() {
-  const deepseekKey = process.env.DEEPSEEK_API_KEY;
-  const geminiKey = process.env.GEMINI_API_KEY;
-  if (deepseekKey && deepseekKey !== "sk-placeholder") return { provider: "deepseek", key: deepseekKey };
-  if (geminiKey && geminiKey !== "sk-placeholder") return { provider: "gemini", key: geminiKey };
-  return { provider: null, key: null };
+  return getAvailableProviders()[0] || { provider: null, key: null };
 }
 
 async function callDeepSeek(model, messages, maxTokens, patientInfo) {
@@ -81,16 +97,18 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
 }
 
 async function callGemini(model, messages, maxTokens, patientInfo) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  const geminiModel = model?.startsWith("gemini") ? model : "gemini-2.0-flash";
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const geminiModel = model?.startsWith("gemini") ? model : "gemini-3.5-flash-lite";
+  const knownPii = { patientName: patientInfo?._patientName };
 
-  const systemExtra = patientInfo.system
+  const rawExtra = patientInfo.system
     ? (Array.isArray(patientInfo.system) ? patientInfo.system.join("\n") : patientInfo.system)
     : "";
-
+  const systemExtra = anonymizeClinicalText(rawExtra, knownPii);
   const fullSystem = resolveBasePrompt(patientInfo) + (systemExtra ? "\n\n" + systemExtra : "");
 
-  const contents = (messages || []).map(m => ({
+  const anonymizedMessages = anonymizeMessagesForExternalAI(messages || [], knownPii);
+  const contents = anonymizedMessages.map(m => ({
     role: m.role === "assistant" ? "model" : "user",
     parts: [{ text: typeof m.content === "string" ? m.content : JSON.stringify(m.content) }],
   }));
@@ -100,7 +118,8 @@ async function callGemini(model, messages, maxTokens, patientInfo) {
     contents,
     generationConfig: {
       maxOutputTokens: maxTokens,
-      temperature: 0.3,
+      temperature: 0.15,
+      topP: 0.85,
     },
   };
 
@@ -115,10 +134,17 @@ async function callGemini(model, messages, maxTokens, patientInfo) {
   const data = await res.json();
 
   if (!res.ok) {
-    throw new Error(`Gemini erro ${res.status}: ${JSON.stringify(data)}`);
+    const err = new Error(`Gemini erro ${res.status}: ${JSON.stringify(data)}`);
+    err.status = res.status;
+    err.code = res.status === 429 ? "AI_RATE_LIMIT" : "GEMINI_ERROR";
+    throw err;
   }
 
-  const text = data.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "";
+  const text =
+    data.candidates?.[0]?.content?.parts
+      ?.filter(p => !p.thought && typeof p.text === "string")
+      .map(p => p.text)
+      .join("") || "";
 
   return {
     text,
@@ -140,26 +166,57 @@ app.post("/api/anthropic", async (req, res) => {
       return res.status(authQuota.status).json({ error: authQuota.error });
     }
 
-    const provider = getProvider();
-    if (!provider.provider) {
+    const providers = getAvailableProviders();
+    if (providers.length === 0) {
       return res.status(500).json({
-        error: "Nenhuma chave de IA configurada. Defina DEEPSEEK_API_KEY ou GEMINI_API_KEY no server/.env.",
+        error: "Nenhuma chave de IA configurada. Defina GEMINI_API_KEY no arquivo .env.",
       });
     }
 
     const { _patientName, _queixa } = req.body;
-    const maxTokens = Math.min(req.body.max_tokens || 2000, 4000);
-    const model = req.body.model || (provider.provider === "gemini" ? "gemini-2.0-flash" : "deepseek-chat");
-    const messages = (req.body.messages || []).map(m => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
-    }));
+    const maxTokens = Math.min(req.body.max_tokens || 2800, 4000);
+    const anonymizedMsgs = anonymizeMessagesForExternalAI(
+      (req.body.messages || []).map(m => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+      })),
+      { patientName: _patientName }
+    );
 
-    let result;
-    if (provider.provider === "deepseek") {
-      result = await callDeepSeek(model, messages, maxTokens, req.body);
-    } else {
-      result = await callGemini(model, messages, maxTokens, req.body);
+    let result = null;
+    let lastErr = null;
+    for (const candidate of providers) {
+      const model = candidate.provider === "gemini"
+        ? (req.body.model?.startsWith("gemini") ? req.body.model : "gemini-3.5-flash-lite")
+        : (req.body.model || "deepseek-chat");
+      try {
+        result = candidate.provider === "gemini"
+          ? await callGemini(model, anonymizedMsgs, maxTokens, req.body)
+          : await callDeepSeek(model, anonymizedMsgs, maxTokens, req.body);
+        break;
+      } catch (err) {
+        lastErr = err;
+        console.warn(`Provedor ${candidate.provider} falhou:`, err.message);
+        if (err.status === 429 && providers.length === 1) {
+          break;
+        }
+      }
+    }
+
+    if (!result) {
+      const errMsg = lastErr?.message || "Erro ao comunicar com API de IA.";
+      if (lastErr?.status === 429 || /\b429\b|RESOURCE_EXHAUSTED|rate.?limit/i.test(errMsg)) {
+        return res.status(429).json({
+          error: "Limite temporário de requisições da camada gratuita da IA atingido (HTTP 429). Aguarde alguns segundos e tente novamente — nenhuma avaliação do seu Trial foi descontada.",
+          code: "AI_RATE_LIMIT",
+          retryable: true,
+        });
+      }
+      const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
+      return res.status(isInsufficientBalance ? 502 : 503).json({
+        error: errMsg,
+        code: isInsufficientBalance ? "AI_PROVIDER_INSUFFICIENT_BALANCE" : "AI_PROVIDER_UNAVAILABLE",
+      });
     }
 
     await recordAIUsage({
@@ -170,11 +227,11 @@ app.post("/api/anthropic", async (req, res) => {
       result,
     });
 
-    const lastMsg = req.body.messages?.[req.body.messages.length - 1];
+    const lastMsg = anonymizedMsgs[anonymizedMsgs.length - 1];
     const promptText = typeof lastMsg?.content === "string" ? lastMsg.content : "";
     saveAnalysis({
-      patientName: _patientName,
-      queixa: _queixa,
+      patientName: "Paciente Anonimizado",
+      queixa: anonymizeClinicalText(_queixa || "", { patientName: _patientName }),
       prompt: promptText,
       response: result.text,
       inputTokens: result.inputTokens,
@@ -220,12 +277,53 @@ app.get("/api/tokens", (_req, res) => {
 
 app.get("/api/health", (_req, res) => {
   const provider = getProvider();
+  const billingCfg = getBillingConfig();
   res.json({
     status: "ok",
     provider: provider.provider || "none",
     keyConfigured: !!provider.provider,
     supabaseAuthConfigured: Boolean(supabaseAdmin),
+    billingProvider: billingCfg.provider,
+    billingMode: billingCfg.mode,
   });
+});
+
+app.post("/api/billing/checkout", async (req, res) => {
+  try {
+    const { planKey, billing } = req.body || {};
+    let user = { id: req.body?.userId || null, email: req.body?.email || null };
+
+    if (supabaseAdmin && req.headers.authorization) {
+      const token = req.headers.authorization.replace(/^Bearer\s+/i, "").trim();
+      if (token) {
+        const { data } = await supabaseAdmin.auth.getUser(token);
+        if (data?.user) {
+          user = { id: data.user.id, email: data.user.email };
+        }
+      }
+    }
+
+    const origin = req.headers.origin || ALLOWED_ORIGIN[0] || "http://localhost:5174";
+    const session = await createCheckoutSession({ planKey, billing, user, origin });
+    return res.status(200).json(session);
+  } catch (err) {
+    const status = err?.status || 502;
+    return res.status(status).json({ error: err.message || "Erro ao iniciar checkout." });
+  }
+});
+
+app.post("/api/billing/webhook", async (req, res) => {
+  try {
+    const result = await processBillingWebhook({
+      headers: req.headers,
+      body: req.body,
+      supabaseClient: supabaseAdmin,
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    console.error("Billing webhook error:", err);
+    return res.status(500).json({ error: err.message || "Erro ao processar webhook de pagamento." });
+  }
 });
 
 const distPath = join(__dirname, "..", "dist");
@@ -236,7 +334,11 @@ if (existsSync(distPath)) {
   });
 }
 
-app.listen(PORT, () => {
-  const provider = getProvider();
-  console.log(`Sasyra proxy rodando em http://localhost:${PORT} (provedor: ${provider.provider || "nenhum"}, auth: ${supabaseAdmin ? "JWT ativo" : "pendente SUPABASE_URL/SERVICE_ROLE_KEY"})`);
-});
+if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {
+  app.listen(PORT, () => {
+    const provider = getProvider();
+    console.log(`Sasyra proxy rodando em http://localhost:${PORT} (provedor: ${provider.provider || "nenhum"}, auth: ${supabaseAdmin ? "JWT ativo" : "pendente SUPABASE_URL/SERVICE_ROLE_KEY"})`);
+  });
+}
+
+export default app;

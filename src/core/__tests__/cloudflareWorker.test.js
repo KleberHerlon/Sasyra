@@ -1,0 +1,236 @@
+import { describe, it, expect, vi } from "vitest";
+import { handleWorkerRequest } from "../../../worker/index.js";
+
+function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "trial" } = {}) {
+  const aiInserts = [];
+  const subUpdates = [];
+  const billingEvents = [];
+  const subUpserts = [];
+  const invoices = [];
+
+  const client = {
+    aiInserts,
+    subUpdates,
+    billingEvents,
+    subUpserts,
+    invoices,
+    auth: {
+      getUser: vi.fn(async (token) => {
+        if (token === "valid-jwt") {
+          return { data: { user: { id: userId, email: "fisio@sasyra.com.br" } }, error: null };
+        }
+        return { data: { user: null }, error: { message: "Invalid JWT" } };
+      }),
+    },
+    from: vi.fn((table) => {
+      if (table === "specialty_modules") {
+        return {
+          select: vi.fn(async () => ({ count: modulesCount, error: null })),
+        };
+      }
+      if (table === "subscriptions") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              single: vi.fn(async () => ({
+                data: {
+                  plan,
+                  ai_analyses_used: 1,
+                  ai_period_start: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`,
+                  ai_expansion: {},
+                  start_date: new Date().toISOString(),
+                },
+                error: null,
+              })),
+            })),
+          })),
+          update: vi.fn((payload) => ({
+            eq: vi.fn(async () => {
+              subUpdates.push(payload);
+              return { error: null };
+            }),
+          })),
+          upsert: vi.fn(async (payload) => {
+            subUpserts.push(payload);
+            return { error: null };
+          }),
+        };
+      }
+      if (table === "ai_analyses") {
+        return {
+          insert: vi.fn(async (payload) => {
+            aiInserts.push(payload);
+            return { error: null };
+          }),
+        };
+      }
+      if (table === "billing_events") {
+        return {
+          insert: vi.fn(async (payload) => {
+            billingEvents.push(payload);
+            return { error: null };
+          }),
+        };
+      }
+      if (table === "invoices") {
+        return {
+          insert: vi.fn(async (payload) => {
+            invoices.push(payload);
+            return { error: null };
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    }),
+  };
+
+  return client;
+}
+
+describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
+  it("responde GET /api/health confirmando runtime Cloudflare Workers e Supabase ativo", async () => {
+    const supabaseClient = createMockSupabase({ modulesCount: 14 });
+    const req = new Request("https://sasyra-app.workers.dev/api/health", { method: "GET" });
+    const res = await handleWorkerRequest(
+      req,
+      { GEMINI_API_KEY: "AIza-fake-key", BILLING_PROVIDER: "asaas", BILLING_MODE: "sandbox" },
+      null,
+      { supabaseClient }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({
+      status: "ok",
+      runtime: "cloudflare-workers",
+      provider: "gemini",
+      keyConfigured: true,
+      supabaseAuthConfigured: true,
+      supabaseConnected: true,
+      modulesCount: 14,
+      billingProvider: "asaas",
+      billingMode: "sandbox",
+    });
+  });
+
+  it("bloqueia POST /api/anthropic sem JWT (401) e executa análise LGPD + Gemini com JWT válido", async () => {
+    const supabaseClient = createMockSupabase();
+    const unauthRes = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "Teste" }] }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient }
+    );
+    expect(unauthRes.status).toBe(401);
+
+    let capturedGeminiBody = null;
+    const fetchMock = vi.fn(async (_url, opts) => {
+      capturedGeminiBody = JSON.parse(opts.body);
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "Raciocínio clínico OK — b28016.3" }] } }],
+          usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const authRes = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer valid-jwt",
+        },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          _patientName: "Maria Silva Souza",
+          _patientId: 42,
+          _moduleId: "ortopedica",
+          messages: [
+            {
+              role: "user",
+              content: "Paciente: Maria Silva Souza, CPF 123.456.789-00. Dor no MID pós LCA EVA 7/10.",
+            },
+          ],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock }
+    );
+
+    expect(authRes.status).toBe(200);
+    const body = await authRes.json();
+    expect(body.content[0].text).toContain("b28016.3");
+    expect(body.quota.limit).toBe(5);
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+
+    const sentText = JSON.stringify(capturedGeminiBody);
+    expect(sentText).not.toContain("Maria Silva Souza");
+    expect(sentText).not.toContain("123.456.789-00");
+    expect(sentText).toContain("LCA");
+  });
+
+  it("atende /api/billing/checkout e /api/billing/webhook e delega rotas SPA para env.ASSETS", async () => {
+    const supabaseClient = createMockSupabase();
+    const env = {
+      BILLING_PROVIDER: "asaas",
+      BILLING_MODE: "sandbox",
+      ASAAS_WEBHOOK_TOKEN: "tok-cf-123",
+      ASSETS: {
+        fetch: vi.fn(async (req) => new Response(`SPA:${new URL(req.url).pathname}`, { status: 200 })),
+      },
+    };
+
+    const checkoutRes = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({ planKey: "all_access", billing: "monthly" }),
+      }),
+      env,
+      null,
+      { supabaseClient }
+    );
+    expect(checkoutRes.status).toBe(200);
+    const checkoutData = await checkoutRes.json();
+    expect(checkoutData.ok).toBe(true);
+    expect(checkoutData.amount).toBe(149.9);
+
+    const webhookRes = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/billing/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "asaas-access-token": "tok-cf-123" },
+        body: JSON.stringify({
+          id: "evt-cf-1",
+          event: "PAYMENT_CONFIRMED",
+          payment: {
+            id: "pay-cf-1",
+            value: 149.9,
+            externalReference: JSON.stringify({ userId: "user-cf-1", planKey: "all_access", billing: "monthly" }),
+          },
+        }),
+      }),
+      env,
+      null,
+      { supabaseClient }
+    );
+    expect(webhookRes.status).toBe(200);
+    expect(supabaseClient.subUpserts).toHaveLength(1);
+
+    const spaRes = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/dashboard", { method: "GET" }),
+      env,
+      null,
+      { supabaseClient }
+    );
+    expect(spaRes.status).toBe(200);
+    expect(await spaRes.text()).toBe("SPA:/dashboard");
+  });
+});

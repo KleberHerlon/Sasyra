@@ -35,7 +35,7 @@ const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surf
 const sel = (e={}) => ({...inp(), cursor:"pointer", ...e });
 const lbl = (e={}) => ({ display:"block", fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:C.textMuted, marginBottom:5, ...e });
 const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, ...e });
-const primaryBtn = (e={}) => ({ background:C.green, color:"#061A0C", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
+const primaryBtn = (e={}) => ({ background:C.green, color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.green, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.green, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
 
@@ -45,8 +45,7 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -54,10 +53,9 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value === v;
-        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.green)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.green)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -66,10 +64,9 @@ function SingleSelect({ options, value, onChange, activeColor }) {
 function TagSelect({ options, value, onChange, activeColor }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value, v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
-        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.green)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.green)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -82,7 +79,7 @@ function AudioField({ value, onChange, placeholder, rows }) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     const r = new SR(); r.lang = "pt-BR"; r.continuous = true; r.interimResults = false;
-    r.onresult = e => { const t = Array.from(e.results).map(x => x[0].transcript).join(" "); onChange(p => (p ? p + " " + t : t)); };
+    r.onresult = e => { const t = Array.from(e.results).map(x => x[0].transcript).join(""); onChange(p => (p ? p + "" + t : t)); };
     r.onend = () => setRec(false);
     rRef.current = r;
     return () => { try { r.stop(); } catch {} };
@@ -92,13 +89,12 @@ function AudioField({ value, onChange, placeholder, rows }) {
   return (
     <div style={{ position:"relative" }}>
       <textarea rows={rows || 3} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-        style={{ ...inp({ resize:"vertical", lineHeight:1.6 }), paddingRight: supported ? 48 : 12 }} />
-      {supported && (
+        style={{ ...inp({ resize:"vertical", lineHeight:1.6 }), paddingRight: supported ? 48 : 12 }} /> {supported && (
         <button onClick={toggle} style={{
           position:"absolute", right:8, top:8, background: rec ? C.redBg : C.greenBg,
           border: `1px solid ${rec ? C.red : C.green}50`, borderRadius:8, padding:"6px 8px", cursor:"pointer",
           fontSize:12, color: rec ? C.red : C.green, fontFamily:F, fontWeight:700,
-        }}>{rec ? "⏹" : "🎙"}</button>
+        }}>{rec ? "⏹" : ""}</button>
       )}
     </div>
   );
@@ -117,13 +113,9 @@ function ExerciseSearch({ onSelect, foco, blockedExercises }) {
 
   return (
     <div style={{ position:"relative" }}>
-      <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar exercício por nome, músculo ou grupo…"
-        style={inp({ padding:"10px 14px" })} />
-      {results.length > 0 && (
-        <div style={{ position:"absolute", top:"100%", left:0, right:0, zIndex:100, background:C.surface, border:`1px solid ${C.borderLight}`, borderRadius:10, marginTop:4, maxHeight:280, overflow:"auto", boxShadow:"0 8px 24px rgba(0,0,0,0.4)" }}>
-          {results.map(ex => {
-            const matchFoco = focoParsed.some(f =>
-              ex.musculoPrimario.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(f.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")) ||
+      <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar exercício por nome, músculo ou grupo…" style={inp({ padding:"10px 14px" })} /> {results.length > 0 && (
+        <div style={{ position:"absolute", top:"100%", left:0, right:0, zIndex:100, background:C.surface, border:`1px solid ${C.borderLight}`, borderRadius:10, marginTop:4, maxHeight:280, overflow:"auto", boxShadow:"0 8px 24px rgba(0,0,0,0.4)" }}> {results.map(ex => {
+            const matchFoco = focoParsed.some(f => ex.musculoPrimario.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(f.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")) ||
               ex.grupo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(f.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""))
             );
             const isBlocked = blockedExercises?.has(ex.id);
@@ -133,11 +125,10 @@ function ExerciseSearch({ onSelect, foco, blockedExercises }) {
                 <div style={{ flex:1 }}>
                   <div style={{ fontSize:13, fontWeight:700 }}>{ex.nome}</div>
                   <div style={{ fontSize:11, color:C.textMuted }}>{ex.musculoPrimario} · {ex.equipamento}</div>
-                </div>
-                {isBlocked && <span style={{ fontSize:10, color:C.red, fontWeight:700 }}>🚫</span>}
+                </div> {isBlocked && <span style={{ fontSize:10, color:C.red, fontWeight:700 }}></span>}
                 {!isBlocked && ex.videoUrl && <span style={{ fontSize:11, color:C.red }}>▶</span>}
-                {!isBlocked && ex.instrucoes?.length > 0 && <span style={{ fontSize:9, color:C.blue }}>📋</span>}
-                <span style={{ fontSize:10, color: isBlocked ? C.red : (matchFoco ? C.green : C.textMuted), background: isBlocked ? C.redBg : (matchFoco ? C.greenBg : "transparent"), border:`1px solid ${isBlocked ? C.red+"50" : (matchFoco ? C.green+"30" : C.border)}`, borderRadius:6, padding:"2px 8px" }}>{isBlocked ? "🚫 Restrito" : ex.grupo}</span>
+                {!isBlocked && ex.instrucoes?.length > 0 && <span style={{ fontSize:9, color:C.blue }}></span>}
+                <span style={{ fontSize:10, color: isBlocked ? C.red : (matchFoco ? C.green : C.textMuted), background: isBlocked ? C.redBg : (matchFoco ? C.greenBg : "transparent"), border:`1px solid ${isBlocked ? C.red+"50" : (matchFoco ? C.green+"30" : C.border)}`, borderRadius:6, padding:"2px 8px" }}>{isBlocked ? " Restrito" : ex.grupo}</span>
               </button>
             );
           })}
@@ -161,19 +152,16 @@ function ExerciseRow({ exercise, index, onRemove, onUpdate, blockedExercises }) 
           <div style={{ fontWeight:700, fontSize:13, color:C.text }}>{exercise.nome}</div>
           <div style={{ fontSize:10, color:C.textMuted, marginTop:1 }}>{exercise.musculoPrimario} · {exercise.equipamento}</div>
         </div>
-        <div style={{ display:"flex", gap:4, alignItems:"center" }}>
-          {videoId && (
+        <div style={{ display:"flex", gap:4, alignItems:"center" }}> {videoId && (
             <button onClick={() => setShowVideo(s=>!s)} title={showVideo?"Fechar vídeo":"Ver vídeo do exercício"}
               style={{ background:"none", border:"none", color:C.red, fontSize:14, cursor:"pointer", padding:"0 4px" }}>{showVideo ? "▽" : "▶"}</button>
           )}
           {exercise.instrucoes?.length > 0 && (
-            <button onClick={() => setShowInstrucoes(!showInstrucoes)} title="Ver instruções"
-              style={{ background:"none", border:"none", color:C.blue, fontSize:13, cursor:"pointer", padding:"0 4px" }}>{showInstrucoes ? "△" : "▽"}</button>
+            <button onClick={() => setShowInstrucoes(!showInstrucoes)} title="Ver instruções" style={{ background:"none", border:"none", color:C.blue, fontSize:13, cursor:"pointer", padding:"0 4px" }}>{showInstrucoes ? "△" : "▽"}</button>
           )}
           {onRemove && <button onClick={onRemove} style={{ background:"none", border:"none", color:C.red, fontSize:16, cursor:"pointer", padding:"0 4px" }}>×</button>}
         </div>
-      </div>
-      {showVideo && videoId && (
+      </div> {showVideo && videoId && (
         <div onClick={e=>e.stopPropagation()} style={{ marginTop:10, display:"flex", justifyContent:"center" }}>
           <div style={{ aspectRatio:"16/9", maxWidth:360, width:"100%" }}>
             <YouTube videoId={videoId} opts={{ height:"100%", width:"100%", playerVars:{ rel:0, modestbranding:1 } }}
@@ -183,9 +171,8 @@ function ExerciseRow({ exercise, index, onRemove, onUpdate, blockedExercises }) 
       )}
       {showInstrucoes && exercise.instrucoes?.length > 0 && (
         <div style={{ marginTop:8, background:C.cardAlt, borderRadius:8, padding:"10px 12px", fontSize:11, color:C.textSub, lineHeight:1.7 }}>
-          <div style={{ fontSize:9, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>📋 Instruções</div>
-          <ol style={{ margin:0, paddingLeft:16 }}>
-            {exercise.instrucoes.map((inst, i) => (
+          <div style={{ fontSize:9, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}> Instruções</div>
+          <ol style={{ margin:0, paddingLeft:16 }}> {exercise.instrucoes.map((inst, i) => (
               <li key={i} style={{ marginBottom:4 }}>{inst}</li>
             ))}
           </ol>
@@ -212,15 +199,12 @@ function ExerciseRow({ exercise, index, onRemove, onUpdate, blockedExercises }) 
           <input type="text" value={exercise.descanso || ""} onChange={e => onUpdate({ ...exercise, descanso: e.target.value })}
             style={{ ...inp({ padding:"6px 8px", fontSize:12 }), textAlign:"center" }} placeholder="seg" />
         </div>
-      </div>
-      {blockedExercises?.has(exercise.id?.split("-")[0]) && (
-        <div style={{ marginTop:6, fontSize:11, color:C.red, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:6, padding:"4px 8px" }}>
-          🚫 Restrito pela Fisioterapia — contraindicação ativa
+      </div> {blockedExercises?.has(exercise.id?.split("-")[0]) && (
+        <div style={{ marginTop:6, fontSize:11, color:C.red, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:6, padding:"4px 8px" }}> Restrito pela Fisioterapia — contraindicação ativa
         </div>
       )}
       {exercise.restricao && (
-        <div style={{ marginTop:6, fontSize:11, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"4px 8px" }}>
-          ⚠ {exercise.restricao}
+        <div style={{ marginTop:6, fontSize:11, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"4px 8px" }}> Alerta: {exercise.restricao}
         </div>
       )}
     </div>
@@ -233,8 +217,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -248,8 +231,7 @@ function CollapsibleSection({ title, icon, expanded, onToggle, children }) {
           <span style={{ fontWeight:700, fontSize:13, color:C.text }}>{title}</span>
         </div>
         <span style={{ fontSize:12, color:C.textMuted, transition:"transform 0.2s", transform:expanded?"rotate(180deg)":"rotate(0deg)" }}>▼</span>
-      </div>
-      {expanded && <div style={{ marginTop:14 }}>{children}</div>}
+      </div> {expanded && <div style={{ marginTop:14 }}>{children}</div>}
     </div>
   );
 }
@@ -329,7 +311,7 @@ function autoCIFKeysPE({ condicoesDetectadas, restricoes, objetivo, queixa, enha
 }
 
 function suggestDCT_PE(condicoesDetectadas, objetivo, restricoes) {
-  const text = condicoesDetectadas.join(" ").toLowerCase();
+  const text = condicoesDetectadas.join("").toLowerCase();
   if (text.includes("obesidade") || text.includes("sobrepeso")) return "Programa de exercícios para redução de peso e composição corporal, com ênfase em treino aeróbico e resistido, visando déficit calórico e melhora metabólica associada a reeducação alimentar.";
   if (text.includes("hipertensão") || text.includes("has") || text.includes("cardio")) return "Prescrição de treino aeróbico moderado a intenso para condicionamento cardiorrespiratório com monitoramento de FC e PSE, progredindo para treino intervalado conforme tolerância cardiovascular.";
   if (text.includes("diabetes") || text.includes("dm")) return "Treino combinado aeróbico e resistido para controle glicêmico e sensibilidade à insulina, com ênfase em grandes grupos musculares, séries moderadas e supervisão de glicemia pré/pós treino.";
@@ -674,7 +656,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding: isMobile ? 14 : 24 }}>
       <div style={{ maxWidth:680, margin:"0 auto" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
-          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}>🏋️ Educação Física / Performance</span>
+          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}> Educação Física / Performance</span>
           <button onClick={() => { localStorage.removeItem("sasyra_module"); window.location.reload(); }} style={ghostBtn({ fontSize:12 })}>Sair</button>
         </div>
         <div style={{ fontSize:13, color:C.textMuted, marginBottom:6 }}>Selecione um aluno para iniciar o atendimento</div>
@@ -683,19 +665,14 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Alunos {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
             <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} />
-            <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-              {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Aluno"}
+            <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Aluno"}
             </button>
           </div>
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.green}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.green, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Aluno" : "➕ Novo Aluno"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.green, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Aluno" : "+ Novo Aluno"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do aluno"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -706,10 +683,8 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -733,8 +708,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -744,13 +718,11 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.green, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.green, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -760,17 +732,15 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar aluno">✏️</button>
+                  title="Editar aluno">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir aluno">🗑</button>
+                  title="Excluir aluno">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && deleteStep === 1 && (
+      </div> {deleteTarget && deleteStep === 1 && (
         <div style={{
           position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)",
           display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000,
@@ -779,7 +749,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
             background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px",
             maxWidth:420, width:"90%", textAlign:"center", fontFamily:F,
           }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>⚠️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Alerta: </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Excluir aluno</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -802,10 +772,9 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
             background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px",
             maxWidth:420, width:"90%", textAlign:"center", fontFamily:F,
           }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>🔴</div>
+            <div style={{ fontSize:40, marginBottom:12 }}></div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Confirmação final</div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-              Todos os dados de avaliação e treinos de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de avaliação e treinos de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
             </div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -826,7 +795,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
             background:C.surface, border:`1px solid ${C.green}`, borderRadius:16, padding:"24px 28px",
             maxWidth:420, width:"90%", textAlign:"center", fontFamily:F,
           }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.green, marginBottom:8 }}>Editar dados do aluno</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{editTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
@@ -848,7 +817,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 setEditTarget(null);
                 setShowForm(true);
               }}
-                style={{ background:C.green, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"#061A0C", cursor:"pointer", fontFamily:F }}>Continuar</button>
+                style={{ background:C.green, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"var(--primaryText)", cursor:"pointer", fontFamily:F }}>Continuar</button>
             </div>
           </div>
         </div>
@@ -860,13 +829,10 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding: isMobile ? "0 12px" : "0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", height: isMobile ? 52 : 60, flexWrap:"nowrap", overflowX:"auto" }}>
         <div style={{ display:"flex", alignItems:"center", gap: isMobile ? 6 : 12, flexShrink:0 }}>
-          <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })}>← Alunos</button>
-          {!isMobile && <span style={{ fontSize:11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}>
-            🏋️ Educação Física / Performance
+          <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })}>← Alunos</button> {!isMobile && <span style={{ fontSize:11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}> Educação Física / Performance
           </span>}
         </div>
-        <div style={{ display:"flex", gap: isMobile ? 2 : 4, overflowX:"auto", flexShrink:0 }}>
-          {[["avaliacao","🔬","Avaliação Física"],["prescricao","📝","Prescrição"],["evolucao","📈","Evolução"],["relatorio","📊","Relatório"],["dashboard","📊","Dashboard"],["evidencias","🔬","Evidências"]].map(([k,ic,lb,badge]) => (
+        <div style={{ display:"flex", gap: isMobile ? 2 : 4, overflowX:"auto", flexShrink:0 }}> {[["avaliacao","","Avaliação Física"],["prescricao","","Prescrição"],["evolucao","","Evolução"],["relatorio","","Relatório"],["dashboard","","Dashboard"],["evidencias","","Evidências"]].map(([k,ic,lb,badge]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.greenBg : "transparent",
               border: `1px solid ${tab === k ? C.green + "50" : "transparent"}`,
@@ -875,9 +841,9 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               color: tab === k ? C.green : C.textMuted, cursor: "pointer", fontFamily: F,
               position:"relative",
               whiteSpace:"nowrap",
-            }}>{ic}{isMobile ? "" : " "}{isMobile ? "" : lb}{badge > 0 && (
+            }}>{ic}{isMobile ? "" : ""}{isMobile ? "" : lb}{badge > 0 && (
               <span style={{
-                position:"absolute", top:-4, right:-4, background:C.amber, color:"#061A0C",
+                position:"absolute", top:-4, right:-4, background:C.amber, color:"var(--primaryText)",
                 fontSize:9, fontWeight:800, borderRadius:"50%", width:18, height:18,
                 display:"flex", alignItems:"center", justifyContent:"center",
               }}>{badge}</span>
@@ -902,14 +868,12 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
             divisao,
             pseSessoes,
             macrociclo,
-          })} style={ghostBtn({ padding:"5px 10px", fontSize:11 })}>📄 Gerar PDF</button>
-          {student?.nome && (
-            <button onClick={() => { generatePatientCode(student.id || student.nome); setPatientShareOpen(true); }} style={ghostBtn({ padding:"5px 10px", fontSize:11 })}>📱 Compartilhar</button>
+          })} style={ghostBtn({ padding:"5px 10px", fontSize:11 })}> Gerar PDF</button> {student?.nome && (
+            <button onClick={() => { generatePatientCode(student.id || student.nome); setPatientShareOpen(true); }} style={ghostBtn({ padding:"5px 10px", fontSize:11 })}> Compartilhar</button>
           )}
           {student?.nome && (
             <>
-              <div style={{ width:30, height:30, background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:C.green }}>
-                {student.nome[0]?.toUpperCase()}
+              <div style={{ width:30, height:30, background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:C.green }}> {student.nome[0]?.toUpperCase()}
               </div>
               <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>
             </>
@@ -917,29 +881,21 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}>
-
-        {tab === "avaliacao" && (
+      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}> {tab === "avaliacao" && (
           <>
-            <Section title="Anamnese e Mapeamento de Objetivos" icon="📋">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Descreva o objetivo principal, restrições clínicas e queixas do aluno. O sistema detectará automaticamente restrições e metas.
+            <Section title="Anamnese e Mapeamento de Objetivos">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Descreva o objetivo principal, restrições clínicas e queixas do aluno. O sistema detectará automaticamente restrições e metas.
               </div>
               <div>
                 <span style={lbl()}>Objetivo Principal / Queixa</span>
                 <AudioField value={queixa} onChange={handleQueixaChange}
                   placeholder="Ex: Aluno busca hipertrofia de MMSS, emagrecimento, relata condromalácia patelar no joelho E…" rows={3} />
-              </div>
-
-              {condicoesDetectadas.length > 0 && (
+              </div> {condicoesDetectadas.length > 0 && (
                 <div style={{ marginTop:12, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"12px 14px" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}>
-                    🔍 Condições identificadas na queixa
+                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}> Condições identificadas na queixa
                   </div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-                    {condicoesDetectadas.map(c => (
-                      <span key={c} style={{ fontSize:11, color:C.blue, background:C.blueBg, border:`1px solid ${C.blue}30`, borderRadius:6, padding:"3px 10px" }}>
-                        {c.replace(/-/g, " ")}
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {condicoesDetectadas.map(c => (
+                      <span key={c} style={{ fontSize:11, color:C.blue, background:C.blueBg, border:`1px solid ${C.blue}30`, borderRadius:6, padding:"3px 10px" }}> {c.replace(/-/g, "")}
                       </span>
                     ))}
                   </div>
@@ -947,11 +903,10 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               )}
 
               {restricoes.length > 0 && (
-                <div style={{ marginTop:12 }}>
-                  {restricoes.map((r, i) => (
+                <div style={{ marginTop:12 }}> {restricoes.map((r, i) => (
                     <div key={i} style={{ background: r.tipo === "alerta" ? C.redBg : C.amberBg, border:`1px solid ${r.tipo === "alerta" ? C.red : C.amber}40`, borderRadius:10, padding:"12px 14px", marginBottom:8 }}>
                       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:4 }}>
-                        <span style={{ fontSize:14 }}>{r.tipo === "alerta" ? "🚫" : "⚠️"}</span>
+                        <span style={{ fontSize:14 }}>{r.tipo === "alerta" ? "" : "Alerta: "}</span>
                         <span style={{ fontWeight:700, fontSize:12, color: r.tipo === "alerta" ? C.red : C.amber }}>{r.local}</span>
                       </div>
                       <div style={{ fontSize:12, color:C.textSub, lineHeight:1.6 }}>{r.descricao || r.alerta}</div>
@@ -964,20 +919,15 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               {acsmRisk && (
                 <div style={{ marginTop:12, background: `${acsmRisk.cor}12`, border:`1px solid ${acsmRisk.cor}50`, borderRadius:10, padding:"12px 14px" }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                    <span style={{ fontSize:16 }}>{acsmRisk.estagio === 3 ? "🔴" : acsmRisk.estagio === 2 ? "🟡" : "🟢"}</span>
-                    <span style={{ fontSize:11, fontWeight:800, letterSpacing:"0.1em", textTransform:"uppercase", color: acsmRisk.cor }}>
-                      Estratificação de Risco ACSM — {acsmRisk.label}
+                    <span style={{ fontSize:16 }}>{acsmRisk.estagio === 3 ? "" : acsmRisk.estagio === 2 ? "" : ""}</span>
+                    <span style={{ fontSize:11, fontWeight:800, letterSpacing:"0.1em", textTransform:"uppercase", color: acsmRisk.cor }}> Estratificação de Risco ACSM — {acsmRisk.label}
                     </span>
                   </div>
                   <div style={{ fontSize:12, color:C.textSub, lineHeight:1.6, marginBottom:6 }}>{acsmRisk.descricao}</div>
-                  <div style={{ fontSize:11, color: acsmRisk.cor, background:`${acsmRisk.cor}18`, borderRadius:6, padding:"6px 10px", lineHeight:1.5 }}>
-                    📋 {acsmRisk.recomendacao}
-                  </div>
-                  {acsmRisk.fatoresIdentificados?.length > 0 && (
-                    <div style={{ marginTop:8, display:"flex", flexWrap:"wrap", gap:4 }}>
-                      {acsmRisk.fatoresIdentificados.map(f => (
-                        <span key={f} style={{ fontSize:10, color:C.textMuted, background:C.surface, border:`1px solid ${C.border}`, borderRadius:6, padding:"2px 8px" }}>
-                          {RISK_FACTOR_LABELS[f] || f}
+                  <div style={{ fontSize:11, color: acsmRisk.cor, background:`${acsmRisk.cor}18`, borderRadius:6, padding:"6px 10px", lineHeight:1.5 }}> {acsmRisk.recomendacao}
+                  </div> {acsmRisk.fatoresIdentificados?.length > 0 && (
+                    <div style={{ marginTop:8, display:"flex", flexWrap:"wrap", gap:4 }}> {acsmRisk.fatoresIdentificados.map(f => (
+                        <span key={f} style={{ fontSize:10, color:C.textMuted, background:C.surface, border:`1px solid ${C.border}`, borderRadius:6, padding:"2px 8px" }}> {RISK_FACTOR_LABELS[f] || f}
                         </span>
                       ))}
                     </div>
@@ -988,14 +938,12 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               {bridgeExibidas.length > 0 && (
                 <div style={{ marginTop:16, border:`1px solid ${C.amber}50`, borderRadius:12, overflow:"hidden" }}>
                   <div style={{ background:C.amberBg, padding:"10px 14px", borderBottom:`1px solid ${C.amber}30`, display:"flex", alignItems:"center", gap:8 }}>
-                    <span style={{ fontSize:14 }}>🔗</span>
-                    <span style={{ fontSize:11, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", flex:1 }}>
-                      Ponte de Transição — Dados da Fisioterapia ({bridgeExibidas.length} {bridgeExibidas.length === 1 ? "restrição" : "restrições"})
+                    <span style={{ fontSize:14 }}></span>
+                    <span style={{ fontSize:11, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", flex:1 }}> Ponte de Transição — Dados da Fisioterapia ({bridgeExibidas.length} {bridgeExibidas.length === 1 ? "restrição" : "restrições"})
                     </span>
                     <span style={{ fontSize:9, color:C.textMuted }}>sasyra_assessments</span>
                   </div>
-                  <div style={{ padding:"10px 14px", background:C.card }}>
-                    {bridgeExibidas.map((r, i) => {
+                  <div style={{ padding:"10px 14px", background:C.card }}> {bridgeExibidas.map((r, i) => {
                       const desatualizada = isAvaliacaoDesatualizada(r.dataAvaliacao);
                       return (
                       <div key={i} style={{
@@ -1005,27 +953,20 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                         opacity: desatualizada ? 0.7 : 1,
                       }}>
                         <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:4 }}>
-                          <span style={{ fontSize:13 }}>{r.tipo === "alerta" ? "🚫" : r.tipo === "modificacao" ? "⚠️" : "ℹ️"}</span>
-                          <span style={{ fontSize:11, fontWeight:700, color: r.tipo === "alerta" ? C.red : r.tipo === "modificacao" ? C.amber : C.blue }}>
-                            {r.local}{r.dataAvaliacao ? ` · ${r.dataAvaliacao}` : ""}
-                          </span>
-                          {desatualizada && (
-                            <span style={{ fontSize:9, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}>
-                              +90 dias
+                          <span style={{ fontSize:13 }}>{r.tipo === "alerta" ? "" : r.tipo === "modificacao" ? "Alerta: " : "ℹ"}</span>
+                          <span style={{ fontSize:11, fontWeight:700, color: r.tipo === "alerta" ? C.red : r.tipo === "modificacao" ? C.amber : C.blue }}> {r.local}{r.dataAvaliacao ? ` · ${r.dataAvaliacao}` : ""}
+                          </span> {desatualizada && (
+                            <span style={{ fontSize:9, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:4, padding:"1px 6px", fontWeight:700 }}> +90 dias
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize:11, color:C.textSub, lineHeight:1.5, marginBottom:4 }}>{r.descricao}</div>
-                        {r.alternativa && (
-                          <div style={{ fontSize:10, color:C.amber, background:C.amberBg, borderRadius:4, padding:"4px 8px", marginTop:4 }}>
-                            💡 {r.alternativa}
+                        <div style={{ fontSize:11, color:C.textSub, lineHeight:1.5, marginBottom:4 }}>{r.descricao}</div> {r.alternativa && (
+                          <div style={{ fontSize:10, color:C.amber, background:C.amberBg, borderRadius:4, padding:"4px 8px", marginTop:4 }}> {r.alternativa}
                           </div>
                         )}
                         <div style={{ fontSize:9, color:C.textMuted, marginTop:4, fontStyle:"italic" }}>{r.evidencia}</div>
-                        <div style={{ fontSize:8, color:C.textDim, marginTop:3 }}>Origem: {r.origem}</div>
-                        {desatualizada && (
-                          <div style={{ marginTop:6, fontSize:10, color:C.amber, fontStyle:"italic" }}>
-                            📅 Avaliação com mais de 90 dias — reavaliar antes de prescrever.
+                        <div style={{ fontSize:8, color:C.textDim, marginTop:3 }}>Origem: {r.origem}</div> {desatualizada && (
+                          <div style={{ marginTop:6, fontSize:10, color:C.amber, fontStyle:"italic" }}> Avaliação com mais de 90 dias — reavaliar antes de prescrever.
                           </div>
                         )}
                       </div>
@@ -1037,10 +978,8 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
 
               <div style={{ marginTop:16 }}>
                 <span style={lbl()}>Objetivo do Treino</span>
-                <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:6 }}>
-                  {OBJETIVOS.map(o => (
-                    <button key={o.id} onClick={() => setObjetivo(objetivo === o.id ? "" : o.id)} style={iconBtn(objetivo === o.id, C.green)}>
-                      {objetivo === o.id && <span style={{fontSize:10}}>✓ </span>}{o.icon} {o.label}
+                <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:6 }}> {OBJETIVOS.map(o => (
+                    <button key={o.id} onClick={() => setObjetivo(objetivo === o.id ? "" : o.id)} style={iconBtn(objetivo === o.id, C.green)}> {objetivo === o.id && <span style={{fontSize:10}}></span>}{o.icon} {o.label}
                     </button>
                   ))}
                 </div>
@@ -1052,10 +991,8 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                   value={nivel} onChange={setNivel} />
               </div>
 
-              <Section title="CIF — Classificação Internacional de Funcionalidade" icon="🏛️">
-                {cifKeys.length > 0 && (
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-                    {cifEntries.slice(0, 12).map(c => (
+              <Section title="CIF — Classificação Internacional de Funcionalidade"> {cifKeys.length > 0 && (
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {cifEntries.slice(0, 12).map(c => (
                       <span key={c.code} style={{ fontSize:11, color:C.green, background:C.greenBg, border:`1px solid ${C.green}30`, borderRadius:6, padding:"3px 10px", lineHeight:1.6 }}>
                         <strong>{c.code}</strong>: {c.desc}
                       </span>
@@ -1068,11 +1005,9 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
 
                 <div style={{ marginTop:12 }}>
                   <span style={lbl()}>Diagnóstico Cinesioterapêutico (DCT)</span>
-                  <input type="text" value={diagnosticoCinesio} onChange={e => setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Programa de exercícios para condicionamento cardiorrespiratório e redução de peso" />
-                  {!diagnosticoCinesio && dctSuggestion && (
+                  <input type="text" value={diagnosticoCinesio} onChange={e => setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Programa de exercícios para condicionamento cardiorrespiratório e redução de peso" /> {!diagnosticoCinesio && dctSuggestion && (
                     <button onClick={() => setDiagnosticoCinesio(dctSuggestion)}
-                      style={{ ...ghostBtn({ fontSize:10, marginTop:6 }), borderStyle:"dashed" }}>
-                      💡 Sugerir DCT
+                      style={{ ...ghostBtn({ fontSize:10, marginTop:6 }), borderStyle:"dashed" }}> Sugerir DCT
                     </button>
                   )}
                 </div>
@@ -1084,26 +1019,23 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                   value={yellowFlags} onChange={setYellowFlags} activeColor={C.amber} />
               </div>
 
-              <CollapsibleSection title="BodyMap — Mapa Corporal de Dor" icon="🧍" expanded={expandedSections.includes("bodymap")} onToggle={() => toggleSection("bodymap")}>
+              <CollapsibleSection title="BodyMap — Mapa Corporal de Dor" expanded={expandedSections.includes("bodymap")} onToggle={() => toggleSection("bodymap")}>
                 <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:C.green, ...C }} sex={student?.sexo} />
               </CollapsibleSection>
             </Section>
 
-            <Accordion title="Composição Corporal — Protocolo de Pollock" icon="📏" defaultOpen>
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}>
-                Protocolo de Pollock de {protocoloDobras === "7" ? "7" : "3"} dobras cutâneas. Selecione o protocolo e preencha as medidas em milímetros.
+            <Accordion title="Composição Corporal — Protocolo de Pollock" defaultOpen>
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}> Protocolo de Pollock de {protocoloDobras === "7" ? "7" : "3"} dobras cutâneas. Selecione o protocolo e preencha as medidas em milímetros.
               </div>
               <div style={{ marginBottom:12 }}>
                 <span style={lbl()}>Protocolo</span>
                 <SingleSelect options={[{ value:"7", label:"Pollock 7 Dobras (completo)" }, { value:"3", label:"Pollock 3 Dobras (abdominal, coxa, peitoral)" }]}
                   value={protocoloDobras} onChange={setProtocoloDobras} />
               </div>
-              <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap:10 }}>
-                {(protocoloDobras === "7" ? DOBRAS_LOCATIONS : DOBRAS_LOCATIONS.filter(d => ["peitoral","abdominal","coxa"].includes(d.id))).map(d => (
+              <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap:10 }}> {(protocoloDobras === "7" ? DOBRAS_LOCATIONS : DOBRAS_LOCATIONS.filter(d => ["peitoral","abdominal","coxa"].includes(d.id))).map(d => (
                   <NumericField key={d.id} label={d.label} value={dobras[d.id]} onChange={v => setDobras(p => ({ ...p, [d.id]: v }))} unit="mm" min={0} max={80} step={0.5} />
                 ))}
-              </div>
-              {(protocoloDobras === "7" ? DOBRAS_LOCATIONS : DOBRAS_LOCATIONS.filter(d => ["peitoral","abdominal","coxa"].includes(d.id))).map(d => (
+              </div> {(protocoloDobras === "7" ? DOBRAS_LOCATIONS : DOBRAS_LOCATIONS.filter(d => ["peitoral","abdominal","coxa"].includes(d.id))).map(d => (
                 <div key={`desc-${d.id}`} style={{ fontSize:10, color:C.textDim, marginTop:2, marginBottom:4 }}>{d.desc}</div>
               ))}
 
@@ -1128,15 +1060,13 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               )}
             </Accordion>
 
-            <Accordion title="Composição Corporal — ISAK (6 Dobras)" icon="📏">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}>
-                Protocolo ISAK de 6 dobras cutâneas. Preencha as medidas em milímetros e o peso do aluno.
+            <Accordion title="Composição Corporal — ISAK (6 Dobras)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}> Protocolo ISAK de 6 dobras cutâneas. Preencha as medidas em milímetros e o peso do aluno.
               </div>
               <div style={{ marginBottom:10 }}>
                 <NumericField label="Peso do Aluno" value={pesoIsak} onChange={setPesoIsak} unit="kg" min={30} max={300} step={0.1} />
               </div>
-              <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap:10 }}>
-                {[
+              <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap:10 }}> {[
                   { id:"tricipital", label:"Tricipital", desc:"Ponto médio entre acrômio e olécrano, face posterior" },
                   { id:"subescapular", label:"Subescapular", desc:"2 cm abaixo do ângulo inferior da escápula, diagonal 45°" },
                   { id:"suprailiaca", label:"Supra-ilíaca", desc:"Acima da crista ilíaca, linha axilar média, diagonal" },
@@ -1149,9 +1079,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                     <div style={{ fontSize:9, color:C.textDim, marginTop:1 }}>{d.desc}</div>
                   </div>
                 ))}
-              </div>
-
-              {isakResult && (
+              </div> {isakResult && (
                 <div style={{ marginTop:12, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"14px 16px" }}>
                   <div style={{ display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:10 }}>
                     <div style={{ textAlign:"center" }}>
@@ -1176,18 +1104,15 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               )}
             </Accordion>
 
-            <Accordion title="Composição Corporal — Bioimpedância (BIA)" icon="⚡">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}>
-                Valores obtidos do aparelho de bioimpedância. Preencha peso, altura, resistência (R) e reactância (Xc).
+            <Accordion title="Composição Corporal — Bioimpedância (BIA)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}> Valores obtidos do aparelho de bioimpedância. Preencha peso, altura, resistência (R) e reactância (Xc).
               </div>
               <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "1fr 1fr", gap:10 }}>
                 <NumericField label="Peso (kg)" value={pesoBia} onChange={setPesoBia} unit="kg" min={20} max={300} step={0.1} />
                 <NumericField label="Altura (cm)" value={alturaBia} onChange={setAlturaBia} unit="cm" min={50} max={250} step={0.5} />
                 <NumericField label="Resistência (R)" value={biaResistencia} onChange={setBiaResistencia} unit="Ω" min={200} max={900} step={1} />
                 <NumericField label="Reactância (Xc)" value={biaReactancia} onChange={setBiaReactancia} unit="Ω" min={10} max={200} step={1} />
-              </div>
-
-              {biaResult && (
+              </div> {biaResult && (
                 <div style={{ marginTop:12, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:10, padding:"14px 16px" }}>
                   <div style={{ display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:10 }}>
                     <div style={{ textAlign:"center" }}>
@@ -1210,12 +1135,9 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                   <div style={{ fontSize:9, color:C.textMuted, marginTop:8, fontStyle:"italic" }}>{biaResult.referencia}</div>
                 </div>
               )}
-            </Accordion>
-
-            {bfEvolution.length > 0 && (
-              <Accordion title={`Evolução do % de Gordura (${bfEvolution.length} avaliações)`} icon="📈" defaultOpen>
-                <div style={{ display:"flex", alignItems:"flex-end", gap:6, height:120, padding:"8px 4px" }}>
-                  {bfEvolution.map((pt, i) => {
+            </Accordion> {bfEvolution.length > 0 && (
+              <Accordion title={`Evolução do % de Gordura (${bfEvolution.length} avaliações)`} defaultOpen>
+                <div style={{ display:"flex", alignItems:"flex-end", gap:6, height:120, padding:"8px 4px" }}> {bfEvolution.map((pt, i) => {
                     const h = (pt.percentualGordura / 50) * 100;
                     const c = pt.percentualGordura <= 15 ? C.green : pt.percentualGordura <= 25 ? C.amber : C.red;
                     return (
@@ -1231,8 +1153,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:C.textMuted, marginTop:6 }}>
                   <span>{bfEvolution[0].data} — {bfEvolution[0].percentualGordura}%</span>
                   <span>{bfEvolution[bfEvolution.length - 1].data} — {bfEvolution[bfEvolution.length - 1].percentualGordura}%</span>
-                </div>
-                {bfEvolution.length >= 2 && (
+                </div> {bfEvolution.length >= 2 && (
                   <div style={{ textAlign:"center", marginTop:6 }}>
                     <span style={{ fontSize:10, fontWeight:700, color: bfEvolution[bfEvolution.length - 1].percentualGordura < bfEvolution[0].percentualGordura ? C.green : C.red }}>
                       Δ {+(bfEvolution[bfEvolution.length - 1].percentualGordura - bfEvolution[0].percentualGordura).toFixed(1)} p.p.
@@ -1243,9 +1164,8 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               </Accordion>
             )}
 
-            <Accordion title="Goniometria (ADM)" icon="📐">
-              <div style={{ display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:2 }}>
-                {gonioRows.map((row, i) => (
+            <Accordion title="Goniometria (ADM)">
+              <div style={{ display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:2 }}> {gonioRows.map((row, i) => (
                   <GonioRow key={i} joint={row.joint} ref={row.ref} l={row.l} r={row.r} index={i}
                     onChange={(idx, side, val) => setGonioRows(prev => { const p=[...prev]; p[idx]={...p[idx],[side]:val}; return p; })}
                     colors={{ accent:C.green, ...C }} />
@@ -1253,9 +1173,8 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               </div>
             </Accordion>
 
-            <Accordion title="Força Muscular (MRC 0-5)" icon="💪">
-              <div style={{ display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:2 }}>
-                {mrcRows.map((row, i) => (
+            <Accordion title="Força Muscular (MRC 0-5)">
+              <div style={{ display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:2 }}> {mrcRows.map((row, i) => (
                   <MRCRow key={i} muscle={row.muscle} value={row.value} index={i}
                     onChange={(idx, val) => setMrcRows(prev => { const p=[...prev]; p[idx]={...p[idx],value:val}; return p; })}
                     colors={{ accent:C.green, ...C }} />
@@ -1263,9 +1182,8 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               </div>
             </Accordion>
 
-            <Accordion title="Testes Especiais em Performance" icon="🔬">
-              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                {PE_TESTES.map(test => {
+            <Accordion title="Testes Especiais em Performance">
+              <div style={{ display:"flex", flexDirection:"column", gap:6 }}> {PE_TESTES.map(test => {
                   const active = testResults.some(t => t.id === test.id);
                   return (
                     <TestCard key={test.id} test={test} active={active}
@@ -1296,19 +1214,15 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 bodyPain,
                 yellowFlags,
                 diagnosticoCinesio,
-              })} style={ghostBtn({ fontSize:11 })}>💾 Salvar Avaliação</button>
-            </div>
-
-            {savedAssessments.length > 0 && (
-              <Accordion title={`Histórico de Avaliações (${savedAssessments.length})`} icon="📚">
-                {[...savedAssessments].reverse().map((a, i) => (
+              })} style={ghostBtn({ fontSize:11 })}> Salvar Avaliação</button>
+            </div> {savedAssessments.length > 0 && (
+              <Accordion title={`Histórico de Avaliações (${savedAssessments.length})`}> {[...savedAssessments].reverse().map((a, i) => (
                   <div key={a.id} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", marginBottom:8 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
                       <span style={{ fontSize:11, fontWeight:700, color:C.green }}>{a.data}</span>
                       <span style={{ fontSize:10, color:C.textMuted }}>{a.protocolo}</span>
                     </div>
-                    <div style={{ display:"flex", gap:12, fontSize:11, color:C.textSub }}>
-                      {a.percentualGordura != null && <span>%BF: <strong style={{color:C.text}}>{a.percentualGordura}%</strong></span>}
+                    <div style={{ display:"flex", gap:12, fontSize:11, color:C.textSub }}> {a.percentualGordura != null && <span>%BF: <strong style={{color:C.text}}>{a.percentualGordura}%</strong></span>}
                       {a.cooper?.vo2max && <span>VO₂máx: <strong style={{color:C.text}}>{a.cooper.vo2max}</strong></span>}
                       {a.rm?.rm && <span>1RM: <strong style={{color:C.text}}>{a.rm.rm} kg</strong></span>}
                     </div>
@@ -1317,13 +1231,11 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               </Accordion>
             )}
 
-            <Accordion title="Avaliação Cardiorrespiratória — VO₂ Máx" icon="❤️">
+            <Accordion title="Avaliação Cardiorrespiratória — VO₂ Máx">
               <div style={{ marginBottom:16 }}>
                 <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:8 }}>Teste de Cooper (12 minutos)</div>
                 <div style={{ fontSize:12, color:C.textMuted, marginBottom:10 }}>Correr a máxima distância possível em 12 minutos em superfície plana.</div>
-                <NumericField label="Distância percorrida" value={cooperDistancia} onChange={setCooperDistancia} unit="metros" min={0} max={6000} step={10} />
-
-                {cooperResult && (
+                <NumericField label="Distância percorrida" value={cooperDistancia} onChange={setCooperDistancia} unit="metros" min={0} max={6000} step={10} /> {cooperResult && (
                   <div style={{ marginTop:10, background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:10, padding:"12px 14px" }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                       <div>
@@ -1358,9 +1270,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                   <NumericField label="Idade" value={rockportIdade} onChange={setRockportIdade} unit="anos" min={10} max={100} />
                   <NumericField label="Tempo (min)" value={rockportTempo} onChange={setRockportTempo} unit="min" min={5} max={60} step={0.1} />
                   <NumericField label="FC Final (bpm)" value={rockportFC} onChange={setRockportFC} unit="bpm" min={60} max={220} />
-                </div>
-
-                {rockportResult && (
+                </div> {rockportResult && (
                   <div style={{ marginTop:10, background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:10, padding:"12px 14px" }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                       <div>
@@ -1382,19 +1292,16 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               </div>
             </Accordion>
 
-            <Accordion title="Avaliação Neuromuscular — 1RM Preditivo" icon="💪">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}>
-                Teste de Repetição Máxima (RM) preditivo. Realize o aquecimento adequado e escolha uma carga que permita entre 2-15 repetições máximas.
+            <Accordion title="Avaliação Neuromuscular — 1RM Preditivo">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}> Teste de Repetição Máxima (RM) preditivo. Realize o aquecimento adequado e escolha uma carga que permita entre 2-15 repetições máximas.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
                 <NumericField label="Carga utilizada" value={rmCarga} onChange={setRmCarga} unit="kg" min={0} max={500} step={1} />
                 <NumericField label="Repetições máximas" value={rmRepeticoes} onChange={setRmRepeticoes} unit="reps" min={1} max={15} />
-              </div>
-
-              {rmResult && rmResult.bloqueio && (
+              </div> {rmResult && rmResult.bloqueio && (
                 <div style={{ marginTop:12, background:C.redBg, border:`1px solid ${C.red}50`, borderRadius:10, padding:"14px 16px" }}>
                   <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:8 }}>
-                    <span style={{ fontSize:20 }}>🚫</span>
+                    <span style={{ fontSize:20 }}></span>
                     <div>
                       <div style={{ fontSize:13, fontWeight:800, color:C.red, marginBottom:4 }}>Teste não válido — {rmResult.repeticoes} repetições</div>
                       <div style={{ fontSize:12, color:C.textSub, lineHeight:1.5 }}>{rmResult.bloqueio.mensagem}</div>
@@ -1437,13 +1344,12 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               )}
             </Accordion>
 
-            <Accordion title="Avaliação Antropométrica — IMC e RCQ" icon="📐">
+            <Accordion title="Avaliação Antropométrica — IMC e RCQ">
               <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "1fr 1fr", gap:14, marginBottom:14 }}>
                 <NumericField label="Peso (kg)" value={pesoImc} onChange={setPesoImc} unit="kg" min={20} max={300} step={0.1} />
                 <NumericField label="Altura (cm)" value={alturaImc} onChange={setAlturaImc} unit="cm" min={50} max={250} step={0.5} />
                 <NumericField label="Cintura (cm)" value={cintura} onChange={setCintura} unit="cm" min={40} max={200} step={0.5} />
-                <NumericField label="Quadril (cm)" value={quadril} onChange={setQuadril} unit="cm" min={40} max={200} step={0.5} />
-                {!student?.sexo && (
+                <NumericField label="Quadril (cm)" value={quadril} onChange={setQuadril} unit="cm" min={40} max={200} step={0.5} /> {!student?.sexo && (
                   <div>
                     <span style={lbl()}>Sexo (para RCQ)</span>
                     <select value={sexoRcq} onChange={e => { setSexoRcq(e.target.value); onUpdateStudent("sexo", e.target.value); }} style={sel()}>
@@ -1454,15 +1360,12 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                     </select>
                   </div>
                 )}
-              </div>
-
-              {imcVal && (
+              </div> {imcVal && (
                 <div style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:10, padding:"12px 14px", marginBottom:10 }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.green, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6 }}>IMC</div>
                   <div style={{ display:"flex", gap:16, alignItems:"center" }}>
                     <span style={{ fontSize:24, fontWeight:900, color:C.text }}>{imcVal.imc}</span>
-                    <span style={{ fontSize:13, fontWeight:700, color: imcVal.imc < 18.5 ? C.amber : imcVal.imc < 25 ? C.green : imcVal.imc < 30 ? C.amber : C.red }}>
-                      {imcVal.classificacao}
+                    <span style={{ fontSize:13, fontWeight:700, color: imcVal.imc < 18.5 ? C.amber : imcVal.imc < 25 ? C.green : imcVal.imc < 30 ? C.amber : C.red }}> {imcVal.classificacao}
                     </span>
                   </div>
                 </div>
@@ -1472,18 +1375,15 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                   <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6 }}>RCQ</div>
                   <div style={{ display:"flex", gap:16, alignItems:"center" }}>
                     <span style={{ fontSize:24, fontWeight:900, color:C.text }}>{rcqVal.rcq}</span>
-                    <span style={{ fontSize:13, fontWeight:700, color: rcqVal.risco === "Baixo" ? C.green : rcqVal.risco === "Moderado" ? C.amber : C.red }}>
-                      Risco {rcqVal.risco}
+                    <span style={{ fontSize:13, fontWeight:700, color: rcqVal.risco === "Baixo" ? C.green : rcqVal.risco === "Moderado" ? C.amber : C.red }}> Risco {rcqVal.risco}
                     </span>
                   </div>
                 </div>
               )}
             </Accordion>
 
-            <Accordion title="Zonas de FC — Karvonen" icon="❤️">
-              <NumericField label="FC Repouso (bpm)" value={fcRepousoInput} onChange={setFcRepousoInput} unit="bpm" min={30} max={120} />
-
-              {fcZonas && (
+            <Accordion title="Zonas de FC — Karvonen">
+              <NumericField label="FC Repouso (bpm)" value={fcRepousoInput} onChange={setFcRepousoInput} unit="bpm" min={30} max={120} /> {fcZonas && (
                 <div style={{ marginTop:12 }}>
                   <div style={{ display:"flex", justifyContent:"space-around", marginBottom:10 }}>
                     <div style={{ textAlign:"center" }}>
@@ -1499,8 +1399,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                       <div style={{ fontSize:18, fontWeight:700, color:C.text }}>{fcZonas.fcReserva} <span style={{ fontSize:10, color:C.textMuted }}>bpm</span></div>
                     </div>
                   </div>
-                  <div style={{ display:"flex", gap:8 }}>
-                    {["moderado","intenso","maximo"].map(z => (
+                  <div style={{ display:"flex", gap:8 }}> {["moderado","intenso","maximo"].map(z => (
                       <div key={z} style={{ flex:1, background:`${FC_ZONA_CORES[z]}18`, border:`1px solid ${FC_ZONA_CORES[z]}40`, borderRadius:8, padding:"8px 10px", textAlign:"center" }}>
                         <div style={{ fontSize:8, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.05em", color:FC_ZONA_CORES[z] }}>{fcZonas.zonas[z].label}</div>
                         <div style={{ fontSize:16, fontWeight:900, color:C.text, marginTop:4 }}>{fcZonas.zonas[z].min}-{fcZonas.zonas[z].max} <span style={{ fontSize:9, color:C.textMuted }}>bpm</span></div>
@@ -1520,20 +1419,16 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:14, marginBottom:14 }}>
                 <div>
                   <span style={lbl()}>Divisão de Treino</span>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:6 }}>
-                    {DIVISOES_TREINO.map(d => (
-                      <button key={d.id} onClick={() => setDivisao(divisao === d.id ? "" : d.id)} style={iconBtn(divisao === d.id, C.green)}>
-                        {divisao === d.id && "✓ "}{d.label}
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:6 }}> {DIVISOES_TREINO.map(d => (
+                      <button key={d.id} onClick={() => setDivisao(divisao === d.id ? "" : d.id)} style={iconBtn(divisao === d.id, C.green)}> {divisao === d.id && ""}{d.label}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div>
                   <span style={lbl()}>Objetivo</span>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:6 }}>
-                    {OBJETIVOS.map(o => (
-                      <button key={o.id} onClick={() => setObjetivo(objetivo === o.id ? "" : o.id)} style={iconBtn(objetivo === o.id, C.green)}>
-                        {objetivo === o.id && "✓ "}{o.icon} {o.label}
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:6 }}> {OBJETIVOS.map(o => (
+                      <button key={o.id} onClick={() => setObjetivo(objetivo === o.id ? "" : o.id)} style={iconBtn(objetivo === o.id, C.green)}> {objetivo === o.id && ""}{o.icon} {o.label}
                       </button>
                     ))}
                   </div>
@@ -1544,36 +1439,28 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 <SingleSelect options={[{ value:"iniciante", label:"Iniciante" }, { value:"intermediario", label:"Intermediário" }, { value:"avancado", label:"Avançado" }]}
                   value={nivel} onChange={setNivel} />
               </div>
-              <button onClick={gerarTreino} disabled={!objetivo} style={{ ...primaryBtn(), opacity: !objetivo ? 0.4 : 1, cursor: !objetivo ? "not-allowed" : "pointer" }}>
-                Gerar Estrutura de Treino
+              <button onClick={gerarTreino} disabled={!objetivo} style={{ ...primaryBtn(), opacity: !objetivo ? 0.4 : 1, cursor: !objetivo ? "not-allowed" : "pointer" }}> Gerar Estrutura de Treino
               </button>
-            </div>
-
-            {objetivo && (
+            </div> {objetivo && (
               <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"12px 14px", marginBottom:16 }}>
-                <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6 }}>
-                  📋 Diretriz Aplicada — {getDiretriz(objetivo).objetivo}
+                <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6 }}> Diretriz Aplicada — {getDiretriz(objetivo).objetivo}
                 </div>
-                <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7 }}>
-                  {getDiretriz(objetivo).repeticoes && <span>Repetições: <strong>{getDiretriz(objetivo).repeticoes.min}-{getDiretriz(objetivo).repeticoes.max}</strong> · </span>}
+                <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7 }}> {getDiretriz(objetivo).repeticoes && <span>Repetições: <strong>{getDiretriz(objetivo).repeticoes.min}-{getDiretriz(objetivo).repeticoes.max}</strong> · </span>}
                   {getDiretriz(objetivo).series && <span>Séries: <strong>{getDiretriz(objetivo).series.min}-{getDiretriz(objetivo).series.max}</strong> · </span>}
                   {getDiretriz(objetivo).descanso && <span>Descanso: <strong>{getDiretriz(objetivo).descanso.min}-{getDiretriz(objetivo).descanso.max}{getDiretriz(objetivo).descanso.unidade}</strong> · </span>}
                   Intensidade: <strong>{getDiretriz(objetivo).intensidade.min}-{getDiretriz(objetivo).intensidade.max}% 1RM</strong>
                 </div>
-                <div style={{ fontSize:10, color:C.textMuted, marginTop:6, fontStyle:"italic" }}>
-                  {getDiretriz(objetivo).referencia}
+                <div style={{ fontSize:10, color:C.textMuted, marginTop:6, fontStyle:"italic" }}> {getDiretriz(objetivo).referencia}
                 </div>
               </div>
             )}
 
             {weeklyVolume.length > 0 && (
-              <Accordion title="Volume Semanal por Grupo Muscular" icon="📊" defaultOpen>
-                <div style={{ fontSize:11, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                  Volume total da semana: <strong style={{ color: C.text }}>{weeklyVolume.reduce((s, g) => s + g.volumeLoad, 0).toLocaleString()} kg·rep</strong> · 
+              <Accordion title="Volume Semanal por Grupo Muscular" defaultOpen>
+                <div style={{ fontSize:11, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Volume total da semana: <strong style={{ color: C.text }}>{weeklyVolume.reduce((s, g) => s + g.volumeLoad, 0).toLocaleString()} kg·rep</strong> · 
                   Média de séries/semana: <strong style={{ color: C.text }}>{(weeklyVolume.reduce((s, g) => s + g.seriesSemanais, 0)).toFixed(0)}</strong>
                 </div>
-                <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(160px, 1fr))", gap:6 }}>
-                  {weeklyVolume.map(g => {
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(160px, 1fr))", gap:6 }}> {weeklyVolume.map(g => {
                     const maxVol = Math.max(...weeklyVolume.map(x => x.volumeLoad), 1);
                     const volPct = (g.volumeLoad / maxVol) * 100;
                     const intensity = g.volumeLoad > maxVol * 0.7 ? C.red : g.volumeLoad > maxVol * 0.4 ? C.amber : C.green;
@@ -1596,24 +1483,21 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
 
             {estruturaTreino.length > 0 && (
               <div style={{ display:"flex", gap:8, marginBottom:14, flexWrap:"wrap" }}>
-                <button onClick={handleSaveTreino} style={primaryBtn({ fontSize:11 })}>💾 Salvar Prescrição</button>
-                {estruturaTreino[0]?.exercicios?.length > 0 && (
+                <button onClick={handleSaveTreino} style={primaryBtn({ fontSize:11 })}> Salvar Prescrição</button> {estruturaTreino[0]?.exercicios?.length > 0 && (
                   <button onClick={() => {
                     const treinoAtual = estruturaTreino.find(g => g.exercicios?.length > 0);
                     if (treinoAtual) setProgressionResult(calcProgression(treinoAtual, nivel));
-                  }} style={ghostBtn({ fontSize:11 })}>📈 Sugerir Progressão</button>
+                  }} style={ghostBtn({ fontSize:11 })}> Sugerir Progressão</button>
                 )}
               </div>
             )}
 
             {progressionResult && (
               <div style={{ background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
-                <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}>
-                  📈 Progressão Sugerida
+                <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}> Progressão Sugerida
                 </div>
                 <div style={{ fontSize:11, color:C.textSub, marginBottom:8 }}>Com base no nível <strong>{nivel}</strong>, sugere-se aumentar as cargas conforme abaixo:</div>
-                <div style={{ display:"grid", gap:6 }}>
-                  {progressionResult.map((ex, i) => (
+                <div style={{ display:"grid", gap:6 }}> {progressionResult.map((ex, i) => (
                     ex.carga && <div key={i} style={{ display:"flex", justifyContent:"space-between", background:C.surface, borderRadius:6, padding:"6px 10px", fontSize:11 }}>
                       <span style={{ color:C.text }}>{ex.nome}</span>
                       <span style={{ color:C.amber, fontWeight:700 }}>{ex.carga} kg {ex.progressao}</span>
@@ -1625,8 +1509,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
 
             {cycleSuggestion && (
               <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"12px 14px", marginBottom:14 }}>
-                <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6 }}>
-                  🔄 Sugestão de Ciclo
+                <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:6 }}> Sugestão de Ciclo
                 </div>
                 <div style={{ fontSize:12, color:C.textSub, lineHeight:1.6 }}>{cycleSuggestion.sugestaoPeriodizacao}</div>
                 <div style={{ fontSize:10, color:C.textMuted, marginTop:4, fontStyle:"italic" }}>{cycleSuggestion.detalhe}</div>
@@ -1635,27 +1518,24 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
 
             {/* Periodização avançada */}
             {objetivo && (
-              <Accordion title="Periodização — Macrociclo" icon="📅">
+              <Accordion title="Periodização — Macrociclo">
                 <div style={{ display:"flex", gap:8, marginBottom:12 }}>
                   <button onClick={() => {
                     const mc = gerarMacrociclo(objetivo, nivel, 16);
                     setMacrociclo(mc);
                     setSemanaAtual(1);
                     setMicroDetalhe(gerarMicrocicloSemanal(mc, 1));
-                  }} style={primaryBtn({ fontSize:11 })}>Gerar Macrociclo (16 semanas)</button>
-                  {macrociclo && (
+                  }} style={primaryBtn({ fontSize:11 })}>Gerar Macrociclo (16 semanas)</button> {macrociclo && (
                     <button onClick={() => {
                       setTransicao(sugerirTransicao(objetivo, semanaAtual));
                     }} style={ghostBtn({ fontSize:11 })}>Verificar Transição</button>
                   )}
-                </div>
-                {macrociclo && (
+                </div> {macrociclo && (
                   <div>
                     <div style={{ fontSize:11, color:C.textMuted, marginBottom:8 }}>
                       <strong style={{color:C.text}}>{macrociclo.params.label}</strong> · {macrociclo.nivel} · {macrociclo.totalSemanas} semanas
                     </div>
-                    <div style={{ display:"flex", gap:4, marginBottom:8 }}>
-                      {Array.from({ length: macrociclo.totalSemanas }, (_, i) => i + 1).map(s => (
+                    <div style={{ display:"flex", gap:4, marginBottom:8 }}> {Array.from({ length: macrociclo.totalSemanas }, (_, i) => i + 1).map(s => (
                         <button key={s} onClick={() => {
                           setSemanaAtual(s);
                           setMicroDetalhe(gerarMicrocicloSemanal(macrociclo, s));
@@ -1668,27 +1548,22 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                           fontSize:10, cursor:"pointer", fontFamily:F,
                         }}>{s}</button>
                       ))}
-                    </div>
-                    {microDetalhe && (
+                    </div> {microDetalhe && (
                       <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px" }}>
-                        <div style={{ fontSize:10, fontWeight:800, textTransform:"uppercase", color:C.green, letterSpacing:"0.1em", marginBottom:6 }}>
-                          Semana {microDetalhe.semana} · {microDetalhe.tipo}
+                        <div style={{ fontSize:10, fontWeight:800, textTransform:"uppercase", color:C.green, letterSpacing:"0.1em", marginBottom:6 }}> Semana {microDetalhe.semana} · {microDetalhe.tipo}
                         </div>
                         <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:8, fontSize:12 }}>
-                          <div><span style={{color:C.textMuted}}>Séries:</span> <strong>{microDetalhe.series}</strong></div>
-                          <div><span style={{color:C.textMuted}}>Repetições:</span> <strong>{microDetalhe.repeticoes}</strong></div>
-                          <div><span style={{color:C.textMuted}}>Intensidade:</span> <strong>{microDetalhe.intensidade}%</strong></div>
-                        </div>
-                        {microDetalhe.tipo === "Deload" && (
-                          <div style={{ marginTop:8, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:6, padding:"6px 10px", fontSize:11, color:C.amber }}>
-                            🔄 Semana de deload — reduzir volume para {microDetalhe.volumeRelativo} do normal
+                          <div><span style={{color:C.textMuted}}>Séries:</span><strong>{microDetalhe.series}</strong></div>
+                          <div><span style={{color:C.textMuted}}>Repetições:</span><strong>{microDetalhe.repeticoes}</strong></div>
+                          <div><span style={{color:C.textMuted}}>Intensidade:</span><strong>{microDetalhe.intensidade}%</strong></div>
+                        </div> {microDetalhe.tipo === "Deload" && (
+                          <div style={{ marginTop:8, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:6, padding:"6px 10px", fontSize:11, color:C.amber }}> Semana de deload — reduzir volume para {microDetalhe.volumeRelativo} do normal
                           </div>
                         )}
                       </div>
                     )}
                     {transicao && (
-                      <div style={{ marginTop:8, background: transicao.prontaParaTransicao ? C.greenBg : C.blueBg, border:`1px solid ${transicao.prontaParaTransicao ? C.green : C.blue}40`, borderRadius:8, padding:"8px 12px", fontSize:11, color:C.textSub }}>
-                        {transicao.prontaParaTransicao ? `✅ Pronto para transição para ${transicao.transitarPara}. ${transicao.descricao}` : `⏳ Aguardando (${transicao.semanasRestantes} semanas restantes). ${transicao.descricao}`}
+                      <div style={{ marginTop:8, background: transicao.prontaParaTransicao ? C.greenBg : C.blueBg, border:`1px solid ${transicao.prontaParaTransicao ? C.green : C.blue}40`, borderRadius:8, padding:"8px 12px", fontSize:11, color:C.textSub }}> {transicao.prontaParaTransicao ? `Pronto para transição para ${transicao.transitarPara}. ${transicao.descricao}` : `⏳ Aguardando (${transicao.semanasRestantes} semanas restantes). ${transicao.descricao}`}
                       </div>
                     )}
                   </div>
@@ -1697,23 +1572,18 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
             )}
 
             {/* PSE de Foster — Monitoramento */}
-            <Accordion title="PSE de Foster — Monitoramento de Carga Interna" icon="📊">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}>
-                Escala CR-10 de Foster para registro da Percepção Subjetiva de Esforço (PSE) pós-sessão.
+            <Accordion title="PSE de Foster — Monitoramento de Carga Interna">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:12, lineHeight:1.6 }}> Escala CR-10 de Foster para registro da Percepção Subjetiva de Esforço (PSE) pós-sessão.
               </div>
               <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:10, marginBottom:12 }}>
                 <div>
                   <span style={lbl()}>PSE da Sessão (CR-10)</span>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginTop:4 }}>
-                    {PSE_CR10.filter(p => p.valor <= 10).map(p => (
-                      <button key={p.valor} onClick={() => setPseAtual(pseAtual === String(p.valor) ? "" : String(p.valor))} style={iconBtn(pseAtual === String(p.valor), PSE_COLORS[p.valor] || C.green)}>
-                        {p.valor}
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginTop:4 }}> {PSE_CR10.filter(p => p.valor <= 10).map(p => (
+                      <button key={p.valor} onClick={() => setPseAtual(pseAtual === String(p.valor) ? "" : String(p.valor))} style={iconBtn(pseAtual === String(p.valor), PSE_COLORS[p.valor] || C.green)}> {p.valor}
                       </button>
                     ))}
-                  </div>
-                  {pseAtual && (
-                    <div style={{ marginTop:4, fontSize:11, color:C.textSub }}>
-                      {PSE_CR10.find(p => p.valor === parseInt(pseAtual))?.rotulo} — {PSE_CR10.find(p => p.valor === parseInt(pseAtual))?.desc}
+                  </div> {pseAtual && (
+                    <div style={{ marginTop:4, fontSize:11, color:C.textSub }}> {PSE_CR10.find(p => p.valor === parseInt(pseAtual))?.rotulo} — {PSE_CR10.find(p => p.valor === parseInt(pseAtual))?.desc}
                     </div>
                   )}
                 </div>
@@ -1744,8 +1614,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                   }
                 }} style={primaryBtn({ fontSize:11 })}>Registrar Sessão</button>
                 <button onClick={() => { setPseSessoes([]); setPseAnalise(null); setDeloadSugs([]); }} style={ghostBtn({ fontSize:11 })}>Limpar</button>
-              </div>
-              {pseAnalise && (
+              </div> {pseAnalise && (
                 <div style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:10, padding:"10px 12px", marginBottom:10 }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.green, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 }}>Carga Interna</div>
                   <div style={{ display:"flex", gap:16, fontSize:13 }}>
@@ -1757,8 +1626,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               )}
               {pseSessoes.length >= 2 && (
                 <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px", marginBottom:10 }}>
-                  <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, marginBottom:6 }}>📈 Análise de Monotonia</div>
-                  {(() => {
+                  <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, marginBottom:6 }}> Análise de Monotonia</div> {(() => {
                     const mono = calcMonotony(pseSessoes);
                     if (!mono) return null;
                     return (
@@ -1769,17 +1637,14 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                           <span>DP: <strong>{mono.dp}</strong></span>
                           <span>Monotonia: <strong style={{color: mono.monotonia > 1.5 ? C.red : C.green}}>{mono.monotonia}</strong></span>
                           <span>Strain: <strong style={{color: mono.strain > 2500 ? C.red : mono.strain > 2000 ? C.amber : C.green}}>{mono.strain}</strong></span>
-                        </div>
-                        {deloadSugs.length > 0 && (
-                          <div style={{ marginTop:8 }}>
-                            {deloadSugs.map((d, i) => (
+                        </div> {deloadSugs.length > 0 && (
+                          <div style={{ marginTop:8 }}> {deloadSugs.map((d, i) => (
                               <div key={i} style={{
                                 background: d.nivel === "alto" ? C.redBg : d.nivel === "medio" ? C.amberBg : C.blueBg,
                                 border:`1px solid ${d.nivel === "alto" ? C.red : d.nivel === "medio" ? C.amber : C.blue}40`,
                                 borderRadius:6, padding:"6px 10px", marginBottom:4, fontSize:11,
                                 color: d.nivel === "alto" ? C.red : d.nivel === "medio" ? C.amber : C.textSub,
-                              }}>
-                                {d.nivel === "alto" ? "🔴 " : d.nivel === "medio" ? "🟡 " : "ℹ️ "}{d.mensagem}
+                              }}> {d.nivel === "alto" ? "" : d.nivel === "medio" ? "" : "ℹ "}{d.mensagem}
                                 <div style={{ marginTop:2, fontSize:10, opacity:0.8 }}>{d.acao}</div>
                               </div>
                             ))}
@@ -1793,8 +1658,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               {pseSessoes.length > 0 && (
                 <div>
                   <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, marginBottom:6 }}>Histórico de Sessões</div>
-                  <div style={{ display:"flex", gap:4, alignItems:"flex-end", height:60, padding:"4px 0" }}>
-                    {pseSessoes.map((s, i) => {
+                  <div style={{ display:"flex", gap:4, alignItems:"flex-end", height:60, padding:"4px 0" }}> {pseSessoes.map((s, i) => {
                       const h = (s.pse / 10) * 100;
                       return (
                         <div key={i} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:2 }}>
@@ -1806,32 +1670,24 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                   </div>
                 </div>
               )}
-            </Accordion>
-
-            {estruturaTreino.map(grupo => {
+            </Accordion> {estruturaTreino.map(grupo => {
               const sugestoes = getExercisesByFoco(grupo.foco);
               return (
-              <Accordion key={grupo.key} title={grupo.nome} icon="🏋️" badge={`${grupo.exercicios.length} ex.`} defaultOpen>
-                <div style={{ fontSize:12, color:C.textMuted, marginBottom:10 }}>Foco: {grupo.foco}</div>
-                {grupo.diretrizAplicada && (
+              <Accordion key={grupo.key} title={grupo.nome} badge={`${grupo.exercicios.length} ex.`} defaultOpen>
+                <div style={{ fontSize:12, color:C.textMuted, marginBottom:10 }}>Foco: {grupo.foco}</div> {grupo.diretrizAplicada && (
                   <div style={{ background:C.surface, borderRadius:8, padding:"8px 12px", marginBottom:10, fontSize:11, color:C.textSub, lineHeight:1.6 }}>
                     <strong style={{ color:C.green }}>Séries:</strong> {grupo.diretrizAplicada.series?.min}-{grupo.diretrizAplicada.series?.max} · <strong style={{ color:C.green }}>Repetições:</strong> {grupo.diretrizAplicada.repeticoes?.min}-{grupo.diretrizAplicada.repeticoes?.max} · <strong style={{ color:C.green }}>Descanso:</strong> {grupo.diretrizAplicada.descanso?.min}-{grupo.diretrizAplicada.descanso?.max}s
                   </div>
                 )}
 
-                <ExerciseSearch onSelect={(ex) => addExercicio(grupo.key, ex)} foco={grupo.foco} blockedExercises={blockedExercises} />
-
-                {sugestoes.length > 0 && grupo.exercicios.length < 12 && (
+                <ExerciseSearch onSelect={(ex) => addExercicio(grupo.key, ex)} foco={grupo.foco} blockedExercises={blockedExercises} /> {sugestoes.length > 0 && grupo.exercicios.length < 12 && (
                   <div style={{ marginTop:12, marginBottom:8 }}>
-                    <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>
-                      ⚡ Sugestões para {grupo.foco}
+                    <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}> Sugestões para {grupo.foco}
                     </div>
-                    <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                      {sugestoes.map(({ muscle, exercises }) => (
+                    <div style={{ display:"flex", flexDirection:"column", gap:6 }}> {sugestoes.map(({ muscle, exercises }) => (
                         <div key={muscle}>
                           <div style={{ fontSize:10, fontWeight:700, color:C.amber, marginBottom:4 }}>{muscle}</div>
-                          <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                            {exercises.map(ex => {
+                          <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {exercises.map(ex => {
                               const jaAdicionado = grupo.exercicios.some(e => e.id.startsWith(ex.id));
                               const isBlocked = blockedExercises?.has(ex.id);
                               return (
@@ -1847,13 +1703,11 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                                     borderRadius:8, padding:"6px 10px",
                                     opacity: jaAdicionado ? 0.7 : isBlocked ? 0.6 : 1,
                                     display:"inline-flex", alignItems:"center", gap:4,
-                                  }}>
-                                  {jaAdicionado && <span style={{fontSize:10}}>✓</span>}
-                                  {isBlocked && <span style={{fontSize:10}}>🚫</span>}
+                                  }}> {jaAdicionado && <span style={{fontSize:10}}></span>}
+                                  {isBlocked && <span style={{fontSize:10}}></span>}
                                   {ex.nome}
                                   {!isBlocked && ex.videoUrl && <span style={{ fontSize:9, color: C.red }}>▶</span>}
-                                  <span style={{ fontSize:9, color: jaAdicionado ? C.green : isBlocked ? C.red : C.textDim }}>
-                                    {isBlocked ? "Restrito" : `(${ex.equipamento})`}
+                                  <span style={{ fontSize:9, color: jaAdicionado ? C.green : isBlocked ? C.red : C.textDim }}> {isBlocked ? "Restrito" : `(${ex.equipamento})`}
                                   </span>
                                 </button>
                               );
@@ -1866,8 +1720,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 )}
 
                 {grupo.exercicios.length > 0 && (
-                  <div style={{ marginTop:12 }}>
-                    {grupo.exercicios.map((ex, idx) => (
+                  <div style={{ marginTop:12 }}> {grupo.exercicios.map((ex, idx) => (
                       <ExerciseRow key={ex.id} exercise={ex} index={idx + 1}
                         onRemove={() => removeExercicio(grupo.key, ex.id)}
                         onUpdate={(updated) => updateExercicio(grupo.key, ex.id, updated)}
@@ -1877,8 +1730,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 )}
 
                 {grupo.exercicios.length === 0 && sugestoes.length === 0 && (
-                  <div style={{ marginTop:10, textAlign:"center", padding:"16px", color:C.textDim, fontSize:12 }}>
-                    Nenhum exercício adicionado. Use a busca acima para adicionar exercícios ao treino.
+                  <div style={{ marginTop:10, textAlign:"center", padding:"16px", color:C.textDim, fontSize:12 }}> Nenhum exercício adicionado. Use a busca acima para adicionar exercícios ao treino.
                   </div>
                 )}
               </Accordion>
@@ -1886,8 +1738,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
             })}
 
             {savedTreinos.length > 0 && (
-              <Accordion title={`Histórico de Prescrições (${savedTreinos.length})`} icon="📚">
-                {[...savedTreinos].reverse().map((tr, i) => (
+              <Accordion title={`Histórico de Prescrições (${savedTreinos.length})`}> {[...savedTreinos].reverse().map((tr, i) => (
                   <div key={tr.id} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", marginBottom:8 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
                       <span style={{ fontSize:11, color:C.green, fontWeight:700 }}>{tr.dataPrescricao} · {OBJETIVOS.find(o => o.id === tr.objetivo)?.label || tr.objetivo}</span>
@@ -1927,8 +1778,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
         )}
 
         {tab === "evolucao" && (
-          <>
-            {enhancer.redFlags.length > 0 && (
+          <> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
                 flags={["Dor torácica ao esforço","Falta de ar / dispneia anormal","Tontura/síncope durante treino","Palpitações","Edema articular sem trauma","Perda de força súbita","Febre + mialgia","Cefaleia intensa pós-exercício"]}
                 colors={peColors} />
@@ -1948,26 +1798,21 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
 
         {tab === "evidencias" && (
           <>
-            <div style={{ marginBottom:14, padding:"12px 16px", background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:12, fontSize:12, color:C.textSub, lineHeight:1.7 }}>
-              📚 Base de evidências científicas para prescrição de treinamento — Diretrizes ACSM, NSCA e estudos randomizados. Atualizado conforme guidelines 2024-2025.
+            <div style={{ marginBottom:14, padding:"12px 16px", background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:12, fontSize:12, color:C.textSub, lineHeight:1.7 }}> Base de evidências científicas para prescrição de treinamento — Diretrizes ACSM, NSCA e estudos randomizados. Atualizado conforme guidelines 2024-2025.
             </div>
 
             <div style={{ marginBottom:16 }}>
-              <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:10 }}>Diretrizes para o Objetivo Atual</div>
-              {objetivo ? (
+              <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:10 }}>Diretrizes para o Objetivo Atual</div> {objetivo ? (
                 <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px" }}>
-                  <div style={{ fontSize:11, fontWeight:700, color:C.green, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}>
-                    {getDiretriz(objetivo).objetivo}
+                  <div style={{ fontSize:11, fontWeight:700, color:C.green, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}> {getDiretriz(objetivo).objetivo}
                   </div>
-                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:10 }}>
-                    {getDiretriz(objetivo).repeticoes && (
+                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:10 }}> {getDiretriz(objetivo).repeticoes && (
                       <div><span style={{ fontSize:10, color:C.textMuted }}>Repetições</span><div style={{ fontSize:16, fontWeight:700, color:C.text }}>{getDiretriz(objetivo).repeticoes.min}-{getDiretriz(objetivo).repeticoes.max}</div></div>
                     )}
                     {getDiretriz(objetivo).series && (
                       <div><span style={{ fontSize:10, color:C.textMuted }}>Séries</span><div style={{ fontSize:16, fontWeight:700, color:C.text }}>{getDiretriz(objetivo).series.min}-{getDiretriz(objetivo).series.max}</div></div>
                     )}
-                    <div><span style={{ fontSize:10, color:C.textMuted }}>Intensidade</span><div style={{ fontSize:16, fontWeight:700, color:C.text }}>{getDiretriz(objetivo).intensidade.min}-{getDiretriz(objetivo).intensidade.max}% 1RM</div></div>
-                    {getDiretriz(objetivo).descanso && (
+                    <div><span style={{ fontSize:10, color:C.textMuted }}>Intensidade</span><div style={{ fontSize:16, fontWeight:700, color:C.text }}>{getDiretriz(objetivo).intensidade.min}-{getDiretriz(objetivo).intensidade.max}% 1RM</div></div> {getDiretriz(objetivo).descanso && (
                       <div><span style={{ fontSize:10, color:C.textMuted }}>Descanso</span><div style={{ fontSize:16, fontWeight:700, color:C.text }}>{getDiretriz(objetivo).descanso.min}-{getDiretriz(objetivo).descanso.max}s</div></div>
                     )}
                   </div>
@@ -1979,8 +1824,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
               )}
             </div>
 
-            <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:10 }}>Referências Científicas</div>
-            {EVIDENCIA_CARDS.map(card => (
+            <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:10 }}>Referências Científicas</div> {EVIDENCIA_CARDS.map(card => (
               <div key={card.id} style={{ background:C.card, border:`1px solid ${C.borderLight}`, borderRadius:10, padding:"14px 16px", marginBottom:10 }}>
                 <div style={{ fontSize:12, fontWeight:700, color:C.text, marginBottom:4 }}>{card.titulo}</div>
                 <div style={{ fontSize:12, color:C.textSub, lineHeight:1.6, marginBottom:6 }}>{card.conteudo}</div>
@@ -1990,9 +1834,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
           </>
         )}
 
-      </div>
-
-      {patientShareOpen && (
+      </div> {patientShareOpen && (
         <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center" }}>
           <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:16, padding:32, maxWidth:500, width:"90%", maxHeight:"90vh", overflowY:"auto" }}>
             <PatientView

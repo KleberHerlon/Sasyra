@@ -1,6 +1,29 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import LogoSVG from '../components/LogoSVG';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BadgeCheck,
+  Bone,
+  Brain,
+  CheckCircle2,
+  HeartPulse,
+  Layers,
+  Loader2,
+  Lock,
+  Mail,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  User,
+} from 'lucide-react';
+import SasyraLogo from '../components/SasyraLogo';
+import LanguageSwitcher from '../components/LanguageSwitcher';
+import { applyTheme, getInitialTheme } from '../utils/theme';
 import { supabase } from '../lib/supabase';
 import './Login.css';
 
@@ -59,6 +82,8 @@ function initTrialSubscriptionIfMissing() {
 }
 
 export default function Login() {
+  const { t } = useTranslation();
+  const [theme, setTheme] = useState(getInitialTheme);
   const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'recovery'
   const [nome, setNome] = useState('');
   const [crefito, setCrefito] = useState('');
@@ -69,6 +94,10 @@ export default function Login() {
   const [successMsg, setSuccessMsg] = useState('');
   const [locked, setLocked] = useState(true);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const unlock = () => {
     if (!locked) return;
@@ -89,7 +118,7 @@ export default function Login() {
     setSuccessMsg('');
 
     if (!email.trim()) {
-      setError('Informe um e-mail profissional válido.');
+      setError(t('auth.errInvalidEmail'));
       return;
     }
 
@@ -102,11 +131,9 @@ export default function Login() {
           });
           if (resetErr) throw resetErr;
         }
-        setSuccessMsg(
-          'Se este e-mail estiver cadastrado, enviaremos as instruções de redefinição de senha em instantes.'
-        );
+        setSuccessMsg(t('auth.msgRecoverySent'));
       } catch (err) {
-        setError(err.message || 'Não foi possível enviar o e-mail de recuperação.');
+        setError(err.message || t('auth.errRecoveryGeneric'));
       } finally {
         setLoading(false);
       }
@@ -114,12 +141,12 @@ export default function Login() {
     }
 
     if (password.length < 6) {
-      setError('A senha deve ter pelo menos 6 caracteres.');
+      setError(t('auth.errPasswordLength'));
       return;
     }
 
     if (mode === 'signup' && !nome.trim()) {
-      setError('Informe seu nome completo para criar sua conta no Trial Gratuito.');
+      setError(t('auth.errFullNameRequired'));
       return;
     }
 
@@ -143,7 +170,7 @@ export default function Login() {
             crefito: crefito.trim(),
           });
           if (!data.session) {
-            setSuccessMsg('Conta criada! Verifique seu e-mail para confirmar o cadastro e acessar.');
+            setSuccessMsg(t('auth.msgAccountCreated'));
             setLoading(false);
             return;
           }
@@ -172,216 +199,306 @@ export default function Login() {
       }
       navigate('/dashboard');
     } catch (err) {
-      setError(err.message || 'Falha na autenticação. Verifique suas credenciais.');
+      setError(err.message || t('auth.errAuthGeneric'));
     } finally {
       setLoading(false);
     }
   };
 
   const titleByMode = {
-    login: 'Acesse sua clínica digital',
-    signup: 'Comece seu Trial Gratuito',
-    recovery: 'Recuperar acesso',
+    login: t('auth.titleLogin'),
+    signup: t('auth.titleSignup'),
+    recovery: t('auth.titleRecovery'),
   };
 
   const subtitleByMode = {
-    login: 'Prontuário clínico baseado em evidências para Fisioterapia.',
-    signup: '7 dias ou 5 avaliações completas com IA — sem cartão de crédito.',
-    recovery: 'Informe seu e-mail para receber o link de redefinição de senha.',
+    login: t('auth.subtitleLogin'),
+    signup: t('auth.subtitleSignup'),
+    recovery: t('auth.subtitleRecovery'),
   };
+
+  const scalesBlocks = [
+    {
+      Icon: Bone,
+      accentBg: 'var(--spec-ortho-bg)',
+      accentFg: 'var(--spec-ortho-fg)',
+      title: t('auth.scalesGroups.orthoTitle'),
+      items: t('auth.scalesGroups.orthoItems'),
+    },
+    {
+      Icon: Brain,
+      accentBg: 'var(--spec-neuro-bg)',
+      accentFg: 'var(--spec-neuro-fg)',
+      title: t('auth.scalesGroups.neuroTitle'),
+      items: t('auth.scalesGroups.neuroItems'),
+    },
+    {
+      Icon: HeartPulse,
+      accentBg: 'var(--spec-cardio-bg)',
+      accentFg: 'var(--spec-cardio-fg)',
+      title: t('auth.scalesGroups.cardioTitle'),
+      items: t('auth.scalesGroups.cardioItems'),
+    },
+    {
+      Icon: Layers,
+      accentBg: 'var(--amberBg)',
+      accentFg: 'var(--amber)',
+      title: t('auth.scalesGroups.cifTitle'),
+      items: t('auth.scalesGroups.cifItems'),
+    },
+  ];
 
   return (
     <div className="login-page-container">
-      {/* Atmospheric Background Elements */}
       <div className="bg-effects">
-        <div className="primary-glow glow-1"></div>
-        <div className="primary-glow glow-2"></div>
+        <div className="primary-glow glow-1" />
+        <div className="primary-glow glow-2" />
       </div>
 
-      {/* Login Container */}
-      <main className="login-main">
-        {/* Header / Logo */}
-        <div className="login-header animate-float">
-          <LogoSVG />
-          <div className="launch-pills" aria-label="Especialidades ativas">
-            <span className="launch-pill">🦴 Ortopedia</span>
-            <span className="launch-pill">🧠 Neurofuncional</span>
-            <span className="launch-pill">❤️ Cardiorrespiratória</span>
+      {/* Top Utility Bar */}
+      <header className="login-topbar">
+        <SasyraLogo size="md" />
+        <div className="login-top-controls">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            className="login-theme-toggle"
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            title={theme === 'dark' ? t('dashboard.themeToLight') : t('dashboard.themeToDark')}
+            aria-label={theme === 'dark' ? t('dashboard.themeToLight') : t('dashboard.themeToDark')}
+          >
+            {theme === 'dark' ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
+          </button>
+        </div>
+      </header>
+
+      <main className="login-landing-main">
+        {/* 2-Column Above-the-Fold Grid (7 cols left / 5 cols right) */}
+        <div className="login-split-shell">
+          <section className="login-hero-column" aria-label={t('brand.tagline')}>
+            <div className="hero-gold-badge">
+              <Award size={14} strokeWidth={2} />
+              <span>{t('auth.heroBadge')}</span>
+            </div>
+
+            <h1 className="login-hero-headline">{t('auth.heroHeadline')}</h1>
+            <p className="login-hero-lead">{t('auth.heroLead')}</p>
+
+            {/* Single Highlight Card: 4 Scannable Digitalized Scales Groups */}
+            <div className="login-scales-card" aria-label={t('auth.scalesCardHeader')}>
+              <div className="login-scales-card-header">{t('auth.scalesCardHeader')}</div>
+              <div className="login-scales-list">
+                {scalesBlocks.map(({ Icon, accentBg, accentFg, title, items }) => (
+                  <div key={title} className="login-scale-pill">
+                    <span className="login-scale-icon" style={{ background: accentBg, color: accentFg }}>
+                      <Icon size={15} strokeWidth={1.85} />
+                    </span>
+                    <span className="login-scale-text">
+                      <strong>{title}:</strong> {items}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <p className="login-trust-line">
+              <ShieldCheck size={15} strokeWidth={1.9} style={{ color: 'var(--emerald)', flexShrink: 0 }} />
+              <span>{t('auth.trustLine')}</span>
+            </p>
+          </section>
+
+          {/* Right Column: Unified Auth & Trial Conversion Card */}
+          <div className="login-auth-column">
+            <section className="glass-panel">
+              {mode !== 'recovery' && (
+                <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'login'}
+                    className={`auth-tab-btn ${mode === 'login' ? 'is-active' : ''}`}
+                    onClick={() => switchMode('login')}
+                  >
+                    {t('auth.tabLogin')}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'signup'}
+                    className={`auth-tab-btn ${mode === 'signup' ? 'is-active' : ''}`}
+                    onClick={() => switchMode('signup')}
+                  >
+                    <Sparkles size={14} strokeWidth={1.75} /> {t('auth.tabSignup')}
+                  </button>
+                </div>
+              )}
+
+              <div className="welcome-section">
+                <h2 className="welcome-title">{titleByMode[mode]}</h2>
+                <p className="welcome-subtitle">{subtitleByMode[mode]}</p>
+              </div>
+
+              {error && (
+                <div className="auth-alert auth-alert-error" role="alert">
+                  <AlertCircle size={16} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {successMsg && (
+                <div className="auth-alert auth-alert-success" role="status">
+                  <CheckCircle2 size={16} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
+              <form className="login-form" onSubmit={handleLogin} autoComplete="off">
+                {mode === 'signup' && (
+                  <>
+                    <div className="input-container">
+                      <label className="input-label" htmlFor="nome">{t('auth.fieldFullName')}</label>
+                      <div className="input-glass">
+                        <User size={16} strokeWidth={1.75} className="input-icon" />
+                        <input
+                          className="input-field"
+                          id="nome"
+                          name="nome"
+                          type="text"
+                          placeholder={t('auth.fieldFullNamePlaceholder')}
+                          required
+                          value={nome}
+                          onChange={(e) => setNome(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="input-container">
+                      <label className="input-label" htmlFor="crefito">{t('auth.fieldCrefito')}</label>
+                      <div className="input-glass">
+                        <BadgeCheck size={16} strokeWidth={1.75} className="input-icon" />
+                        <input
+                          className="input-field"
+                          id="crefito"
+                          name="crefito"
+                          type="text"
+                          placeholder={t('auth.crefitoPlaceholder')}
+                          value={crefito}
+                          onChange={(e) => setCrefito(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div className="input-container">
+                  <label className="input-label" htmlFor="email">{t('auth.fieldEmail')}</label>
+                  <div className="input-glass">
+                    <Mail size={16} strokeWidth={1.75} className="input-icon" />
+                    <input
+                      className="input-field"
+                      id="email"
+                      name="email"
+                      type="email"
+                      placeholder={t('auth.fieldEmailPlaceholder')}
+                      required
+                      autoComplete="off"
+                      readOnly={locked}
+                      onFocus={unlock}
+                      onClick={unlock}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {mode !== 'recovery' && (
+                  <div className="input-container">
+                    <div className="label-row">
+                      <label className="input-label" htmlFor="password">{t('auth.fieldPassword')}</label>
+                      {mode === 'login' && (
+                        <button
+                          type="button"
+                          className="text-link-btn"
+                          onClick={() => switchMode('recovery')}
+                        >
+                          {t('auth.forgotPassword')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="input-glass">
+                      <Lock size={16} strokeWidth={1.75} className="input-icon" />
+                      <input
+                        className="input-field"
+                        id="password"
+                        name="password"
+                        type="password"
+                        placeholder="••••••••"
+                        required
+                        autoComplete="off"
+                        readOnly={locked}
+                        onFocus={unlock}
+                        onClick={unlock}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <button className="submit-btn" type="submit" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Loader2 size={16} strokeWidth={1.75} className="animate-spin" />{' '}
+                      {mode === 'signup'
+                        ? t('auth.loadingSignup')
+                        : mode === 'recovery'
+                          ? t('auth.loadingRecovery')
+                          : t('auth.loadingLogin')}
+                    </>
+                  ) : (
+                    <>
+                      {mode === 'signup'
+                        ? t('auth.submitSignup')
+                        : mode === 'recovery'
+                          ? t('auth.submitRecovery')
+                          : t('auth.submitLogin')}
+                      <ArrowRight size={16} strokeWidth={1.75} />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {mode !== 'recovery' && (
+                <p className="login-legal-consent">
+                  {t('auth.legalPrefix')}{' '}
+                  <Link to="/termos" className="text-link-btn">{t('auth.legalTerms')}</Link>{' '}
+                  {t('auth.legalAnd')}{' '}
+                  <Link to="/privacidade" className="text-link-btn">{t('auth.legalPrivacy')}</Link>.
+                </p>
+              )}
+
+              {mode === 'recovery' && (
+                <div className="auth-recovery-footer">
+                  <button
+                    type="button"
+                    className="text-link-btn"
+                    onClick={() => switchMode('login')}
+                  >
+                    <ArrowLeft size={14} strokeWidth={1.75} /> {t('auth.backToLogin')}
+                  </button>
+                </div>
+              )}
+            </section>
+
+            <footer className="login-footer">
+              <div className="footer-badge">
+                <ShieldCheck size={14} strokeWidth={1.75} style={{ color: 'var(--emerald)' }} />
+                <span className="footer-text">{t('auth.footerSecurity')}</span>
+              </div>
+            </footer>
           </div>
         </div>
-
-        {/* Glassmorphism Card */}
-        <section className="glass-panel">
-          <div className="welcome-section">
-            <h2 className="welcome-title">{titleByMode[mode]}</h2>
-            <p className="welcome-subtitle">{subtitleByMode[mode]}</p>
-          </div>
-
-          {error && (
-            <div className="auth-alert auth-alert-error" role="alert">
-              <span className="material-symbols-outlined">error</span>
-              <span>{error}</span>
-            </div>
-          )}
-
-          {successMsg && (
-            <div className="auth-alert auth-alert-success" role="status">
-              <span className="material-symbols-outlined">check_circle</span>
-              <span>{successMsg}</span>
-            </div>
-          )}
-
-          <form className="login-form" onSubmit={handleLogin} autoComplete="off">
-            {mode === 'signup' && (
-              <>
-                <div className="input-container">
-                  <label className="input-label" htmlFor="nome">NOME COMPLETO</label>
-                  <div className="input-glass">
-                    <span className="material-symbols-outlined input-icon">person</span>
-                    <input
-                      className="input-field"
-                      id="nome"
-                      name="nome"
-                      type="text"
-                      placeholder="Dr(a). Nome Sobrenome"
-                      required
-                      value={nome}
-                      onChange={(e) => setNome(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="input-container">
-                  <label className="input-label" htmlFor="crefito">CREFITO (OPCIONAL)</label>
-                  <div className="input-glass">
-                    <span className="material-symbols-outlined input-icon">badge</span>
-                    <input
-                      className="input-field"
-                      id="crefito"
-                      name="crefito"
-                      type="text"
-                      placeholder="Ex: CREFITO-3/123456-F"
-                      value={crefito}
-                      onChange={(e) => setCrefito(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* Email Field */}
-            <div className="input-container">
-              <label className="input-label" htmlFor="email">E-MAIL</label>
-              <div className="input-glass">
-                <span className="material-symbols-outlined input-icon">mail</span>
-                <input
-                  className="input-field"
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="nome@clinica.com"
-                  required
-                  autoComplete="off"
-                  readOnly={locked}
-                  onFocus={unlock}
-                  onClick={unlock}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Password Field */}
-            {mode !== 'recovery' && (
-              <div className="input-container">
-                <div className="label-row">
-                  <label className="input-label" htmlFor="password">SENHA</label>
-                  {mode === 'login' && (
-                    <button
-                      type="button"
-                      className="text-link-btn"
-                      onClick={() => switchMode('recovery')}
-                    >
-                      Esqueci minha senha
-                    </button>
-                  )}
-                </div>
-                <div className="input-glass">
-                  <span className="material-symbols-outlined input-icon">lock</span>
-                  <input
-                    className="input-field"
-                    id="password"
-                    name="password"
-                    type="password"
-                    placeholder="••••••••"
-                    required
-                    autoComplete="off"
-                    readOnly={locked}
-                    onFocus={unlock}
-                    onClick={unlock}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Action Button */}
-            <button className="submit-btn" type="submit" disabled={loading}>
-              {loading ? (
-                <>
-                  <span className="material-symbols-outlined animate-spin">progress_activity</span>
-                  {mode === 'signup' ? 'Criando Trial...' : mode === 'recovery' ? 'Enviando...' : 'Autenticando...'}
-                </>
-              ) : (
-                <>
-                  {mode === 'signup'
-                    ? 'Criar Conta Trial Grátis'
-                    : mode === 'recovery'
-                      ? 'Enviar link de recuperação'
-                      : 'Entrar no Prontuário'}
-                  <span className="material-symbols-outlined">arrow_forward</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* SaaS Trial / Mode Switcher */}
-          <div className="auth-switcher">
-            {mode === 'login' ? (
-              <>
-                <span className="switcher-label">Ainda não usa o Sasyra?</span>
-                <button
-                  type="button"
-                  className="trial-cta-btn"
-                  onClick={() => switchMode('signup')}
-                >
-                  🎁 Começar Trial Gratuito (7 dias ou 5 avaliações)
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="text-link-btn"
-                onClick={() => switchMode('login')}
-              >
-                ← Voltar para o login
-              </button>
-            )}
-          </div>
-        </section>
-
-        {/* Footer Visual Hint */}
-        <footer className="login-footer">
-          <div className="footer-badge">
-            <span className="pulse-dot"></span>
-            <span className="footer-text">LGPD &amp; PRONTUÁRIO CRIPTOGRAFADO</span>
-          </div>
-        </footer>
       </main>
-
-      {/* Visual Identity Background Images */}
-      <div className="bg-image"></div>
     </div>
   );
 }

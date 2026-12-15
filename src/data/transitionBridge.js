@@ -129,7 +129,7 @@ export function readFisioterapiaRestrictions(studentId) {
         ].filter(Boolean);
 
         const joined = textsToScan
-          .join(" ")
+          .join("")
           .toLowerCase()
           .normalize("NFD")
           .replace(/[\u0300-\u036f]/g, "");

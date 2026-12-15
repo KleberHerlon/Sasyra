@@ -1,18 +1,21 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './screens/Login';
 import Dashboard from './screens/Dashboard';
+import Plans from './screens/Plans';
+import LegalPage from './screens/LegalPage';
 
-// For now, we will use a simple routing setup without enforcing AuthContext.
-// Later, this can be wrapped in a PrivateRoute if supabase token is missing.
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
-        {/* Redirect root to login to ensure they see the restricted screen first */}
-        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        {/* Catch all route */}
+        <Route path="/plans" element={<Plans />} />
+        <Route path="/termos" element={<LegalPage type="terms" />} />
+        <Route path="/terms" element={<LegalPage type="terms" />} />
+        <Route path="/privacidade" element={<LegalPage type="privacy" />} />
+        <Route path="/privacy" element={<LegalPage type="privacy" />} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>

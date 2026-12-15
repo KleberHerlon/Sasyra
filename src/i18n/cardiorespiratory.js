@@ -1,0 +1,46 @@
+export const CARDIORESPIRATORY_I18N = {
+  "pt-BR": {
+    title: "Fisioterapia Cardiorrespiratória",
+    shortTitle: "Cardiorrespiratória",
+    desc: "Reabilitação cardíaca e pulmonar: espirometria, TC6M (Enright & Sherrill), NYHA, Borg, MLHFQ, manobras e recondicionamento ao esforço",
+    terminology: {
+      copd: "DPOC (Doença Pulmonar Obstrutiva Crônica)",
+      sixMwt: "TC6M (Teste de Caminhada de 6 Minutos)",
+      nyha: "Classificação Funcional NYHA",
+      borg: "Escala de Esforço Percebido de Borg",
+      mlhfq: "Questionário de Minnesota (MLHFQ)",
+      spirometry: "Espirometria (VEF1, CVF, VEF1/CVF)",
+    },
+    sections: {
+      identification: "Identificação do Paciente",
+      complaint: "Queixa Cardiopulmonar e Anamnese",
+      vitalsAndSpirometry: "Sinais Vitais e Espirometria",
+      functionalTests: "TC6M e Tolerância ao Esforço",
+      scales: "NYHA, Borg e Qualidade de Vida (MLHFQ)",
+      aiAnalysis: "Análise Cardiorrespiratória por IA",
+      report: "Relatório Cardiorrespiratório",
+    },
+  },
+  en: {
+    title: "Cardiorespiratory Physical Therapy",
+    shortTitle: "Cardiorespiratory",
+    desc: "Cardiac & pulmonary rehabilitation: spirometry, 6MWT (Enright & Sherrill), NYHA, Borg, MLHFQ, airway clearance and exercise conditioning",
+    terminology: {
+      copd: "COPD (Chronic Obstructive Pulmonary Disease)",
+      sixMwt: "6MWT (6-Minute Walk Test)",
+      nyha: "NYHA Functional Classification",
+      borg: "Borg Rating of Perceived Exertion",
+      mlhfq: "Minnesota Living with Heart Failure Questionnaire (MLHFQ)",
+      spirometry: "Spirometry (FEV1, FVC, FEV1/FVC)",
+    },
+    sections: {
+      identification: "Patient Identification",
+      complaint: "Cardiopulmonary Complaint & History",
+      vitalsAndSpirometry: "Vital Signs & Spirometry",
+      functionalTests: "6MWT & Exercise Tolerance",
+      scales: "NYHA, Borg & Quality of Life (MLHFQ)",
+      aiAnalysis: "AI Cardiorespiratory Analysis",
+      report: "Cardiorespiratory Report",
+    },
+  },
+};

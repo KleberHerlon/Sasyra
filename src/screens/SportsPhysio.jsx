@@ -39,8 +39,7 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
       <span style={lbl()}>{label}</span>
       <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
         <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} />
-        {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
+          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
       </div>
     </div>
   );
@@ -48,10 +47,9 @@ function NumericField({ label, value, onChange, unit, min, max, step }) {
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value === v;
-        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.blue)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.blue)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -60,10 +58,9 @@ function SingleSelect({ options, value, onChange, activeColor }) {
 function TagSelect({ options, value, onChange, activeColor }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value, v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
-        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.blue)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.blue)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -75,8 +72,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.blue, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -237,8 +233,8 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
   const sportColors = { ...C, accent: C.blue, font: F };
   const autoCifSports = generateCIFSports({ evaMov: enhancer.pain.evaMov, avds: [] });
   const matchedCif = Object.entries(SPORTS_EVIDENCE).find(([key]) =>
-    (queixaEsportiva||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-    (lesoesPrevias||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+    (queixaEsportiva||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+    (lesoesPrevias||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
   );
   const cifSuggestionsSports = matchedCif ? matchedCif[1].cif || [] : [];
 
@@ -330,21 +326,16 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Atletas {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Atleta"}
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Atleta"}
           </button>
         </div>
         <div style={{ marginTop:8 }}>
           <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.blue} />
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.blue}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.blue, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Atleta" : "➕ Novo Atleta"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.blue, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Atleta" : "+ Novo Atleta"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do atleta"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -355,10 +346,8 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -382,8 +371,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -393,13 +381,11 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.blue, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.blue, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -409,21 +395,19 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar atleta">✏️</button>
+                  title="Editar atleta">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir atleta">🗑</button>
+                  title="Excluir atleta">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && deleteStep === 1 && (
+      </div> {deleteTarget && deleteStep === 1 && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>⚠️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Alerta: </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Excluir atleta</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -440,10 +424,9 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>🔴</div>
+            <div style={{ fontSize:40, marginBottom:12 }}></div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Confirmação final</div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-              Todos os dados de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
             </div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -459,7 +442,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.blue}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.blue, marginBottom:8 }}>Editar dados do atleta</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{editTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
@@ -489,12 +472,10 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", height:60 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda">📅 Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro">💰 Financeiro</button>}
+          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
         </div>
-        <div style={{ display:"flex", gap:4 }}>
-          {[["avaliacao","🔬","Avaliação"],["evolucao","📈","Evolução"],["relatorio","📊","Relatório"],["evidencias","🔬","Evidências"]].map(([k,ic,lb]) => (
+        <div style={{ display:"flex", gap:4 }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.blueBg : "transparent",
               border: `1px solid ${tab === k ? C.blue + "50" : "transparent"}`,
@@ -504,17 +485,14 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
             }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
             <>
-              <div style={{ width:30, height:30, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:C.blue }}>
-                {student.nome[0]?.toUpperCase()}
+              <div style={{ width:30, height:30, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:C.blue }}> {student.nome[0]?.toUpperCase()}
               </div>
               <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>
             </>
@@ -522,13 +500,11 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}>
-        {tab === "avaliacao" && (
+      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}> {tab === "avaliacao" && (
           <>
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <Section title="Perfil do Atleta" icon="⚽">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Preencha os dados do atleta, modalidade esportiva, histórico de lesões e queixa atual.
+            <Section title="Perfil do Atleta">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados do atleta, modalidade esportiva, histórico de lesões e queixa atual.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <div>
@@ -559,7 +535,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
               </div>
             </Section>
 
-            <Section title="História da Lesão" icon="📝">
+            <Section title="História da Lesão">
               <div style={{ background:"C.redBg", border:"1.5px solid C.red", borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -569,12 +545,10 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                   <span style={{ fontSize:10, color:"C.red", opacity:0.7 }}>— digite ou use o microfone</span>
                 </div>
                 <AudioField value={queixaEsportiva} onChange={v=>setQueixaEsportiva(typeof v==="function"?v(queixaEsportiva):v)} placeholder="Ex: Dor no joelho D após corrida de 10km, edema pós-treino..." rows={2} style={{background:"C.surface",border:"1px solid C.border",borderRadius:8,color:"C.text",fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-              </div>
-              {queixaEsportiva && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+              </div> {queixaEsportiva && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:"C.blueBg", border:"1px solid rgba(96,165,250,0.25)", borderRadius:10, padding:"10px 14px", margin:"12px 0" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:"C.blue", letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}>🔍 Varredura Semântica</div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}>
-                    {entities.muscles?.length>0 && <span style={{color:"C.textSub"}}>Músculos: <strong style={{color:"C.text"}}>{entities.muscles.join(", ")}</strong></span>}
+                  <div style={{ fontSize:10, fontWeight:800, color:"C.blue", letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:"C.textSub"}}>Músculos: <strong style={{color:"C.text"}}>{entities.muscles.join(", ")}</strong></span>}
                     {entities.laterality && <span style={{color:"C.textSub"}}>Lateralidade: <strong style={{color:"C.text"}}>{entities.laterality}</strong></span>}
                     {entities.painChars?.length>0 && <span style={{color:"C.textSub"}}>Caráter: <strong style={{color:"C.text"}}>{entities.painChars.join(", ")}</strong></span>}
                   </div>
@@ -614,9 +588,8 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
 
             <CifSection cifSuggestions={cifSuggestionsSports} autoCif={autoCifSports} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 
-            <Section title="Y-Balance Test (SEBT)" icon="🦶">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Teste de equilíbrio e propriocepção em apoio unipodal. Valores em cm. Assimetria {'>'} 4 cm ou LSI {'<'} 90% = risco elevado de lesão.
+            <Section title="Y-Balance Test (SEBT)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Teste de equilíbrio e propriocepção em apoio unipodal. Valores em cm. Assimetria {'>'} 4 cm ou LSI {'<'} 90% = risco elevado de lesão.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px", marginBottom:12 }}>
                 <NumericField label="Comp. da perna (cm)" value={comprimentoPerna} onChange={v => { setComprimentoPerna(v); if (yBalance) setYBalanceResult(calcYBalance(yBalance, v)); }} min={0} max={120} step={0.5} unit="cm" />
@@ -632,8 +605,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                 <NumericField label="Póstero-medial E (cm)" value={yBalance.posteromedialE} onChange={v => { const n={...yBalance,posteromedialE:v}; setYBalance(n); setYBalanceResult(calcYBalance(n, comprimentoPerna)); }} min={0} max={150} step={0.5} />
                 <NumericField label="Póstero-lateral D (cm)" value={yBalance.posterolateralD} onChange={v => { const n={...yBalance,posterolateralD:v}; setYBalance(n); setYBalanceResult(calcYBalance(n, comprimentoPerna)); }} min={0} max={150} step={0.5} />
                 <NumericField label="Póstero-lateral E (cm)" value={yBalance.posterolateralE} onChange={v => { const n={...yBalance,posterolateralE:v}; setYBalance(n); setYBalanceResult(calcYBalance(n, comprimentoPerna)); }} min={0} max={150} step={0.5} />
-              </div>
-              {yBalanceResult && (
+              </div> {yBalanceResult && (
                 <div style={{ marginTop:12, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"14px 16px" }}>
                   <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>Resultados Y-Balance</div>
                   <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, fontSize:12, color:C.textSub }}>
@@ -648,16 +620,14 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                     <div>Composite D: <strong>{yBalanceResult.compositeD}%</strong></div>
                     <div>Composite E: <strong>{yBalanceResult.compositeE}%</strong></div>
                   </div>
-                  <div style={{ marginTop:8, fontSize:14, fontWeight:700, color: yBalanceResult.lsi >= 90 ? C.green : C.amber }}>
-                    LSI: {yBalanceResult.lsi}% {yBalanceResult.lsi >= 90 ? "✅" : "⚠️"}
+                  <div style={{ marginTop:8, fontSize:14, fontWeight:700, color: yBalanceResult.lsi >= 90 ? C.green : C.amber }}> LSI: {yBalanceResult.lsi}% {yBalanceResult.lsi >= 90 ? "" : "Alerta: "}
                   </div>
                 </div>
               )}
             </Section>
 
-            <Section title="Hop Tests" icon="🏃">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Testes de salto unilateral. Valores em cm. LSI (Limb Symmetry Index) {'>'} 90% é critério de retorno ao esporte.
+            <Section title="Hop Tests">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Testes de salto unilateral. Valores em cm. LSI (Limb Symmetry Index) {'>'} 90% é critério de retorno ao esporte.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="Single hop D (cm)" value={hopTest.singleD} onChange={v => setHopTest(p=>({...p,singleD:v}))} min={0} max={300} step={0.5} />
@@ -666,40 +636,33 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                 <NumericField label="Triple hop E (cm)" value={hopTest.tripleE} onChange={v => setHopTest(p=>({...p,tripleE:v}))} min={0} max={900} step={0.5} />
                 <NumericField label="Crossover hop D (cm)" value={hopTest.crossoverD} onChange={v => setHopTest(p=>({...p,crossoverD:v}))} min={0} max={900} step={0.5} />
                 <NumericField label="Crossover hop E (cm)" value={hopTest.crossoverE} onChange={v => setHopTest(p=>({...p,crossoverE:v}))} min={0} max={900} step={0.5} />
-              </div>
-              {(hopTest.singleD && hopTest.singleE) ? (
+              </div> {(hopTest.singleD && hopTest.singleE) ? (
                 <div style={{ marginTop:12, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"14px 16px" }}>
                   <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>LSI — Hop Tests</div>
-                  <div style={{ fontSize:13, color:C.textSub, lineHeight:1.8 }}>
-                    Single hop: <strong style={{color:calcLSIBidirectional(hopTest.singleD,hopTest.singleE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(hopTest.singleD,hopTest.singleE,ladoAfetado)}%</strong>
-                    {hopTest.tripleD && hopTest.tripleE ? <> · Triple hop: <strong style={{color:calcLSIBidirectional(hopTest.tripleD,hopTest.tripleE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(hopTest.tripleD,hopTest.tripleE,ladoAfetado)}%</strong></> : ""}
+                  <div style={{ fontSize:13, color:C.textSub, lineHeight:1.8 }}> Single hop: <strong style={{color:calcLSIBidirectional(hopTest.singleD,hopTest.singleE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(hopTest.singleD,hopTest.singleE,ladoAfetado)}%</strong> {hopTest.tripleD && hopTest.tripleE ? <> · Triple hop: <strong style={{color:calcLSIBidirectional(hopTest.tripleD,hopTest.tripleE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(hopTest.tripleD,hopTest.tripleE,ladoAfetado)}%</strong></> : ""}
                     {hopTest.crossoverD && hopTest.crossoverE ? <> · Crossover: <strong style={{color:calcLSIBidirectional(hopTest.crossoverD,hopTest.crossoverE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(hopTest.crossoverD,hopTest.crossoverE,ladoAfetado)}%</strong></> : ""}
                   </div>
                 </div>
               ) : null}
             </Section>
 
-            <Section title="CORE Stability" icon="💪">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Avaliação de resistência do CORE. Plank {'>'} 60s e side plank {'>'} 45s são referências para atletas.
+            <Section title="CORE Stability">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação de resistência do CORE. Plank {'>'} 60s e side plank {'>'} 45s são referências para atletas.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="Plank (segundos)" value={plank} onChange={setPlank} min={0} max={600} step={1} unit="s" />
                 <NumericField label="Side plank (segundos)" value={sidePlank} onChange={setSidePlank} min={0} max={600} step={1} unit="s" />
-              </div>
-              {(plank || sidePlank) ? (
-                <div style={{ marginTop:8, fontSize:12, color:C.textSub }}>
-                  {plank > 60 ? <span style={{color:C.green}}>✅ Plank adequado</span> : plank ? <span style={{color:C.amber}}>⚠️ Plank abaixo do ideal</span> : null}
+              </div> {(plank || sidePlank) ? (
+                <div style={{ marginTop:8, fontSize:12, color:C.textSub }}> {plank > 60 ? <span style={{color:C.green}}>Plank adequado</span> : plank ? <span style={{color:C.amber}}>Alerta: Plank abaixo do ideal</span> : null}
                   {plank && sidePlank ? " · " : null}
-                  {sidePlank > 45 ? <span style={{color:C.green}}>✅ Side plank adequado</span> : sidePlank ? <span style={{color:C.amber}}>⚠️ Side plank abaixo do ideal</span> : null}
+                  {sidePlank > 45 ? <span style={{color:C.green}}>Side plank adequado</span> : sidePlank ? <span style={{color:C.amber}}>Alerta: Side plank abaixo do ideal</span> : null}
                 </div>
               ) : null}
             </Section>
 
-            <Section title="FMS — Functional Movement Screen" icon="🏃">
+            <Section title="FMS — Functional Movement Screen">
               <CollapsibleSub title="FMS — Functional Movement Screen (7 testes)" defaultOpen={false}>
-                <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>0=Dor, 1=Incapaz, 2=Compensação, 3=Perfeito. Total 0-21. ≤14 = risco aumentado de lesão.</div>
-                {[
+                <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>0=Dor, 1=Incapaz, 2=Compensação, 3=Perfeito. Total 0-21. ≤14 = risco aumentado de lesão.</div> {[
                   {id:"fms1",label:"1. Deep Squat (Agachamento profundo)",desc:"Padrão bilateral, simétrico, funcional. Mobilidade de ombro, quadril, joelho e tornozelo + estabilidade do core.",bilateral:false},
                   {id:"fms2",label:"2. Hurdle Step (Passagem sobre barreira)",desc:"Padrão unilateral de passo. Estabilidade em apoio + mobilidade do membro contralateral.",bilateral:true},
                   {id:"fms3",label:"3. Inline Lunge (Avanço em linha)",desc:"Padrão de agachamento em base estreita. Mobilidade de quadril, estabilidade de core e tornozelo.",bilateral:true},
@@ -720,19 +683,16 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                         <span style={{fontSize:9,color:C.textMuted,minWidth:14}}>{test.bilateral?"D:":"Score:"}</span>
                         <select value={scoreD} onChange={e=>setFmsScores(p=>({...p,[test.id]:e.target.value?Number(e.target.value):undefined}))}
                           style={{...sel({padding:"2px 6px",fontSize:9,width:48,textAlign:"center",borderRadius:6})}}>
-                          <option value="">—</option>
-                          {[0,1,2,3].map(v=><option key={v} value={v}>{v}</option>)}
-                        </select>
-                        {test.bilateral && <>
+                          <option value="">—</option> {[0,1,2,3].map(v=><option key={v} value={v}>{v}</option>)}
+                        </select> {test.bilateral && <>
                           <span style={{fontSize:9,color:C.textMuted,minWidth:14}}>E:</span>
                           <select value={scoreE ?? ""} onChange={e=>setFmsScores(p=>({...p,[test.id+"_e"]:e.target.value?Number(e.target.value):undefined}))}
                             style={{...sel({padding:"2px 6px",fontSize:9,width:48,textAlign:"center",borderRadius:6})}}>
-                            <option value="">—</option>
-                            {[0,1,2,3].map(v=><option key={v} value={v}>{v}</option>)}
+                            <option value="">—</option> {[0,1,2,3].map(v=><option key={v} value={v}>{v}</option>)}
                           </select>
                         </>}
                         {test.bilateral && scoreD && scoreE && scoreD!==scoreE && (
-                          <span style={{fontSize:9,color:C.amber,fontWeight:700}}>⚠ Assimetria ({Math.abs(scoreD-scoreE)}pt)</span>
+                          <span style={{fontSize:9,color:C.amber,fontWeight:700}}>Alerta: Assimetria ({Math.abs(scoreD-scoreE)}pt)</span>
                         )}
                       </div>
                     </div>
@@ -743,7 +703,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                   const total = scores.reduce((a,b)=>a+(Number(b)||0),0);
                   const max = scores.length * 3;
                   if(total===0) return null;
-                  const risco = total<=14?"🔴 Risco elevado de lesão":total<=17?"🟡 Risco moderado":"🟢 Baixo risco";
+                  const risco = total<=14?" Risco elevado de lesão":total<=17?" Risco moderado":" Baixo risco";
                   const cor = total<=14?C.red:total<=17?C.amber:C.green;
                   return (
                     <div style={{marginTop:8,background:`${cor}15`,border:`1px solid ${cor}40`,borderRadius:10,padding:"10px 14px",textAlign:"center"}}>
@@ -756,9 +716,8 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
               </CollapsibleSub>
             </Section>
 
-            <Section title="ADM Articular" icon="🔄">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Amplitude de movimento dos principais segmentos relevantes para o esporte.
+            <Section title="ADM Articular">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Amplitude de movimento dos principais segmentos relevantes para o esporte.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px", marginBottom:10 }}>
                 <NumericField label="Flexão joelho D (°)" value={admEsportiva.flexaoJoelhoD} onChange={v => setAdmEsportiva(p=>({...p,flexaoJoelhoD:v}))} min={0} max={160} step={1} unit="°" />
@@ -772,9 +731,8 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
               </div>
             </Section>
 
-            <Section title="Força Muscular" icon="🏋️">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Avaliação de força isométrica ou 1RM para grupos musculares chave. Valores em kg.
+            <Section title="Força Muscular">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação de força isométrica ou 1RM para grupos musculares chave. Valores em kg.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 16px" }}>
                 <NumericField label="Quadríceps D (kg)" value={forcaEsportiva.quadricepsD} onChange={v => setForcaEsportiva(p=>({...p,quadricepsD:v}))} min={0} max={300} step={0.5} unit="kg" />
@@ -787,28 +745,23 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                 <NumericField label="Adutores E (kg)" value={forcaEsportiva.adutoresE} onChange={v => setForcaEsportiva(p=>({...p,adutoresE:v}))} min={0} max={150} step={0.5} unit="kg" />
                 <NumericField label="Rot. externa ombro D (kg)" value={forcaEsportiva.rotacaoExternaOmbroD} onChange={v => setForcaEsportiva(p=>({...p,rotacaoExternaOmbroD:v}))} min={0} max={100} step={0.5} unit="kg" />
                 <NumericField label="Rot. externa ombro E (kg)" value={forcaEsportiva.rotacaoExternaOmbroE} onChange={v => setForcaEsportiva(p=>({...p,rotacaoExternaOmbroE:v}))} min={0} max={100} step={0.5} unit="kg" />
-              </div>
-              {(forcaEsportiva.quadricepsD && forcaEsportiva.quadricepsE) ? (
+              </div> {(forcaEsportiva.quadricepsD && forcaEsportiva.quadricepsE) ? (
                 <div style={{ marginTop:12, background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px" }}>
-                  <span style={{ fontSize:12, color:C.textSub }}>LSI Quadríceps: <strong style={{color:calcLSIBidirectional(forcaEsportiva.quadricepsD,forcaEsportiva.quadricepsE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(forcaEsportiva.quadricepsD,forcaEsportiva.quadricepsE,ladoAfetado)}%</strong></span>
-                  {(forcaEsportiva.isquiotibiaisD && forcaEsportiva.isquiotibiaisE) ? <span style={{ fontSize:12, color:C.textSub, marginLeft:16 }}>LSI Isquiotibiais: <strong style={{color:calcLSIBidirectional(forcaEsportiva.isquiotibiaisD,forcaEsportiva.isquiotibiaisE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(forcaEsportiva.isquiotibiaisD,forcaEsportiva.isquiotibiaisE,ladoAfetado)}%</strong></span> : null}
+                  <span style={{ fontSize:12, color:C.textSub }}>LSI Quadríceps: <strong style={{color:calcLSIBidirectional(forcaEsportiva.quadricepsD,forcaEsportiva.quadricepsE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(forcaEsportiva.quadricepsD,forcaEsportiva.quadricepsE,ladoAfetado)}%</strong></span> {(forcaEsportiva.isquiotibiaisD && forcaEsportiva.isquiotibiaisE) ? <span style={{ fontSize:12, color:C.textSub, marginLeft:16 }}>LSI Isquiotibiais: <strong style={{color:calcLSIBidirectional(forcaEsportiva.isquiotibiaisD,forcaEsportiva.isquiotibiaisE,ladoAfetado)>=90?C.green:C.amber}}>{calcLSIBidirectional(forcaEsportiva.isquiotibiaisD,forcaEsportiva.isquiotibiaisE,ladoAfetado)}%</strong></span> : null}
                 </div>
               ) : null}
             </Section>
 
-            <Section title="Testes Especiais" icon="🔬">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Selecione os testes especiais com resultado positivo. Use como referência para diagnóstico diferencial.
+            <Section title="Testes Especiais">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Selecione os testes especiais com resultado positivo. Use como referência para diagnóstico diferencial.
               </div>
               <TagSelect options={["Lachman (+)","Pivot Shift (+)","Gaveta Anterior (+)","Apprehension (+)","Neer (+)","Hawkins (+)","Ober (+)","Trendelenburg (+)","Patellar Grind (+)","Noble (+)","McMurray (+)","Drop Arm (+)","Yergason (+)","Speed (+)","Fabelere (+)", "Compressão de Apley (+)", "Distração de Apley (+)", "Thompson (+)", "Tornozelo — Gaveta anterior (+)"]}
                 value={testesEspeciais} onChange={setTestesEspeciais} activeColor={C.blue} />
             </Section>
 
-            <Section title="Critérios de Retorno ao Esporte (RTS)" icon="✅">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Checklist de critérios objetivos para liberação do atleta ao esporte. Mínimo 90% de critérios atendidos para retorno seguro.
-              </div>
-              {rtsCriteria.map((item) => (
+            <Section title="Critérios de Retorno ao Esporte (RTS)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Checklist de critérios objetivos para liberação do atleta ao esporte. Mínimo 90% de critérios atendidos para retorno seguro.
+              </div> {rtsCriteria.map((item) => (
                 <div key={item.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"7px 0", borderBottom:`1px solid ${C.border}30` }}>
                   <button onClick={() => {
                     const next = rtsCriteria.map(c => c.id === item.id ? { ...c, met: !c.met } : c);
@@ -818,7 +771,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                     width:24, height:24, borderRadius:6, border:`2px solid ${item.met ? C.green : C.border}`,
                     background: item.met ? C.green : "transparent", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center",
                     fontSize:14, color: item.met ? "#fff" : "transparent", fontFamily:F, flexShrink:0, transition:"all 0.12s",
-                  }}>{item.met ? "✓" : ""}</button>
+                  }}>{item.met ? "" : ""}</button>
                   <span style={{ fontSize:13, color: item.met ? C.green : C.textSub, flex:1, lineHeight:1.4 }}>{item.label}</span>
                 </div>
               ))}
@@ -831,7 +784,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
               )}
             </Section>
 
-            <Section title="Periodização da Reabilitação" icon="📅">
+            <Section title="Periodização da Reabilitação">
               <div style={{ marginBottom:12 }}>
                 <span style={lbl()}>Fase da reabilitação</span>
                 <SingleSelect options={["Fase 1 — Proteção / Controle da dor","Fase 2 — Carga controlada / ADM","Fase 3 — Fortalecimento progressivo","Fase 4 — Pliometria / Gestos esportivos","Fase 5 — Retorno ao esporte"]} value={faseReabilitacao} onChange={setFaseReabilitacao} activeColor={C.blue} />
@@ -857,17 +810,14 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
             </Section>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-            </div>
-            {/* 📊 Escalas Padronizadas */}
-            <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+            </div> {/*  Escalas Padronizadas */}
+            <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["IKDC","Lysholm","Tegner Activity Scale","ACL-RSI","HAGOS","VISA-P","VISA-A","FAAM","Fonseca Anamnestic Index","RDC/TMD"]} onSave={handleScaleSave} savedResults={savedScales} />
-              {savedScales.length > 0 && (
+                             <ScaleSelector scaleNames={["IKDC","Lysholm","Tegner Activity Scale","ACL-RSI","HAGOS","VISA-P","VISA-A","FAAM","Fonseca Anamnestic Index","RDC/TMD"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                    {savedScales.slice().reverse().map((r,i) => (
+                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                         <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                         <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -882,17 +832,15 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
 
         {tab === "evolucao" && (
           <>
-            <Section title="Evolução e Reavaliação" icon="📈">
-            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-              Registre a evolução do atleta, resposta às intervenções, progressão nas fases de reabilitação e planejamento das próximas etapas.
+            <Section title="Evolução e Reavaliação">
+            <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Registre a evolução do atleta, resposta às intervenções, progressão nas fases de reabilitação e planejamento das próximas etapas.
             </div>
             <div style={{ marginBottom:14 }}>
               <span style={lbl()}>Evolução esportiva / Observações</span>
               <textarea value={evolucaoEsportiva} onChange={e => setEvolucaoEsportiva(e.target.value)} rows={4}
                 style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
                 placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças na funcionalidade esportiva..." />
-            </div>
-            {yBalanceResult && (
+            </div> {yBalanceResult && (
               <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Últimos indicadores</div>
                 <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}>
@@ -901,10 +849,9 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
               </div>
             )}
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Evolução</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Evolução</button>
             </div>
-          </Section>
-            {enhancer.redFlags.length > 0 && (
+          </Section> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags} flags={["Dor óssea à palpação (fratura por estresse)","Derrame articular agudo pós-trauma","Instabilidade articular franca","Síndrome compartimental suspeita","Luxação irredutível","Dor em crescendo (síndrome de overtraining)","Perda de força súbita (lesão neurológica)"]} colors={sportColors} />
             )}
             <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={sportColors} sessionLabel="Evolução" specialty="esportiva" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} />
@@ -912,15 +859,15 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
               summaryText={`Atleta: ${student?.nome || "—"}\nModalidade: ${modalidadeEsporte}\nNível: ${nivelCompetitivo}\nFase temporada: ${faseTemporada}\nQueixa: ${queixaEsportiva}\nHDA: ${hdaSports}\nDCT: ${diagnosticoCinesioSports}\nMecanismo: ${mecanismoLesao}\nLesões prévias: ${lesoesPrevias.join(", ")}\nY-Balance LSI: ${yBalanceResult?.lsi || "—"}%\nHop LSI: ${calcLSIBidirectional(hopTest.singleD,hopTest.singleE,ladoAfetado)}%\nRTS: ${rtsResult?.pct || "—"}%\nPlank: ${plank || "—"}s\nFase reabilitação: ${faseReabilitacao}\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nTestes especiais (+): ${testesEspeciais.join(", ")}\nEvolução: ${evolucaoEsportiva}`}
               colors={sportColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
 
         {tab === "relatorio" && (() => {
           const matched = Object.entries(SPORTS_EVIDENCE).find(([key]) =>
-            (queixaEsportiva||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (lesoesPrevias||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+            (queixaEsportiva||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (lesoesPrevias||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
@@ -935,19 +882,17 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
 
         {tab === "evidencias" && (() => {
           const matched = Object.entries(SPORTS_EVIDENCE).find(([key]) =>
-            (queixaEsportiva||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (lesoesPrevias||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+            (queixaEsportiva||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (lesoesPrevias||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
             <>
               <CifAndHonorarios cifCodes={cifCodes} convenio={student?.convenio} regiao={regiao} setRegiao={setRegiao} sessoesAuth={student?.sessoesAuth} color={C.blue} />
-              <Section title="Diretrizes e Evidências em Fisioterapia Esportiva" icon="🔬">
-                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                  Diretrizes baseadas em evidências para reabilitação esportiva, organizadas por condição clínica.
-                </div>
-                {Object.entries(SPORTS_EVIDENCE).map(([key, condition]) => {
-                  const active = queixaEsportiva.toLowerCase().includes(key.replace(/_/g," ")) || lesoesPrevias.some(c => c.toLowerCase().includes(key.replace(/_/g," ")));
+              <Section title="Diretrizes e Evidências em Fisioterapia Esportiva">
+                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Diretrizes baseadas em evidências para reabilitação esportiva, organizadas por condição clínica.
+                </div> {Object.entries(SPORTS_EVIDENCE).map(([key, condition]) => {
+                  const active = queixaEsportiva.toLowerCase().includes(key.replace(/_/g,"")) || lesoesPrevias.some(c => c.toLowerCase().includes(key.replace(/_/g,"")));
                   return (
                     <div key={key} style={{
                       ...card(),
@@ -955,14 +900,11 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
                       opacity: active ? 1 : 0.6,
                       cursor:"pointer"
                     }}>
-                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                        {active && <span style={{ fontSize:10, fontWeight:800, color:C.blue, background:C.blueBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.blue, background:C.blueBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                         <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                       </div>
-                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div>
-                      {condition.escalas && (
-                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                          {condition.escalas.map(s => (
+                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (
+                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                             <span key={s} style={{ fontSize:10, color:C.blue, background:C.blueBg, border:`1px solid ${C.blue}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                           ))}
                         </div>

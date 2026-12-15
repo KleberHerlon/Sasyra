@@ -25,12 +25,9 @@ export default function Accordion({ title, icon, badge, children, defaultOpen, a
         transition: "background 0.12s",
       }}
         onMouseEnter={e => e.currentTarget.style.background = C.greenBgHov}
-        onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-        {icon && <span style={{ fontSize: 16, flexShrink: 0 }}>{icon}</span>}
-        <span style={{ flex: 1, fontSize: 13, fontWeight: 700, textAlign: "left", letterSpacing: "0.02em" }}>
-          {title}
-        </span>
-        {badge && <span style={{
+        onMouseLeave={e => e.currentTarget.style.background = "transparent"}> {icon && <span style={{ fontSize: 16, flexShrink: 0 }}>{icon}</span>}
+        <span style={{ flex: 1, fontSize: 13, fontWeight: 700, textAlign: "left", letterSpacing: "0.02em" }}> {title}
+        </span> {badge && <span style={{
           fontSize: 10, background: C.amberBg, color: C.amber,
           border: `1px solid ${C.amber}40`, borderRadius: 20, padding: "2px 10px", fontWeight: 700,
         }}>{badge}</span>}
@@ -43,8 +40,7 @@ export default function Accordion({ title, icon, badge, children, defaultOpen, a
         maxHeight: open ? "8000px" : "0", overflow: "hidden",
         transition: "max-height 0.35s ease",
       }}>
-        <div style={{ padding: "0 20px 20px" }}>
-          {children}
+        <div style={{ padding: "0 20px 20px" }}> {children}
         </div>
       </div>
     </div>

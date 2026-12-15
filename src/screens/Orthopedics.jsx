@@ -1,11 +1,33 @@
 import { useState, useEffect, useMemo, useRef, Suspense, lazy } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AlertTriangle,
+  BarChart3,
+  Calendar,
+  ClipboardList,
+  Copy,
+  Download,
+  FlaskConical,
+  LayoutGrid,
+  Lock,
+  Moon,
+  Printer,
+  Star,
+  Sun,
+  TrendingUp,
+  Users,
+  Wallet,
+  Zap,
+} from "lucide-react";
 import {
   EvaSlider, TagSelect, SingleSelect, AudioField, useProgress, Section, Row, Field,
   useMediaQuery, GonioRow, MRCRow, MUSCLES, JOINTS, MVMT, getRef, isOutOfRange,
 } from "../components";
 import ScaleModal from "../ScaleModal";
 import SCALES from "../scales";
-import LogoSVG from "../components/LogoSVG";
+import SasyraLogo, { getSasyraLogoPrintSvg } from "../components/SasyraLogo";
+import LanguageSwitcher from "../components/LanguageSwitcher";
+import { formatDisplayName } from "../components/ClinicalIcon";
 import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "../utils/clinicalDetection";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
@@ -21,8 +43,7 @@ const ExpressAssessment = lazy(() => import("../components/ExpressAssessment"));
 const EvidencePanel = lazy(() => import("../components/EvidencePanel"));
 
 const LazyFallback = () => (
-  <div style={{ padding: 40, textAlign: "center", color: "var(--textSub)", fontSize: 13 }}>
-    Carregando...
+  <div style={{ padding: 40, textAlign: "center", color: "var(--textSub)", fontSize: 13 }}> Carregando...
   </div>
 );
 
@@ -55,8 +76,8 @@ const C = {
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const inp = (extra={}) => ({ width:"100%", boxSizing:"border-box", background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:13, padding:"9px 12px", outline:"none", fontFamily:F, ...extra });
 const sel = (extra={}) => ({...inp(), cursor:"pointer", ...extra});
-const primaryBtn = (extra={}) => ({ background:C.green, color:"#061A0C", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
-const ghostBtn = (extra={}) => ({ background:"transparent", color:C.green, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
+const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 18px", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
+const ghostBtn = (extra={}) => ({ background:C.surface, color:C.textSub, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 14px", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
 
 const PROF_LABELS = { fisio: "Fisioterapeuta" };
 let _gId = 200;
@@ -148,13 +169,12 @@ function SignaturePad({ label, value, onChange }) {
           background: isTyped ? "#0F6E56" : "transparent", color: isTyped ? "#fff" : "#7C8FA6",
           border: `1px solid ${isTyped ? "#0F6E56" : "#E2E8F0"}`, borderRadius:6,
           fontSize:10, padding:"4px 10px", cursor:"pointer", fontFamily:F
-        }}>✏️ Digitar</button>
+        }}>Digitar</button>
         <button type="button" onClick={clear} style={{
           background:"transparent", color:"#94A3B8", border:"1px solid #E2E8F0",
           borderRadius:6, fontSize:10, padding:"4px 10px", cursor:"pointer", fontFamily:F
-        }}>🗑️ Limpar</button>
-      </div>
-      {isTyped ? (
+        }}>Limpar</button>
+      </div> {isTyped ? (
         <div style={{ display:"flex", gap:6 }}>
           <input value={typedName} onChange={e => setTypedName(e.target.value)}
             style={{ ...inp({ fontSize:12, flex:1 }) }} placeholder="Nome completo" />
@@ -202,10 +222,15 @@ export default function Orthopedics({
   onOpenAgenda,
   onOpenFinanceiro,
   onOpenSubscription,
+  theme = "light",
+  onToggleTheme,
+  onBackToModules,
   paywallModal,
   expressModal,
 }) {
+  const { t, i18n } = useTranslation();
   const pid = pt?.id || pt?.nome;
+  const [focusedSection, setFocusedSection] = useState(null);
 
   // Anamnese
   const [queixa, setQueixa] = useState("");
@@ -334,8 +359,25 @@ export default function Orthopedics({
   const mergedRedFlags = useMemo(() => [...new Set(kbList.flatMap(k => k?.redFlags || []))], [kbList]);
   const mergedEscalas = useMemo(() => [...new Set(kbList.flatMap(k => k?.escalas || []))], [kbList]);
   const autoCIF = useMemo(
-    () => generateCIF({ evaMov, evaRep, avds, localDor, gonio, tests, yellowFlags: yellowFlagsState, tempoDor }),
-    [evaMov, evaRep, avds, localDor, gonio, tests, yellowFlagsState, tempoDor]
+    () => {
+      const gonioWithRef = (gonio || []).map(g => ({
+        ...g,
+        ref: g?.joint && g?.movement ? getRef(g.movement, g.joint) : null,
+      }));
+      return generateCIF({
+        evaMov,
+        evaRep,
+        avds,
+        localDor,
+        gonio: gonioWithRef,
+        forca,
+        tests,
+        yellowFlags: yellowFlagsState,
+        tempoDor,
+        queixaKeys,
+      });
+    },
+    [evaMov, evaRep, avds, localDor, gonio, forca, tests, yellowFlagsState, tempoDor, queixaKeys]
   );
   const imc = useMemo(() => calcIMC(pt.peso, pt.altura), [pt.peso, pt.altura]);
 
@@ -365,8 +407,6 @@ export default function Orthopedics({
   };
 
   const runAI = async (payPerUse = false) => {
-    if (payPerUse && !buyAndUseAI()) { setAiRes("Erro ao processar pagamento."); return; }
-    if (!payPerUse && !useAI()) { setAiRes("Limite de avaliações/análises do plano atingido."); return; }
     setAiLoad(true); setAiRes("");
     try {
       const unified = pid ? getUnifiedPatientRecord(pt) : null;
@@ -376,7 +416,7 @@ export default function Orthopedics({
         : "";
 
       const summary = [
-        `Paciente: ${safeText(pt.nome)}, ${safeText(pt.sexo)}, nasc. ${safeText(pt.dataNasc)}, profissão: ${safeText(pt.profissao)}`,
+        `Paciente: [ANONIMIZADO], Idade: ${calcIdade}, Sexo: ${safeText(pt.sexo)}, Lateralidade: ${safeText(pt.lateralidade)}, Ocupação: ${safeText(pt.profissao)}`,
         `IMC: ${imc?.value || "—"} (${imc?.l || "—"}), Peso: ${safeText(pt.peso)}kg, Altura: ${safeText(pt.altura)}cm`,
         `Queixa: ${queixa}`,
         `Local: ${localDor.join(", ")} | Caráter: ${caraterDor.join(", ")} | Tempo: ${tempoDor}`,
@@ -391,23 +431,41 @@ export default function Orthopedics({
         `Testes: ${Object.entries(tests).filter(([, v]) => v && v !== "Não realizado").map(([k, v]) => { const s = k.indexOf("|"); return s > 0 ? `${k.slice(0, s)} — ${k.slice(s + 1)}: ${v}` : `${k}: ${v}`; }).join("; ")}`,
         `Comorbidades: ${comorbid.join(", ")} | Antecedentes: ${antec.join(", ")} | Medicamentos: ${meds}`,
         `Red Flags: ${selectedRedFlags.join(", ") || "Nenhuma"} | Yellow flags: ${yellowFlagsState.join(", ")}`,
-        `CIF auto: ${autoCIF.map(c => `${c.code}(${c.qualifier})`).join(", ")}`,
+        `CIF auto: ${autoCIF.map(c => c.formatted || `${c.code}.${c.qualifier}`).join(", ")}`,
         `Observações: ${obs}`,
         crossContext,
       ].filter(Boolean).join("\n");
 
       const result = await analyzeClinicalSnapshot({
         moduleId: "ortopedica",
-        specialty: "fisioterapia",
+        specialty: "ortopedica",
+        language: i18n.language || "pt-BR",
         patientId: pid,
         patientName: pt.nome,
         queixa,
         snapshot,
         summaryText: summary,
+        quotaHandler: ({ phase }) => {
+          if (phase === "check") {
+            if (!payPerUse && aiRemaining <= 0 && !canUseFeature?.("ai")) {
+              return { allowed: false, reason: "Limite de avaliações/análises do plano atingido." };
+            }
+            return { allowed: true, deferredCommit: true };
+          }
+          if (phase === "commit") {
+            const ok = payPerUse ? buyAndUseAI() : useAI();
+            return { allowed: ok };
+          }
+          return { allowed: true };
+        },
       });
       setAiRes(result.text);
     } catch (err) {
-      setAiRes("Erro ao consultar IA.\n\n" + (err.message || "Verifique a conexão e configuração de API."));
+      if (err?.status === 429 || err?.code === "AI_RATE_LIMIT") {
+        setAiRes(err.message);
+      } else {
+        setAiRes("Erro ao consultar IA.\n\n" + (err.message || "Verifique a conexão e configuração de API."));
+      }
     }
     setAiLoad(false);
   };
@@ -432,62 +490,214 @@ export default function Orthopedics({
   };
 
   const isMobile = useMediaQuery("(max-width:767px)");
+  const isCompactNav = useMediaQuery("(max-width:960px)");
   const [now] = useState(() => Date.now());
   const calcIdade = useMemo(() => pt.dataNasc ? `${Math.floor((now - new Date(pt.dataNasc).getTime()) / 31557600000)} anos` : "—", [pt.dataNasc, now]);
   const rfEval = evaluateRedFlags(selectedRedFlags, "ortopedica");
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh", fontFamily: F, color: C.text }}>
-      {/* Header */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: isMobile ? "10px 12px" : "0 24px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", minHeight: isMobile ? "auto" : 60, gap: isMobile ? 8 : 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <LogoSVG C={C} F={F} />
-          <button onClick={() => { if (pid) saveAssessment(); onBackToPatients?.(); }} style={ghostBtn({ padding: "5px 10px", fontSize: 11 })} title="Trocar paciente">👥 Pacientes</button>
-          <button onClick={onOpenAgenda} style={ghostBtn({ padding: "5px 10px", fontSize: 11 })} title="Agenda">📅 Agenda</button>
-          <button onClick={onOpenFinanceiro} style={ghostBtn({ padding: "5px 10px", fontSize: 11 })} title="Financeiro">💰 Financeiro</button>
-        </div>
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {[["avaliacao", "📋", "Avaliação"], ["diario", "📈", "Evolução"], ["relatorio", "📊", "Relatório"], ["evidencias", "🔬", "Evidências"]].map(([k, ic, lb]) => (
-            <button key={k} onClick={() => setTab(k)} style={{ background: tab === k ? C.greenBg : "transparent", border: `1px solid ${tab === k ? C.green + "50" : "transparent"}`, borderRadius: 8, padding: isMobile ? "5px 10px" : "7px 16px", fontSize: isMobile ? 11 : 13, fontWeight: tab === k ? 700 : 400, color: tab === k ? C.green : C.textMuted, cursor: "pointer", fontFamily: F }}>{ic} {lb}</button>
-          ))}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <button onClick={() => setIsExpress(e => !e)}
-            style={{ background: isExpress ? C.amberBg : "transparent", border: `1px solid ${isExpress ? C.amber + "60" : C.border}`, borderRadius: 8, padding: "5px 10px", fontSize: 11, fontWeight: isExpress ? 800 : 400, color: isExpress ? C.amber : C.textMuted, cursor: "pointer", fontFamily: F, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 4 }}>
-            {isExpress ? "⚡ Express ON" : "⚡ Express"}
-          </button>
-          <button onClick={onOpenSubscription}
-            style={{ background: plan === "trial" ? `${C.amber}15` : "transparent", border: `1px solid ${plan === "trial" ? C.amber + "50" : C.border}`, borderRadius: 8, padding: "5px 10px", fontSize: 11, fontWeight: 700, color: plan === "trial" ? C.amber : C.green, cursor: "pointer", fontFamily: F, whiteSpace: "nowrap" }}>
-            ⭐ {planLabel}
-          </button>
-          {pt.nome && (
-            <>
-              <div style={{ width: 30, height: 30, background: C.greenBg, border: `1px solid ${C.green}40`, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: C.green, flexShrink: 0 }}>{pt.nome[0]?.toUpperCase()}</div>
-              <span style={{ fontSize: 12, color: C.textSub, maxWidth: isMobile ? 100 : 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pt.nome}</span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Progress bar */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: "8px 24px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, maxWidth: 900, margin: "0 auto" }}>
-          <div style={{ display: "flex", gap: 4, flex: 1 }}>
-            {progSteps.map(s => (
-              <div key={s.key} style={{ flex: 1 }}>
-                <div style={{ height: 3, background: s.done ? C.green : C.border, borderRadius: 99, transition: "background 0.2s" }} />
-                <div style={{ fontSize: 9, color: s.done ? C.green : C.textDim, marginTop: 3, textAlign: "center", letterSpacing: "0.06em" }}>{s.label}</div>
-              </div>
-            ))}
+      {/* Wrapper sticky unificado para os 2 níveis de navegação */}
+      <div style={{ position: "sticky", top: 0, zIndex: 50 }}>
+        {/* Nível 1: Barra Global Limpa (sem quebrar linha no desktop) */}
+        <header style={{
+          background: C.surface,
+          borderBottom: `1px solid ${C.border}`,
+          padding: isMobile ? "8px 12px" : "0 14px",
+          display: "flex",
+          flexWrap: isCompactNav ? "wrap" : "nowrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          minHeight: isCompactNav ? "auto" : 56,
+          gap: isCompactNav ? 8 : 8,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
+            <SasyraLogo size="sm" showSubtitle={false} />
           </div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: progPct === 100 ? C.green : C.textMuted, minWidth: 36, textAlign: "right" }}>{progPct}%</div>
+
+          <nav
+            aria-label="Clinical navigation"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 2,
+              flexWrap: isCompactNav ? "wrap" : "nowrap",
+            }}
+          >
+            {[
+              { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment(); onBackToPatients?.(); }, active: false },
+              { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: onOpenAgenda, active: false },
+              { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: onOpenFinanceiro, active: false },
+              { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => setTab("avaliacao"), active: tab === "avaliacao" },
+              { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => setTab("diario"), active: tab === "diario" },
+              { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => setTab("relatorio"), active: tab === "relatorio" },
+              { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => setTab("evidencias"), active: tab === "evidencias" },
+            ].map(({ k, IconComp, lb, onClick, active }) => (
+              <button
+                key={k}
+                type="button"
+                onClick={onClick}
+                style={{
+                  background: active ? C.greenBg : "transparent",
+                  border: `1px solid ${active ? "var(--primary)" : "transparent"}`,
+                  borderRadius: 7,
+                  padding: isMobile ? "5px 8px" : "5px 7px",
+                  fontSize: isMobile ? 11 : 11.5,
+                  fontWeight: active ? 600 : 500,
+                  color: active ? C.green : C.textSub,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                }}
+              >
+                <IconComp size={13} strokeWidth={1.75} /> {lb}
+              </button>
+            ))}
+          </nav>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={onOpenSubscription}
+              style={{
+                background: plan === "trial" ? C.amberBg : C.greenBg,
+                border: `1px solid ${plan === "trial" ? C.amber : C.border}`,
+                borderRadius: 7,
+                padding: "4px 8px",
+                fontSize: 10.5,
+                fontWeight: 600,
+                color: plan === "trial" ? C.amber : C.green,
+                cursor: "pointer",
+                fontFamily: F,
+                whiteSpace: "nowrap",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <Star size={11} strokeWidth={1.75} /> {planLabel}
+            </button>
+            <LanguageSwitcher compact />
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                style={{
+                  width: 28, height: 28, borderRadius: 7,
+                  background: C.surface, border: `1px solid ${C.border}`,
+                  color: C.textSub, cursor: "pointer",
+                  display: "inline-flex", alignItems: "center", justifyContent: "center",
+                  flexShrink: 0,
+                }}
+                title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+              >
+                {theme === "dark" ? <Sun size={13} strokeWidth={1.75} /> : <Moon size={13} strokeWidth={1.75} />}
+              </button>
+            )}
+            {onBackToModules && (
+              <button
+                type="button"
+                onClick={() => { if (pid) saveAssessment(); onBackToModules(); }}
+                style={ghostBtn({ padding: "5px 8px", fontSize: 11, whiteSpace: "nowrap", gap: 4 })}
+                title={t("nav.modulesTooltip")}
+              >
+                <LayoutGrid size={12} strokeWidth={1.75} /> {t("nav.backToModules")}
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Nível 2: Contexto do Paciente Ativo & Progresso Clicável */}
+        <div style={{ background: C.cardAlt, borderBottom: `1px solid ${C.border}`, padding: isMobile ? "7px 12px" : "7px 16px" }}>
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: isMobile ? 8 : 16,
+            maxWidth: 1180,
+            margin: "0 auto",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              {pt.nome && (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: "3px 10px 3px 4px" }}>
+                  <div style={{ width: 22, height: 22, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: C.green, flexShrink: 0 }}>
+                    {pt.nome[0]?.toUpperCase()}
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text, maxWidth: isMobile ? 120 : 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {formatDisplayName({ nome: pt.nome })}
+                  </span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsExpress(e => !e)}
+                style={{
+                  background: isExpress ? C.amberBg : C.surface,
+                  border: `1px solid ${isExpress ? C.amber : C.border}`,
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  fontSize: 11,
+                  fontWeight: isExpress ? 700 : 500,
+                  color: isExpress ? C.amber : C.textSub,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  whiteSpace: "nowrap",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <Zap size={12} strokeWidth={1.75} />
+                {isExpress ? t("moduleData.ortopedica.expressOnLabel") : t("moduleData.ortopedica.expressLabel")}
+              </button>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: isMobile ? "100%" : 280 }}>
+              <div style={{ display: "flex", gap: 4, flex: 1 }}>
+                {progSteps.map(s => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    onClick={() => {
+                      if (isExpress) setIsExpress(false);
+                      setTab("avaliacao");
+                      setFocusedSection({ key: s.key, ts: Date.now() });
+                    }}
+                    style={{
+                      flex: 1,
+                      background: "transparent",
+                      border: "none",
+                      padding: "2px 0",
+                      cursor: "pointer",
+                      fontFamily: F,
+                      textAlign: "center",
+                    }}
+                  >
+                    <div style={{ height: 3, background: s.done ? C.green : C.borderLight, borderRadius: 99, transition: "background 0.2s" }} />
+                    <div style={{ fontSize: 10, fontWeight: s.done ? 600 : 500, color: s.done ? C.green : C.textMuted, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {s.label}
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: progPct === 100 ? C.emerald : C.textSub, minWidth: 34, textAlign: "right" }}>
+                {progPct}%
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div style={{ maxWidth: 900, margin: "0 auto", padding: isMobile ? "12px 8px" : "20px 16px" }}>
-        {rfEval.urgentReferral && (
-          <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 700 }}>
-            🚨 {rfEval.bannerMessage}
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: isMobile ? "12px 8px" : "20px 16px" }}> {rfEval.urgentReferral && (
+          <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+            <AlertTriangle size={16} strokeWidth={2} style={{ flexShrink: 0 }} />
+            <span>{rfEval.bannerMessage}</span>
           </div>
         )}
 
@@ -543,6 +753,7 @@ export default function Orthopedics({
               assessmentHistory={assessmentHistory} saveAssessment={saveAssessment}
               loadAssessment={loadAssessment} resetAssessment={resetAssessment}
               patientId={pid}
+              focusedSection={focusedSection}
               tryFeature={tryFeature} plan={plan} canUseFeature={canUseFeature}
               onUpgrade={onUpgrade}
               aiRemaining={aiRemaining} aiLimit={aiLimit}
@@ -557,10 +768,8 @@ export default function Orthopedics({
           </Suspense>
         )}
 
-        {tab === "diario" && <>
-          {pt.sessoesAuth && (
-            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 12, marginBottom: 14 }}>
-              {[
+        {tab === "diario" && <> {pt.sessoesAuth && (
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 12, marginBottom: 14 }}> {[
                 ["Sessões realizadas", currentLogs.length, C.green],
                 ["Autorizadas", pt.sessoesAuth, C.amber],
                 ["Restantes", Math.max(0, Number(pt.sessoesAuth) - currentLogs.length), currentLogs.length >= Number(pt.sessoesAuth) ? C.red : C.blue],
@@ -573,7 +782,7 @@ export default function Orthopedics({
             </div>
           )}
 
-          <Section title="Registrar Nova Sessão" icon="📅">
+          <Section title="Registrar Nova Sessão" icon={<Calendar size={15} strokeWidth={1.75} />}>
             <Row cols="1fr 120px 1fr" mobileCols="1fr">
               <Field l="Data"><input type="date" value={df.data} onChange={e => setDf(f => ({ ...f, data: e.target.value }))} style={inp()} /></Field>
               <Field l="P.A. (mmHg)">
@@ -585,8 +794,7 @@ export default function Orthopedics({
               </Field>
               <EvaSlider label="EVA da sessão" value={df.eva} onChange={v => setDf(f => ({ ...f, eva: v }))} />
             </Row>
-            <Field l="Procedimentos realizados">
-              {PROCEDIMENTOS_CATEGORIES.map(cat => {
+            <Field l="Procedimentos realizados"> {PROCEDIMENTOS_CATEGORIES.map(cat => {
                 const open = expandedCats.includes(cat.category);
                 return (
                   <div key={cat.category} style={{ marginBottom: 6 }}>
@@ -595,8 +803,7 @@ export default function Orthopedics({
                       <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
                       <span style={{ fontSize: 12, fontWeight: 700, color: C.green, flex: 1 }}>{cat.category}</span>
                       <span style={{ fontSize: 10, color: C.textDim }}>{cat.items.length} procedimento{cat.items.length > 1 ? "s" : ""}</span>
-                    </div>
-                    {open && (
+                    </div> {open && (
                       <div style={{ padding: "8px 4px 4px 10px" }}>
                         <TagSelect options={cat.items} value={df.procedimentos} onChange={v => setDf(f => ({ ...f, procedimentos: v }))} />
                       </div>
@@ -610,8 +817,7 @@ export default function Orthopedics({
                 <SingleSelect options={["Excelente melhora", "Boa melhora", "Melhora parcial", "Sem melhora", "Piora", "Intercorrência"]}
                   value={df.resposta} onChange={v => setDf(f => ({ ...f, resposta: v }))} activeColor={C.green} />
               </Field>
-              <Field l="Escala aplicada nesta sessão">
-                {evidence?.escalas ? (
+              <Field l="Escala aplicada nesta sessão"> {evidence?.escalas ? (
                   <>
                     <div style={{ display: "flex", gap: 6 }}>
                       <select value="" onChange={e => {
@@ -621,16 +827,12 @@ export default function Orthopedics({
                         if (!s) s = Object.values(SCALES).find(sc => sc.aliases?.includes(key));
                         if (s) setScaleModal({ open: true, scale: s, key });
                       }} style={{ ...sel({}), flex: 1, fontSize: 11 }}>
-                        <option value="">Selecionar escala…</option>
-                        {evidence.escalas.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                      {df.escalas && !df.escalaData && (
+                        <option value="">Selecionar escala…</option> {evidence.escalas.map(s =><option key={s} value={s}>{s}</option>)}
+                      </select> {df.escalas && !df.escalaData && (
                         <button onClick={() => setDf(f => ({ ...f, escalas: "", escalaData: null }))} style={{ background: "transparent", border: `1px solid ${C.border}`, borderRadius: 8, width: 36, cursor: "pointer", fontSize: 16, color: C.textMuted, flexShrink: 0 }} title="Remover">×</button>
                       )}
-                    </div>
-                    {df.escalaData && (
-                      <div style={{ fontSize: 11, color: "var(--green)", marginTop: 6, fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border)" }}>
-                        📊 {df.escalaData.shortName || df.escalaData.scaleName}: {df.escalaData.pct}% — {df.escalaData.interpretation}
+                    </div> {df.escalaData && (
+                      <div style={{ fontSize: 11, color: "var(--green)", marginTop: 6, fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border)" }}> {df.escalaData.shortName || df.escalaData.scaleName}: {df.escalaData.pct}% — {df.escalaData.interpretation}
                       </div>
                     )}
                   </>
@@ -649,62 +851,47 @@ export default function Orthopedics({
 
             <div style={{ display: "flex", gap: 14, marginTop: 4, marginBottom: 6 }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
-                onClick={() => setDf(f => ({ ...f, _showAdm: !f._showAdm }))}>
-                📐 ADM {df._showAdm ? "▲" : "▼"}
+                onClick={() => setDf(f => ({ ...f, _showAdm: !f._showAdm }))}> ADM {df._showAdm ? "▲" : "▼"}
               </span>
               <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
-                onClick={() => setDf(f => ({ ...f, _showMrc: !f._showMrc }))}>
-                💪 MRC {df._showMrc ? "▲" : "▼"}
+                onClick={() => setDf(f => ({ ...f, _showMrc: !f._showMrc }))}> MRC {df._showMrc ? "▲" : "▼"}
               </span>
-            </div>
-
-            {df._showAdm && (
-              <div style={{ background: C.cardAlt, borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}>
-                {df.adms.map((row, i) => (
+            </div> {df._showAdm && (
+              <div style={{ background: C.cardAlt, borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}> {df.adms.map((row, i) => (
                   <GonioRow key={row._id || i} row={row} onUpdate={u => setDf(f => { const next = [...f.adms]; next[i] = u; return { ...f, adms: next }; })} onRemove={() => setDf(f => ({ ...f, adms: f.adms.filter((_, j) => j !== i) }))} />
                 ))}
                 <button onClick={() => setDf(f => ({ ...f, adms: [...f.adms, { _id: Date.now() + Math.random(), joint: JOINTS[0], movement: Object.keys(MVMT)[0], value: "" }] }))}
-                  style={{ background: "transparent", border: `1px dashed ${C.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: C.textMuted, cursor: "pointer", width: "100%", fontFamily: F, marginTop: 4 }}>
-                  + ADM
+                  style={{ background: "transparent", border: `1px dashed ${C.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: C.textMuted, cursor: "pointer", width: "100%", fontFamily: F, marginTop: 4 }}> + ADM
                 </button>
               </div>
             )}
 
             {df._showMrc && (
-              <div style={{ background: C.cardAlt, borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}>
-                {df.mrcs.map((row, i) => (
+              <div style={{ background: C.cardAlt, borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}> {df.mrcs.map((row, i) => (
                   <MRCRow key={row._id || i} row={row} onUpdate={u => setDf(f => { const next = [...f.mrcs]; next[i] = u; return { ...f, mrcs: next }; })} onRemove={() => setDf(f => ({ ...f, mrcs: f.mrcs.filter((_, j) => j !== i) }))} />
                 ))}
                 <button onClick={() => { const first = MUSCLES[0]; setDf(f => ({ ...f, mrcs: [...f.mrcs, { _id: Date.now() + Math.random(), muscle: first.id || first, value: "" }] })); }}
-                  style={{ background: "transparent", border: `1px dashed ${C.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: C.textMuted, cursor: "pointer", width: "100%", fontFamily: F, marginTop: 4 }}>
-                  + MRC
+                  style={{ background: "transparent", border: `1px dashed ${C.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: C.textMuted, cursor: "pointer", width: "100%", fontFamily: F, marginTop: 4 }}> + MRC
                 </button>
               </div>
             )}
 
             <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
-          </Section>
-
-          {currentLogs.length > 0 && (
-            <Section title={`Histórico — ${currentLogs.length} sessão(ões)`} icon="📋">
-              {currentLogs.map(log => {
+          </Section> {currentLogs.length > 0 && (
+            <Section title={`Histórico — ${currentLogs.length} sessão(ões)`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map(log => {
                 const ec = (log.eva ?? 0) <= 3 ? C.green : (log.eva ?? 0) <= 6 ? C.amber : C.red;
                 return (
                   <div key={log.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <span style={{ fontSize: 11, background: C.greenBg, color: C.green, border: `1px solid ${C.green}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700 }}>Sessão {log.sessaoNum || "—"}</span>
-                        <span style={{ fontSize: 12, color: C.textMuted }}>{safeText(log.data || log.date)}</span>
-                        {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>🩺 {log.pa}</span>}
+                        <span style={{ fontSize: 12, color: C.textMuted }}>{safeText(log.data || log.date)}</span> {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>PA: {log.pa}</span>}
                       </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        {log.resposta && <span style={{ fontSize: 11, color: C.textSub, background: C.cardAlt, borderRadius: 6, padding: "2px 8px" }}>{log.resposta}</span>}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}> {log.resposta && <span style={{ fontSize: 11, color: C.textSub, background: C.cardAlt, borderRadius: 6, padding: "2px 8px" }}>{log.resposta}</span>}
                         <span style={{ fontSize: 20, fontWeight: 900, color: ec, lineHeight: 1 }}>{formatEva(log.eva)}</span>
                       </div>
-                    </div>
-                    {(log.procedimentos || []).length > 0 && (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
-                        {log.procedimentos.map(p => <span key={p} style={{ fontSize: 10, color: C.textMuted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "2px 7px" }}>{p}</span>)}
+                    </div> {(log.procedimentos || []).length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}> {log.procedimentos.map(p =><span key={p} style={{ fontSize: 10, color: C.textMuted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "2px 7px" }}>{p}</span>)}
                       </div>
                     )}
                     {log.evolucao && <p style={{ margin: "4px 0", fontSize: 13, color: C.text, lineHeight: 1.6 }}>{log.evolucao}</p>}
@@ -717,22 +904,22 @@ export default function Orthopedics({
         </>}
 
         {tab === "relatorio" && (
-          <Section title="Relatório Clínico Ortopédico" icon="📊">
-            <div style={{ background: "#fff", borderRadius: 12, padding: 28, color: "#1a202c", fontFamily: F, fontSize: 13, lineHeight: 1.6 }}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 16, borderBottom: "3px solid #4ADE80", paddingBottom: 14, marginBottom: 22 }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: "#0E141B" }}>RELATÓRIO DE AVALIAÇÃO FISIOTERAPÊUTICA</div>
-                  <div style={{ fontSize: 11, color: "#7C8FA6", marginTop: 2 }}>{new Date().toLocaleDateString("pt-BR")} · Ortopedia</div>
-                  <div style={{ fontSize: 11, color: "#7C8FA6", marginTop: 1 }}>
-                    <strong style={{ color: "#374151" }}>{safeText(user?.nome)}</strong> — {PROF_LABELS[user?.prof] || user?.prof || "Fisioterapeuta"}{user?.crefito ? ` · ${user.crefito}` : ""}
+          <Section title="Relatório Clínico Ortopédico" icon={<BarChart3 size={15} strokeWidth={1.75} />}>
+            <div style={{ background: "#fff", borderRadius: 12, padding: 28, color: "#0F172A", fontFamily: F, fontSize: 13, lineHeight: 1.6, border: "1px solid #E2E8F0" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16, borderBottom: "2px solid #0F766E", paddingBottom: 14, marginBottom: 22 }}>
+                <SasyraLogo size="sm" variant="print" />
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: "#0F766E", letterSpacing: "0.04em", textTransform: "uppercase" }}>Relatório de Avaliação Fisioterapêutica</div>
+                  <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>{new Date().toLocaleDateString("pt-BR")} · Fisioterapia Ortopédica</div>
+                  <div style={{ fontSize: 11, color: "#475569", marginTop: 1 }}>
+                    <strong>{safeText(user?.nome)}</strong> — {PROF_LABELS[user?.prof] || user?.prof || "Fisioterapeuta"}{user?.crefito ? ` · ${user.crefito}` : ""}
                   </div>
                 </div>
               </div>
 
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Identificação do Paciente</div>
-                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill,minmax(180px,1fr))", gap: 8 }}>
-                  {[
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill,minmax(180px,1fr))", gap: 8 }}> {[
                     ["Nome", safeText(pt.nome)],
                     ["Data de nascimento", safeText(pt.dataNasc)],
                     ["Sexo", safeText(pt.sexo)],
@@ -746,21 +933,16 @@ export default function Orthopedics({
                       <span style={{ color: "#1a202c", fontSize: 12 }}>{v}</span>
                     </div>
                   ))}
-                </div>
-                {(pt.peso || pt.altura) && (
-                  <div style={{ display: "flex", gap: 16, marginTop: 8, fontSize: 12 }}>
-                    {pt.peso && <span><strong style={{ color: "#7C8FA6" }}>Peso:</strong> {pt.peso} kg</span>}
+                </div> {(pt.peso || pt.altura) && (
+                  <div style={{ display: "flex", gap: 16, marginTop: 8, fontSize: 12 }}> {pt.peso && <span><strong style={{ color: "#7C8FA6" }}>Peso:</strong> {pt.peso} kg</span>}
                     {pt.altura && <span><strong style={{ color: "#7C8FA6" }}>Altura:</strong> {pt.altura} cm</span>}
                     {imc && <span><strong style={{ color: "#7C8FA6" }}>IMC:</strong> {imc.value} ({imc.l})</span>}
                   </div>
                 )}
-              </div>
-
-              {queixa && (
+              </div> {queixa && (
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Anamnese</div>
-                  <p style={{ margin: 0, fontSize: 13 }}>{queixa}</p>
-                  {hda && <p style={{ margin: "6px 0 0", fontSize: 13, color: "#374151" }}>{hda}</p>}
+                  <p style={{ margin: 0, fontSize: 13 }}>{queixa}</p> {hda && <p style={{ margin: "6px 0 0", fontSize: 13, color: "#374151" }}>{hda}</p>}
                 </div>
               )}
 
@@ -773,8 +955,7 @@ export default function Orthopedics({
 
               {gonio.filter(g => g.value).length > 0 && (
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Goniometria</div>
-                  {gonio.filter(g => g.value).map(g => {
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Goniometria</div> {gonio.filter(g => g.value).map(g => {
                     const ref = getRef(g.movement, g.joint);
                     const oor = isOutOfRange(g.value, ref);
                     return <div key={g.id} style={{ fontSize: 12 }}>{g.joint} {g.movement}: <strong>{g.value}°</strong> ({oor ? "↓ Limitado" : "Normal"})</div>;
@@ -784,8 +965,7 @@ export default function Orthopedics({
 
               {forca.some(r => r.value) && (
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Força Muscular (MRC)</div>
-                  {forca.filter(r => r.value).map(r => {
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Força Muscular (MRC)</div> {forca.filter(r => r.value).map(r => {
                     const m = MRC_LABELS.find(x => x.id === r.muscle);
                     return <div key={r.id} style={{ fontSize: 12 }}>{m?.l || r.muscle}: <strong>{r.value}/5</strong></div>;
                   })}
@@ -794,8 +974,7 @@ export default function Orthopedics({
 
               {autoCIF.length > 0 && (
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Classificação CIF</div>
-                  {autoCIF.map(c => <div key={c.code} style={{ fontSize: 12 }}><strong>{c.code}</strong> — {c.desc} (Q:{c.qualifier})</div>)}
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div> {autoCIF.map(c => <div key={c.code} style={{ fontSize: 12 }}><strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {c.desc} (Qualificador: {c.qualifier})</div>)}
                 </div>
               )}
 
@@ -810,7 +989,7 @@ export default function Orthopedics({
                     <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
                       <button type="button" onClick={() => {
                         if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
-                        const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>body{font-family:Inter,sans-serif;color:#1a202c;line-height:1.8;font-size:14px;padding:40px;max-width:800px;margin:0 auto}</style></head><body><h1>SASYRA — Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(aiRes)}</pre></body></html>`;
+                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.8;font-size:14px;padding:40px;max-width:800px;margin:0 auto}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(aiRes)}</pre></body></html>`;
                         const blob = new Blob([html], { type: "text/html;charset=utf-8" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
@@ -818,11 +997,10 @@ export default function Orthopedics({
                         a.download = `SASYRA_Analise_IA_${safeText(pt.nome, "paciente")}_${new Date().toISOString().slice(0, 10)}.html`;
                         document.body.appendChild(a); a.click(); document.body.removeChild(a);
                         URL.revokeObjectURL(url);
-                      }} style={{ background: "#0F6E56", color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: F }}>
-                        {canExportFullReport ? "📥 Baixar Análise" : "🔒 Baixar (Planos)"}
+                      }} style={{ background: "#0F766E", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}> {canExportFullReport ? <><Download size={13} strokeWidth={1.75} /> Baixar Análise</> : <><Lock size={13} strokeWidth={1.75} /> Baixar (Planos)</>}
                       </button>
-                      <button type="button" onClick={() => navigator.clipboard?.writeText(aiRes)} style={{ background: "transparent", color: "#0F6E56", border: "1px solid #0F6E5650", borderRadius: 8, padding: "8px 16px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F }}>
-                        📋 Copiar
+                      <button type="button" onClick={() => navigator.clipboard?.writeText(aiRes)} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <Copy size={13} strokeWidth={1.75} /> Copiar
                       </button>
                     </div>
                   </div>
@@ -831,11 +1009,9 @@ export default function Orthopedics({
 
               {currentLogs.length > 0 && (
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div>
-                  {[...currentLogs].reverse().slice(0, 10).map(l => (
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map(l => (
                     <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 10 }}>
-                      <div style={{ fontSize: 11, color: "#7C8FA6" }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {safeText(l.data || l.date)} · EVA {formatEva(l.eva)}</div>
-                      {l.evolucao && <div style={{ fontSize: 12, color: "#374151" }}>{l.evolucao}</div>}
+                      <div style={{ fontSize: 11, color: "#7C8FA6" }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {safeText(l.data || l.date)} · EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12, color: "#374151" }}>{l.evolucao}</div>}
                     </div>
                   ))}
                 </div>
@@ -857,15 +1033,12 @@ export default function Orthopedics({
               </div>
             </div>
             <div style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button onClick={handlePrintFullReport} style={primaryBtn()}>
-                {canExportFullReport ? "🖨️ Imprimir / PDF" : "🔒 Imprimir / PDF (Assine para exportar)"}
+              <button onClick={handlePrintFullReport} style={primaryBtn()}> {canExportFullReport ? <><Printer size={15} strokeWidth={1.75} /> Imprimir / PDF</> : <><Lock size={15} strokeWidth={1.75} /> Imprimir / PDF (Assine para exportar)</>}
               </button>
             </div>
           </Section>
         )}
-      </div>
-
-      {paywallModal}
+      </div> {paywallModal}
       {expressModal}
       <ScaleModal scale={scaleModal.scale} open={scaleModal.open} onClose={() => setScaleModal({ open: false, scale: null })} onSave={handleScaleSave} initial={{}} />
     </div>

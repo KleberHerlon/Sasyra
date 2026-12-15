@@ -34,7 +34,7 @@ const RECORRENCIA_OPTS = [
 const inp = (extra = {}) => ({ width: "100%", boxSizing: "border-box", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, fontSize: 13, padding: "9px 12px", outline: "none", fontFamily: F, ...extra });
 const sel = (extra = {}) => ({ ...inp(), cursor: "pointer", ...extra });
 const lbl = (extra = {}) => ({ display: "block", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: C.textMuted, marginBottom: 5, ...extra });
-const primaryBtn = (extra = {}) => ({ background: C.green, color: "#061A0C", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
+const primaryBtn = (extra = {}) => ({ background: C.green, color: "var(--primaryText)", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
 const ghostBtn = (extra = {}) => ({ background: "transparent", color: C.green, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 16px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
 
 function StatCard({ icon, label, value, color, bg }) {
@@ -167,12 +167,10 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
   }, [logsInPeriod, patients, convenioValores]);
 
   const totalSessoes = logsInPeriod.length;
-  const totalFaturado = useMemo(() =>
-    patientSummary.reduce((acc, p) => acc + p.sessions * calcSessionValue(p.convenio, p.patientId), 0),
+  const totalFaturado = useMemo(() => patientSummary.reduce((acc, p) => acc + p.sessions * calcSessionValue(p.convenio, p.patientId), 0),
     [patientSummary, valoresPaciente]
   );
-  const totalRecebido = useMemo(() =>
-    Object.entries(pagamentos).reduce((acc, [id, pago]) => {
+  const totalRecebido = useMemo(() => Object.entries(pagamentos).reduce((acc, [id, pago]) => {
       if (!pago) return acc;
       const log = allLogs.find(l => l.id === Number(id));
       if (log && log.data && log.data.startsWith(period)) {
@@ -184,8 +182,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
     [pagamentos, allLogs, period, patients, valoresPaciente]
   );
   const totalAReceber = totalFaturado - totalRecebido;
-  const totalConvenioAReceber = useMemo(() =>
-    patientSummary.reduce((acc, p) => acc + (p.valorConvenio || 0), 0),
+  const totalConvenioAReceber = useMemo(() => patientSummary.reduce((acc, p) => acc + (p.valorConvenio || 0), 0),
     [patientSummary]
   );
   const totalDespesas = despesasNoPeriodo.reduce((acc, d) => acc + Number(d.valor || 0), 0);
@@ -272,9 +269,9 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button onClick={() => onNavigate?.("patients")} style={{ ...ghostBtn({ padding: "5px 10px", fontSize: 11 }), color: C.textSub }}>← Pacientes</button>
-            <button onClick={() => onNavigate?.("agenda")} style={ghostBtn({ padding: "5px 10px", fontSize: 11 })}>📅 Agenda</button>
+            <button onClick={() => onNavigate?.("agenda")} style={ghostBtn({ padding: "5px 10px", fontSize: 11 })}> Agenda</button>
           </div>
-          <span style={{ fontWeight: 800, fontSize: 16, color: C.text }}>💰 Financeiro</span>
+          <span style={{ fontWeight: 800, fontSize: 16, color: C.text }}> Financeiro</span>
           <div />
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -285,59 +282,52 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
             <input type="month" value={month} onChange={e => setMonth(e.target.value)}
               style={{ ...inp({ width: 140, fontSize: 11, padding: "5px 8px" }) }} />
           </div>
-          <button onClick={() => setShowYear(s => !s)} style={smallBtn(showYear, C.blue)}>
-            {showYear ? "📆 Anual" : "📅 Mensal"}
+          <button onClick={() => setShowYear(s => !s)} style={smallBtn(showYear, C.blue)}> {showYear ? " Anual" : " Mensal"}
           </button>
         </div>
       </div>
 
       <div style={{ maxWidth: 800, margin: "0 auto", padding: "12px 16px" }}>
           <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", gap: 4, flex: 1 }}>
-              {[
-                { k: "resumo", l: "📊 Resumo" },
-                { k: "pacientes", l: "👥 Pacientes" },
-                { k: "despesas", l: "💸 Despesas" },
-                { k: "comissao", l: "🤝 Comissão" },
+            <div style={{ display: "flex", gap: 4, flex: 1 }}> {[
+                { k: "resumo", l: " Resumo" },
+                { k: "pacientes", l: " Pacientes" },
+                { k: "despesas", l: " Despesas" },
+                { k: "comissao", l: " Comissão" },
               ].map(({ k, l }) => (
                 <button key={k} onClick={() => setTab(k)} style={{
                   ...smallBtn(tab === k, C.green), flex: 1, textAlign: "center", padding: "7px 8px", fontSize: 12,
                 }}>{l}</button>
               ))}
             </div>
-            <button onClick={exportCSV} style={{ ...ghostBtn({ padding: "5px 12px", fontSize: 10 }), color: C.blue }}>
-              📥 Exportar CSV
+            <button onClick={exportCSV} style={{ ...ghostBtn({ padding: "5px 12px", fontSize: 10 }), color: C.blue }}> Exportar CSV
             </button>
         </div>
 
         <OnboardingDica storageKey="financeiro" dicas={[
-          { icon: "💰", titulo: "Bem-vindo ao Financeiro", texto: "Acompanhe recebimentos, despesas e comissões. Use as abas acima para navegar entre resumo, pacientes, despesas e comissão." },
-          { icon: "📥", titulo: "Registrando Recebimentos", texto: "Na aba Pacientes, clique em cada sessão para marcar como recebida. Clique novamente para estornar (com confirmação)." },
-          { icon: "📤", titulo: "Exportando Dados", texto: "Use o botão 'Exportar CSV' para baixar relatório financeiro em planilha. Ideal para contabilidade e análise." },
-          { icon: "🤝", titulo: "Comissão Automática", texto: "A aba Comissão calcula automaticamente 40% sobre os recebimentos de cada profissional." },
-        ]} />
-
-        {tab === "resumo" && (
+          { icon: "", titulo: "Bem-vindo ao Financeiro", texto: "Acompanhe recebimentos, despesas e comissões. Use as abas acima para navegar entre resumo, pacientes, despesas e comissão." },
+          { icon: "", titulo: "Registrando Recebimentos", texto: "Na aba Pacientes, clique em cada sessão para marcar como recebida. Clique novamente para estornar (com confirmação)." },
+          { icon: "", titulo: "Exportando Dados", texto: "Use o botão 'Exportar CSV' para baixar relatório financeiro em planilha. Ideal para contabilidade e análise." },
+          { icon: "", titulo: "Comissão Automática", texto: "A aba Comissão calcula automaticamente 40% sobre os recebimentos de cada profissional." },
+        ]} /> {tab === "resumo" && (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
-              <StatCard icon="💰" label="Faturamento Bruto" value={totalFaturado} color={C.purple} bg={C.purpleBg} />
-              <StatCard icon="📥" label="Total Recebido" value={totalRecebido} color={C.green} bg={C.greenBg} />
+              <StatCard label="Faturamento Bruto" value={totalFaturado} color={C.purple} bg={C.purpleBg} />
+              <StatCard label="Total Recebido" value={totalRecebido} color={C.green} bg={C.greenBg} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 10 }}>
               <StatCard icon="⏳" label="A Receber" value={totalAReceber} color={C.amber} bg={C.amberBg} />
-              <StatCard icon="💸" label="Despesas" value={totalDespesas} color={C.red} bg={C.redBg} />
-              <StatCard icon="🏦" label="Saldo Líquido" value={saldoLiquido} color={saldoLiquido >= 0 ? C.green : C.red} bg={saldoLiquido >= 0 ? C.greenBg : C.redBg} />
-            </div>
-            {totalConvenioAReceber > 0 && (
+              <StatCard label="Despesas" value={totalDespesas} color={C.red} bg={C.redBg} />
+              <StatCard label="Saldo Líquido" value={saldoLiquido} color={saldoLiquido >= 0 ? C.green : C.red} bg={saldoLiquido >= 0 ? C.greenBg : C.redBg} />
+            </div> {totalConvenioAReceber > 0 && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8, marginBottom: 10 }}>
-                <StatCard icon="🏥" label="Repasse de Convênios (previsto)" value={totalConvenioAReceber} color={C.blue} bg={C.blueBg} />
+                <StatCard label="Repasse de Convênios (previsto)" value={totalConvenioAReceber} color={C.blue} bg={C.blueBg} />
               </div>
             )}
 
             <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 16px" }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>📋 Resumo do período</div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 12 }}>
-                {[
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}> Resumo do período</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 12 }}> {[
                   ["Sessões realizadas", `${totalSessoes}`, C.blue],
                   ["Valor médio por sessão", `R$ ${totalSessoes > 0 ? (totalFaturado / totalSessoes).toFixed(2) : "0,00"}`, C.text],
                   ["Recebido", `${totalFaturado > 0 ? ((totalRecebido / totalFaturado) * 100).toFixed(0) : 0}%`, C.green],
@@ -356,13 +346,11 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
         {tab === "pacientes" && (
           <>
             <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
-              <button onClick={() => marcarTodas(true)} style={primaryBtn({ padding: "5px 14px", fontSize: 11 })}>✓ Pagar Todas</button>
+              <button onClick={() => marcarTodas(true)} style={primaryBtn({ padding: "5px 14px", fontSize: 11 })}>Pagar Todas</button>
               <button onClick={() => marcarTodas(false)} style={{ ...ghostBtn({ padding: "5px 14px", fontSize: 11 }), color: C.textMuted }}>Desmarcar Todas</button>
-            </div>
-
-            {patientSummary.length === 0 && (
+            </div> {patientSummary.length === 0 && (
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
-                <div style={{ fontSize: 40, marginBottom: 10 }}>📊</div>
+                <div style={{ fontSize: 40, marginBottom: 10 }}></div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: C.text, marginBottom: 4 }}>Nenhuma sessão no período</div>
                 <div style={{ fontSize: 12, color: C.textMuted }}>Registre sessões no diário do paciente para vê-las aqui.</div>
               </div>
@@ -389,10 +377,8 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       }}>{p.nome[0]?.toUpperCase()}</div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: 13, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
-                        <div style={{ fontSize: 10, color: C.textMuted }}>{p.convenio || "—"} · {p.sessions} sessões</div>
-                        {p.valorConvenio && (
-                          <div style={{ fontSize: 10, color: C.blue, fontWeight: 600, marginTop: 2 }}>
-                            🏥 Repasse: R$ {Number(p.valorConvenio).toFixed(2)}{p.dataPrevistaConvenio ? ` · Prev: ${new Date(p.dataPrevistaConvenio+"T00:00:00").toLocaleDateString("pt-BR")}` : ""}
+                        <div style={{ fontSize: 10, color: C.textMuted }}>{p.convenio || "—"} · {p.sessions} sessões</div> {p.valorConvenio && (
+                          <div style={{ fontSize: 10, color: C.blue, fontWeight: 600, marginTop: 2 }}> Repasse: R$ {Number(p.valorConvenio).toFixed(2)}{p.dataPrevistaConvenio ? ` · Prev: ${new Date(p.dataPrevistaConvenio+"T00:00:00").toLocaleDateString("pt-BR")}` : ""}
                           </div>
                         )}
                       </div>
@@ -401,11 +387,9 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       <button onClick={() => {
                         const v = prompt(`Valor por sessão para ${p.nome}:`, String(valorSessao));
                         if (v && !isNaN(Number(v))) setValoresPaciente({ ...valoresPaciente, [p.patientId]: Number(v) });
-                      }} style={{ ...ghostBtn({ fontSize: 9, padding: "3px 8px" }), color: C.purple }}>
-                        R$ {valorSessao}
+                      }} style={{ ...ghostBtn({ fontSize: 9, padding: "3px 8px" }), color: C.purple }}> R$ {valorSessao}
                       </button>
-                      <button onClick={() => setShowModal(p)} style={ghostBtn({ fontSize: 9, padding: "3px 8px" })}>
-                        Detalhes
+                      <button onClick={() => setShowModal(p)} style={ghostBtn({ fontSize: 9, padding: "3px 8px" })}> Detalhes
                       </button>
                     </div>
                   </div>
@@ -423,8 +407,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
 
                   <div style={{ height: 3, background: C.surface, borderRadius: 99, overflow: "hidden" }}>
                     <div style={{ height: "100%", width: `${pctP}%`, background: `linear-gradient(90deg, ${C.green}, ${C.greenDim})`, borderRadius: 99, transition: "width 0.3s" }} />
-                  </div>
-                  {aReceberP > 0 && (
+                  </div> {aReceberP > 0 && (
                     <div style={{ fontSize: 10, color: C.amber, marginTop: 4, fontWeight: 600 }}>
                       ⏳ R$ {aReceberP.toFixed(2)} a receber
                     </div>
@@ -438,8 +421,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
         {tab === "comissao" && (
           <>
             <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 16px", marginBottom: 12 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>🤝 Comissão por Profissional</div>
-              {comissaoProfissionais.length === 0 ? (
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}> Comissão por Profissional</div> {comissaoProfissionais.length === 0 ? (
                 <div style={{ fontSize: 12, color: C.textMuted, textAlign: "center", padding: 16 }}>Nenhuma sessão no período.</div>
               ) : (
                 comissaoProfissionais.map((prof, i) => {
@@ -448,8 +430,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                     <div key={i} style={{ marginBottom: 10, padding: "8px 0", borderBottom: `1px solid ${C.borderLight}` }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <div style={{ width: 26, height: 26, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 800, color: C.green }}>
-                            {prof.nome[0]?.toUpperCase()}
+                          <div style={{ width: 26, height: 26, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 800, color: C.green }}> {prof.nome[0]?.toUpperCase()}
                           </div>
                           <span style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{prof.nome}</span>
                         </div>
@@ -461,8 +442,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       <div style={{ height: 3, background: C.surface, borderRadius: 99, overflow: "hidden" }}>
                         <div style={{ height: "100%", width: `${pctP}%`, background: `linear-gradient(90deg, ${C.green}, ${C.greenDim})`, borderRadius: 99, transition: "width 0.3s" }} />
                       </div>
-                      <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}>
-                        Recebimento: {pctP.toFixed(0)}% · Comissão estimada (40%): <strong style={{ color: C.amber }}>R$ {(prof.recebido * 0.4).toFixed(2)}</strong>
+                      <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}> Recebimento: {pctP.toFixed(0)}% · Comissão estimada (40%): <strong style={{ color: C.amber }}>R$ {(prof.recebido * 0.4).toFixed(2)}</strong>
                       </div>
                     </div>
                   );
@@ -470,8 +450,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
               )}
             </div>
             <div style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px" }}>
-              <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.6 }}>
-                A comissão é calculada com base no valor recebido por profissional. A porcentagem padrão sugerida é 40% (configurável).<br />
+              <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.6 }}> A comissão é calculada com base no valor recebido por profissional. A porcentagem padrão sugerida é 40% (configurável).<br />
                 <strong style={{ color: C.amber }}>Total em comissões: R$ {(comissaoProfissionais.reduce((a, p) => a + p.recebido * 0.4, 0)).toFixed(2)}</strong>
               </div>
             </div>
@@ -482,18 +461,13 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
           <>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
               <button onClick={() => setEditDespesa({ data: new Date().toISOString().slice(0, 10), descricao: "", categoria: "Outros", valor: "", recorrencia: "none" })}
-                style={primaryBtn({ padding: "6px 16px", fontSize: 12 })}>
-                + Nova Despesa
+                style={primaryBtn({ padding: "6px 16px", fontSize: 12 })}> + Nova Despesa
               </button>
-              <div style={{ fontSize: 11, color: C.textMuted, alignSelf: "center" }}>
-                Total despesas: <strong style={{ color: C.red }}>R$ {totalDespesas.toFixed(2)}</strong>
+              <div style={{ fontSize: 11, color: C.textMuted, alignSelf: "center" }}> Total despesas: <strong style={{ color: C.red }}>R$ {totalDespesas.toFixed(2)}</strong>
               </div>
-            </div>
-
-            {editDespesa && (
+            </div> {editDespesa && (
               <div style={{ background: C.cardAlt, border: `1px solid ${C.amber}40`, borderRadius: 10, padding: "12px 14px", marginBottom: 12 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.amber, marginBottom: 8 }}>
-                  {editDespesa.id ? "Editar Despesa" : "Nova Despesa"}
+                <div style={{ fontSize: 11, fontWeight: 700, color: C.amber, marginBottom: 8 }}> {editDespesa.id ? "Editar Despesa" : "Nova Despesa"}
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
                   <div>
@@ -514,21 +488,18 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                   </div>
                   <div>
                     <span style={lbl()}>Categoria</span>
-                    <select value={editDespesa.categoria} onChange={e => setEditDespesa({ ...editDespesa, categoria: e.target.value })} style={sel({ fontSize: 12 })}>
-                      {DESPESA_CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
+                    <select value={editDespesa.categoria} onChange={e => setEditDespesa({ ...editDespesa, categoria: e.target.value })} style={sel({ fontSize: 12 })}> {DESPESA_CATEGORIAS.map(c =><option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                   <div>
                     <span style={lbl()}>Recorrência</span>
-                    <select value={editDespesa.recorrencia || "none"} onChange={e => setEditDespesa({ ...editDespesa, recorrencia: e.target.value })} style={sel({ fontSize: 12 })}>
-                      {RECORRENCIA_OPTS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                    <select value={editDespesa.recorrencia || "none"} onChange={e => setEditDespesa({ ...editDespesa, recorrencia: e.target.value })} style={sel({ fontSize: 12 })}> {RECORRENCIA_OPTS.map(r =><option key={r.value} value={r.value}>{r.label}</option>)}
                     </select>
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                   <button onClick={handleAddDespesa} disabled={!editDespesa.descricao?.trim() || !editDespesa.valor}
-                    style={{ ...primaryBtn({ padding: "6px 16px", fontSize: 11 }), opacity: (!editDespesa.descricao?.trim() || !editDespesa.valor) ? 0.5 : 1 }}>
-                    {editDespesa.id ? "Salvar" : "Adicionar"}
+                    style={{ ...primaryBtn({ padding: "6px 16px", fontSize: 11 }), opacity: (!editDespesa.descricao?.trim() || !editDespesa.valor) ? 0.5 : 1 }}> {editDespesa.id ? "Salvar" : "Adicionar"}
                   </button>
                   <button onClick={() => setEditDespesa(null)} style={ghostBtn({ padding: "6px 16px", fontSize: 11 })}>Cancelar</button>
                 </div>
@@ -537,7 +508,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
 
             {despesasNoPeriodo.length === 0 && !editDespesa && (
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "40px 24px", textAlign: "center" }}>
-                <div style={{ fontSize: 32, marginBottom: 8 }}>💸</div>
+                <div style={{ fontSize: 32, marginBottom: 8 }}></div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: C.text, marginBottom: 4 }}>Nenhuma despesa registrada</div>
                 <div style={{ fontSize: 12, color: C.textMuted }}>Clique em "+ Nova Despesa" para adicionar.</div>
               </div>
@@ -557,20 +528,17 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                   flexShrink: 0,
                 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>
-                    {d.descricao}
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}> {d.descricao}
                     {d.isAuto && <span style={{ fontSize: 9, color: C.blue, marginLeft: 6, fontWeight: 500 }}>⟳ automático</span>}
                   </div>
                   <div style={{ fontSize: 10, color: C.textMuted, display: "flex", gap: 8 }}>
                     <span>{d.data}</span>
-                    <span>{d.categoria}</span>
-                    {d.recorrencia && d.recorrencia !== "none" && <span style={{ color: C.blue, fontWeight: 600 }}>{d.recorrencia === "mensal" ? "🔁 Mensal" : "🔁 Semanal"}</span>}
+                    <span>{d.categoria}</span> {d.recorrencia && d.recorrencia !== "none" && <span style={{ color: C.blue, fontWeight: 600 }}>{d.recorrencia === "mensal" ? " Mensal" : " Semanal"}</span>}
                   </div>
                 </div>
-                <div style={{ fontSize: 15, fontWeight: 900, color: C.red }}>R$ {Number(d.valor).toFixed(2)}</div>
-                {!d.isAuto && (
+                <div style={{ fontSize: 15, fontWeight: 900, color: C.red }}>R$ {Number(d.valor).toFixed(2)}</div> {!d.isAuto && (
                   <>
-                    <button onClick={() => setEditDespesa(d)} style={{ background: "none", border: "none", color: C.textMuted, fontSize: 14, cursor: "pointer", padding: 4 }}>✏️</button>
+                    <button onClick={() => setEditDespesa(d)} style={{ background: "none", border: "none", color: C.textMuted, fontSize: 14, cursor: "pointer", padding: 4 }}>Editar </button>
                     <button onClick={() => handleDelDespesa(d.id)} style={{ background: "none", border: "none", color: C.textDim, fontSize: 14, cursor: "pointer", padding: 4 }}>×</button>
                   </>
                 )}
@@ -579,15 +547,11 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
           </>
         )}
 
-        <div style={{ marginTop: 16, fontSize: 10, color: C.textDim, textAlign: "center", lineHeight: 1.6 }}>
-          Dados salvos automaticamente · <button onClick={exportCSV} style={{ background: "none", border: "none", color: C.blue, cursor: "pointer", fontSize: 10, textDecoration: "underline", padding: 0 }}>📥 Exportar CSV</button>
-          {tab === "pacientes" && <><br />Clique no valor em <strong style={{ color: C.purple }}>roxo</strong> para personalizar o valor por sessão do paciente. Clique em uma sessão para estornar.</>}
+        <div style={{ marginTop: 16, fontSize: 10, color: C.textDim, textAlign: "center", lineHeight: 1.6 }}> Dados salvos automaticamente · <button onClick={exportCSV} style={{ background: "none", border: "none", color: C.blue, cursor: "pointer", fontSize: 10, textDecoration: "underline", padding: 0 }}> Exportar CSV</button> {tab === "pacientes" && <><br />Clique no valor em <strong style={{ color: C.purple }}>roxo</strong> para personalizar o valor por sessão do paciente. Clique em uma sessão para estornar.</>}
           {tab === "comissao" && <><br />A comissão é calculada automaticamente com base nos recebimentos. Use a aba "Pacientes" para marcar recebimentos.</>}
           {tab === "despesas" && <><br />Despesas com recorrência (mensal/semanal) são geradas automaticamente. Itens automáticos aparecem em azul.</>}
         </div>
-      </div>
-
-      {showModal && (
+      </div> {showModal && (
         <div style={{
           position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 1000,
           display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
@@ -604,11 +568,8 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
               <button onClick={() => setShowModal(null)} style={{ background: "none", border: "none", color: C.textMuted, fontSize: 20, cursor: "pointer" }}>×</button>
             </div>
 
-            <div style={{ marginBottom: 10, fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              Sessões — marque como recebido
-            </div>
-
-            {(() => {
+            <div style={{ marginBottom: 10, fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}> Sessões — marque como recebido
+            </div> {(() => {
               const logs = logsInPeriod.filter(l => l.patientId === showModal.patientId);
               const valor = calcSessionValue(showModal.convenio, showModal.patientId);
               return logs.map(log => {
@@ -625,15 +586,12 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       width: 20, height: 20, borderRadius: 5, border: `2px solid ${pago ? C.green : C.textMuted}`,
                       background: pago ? C.green : "transparent", display: "flex", alignItems: "center",
                       justifyContent: "center", color: "#fff", fontSize: 10, fontWeight: 700, flexShrink: 0,
-                    }}>{pago && "✓"}</div>
+                    }}>{pago && ""}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>
-                        {log.data} · Sessão {log.sessaoNum || ""}
-                      </div>
-                      {log.evolucao && <div style={{ fontSize: 10, color: C.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{log.evolucao}</div>}
+                      <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}> {log.data} · Sessão {log.sessaoNum || ""}
+                      </div> {log.evolucao && <div style={{ fontSize: 10, color: C.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{log.evolucao}</div>}
                     </div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: pago ? C.green : C.amber, flexShrink: 0 }}>
-                      R$ {valor.toFixed(2)}
+                    <div style={{ fontSize: 13, fontWeight: 800, color: pago ? C.green : C.amber, flexShrink: 0 }}> R$ {valor.toFixed(2)}
                     </div>
                   </div>
                 );
