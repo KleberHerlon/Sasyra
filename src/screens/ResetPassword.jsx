@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
@@ -18,15 +18,30 @@ import { applyTheme, getInitialTheme } from '../utils/theme';
 import { supabase } from '../lib/supabase';
 import './Login.css';
 
+function parseRecoveryTokensFromUrl() {
+  if (typeof window === 'undefined') return {};
+  const query = new URLSearchParams(window.location.search || '');
+  const hashRaw = (window.location.hash || '').replace(/^#/, '');
+  const hash = new URLSearchParams(hashRaw);
+  return {
+    type: query.get('type') || hash.get('type') || '',
+    tokenHash: query.get('token_hash') || '',
+    code: query.get('code') || '',
+    accessToken: hash.get('access_token') || query.get('access_token') || '',
+    refreshToken: hash.get('refresh_token') || query.get('refresh_token') || '',
+  };
+}
+
 function hasRecoveryParamsInUrl() {
-  if (typeof window === 'undefined') return false;
-  const combined = `${window.location.search || ''}${window.location.hash || ''}`;
-  return /type=recovery|access_token=|code=/i.test(combined);
+  const { type, tokenHash, code, accessToken } = parseRecoveryTokensFromUrl();
+  return Boolean(type === 'recovery' || tokenHash || code || accessToken);
 }
 
 export default function ResetPassword() {
   const { t } = useTranslation();
+  const location = useLocation();
   const navigate = useNavigate();
+  const fromRecoveryEvent = Boolean(location.state?.fromRecoveryEvent);
   const [theme, setTheme] = useState(getInitialTheme);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -44,44 +59,91 @@ export default function ResetPassword() {
     let active = true;
     let fallbackTimer = null;
 
+    const markReady = () => {
+      if (!active) return;
+      setSessionReady(true);
+      setChecking(false);
+      setError('');
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       if (event === 'PASSWORD_RECOVERY' || ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session)) {
-        setSessionReady(true);
-        setChecking(false);
-        setError('');
+        markReady();
       }
     });
 
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        if (data?.session) {
-          setSessionReady(true);
-          setChecking(false);
+    async function bootstrapRecoverySession() {
+      try {
+        const { type, tokenHash, code, accessToken, refreshToken } = parseRecoveryTokensFromUrl();
+
+        // 1. Token hash flow (?token_hash=...&type=recovery)
+        if (tokenHash && type === 'recovery') {
+          const { data, error: verifyErr } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: 'recovery',
+          });
+          if (!verifyErr && data?.session) {
+            markReady();
+            return;
+          }
+        }
+
+        // 2. Existing session (auto-detected by Supabase client or transferred from AuthRecoveryInterceptor)
+        const { data: initialData } = await supabase.auth.getSession();
+        if (initialData?.session) {
+          markReady();
           return;
         }
-        if (hasRecoveryParamsInUrl()) {
-          // Aguarda breve janela para troca de token PKCE/hash pelo cliente Supabase
-          fallbackTimer = setTimeout(() => {
+
+        // 3. PKCE code flow (?code=...)
+        if (code) {
+          const { data: codeData, error: codeErr } = await supabase.auth.exchangeCodeForSession(code);
+          if (!codeErr && codeData?.session) {
+            markReady();
+            return;
+          }
+        }
+
+        // 4. Implicit hash flow (#access_token=...&refresh_token=...&type=recovery)
+        if (accessToken && refreshToken) {
+          const { data: setData, error: setErr } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (!setErr && setData?.session) {
+            markReady();
+            return;
+          }
+        }
+
+        if (hasRecoveryParamsInUrl() || fromRecoveryEvent) {
+          fallbackTimer = setTimeout(async () => {
             if (!active) return;
-            setChecking(false);
+            const { data: retryData } = await supabase.auth.getSession().catch(() => ({ data: null }));
+            if (!active) return;
+            if (retryData?.session) {
+              markReady();
+            } else {
+              setChecking(false);
+            }
           }, 1500);
         } else {
           setChecking(false);
         }
-      })
-      .catch(() => {
+      } catch {
         if (active) setChecking(false);
-      });
+      }
+    }
+
+    bootstrapRecoverySession();
 
     return () => {
       active = false;
       if (fallbackTimer) clearTimeout(fallbackTimer);
       subscription?.unsubscribe();
     };
-  }, []);
+  }, [fromRecoveryEvent]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

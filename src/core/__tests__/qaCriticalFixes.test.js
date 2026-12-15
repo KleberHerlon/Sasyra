@@ -50,23 +50,37 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     expect(new Set(cif.map((c) => c.domain))).toEqual(new Set(["b", "s", "d", "e"]));
   });
 
-  it("BUG-02: roteador inclui /reset-password antes de * e Login traduz erro e aponta redirectTo correto", () => {
+  it("BUG-02: roteador intercepta PASSWORD_RECOVERY/type=recovery, inclui /reset-password antes de * e sw/headers evitam cache obsoleto", () => {
     const appSrc = readFileSync(resolve(ROOT, "src/App.jsx"), "utf8");
     const loginSrc = readFileSync(resolve(ROOT, "src/screens/Login.jsx"), "utf8");
     const resetSrc = readFileSync(resolve(ROOT, "src/screens/ResetPassword.jsx"), "utf8");
+    const swSrc = readFileSync(resolve(ROOT, "public/sw.js"), "utf8");
+    const headersSrc = readFileSync(resolve(ROOT, "public/_headers"), "utf8");
 
     const resetIdx = appSrc.indexOf('path="/reset-password"');
     const wildcardIdx = appSrc.indexOf('path="*"');
     expect(resetIdx).toBeGreaterThan(-1);
     expect(wildcardIdx).toBeGreaterThan(resetIdx);
+    expect(appSrc).toContain("AuthRecoveryInterceptor");
+    expect(appSrc).toContain("PASSWORD_RECOVERY");
+    expect(appSrc).toContain("type=recovery");
 
     expect(loginSrc).toContain("`${window.location.origin}/reset-password`");
     expect(loginSrc).toContain("invalid login credentials");
     expect(CORE_DICTIONARY["pt-BR"].auth.errInvalidCredentials).toBe("E-mail ou senha inválidos.");
 
     expect(resetSrc).toContain("PASSWORD_RECOVERY");
+    expect(resetSrc).toContain("verifyOtp");
+    expect(resetSrc).toContain("exchangeCodeForSession");
+    expect(resetSrc).toContain("setSession");
     expect(resetSrc).toContain("getSession");
     expect(resetSrc).toContain("updateUser");
+
+    expect(swSrc).toContain('CACHE_NAME = "sasyra-v3"');
+    expect(swSrc).toContain('event.request.mode === "navigate"');
+    expect(headersSrc).toContain("/index.html");
+    expect(headersSrc).toContain("/sw.js");
+    expect(headersSrc).toContain("no-cache, no-store, must-revalidate");
   });
 
   it("BUG-03: Fugl-Meyer exibe título abreviado explícito e persiste savedScales + assessmentHistory", async () => {
