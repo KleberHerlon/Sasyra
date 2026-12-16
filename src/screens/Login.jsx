@@ -29,6 +29,7 @@ import {
 import SasyraLogo from '../components/SasyraLogo';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import SupportModal from '../components/SupportModal';
+import InstagramLink from '../components/InstagramLink';
 import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from '../config/site';
 import { applyTheme, getInitialTheme } from '../utils/theme';
 import { getProfile } from '../data/supabaseService';
@@ -733,6 +734,7 @@ export default function Login() {
                 <Headphones size={13} strokeWidth={1.85} /> {t('auth.supportBtn')}
               </button>
               <a href={SITE_MAILTO.contact}>{SITE_EMAILS.contact}</a>
+              <InstagramLink variant="text" />
             </nav>
           </div>
 

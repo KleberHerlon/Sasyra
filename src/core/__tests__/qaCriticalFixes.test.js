@@ -299,7 +299,9 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     expect(neuroSrc).toContain("mobileNavOpen");
     expect(neuroSrc).toContain('overflowX:isMobile?"auto":"visible"');
     expect(neuroSrc).not.toContain('["avaliacao","",isMobile?"":"Avaliação"]');
-    expect(orthoSrc).toContain('overflowX: isMobile ? "auto" : "visible"');
+    // Orthopedics usa drawer mobile unificado (sem scroll horizontal que cortava abas)
+    expect(orthoSrc).toContain("mobileMenuOpen");
+    expect(orthoSrc).not.toContain('overflowX: isMobile ? "auto" : "visible"');
   });
 
   it("Sprint Final: limpa Markdown/LaTeX, renderiza tabelas de exame físico e testes especiais, e expõe copy de conversão", () => {

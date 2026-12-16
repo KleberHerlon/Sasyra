@@ -17,6 +17,7 @@ import {
   Lock,
   MessageSquare,
   Microscope,
+  Plus,
   RotateCcw,
   Ruler,
   Save,
@@ -118,7 +119,7 @@ export default function Assessment({
   obs, setObs,
   aiLoad, runAI, aiRes,
   kb, kbList, queixaKeys, cifSuggestions, autoCIF, imc,
-  mergedRedFlags, mergedEscalas,
+  mergedRedFlags, mergedEscalas, appliedScales, onRecommendScale,
   progSteps, detectKB,
   assessmentHistory, saveAssessment, loadAssessment, resetAssessment, patientId, focusedSection,
   tryFeature, plan, onUpgrade, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, canUseFeature,
@@ -446,11 +447,42 @@ export default function Assessment({
             </div> {mergedEscalas?.length > 0 && (
               <div style={{ marginTop: 10, background: C.card, borderRadius: 8, padding: "8px 12px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>
-                  <Ruler size={12} strokeWidth={1.75} /> Escalas recomendadas para esta(s) condição(ões)
+                  <Ruler size={12} strokeWidth={1.75} /> Escalas recomendadas para esta(s) condição(ões) — toque para aplicar
                 </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}> {mergedEscalas.map(e => (
-                    <span key={e} style={{ fontSize: 11, color: C.amber, background: C.amberBg, border: `1px solid ${C.amber}30`, borderRadius: 6, padding: "2px 8px" }}>{e}</span>
-                  ))}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}> {mergedEscalas.map(e => {
+                    const applied = (appliedScales || []).some(s =>
+                      (s?.shortName || s?.scaleName || s?.scale || "").toLowerCase() === e.toLowerCase() ||
+                      (s?.scaleName || s?.shortName || "").toLowerCase().includes(e.toLowerCase())
+                    );
+                    return (
+                      <button
+                        key={e}
+                        type="button"
+                        onClick={() => onRecommendScale?.(e)}
+                        title={applied ? "Escala já aplicada — toque para reaplicar" : "Aplicar esta escala"}
+                        style={{
+                          fontSize: 11,
+                          fontWeight: applied ? 700 : 600,
+                          color: applied ? C.green : C.amber,
+                          background: applied ? C.greenBg : C.amberBg,
+                          border: `1px solid ${applied ? C.green + "40" : C.amber + "30"}`,
+                          borderRadius: 6,
+                          padding: "3px 9px",
+                          cursor: "pointer",
+                          fontFamily: F,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                          transition: "transform 0.12s, border-color 0.12s",
+                        }}
+                        onMouseEnter={ev => { ev.currentTarget.style.transform = "translateY(-1px)"; }}
+                        onMouseLeave={ev => { ev.currentTarget.style.transform = "none"; }}
+                      >
+                        {applied ? <Check size={11} strokeWidth={2.4} /> : <Plus size={11} strokeWidth={2.4} />}
+                        {e}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}

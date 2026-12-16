@@ -10,6 +10,7 @@ import { detectLocalDor, extractClinicalEntities } from "../utils/clinicalDetect
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
+import ClinicalScalesSection from "../components/ClinicalScalesSection";
 import GeneralAssessment from "../components/GeneralAssessment";
 import { calcMAS, calcBBS, calcMIF, calcGlasgow, calcTIS } from "../data/neuroScales";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
@@ -576,6 +577,20 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     setSavedScales(next);
     persistNeuro({ savedScales: next });
   };
+
+  const handleScalesChange = (next) => {
+    setSavedScales(next);
+    persistNeuro({ savedScales: next });
+  };
+
+  const distinctScales = useMemo(() => {
+    const map = new Map();
+    (savedScales || []).forEach((r) => {
+      const id = r.scale || r.shortName || r.scaleName;
+      if (id) map.set(id, r);
+    });
+    return Array.from(map.values());
+  }, [savedScales]);
 
   // ── Detect KB from queixa ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -1568,6 +1583,14 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
               flags={mergedRedFlags} colors={neuroColors} />
           )}
+          <ClinicalScalesSection
+            value={distinctScales}
+            onChange={handleScalesChange}
+            recommended={mergedEscalas}
+            compareTo={savedScales}
+            accent={C.purple}
+            mode="evolucao"
+          />
           <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
             <button onClick={handleSave} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Tudo</button>

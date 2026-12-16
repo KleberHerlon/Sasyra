@@ -45,6 +45,7 @@ import SupportModal from "./components/SupportModal";
 import { SITE_COMPANY } from "./config/site";
 import { getModule, getActiveModules, getLazyModuleComponent } from "./core/modules/moduleRegistry";
 import SasyraLogo from "./components/SasyraLogo";
+import InstagramLink from "./components/InstagramLink";
 import { ModuleIconBadge, formatDisplayName } from "./components/ClinicalIcon";
 import { applyTheme, getInitialTheme } from "./utils/theme";
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "./utils/numericInput";
@@ -434,6 +435,8 @@ function FisioSubModulePicker({
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
+  const unlockedActiveModules = activeModules.filter((m) => isAllAccess || unlockedModules.includes(m.id));
+  const lockedActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id));
   const displayName = formatDisplayName(user);
   const isMobile = useMediaQuery("(max-width:767px)");
 
@@ -696,14 +699,49 @@ function FisioSubModulePicker({
             </div>
           </div>
         )}
-        {/* Active Trio Section */}
+        {/* Active Modules Section — only unlocked shown prominently; locked collapsed to a subtle bar */}
         <section>
           <div style={{
             fontSize: 11, fontWeight: 700, textTransform: "uppercase",
             letterSpacing: "0.08em", color: C.textMuted, marginBottom: 12,
           }}>
-            {t("dashboard.activeSectionTitle", { count: activeModules.length })}
-          </div> {activeModules.map(renderModuleCard)}
+            {t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
+          </div>
+          {unlockedActiveModules.map(renderModuleCard)}
+
+          {lockedActiveModules.length > 0 && (
+            <div style={{
+              background: C.cardAlt,
+              border: `1px solid ${C.border}`,
+              borderRadius: 12,
+              padding: "12px 16px",
+              marginTop: 4,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 200, fontSize: 12.5, color: C.textSub }}>
+                <Lock size={14} strokeWidth={1.75} style={{ color: C.amber, flexShrink: 0 }} />
+                <span>
+                  Atende outras áreas?{" "}
+                  {lockedActiveModules.map((m, i) => (
+                    <span key={m.id}>
+                      {i > 0 && " · "}
+                      <strong style={{ color: C.text, fontWeight: 600 }}>+ {t(`moduleData.${m.id}.title`, { defaultValue: m.title })}</strong>
+                    </span>
+                  ))}{" "}
+                  — liberar no {maxModules === 1 ? "Combo 2" : "All Access"}
+                </span>
+              </div>
+              {onUpgrade && (
+                <button onClick={onUpgrade} style={{ background: "none", border: "none", color: C.primary, fontWeight: 600, fontSize: 12, cursor: "pointer", padding: 0, fontFamily: F, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  Ver planos <ArrowUpRight size={14} strokeWidth={1.75} />
+                </button>
+              )}
+            </div>
+          )}
         </section> {/* Subtle Institutional Expansion Card */}
         <section style={{
           marginTop: 20,
@@ -764,6 +802,7 @@ function FisioSubModulePicker({
                 Suporte / Fale Conosco
               </button>
             )}
+            <InstagramLink variant="text" />
           </div>
         </footer>
       </main>
@@ -856,42 +895,68 @@ function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFina
         </div>
 
         {isMobile && mobileMenuOpen && (
-          <div style={{
-            display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8,
-            padding: "10px 12px 12px", borderTop: `1px solid ${C.border}`, background: C.surface,
-          }}>
-            {onAgenda && (
-              <button onClick={() => { setMobileMenuOpen(false); onAgenda(); }} style={ghostBtn({ fontSize: 12 })}>
-                <Calendar size={14} strokeWidth={1.75} /> {t("nav.agenda")}
-              </button>
-            )}
-            {onFinanceiro && (
-              <button onClick={() => { setMobileMenuOpen(false); onFinanceiro(); }} style={ghostBtn({ fontSize: 12 })}>
-                <Wallet size={14} strokeWidth={1.75} /> {t("nav.financial")}
-              </button>
-            )}
-            {onSubscription && (
-              <button onClick={() => { setMobileMenuOpen(false); onSubscription(); }} style={ghostBtn({ fontSize: 12 })}>
-                <CreditCard size={14} strokeWidth={1.75} /> Assinatura
-              </button>
-            )}
-            {onSupport && (
-              <button onClick={() => { setMobileMenuOpen(false); onSupport(); }} style={ghostBtn({ fontSize: 12 })}>
-                <Headphones size={14} strokeWidth={1.75} /> Suporte
-              </button>
-            )}
-            <LanguageSwitcher />
-            <button
-              onClick={onToggleTheme}
+          <div className="no-print" style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(15,23,42,0.5)", backdropFilter: "blur(2px)" }} onClick={() => setMobileMenuOpen(false)}>
+            <div
+              onClick={(e) => e.stopPropagation()}
               style={{
-                width: 34, height: 34, borderRadius: 8, background: C.surface,
-                border: `1px solid ${C.border}`, color: C.textSub, cursor: "pointer",
-                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                position: "absolute", top: 0, right: 0, bottom: 0, width: "min(320px, 88vw)",
+                background: "var(--surface)", borderLeft: `1px solid ${C.border}`,
+                display: "flex", flexDirection: "column", fontFamily: F, color: C.text,
+                boxShadow: "var(--shadow-hover)",
               }}
-              title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
-              aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
-            > {theme === "dark" ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}
-            </button>
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: `1px solid ${C.border}` }}>
+                <SasyraLogo size="sm" showSubtitle={false} />
+                <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Fechar menu" style={{ width: 36, height: 36, borderRadius: 8, background: C.surface, border: `1px solid ${C.border}`, color: C.text, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                  <X size={18} strokeWidth={1.75} />
+                </button>
+              </div>
+
+              <div style={{ flex: 1, overflowY: "auto", padding: "10px 12px" }}>
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "8px 4px 8px" }}>Navegação</div>
+                {onAgenda && (
+                  <button onClick={() => { setMobileMenuOpen(false); onAgenda(); }} style={{ width: "100%", minHeight: 46, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 14, fontWeight: 500, color: C.text, marginBottom: 4, textAlign: "left" }}>
+                    <Calendar size={17} strokeWidth={1.75} style={{ color: C.textSub }} /> {t("nav.agenda")}
+                  </button>
+                )}
+                {onFinanceiro && (
+                  <button onClick={() => { setMobileMenuOpen(false); onFinanceiro(); }} style={{ width: "100%", minHeight: 46, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 14, fontWeight: 500, color: C.text, marginBottom: 4, textAlign: "left" }}>
+                    <Wallet size={17} strokeWidth={1.75} style={{ color: C.textSub }} /> {t("nav.financial")}
+                  </button>
+                )}
+                {onSubscription && (
+                  <button onClick={() => { setMobileMenuOpen(false); onSubscription(); }} style={{ width: "100%", minHeight: 46, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 14, fontWeight: 500, color: C.text, marginBottom: 4, textAlign: "left" }}>
+                    <CreditCard size={17} strokeWidth={1.75} style={{ color: C.textSub }} /> Assinatura
+                  </button>
+                )}
+                {onSupport && (
+                  <button onClick={() => { setMobileMenuOpen(false); onSupport(); }} style={{ width: "100%", minHeight: 46, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 14, fontWeight: 500, color: C.text, marginBottom: 4, textAlign: "left" }}>
+                    <Headphones size={17} strokeWidth={1.75} style={{ color: C.textSub }} /> Suporte
+                  </button>
+                )}
+
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "18px 4px 8px" }}>Configurações / Preferências</div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Idioma (PT-BR / EN)</span>
+                  <LanguageSwitcher />
+                </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Modo {theme === "dark" ? "Claro" : "Escuro"}</span>
+                  <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    style={{ width: 40, height: 40, borderRadius: 9, background: C.surface, border: `1px solid ${C.border}`, color: C.textSub, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                  >
+                    {theme === "dark" ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}` }}>
+                <InstagramLink variant="text" />
+              </div>
+            </div>
           </div>
         )}
       </div>

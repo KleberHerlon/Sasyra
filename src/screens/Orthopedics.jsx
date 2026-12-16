@@ -10,15 +10,18 @@ import {
   FlaskConical,
   LayoutGrid,
   Lock,
+  Menu,
   MessageCircle,
   Moon,
   Printer,
+  Settings,
   Star,
   Sun,
   TrendingUp,
   Users,
   Video,
   Wallet,
+  X,
   Zap,
 } from "lucide-react";
 import ClinicalVideoLibraryModal from "../components/ClinicalVideoLibraryModal";
@@ -28,6 +31,9 @@ import {
 } from "../components";
 import ScaleModal from "../ScaleModal";
 import SCALES from "../scales";
+import ClinicalScalesSection from "../components/ClinicalScalesSection";
+import ScalePickerDropdown from "../components/ScalePickerDropdown";
+import InstagramLink from "../components/InstagramLink";
 import SasyraLogo, { getSasyraLogoPrintSvg } from "../components/SasyraLogo";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { formatDisplayName } from "../components/ClinicalIcon";
@@ -298,9 +304,13 @@ export default function Orthopedics({
     try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch {}
   };
 
-  const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
+  const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   const [expandedCats, setExpandedCats] = useState([]);
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [assessmentScales, setAssessmentScales] = useState([]);
+  const scalesSectionRef = useRef(null);
+  const evolScalesSectionRef = useRef(null);
   const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
   const [waShare, setWaShare] = useState({ open: false, title: "", text: "", defaultRecipient: "patient" });
 
@@ -318,6 +328,7 @@ export default function Orthopedics({
     setGonio(a.gonio || [{ id: 1, joint: "", movement: "", value: "" }]);
     setTests(a.tests || {}); setObs(a.obs || ""); setRegiao(a.regiao || "Centro-Oeste");
     setDiagnosticoCinesio(a.diagnosticoCinesio || "");
+    setAssessmentScales(Array.isArray(a.scales) ? a.scales : []);
     if (a.aiRes || a.impressaoClinica) setAiRes(a.aiRes || a.impressaoClinica || "");
   };
 
@@ -331,7 +342,8 @@ export default function Orthopedics({
     setGonio([{ id: 1, joint: "", movement: "", value: "" }]);
     setTests({}); setObs(""); setRegiao("Centro-Oeste");
     setDiagnosticoCinesio(""); setAiRes(""); setImpressaoClinica("");
-    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
+    setAssessmentScales([]);
+    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const lastPidRef = useRef(null);
@@ -431,7 +443,7 @@ export default function Orthopedics({
       queixa, queixaKey, localDor, caraterDor, tempoDor, melhora, piora, hda,
       comorbid, antec, meds, yellowFlagsState, selectedRedFlags, evaMov, evaRep, avds, objTrat, nivelAti,
       postura, marcha, edema, palpacao, sensib, reflexos, forca, gonio, tests, obs, regiao,
-      diagnosticoCinesio, aiRes,
+      diagnosticoCinesio, aiRes, scales: assessmentScales,
     };
     const contentHash = computeClinicalRecordHash({ ...coreFields, data: nowIso.slice(0, 10), recordedBy });
     const entry = {
@@ -500,23 +512,21 @@ export default function Orthopedics({
           classification: Number(evaMov) >= 7 ? "Dor intensa" : Number(evaMov) >= 4 ? "Dor moderada" : "Dor leve",
         });
       }
-      if (df?.escalaData) {
+      const pushScale = (s) => {
+        if (!s) return;
         appliedOrthoScales.push({
-          name: df.escalaData.scaleName || df.escalaData.shortName || df.escalaData.scale,
-          score: df.escalaData.raw ?? null,
-          pct: df.escalaData.pct,
-          classification: df.escalaData.interpretation || "",
+          name: s.scaleName || s.shortName || s.scale,
+          score: s.raw ?? null,
+          pct: s.pct,
+          classification: s.interpretation || "",
         });
-      }
+      };
+      for (const s of assessmentScales || []) pushScale(s);
+      for (const s of df?.sessionScales || []) pushScale(s);
+      if (!(df?.sessionScales?.length) && df?.escalaData) pushScale(df.escalaData);
       for (const l of currentLogs || []) {
-        if (l?.escalaData) {
-          appliedOrthoScales.push({
-            name: l.escalaData.scaleName || l.escalaData.shortName || l.escalaData.scale,
-            score: l.escalaData.raw ?? null,
-            pct: l.escalaData.pct,
-            classification: l.escalaData.interpretation || "",
-          });
-        }
+        if (l?.sessionScales?.length) for (const s of l.sessionScales) pushScale(s);
+        else if (l?.escalaData) pushScale(l.escalaData);
       }
 
       const result = await analyzeClinicalSnapshot({
@@ -582,13 +592,23 @@ export default function Orthopedics({
     const newLog = { ...nextLogBase, contentHash };
     setLogs(l => [newLog, ...l]);
     onPersistLog?.(newLog);
-    setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, pa: "", adms: [], mrcs: [] });
+    setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const handleScaleSave = (result) => {
     const str = `${result.shortName}: ${result.pct}% — ${result.interpretation}`;
-    setDf(f => ({ ...f, escalas: str, escalaData: result }));
+    setDf(f => {
+      const sessionScales = [...(f.sessionScales || [])];
+      const idx = sessionScales.findIndex(s => (s.scale || s.shortName) === (result.scale || result.shortName) || s.shortName === result.shortName);
+      if (idx >= 0) sessionScales[idx] = result;
+      else sessionScales.push(result);
+      return { ...f, escalas: str, escalaData: result, sessionScales };
+    });
     setScaleModal({ open: false, scale: null });
+  };
+
+  const setSessionScales = (next) => {
+    setDf(f => ({ ...f, sessionScales: next, escalaData: next?.length ? next[next.length - 1] : null, escalas: next?.length ? `${next[next.length - 1].shortName}: ${next[next.length - 1].pct}% — ${next[next.length - 1].interpretation}` : "" }));
   };
 
   const handlePrintFullReport = () => {
@@ -605,6 +625,17 @@ export default function Orthopedics({
   const calcIdade = useMemo(() => pt.dataNasc ? `${Math.floor((now - new Date(pt.dataNasc).getTime()) / 31557600000)} anos` : "—", [pt.dataNasc, now]);
   const rfEval = evaluateRedFlags(selectedRedFlags, "ortopedica");
 
+  const navItems = [
+    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment(); onBackToPatients?.(); }, active: false },
+    { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: onOpenAgenda, active: false },
+    { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: onOpenFinanceiro, active: false },
+    { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => setTab("avaliacao"), active: tab === "avaliacao" },
+    { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => setTab("diario"), active: tab === "diario" },
+    { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => setTab("relatorio"), active: tab === "relatorio" },
+    { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => setTab("evidencias"), active: tab === "evidencias" },
+  ];
+  const currentSectionLabel = (navItems.find((n) => n.active) || {}).lb || t("nav.assessment");
+
   return (
     <div style={{ background: C.bg, minHeight: "100vh", fontFamily: F, color: C.text }}>
       {/* Wrapper sticky unificado para os 2 níveis de navegação */}
@@ -615,11 +646,10 @@ export default function Orthopedics({
           borderBottom: `1px solid ${C.border}`,
           padding: isMobile ? "8px 12px" : "0 14px",
           display: "flex",
-          flexWrap: isCompactNav ? "wrap" : "nowrap",
           alignItems: "center",
           justifyContent: "space-between",
-          minHeight: isCompactNav ? "auto" : 56,
-          gap: isCompactNav ? 8 : 8,
+          minHeight: isMobile ? 56 : (isCompactNav ? "auto" : 56),
+          gap: 8,
           maxWidth: "100%",
           boxSizing: "border-box",
           overflowX: "clip",
@@ -628,106 +658,138 @@ export default function Orthopedics({
             <SasyraLogo size="sm" showSubtitle={false} />
           </div>
 
-          <nav
-            aria-label="Clinical navigation"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 2,
-              flexWrap: isMobile ? "nowrap" : (isCompactNav ? "wrap" : "nowrap"),
-              overflowX: isMobile ? "auto" : "visible",
-              WebkitOverflowScrolling: "touch",
-              maxWidth: "100%",
-              width: isMobile ? "100%" : "auto",
-              paddingBottom: isMobile ? 2 : 0,
-            }}
-          >
-            {[
-              { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment(); onBackToPatients?.(); }, active: false },
-              { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: onOpenAgenda, active: false },
-              { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: onOpenFinanceiro, active: false },
-              { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => setTab("avaliacao"), active: tab === "avaliacao" },
-              { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => setTab("diario"), active: tab === "diario" },
-              { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => setTab("relatorio"), active: tab === "relatorio" },
-              { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => setTab("evidencias"), active: tab === "evidencias" },
-            ].map(({ k, IconComp, lb, onClick, active }) => (
+          {isMobile ? (
+            <>
               <button
-                key={k}
                 type="button"
-                onClick={onClick}
+                onClick={() => setMobileMenuOpen(true)}
                 style={{
-                  background: active ? C.greenBg : "transparent",
-                  border: `1px solid ${active ? "var(--primary)" : "transparent"}`,
-                  borderRadius: 7,
-                  padding: isMobile ? "5px 8px" : "5px 7px",
-                  fontSize: isMobile ? 11 : 11.5,
-                  fontWeight: active ? 600 : 500,
-                  color: active ? C.green : C.textSub,
+                  background: C.surface,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 999,
+                  padding: "7px 14px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: C.text,
                   cursor: "pointer",
                   fontFamily: F,
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 4,
-                  whiteSpace: "nowrap",
-                  flexShrink: 0,
+                  gap: 6,
+                  maxWidth: "calc(100vw - 190px)",
+                  overflow: "hidden",
                 }}
               >
-                <IconComp size={13} strokeWidth={1.75} /> {lb}
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentSectionLabel}</span>
+                <span style={{ color: C.textMuted, fontSize: 12 }}>▾</span>
               </button>
-            ))}
-          </nav>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={onOpenSubscription}
-              style={{
-                background: plan === "trial" ? C.amberBg : C.greenBg,
-                border: `1px solid ${plan === "trial" ? C.amber : C.border}`,
-                borderRadius: 7,
-                padding: "4px 8px",
-                fontSize: 10.5,
-                fontWeight: 600,
-                color: plan === "trial" ? C.amber : C.green,
-                cursor: "pointer",
-                fontFamily: F,
-                whiteSpace: "nowrap",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              <Star size={11} strokeWidth={1.75} /> {planLabel}
-            </button>
-            <LanguageSwitcher compact />
-            {onToggleTheme && (
               <button
                 type="button"
-                onClick={onToggleTheme}
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Abrir menu"
                 style={{
-                  width: 28, height: 28, borderRadius: 7,
+                  width: 40, height: 40, borderRadius: 9,
                   background: C.surface, border: `1px solid ${C.border}`,
-                  color: C.textSub, cursor: "pointer",
+                  color: C.text, cursor: "pointer",
                   display: "inline-flex", alignItems: "center", justifyContent: "center",
                   flexShrink: 0,
                 }}
-                title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
-                aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
               >
-                {theme === "dark" ? <Sun size={13} strokeWidth={1.75} /> : <Moon size={13} strokeWidth={1.75} />}
+                <Menu size={18} strokeWidth={1.75} />
               </button>
-            )}
-            {onBackToModules && (
-              <button
-                type="button"
-                onClick={() => { if (pid) saveAssessment(); onBackToModules(); }}
-                style={ghostBtn({ padding: "5px 8px", fontSize: 11, whiteSpace: "nowrap", gap: 4 })}
-                title={t("nav.modulesTooltip")}
+            </>
+          ) : (
+            <>
+              <nav
+                aria-label="Clinical navigation"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 2,
+                  flexWrap: isCompactNav ? "wrap" : "nowrap",
+                  maxWidth: "100%",
+                }}
               >
-                <LayoutGrid size={12} strokeWidth={1.75} /> {t("nav.backToModules")}
-              </button>
-            )}
-          </div>
+                {navItems.map(({ k, IconComp, lb, onClick, active }) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={onClick}
+                    style={{
+                      background: active ? C.greenBg : "transparent",
+                      border: `1px solid ${active ? "var(--primary)" : "transparent"}`,
+                      borderRadius: 7,
+                      padding: "5px 7px",
+                      fontSize: 11.5,
+                      fontWeight: active ? 600 : 500,
+                      color: active ? C.green : C.textSub,
+                      cursor: "pointer",
+                      fontFamily: F,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      whiteSpace: "nowrap",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <IconComp size={13} strokeWidth={1.75} /> {lb}
+                  </button>
+                ))}
+              </nav>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={onOpenSubscription}
+                  style={{
+                    background: plan === "trial" ? C.amberBg : C.greenBg,
+                    border: `1px solid ${plan === "trial" ? C.amber : C.border}`,
+                    borderRadius: 7,
+                    padding: "4px 8px",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    color: plan === "trial" ? C.amber : C.green,
+                    cursor: "pointer",
+                    fontFamily: F,
+                    whiteSpace: "nowrap",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Star size={11} strokeWidth={1.75} /> {planLabel}
+                </button>
+                <LanguageSwitcher compact />
+                {onToggleTheme && (
+                  <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    style={{
+                      width: 28, height: 28, borderRadius: 7,
+                      background: C.surface, border: `1px solid ${C.border}`,
+                      color: C.textSub, cursor: "pointer",
+                      display: "inline-flex", alignItems: "center", justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                    title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                    aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                  >
+                    {theme === "dark" ? <Sun size={13} strokeWidth={1.75} /> : <Moon size={13} strokeWidth={1.75} />}
+                  </button>
+                )}
+                {onBackToModules && (
+                  <button
+                    type="button"
+                    onClick={() => { if (pid) saveAssessment(); onBackToModules(); }}
+                    style={ghostBtn({ padding: "5px 8px", fontSize: 11, whiteSpace: "nowrap", gap: 4 })}
+                    title={t("nav.modulesTooltip")}
+                  >
+                    <LayoutGrid size={12} strokeWidth={1.75} /> {t("nav.backToModules")}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </header>
 
         {/* Nível 2: Contexto do Paciente Ativo & Progresso Clicável */}
@@ -834,6 +896,92 @@ export default function Orthopedics({
         </div>
       </div>
 
+      {isMobile && mobileMenuOpen && (
+        <div className="no-print" style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(15,23,42,0.5)", backdropFilter: "blur(2px)" }} onClick={() => setMobileMenuOpen(false)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "absolute", top: 0, right: 0, bottom: 0, width: "min(320px, 88vw)",
+              background: "var(--surface)", borderLeft: `1px solid ${C.border}`,
+              display: "flex", flexDirection: "column", fontFamily: F, color: C.text,
+              boxShadow: "var(--shadow-hover)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: `1px solid ${C.border}` }}>
+              <SasyraLogo size="sm" showSubtitle={false} />
+              <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Fechar menu" style={{ width: 36, height: 36, borderRadius: 8, background: C.surface, border: `1px solid ${C.border}`, color: C.text, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                <X size={18} strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", padding: "10px 12px" }}>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "8px 4px 8px" }}>Navegação</div>
+              {navItems.map(({ k, IconComp, lb, onClick, active }) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); onClick(); }}
+                  style={{
+                    width: "100%", minHeight: 46,
+                    background: active ? C.greenBg : "transparent",
+                    border: `1px solid ${active ? "var(--primary)" : "transparent"}`,
+                    borderRadius: 10, padding: "12px 14px",
+                    cursor: "pointer", fontFamily: F,
+                    display: "flex", alignItems: "center", gap: 12,
+                    fontSize: 14, fontWeight: active ? 700 : 500,
+                    color: active ? C.green : C.text,
+                    marginBottom: 4, textAlign: "left",
+                  }}
+                >
+                  <IconComp size={17} strokeWidth={1.75} style={{ color: active ? C.green : C.textSub, flexShrink: 0 }} />
+                  {lb}
+                </button>
+              ))}
+
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "18px 4px 8px", display: "flex", alignItems: "center", gap: 6 }}>
+                <Settings size={13} strokeWidth={1.75} /> Configurações / Preferências
+              </div>
+
+              {onBackToModules && (
+                <button
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); if (pid) saveAssessment(); onBackToModules(); }}
+                  style={{ width: "100%", minHeight: 44, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 6, textAlign: "left" }}
+                >
+                  <LayoutGrid size={16} strokeWidth={1.75} style={{ color: C.textSub }} /> Especialidade / Módulos
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); onOpenSubscription?.(); }}
+                style={{ width: "100%", minHeight: 44, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 6, textAlign: "left" }}
+              >
+                <Star size={16} strokeWidth={1.75} style={{ color: C.textSub }} /> Plano: {planLabel}
+              </button>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Idioma (PT-BR / EN)</span>
+                <LanguageSwitcher />
+              </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Modo {theme === "dark" ? "Claro" : "Escuro"}</span>
+                  <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    style={{ width: 40, height: 40, borderRadius: 9, background: C.surface, border: `1px solid ${C.border}`, color: C.textSub, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                  >
+                    {theme === "dark" ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}` }}>
+                <InstagramLink variant="text" />
+              </div>
+            </div>
+          </div>
+      )}
+
       <div style={{ maxWidth: 900, margin: "0 auto", padding: isMobile ? "12px 8px" : "20px 16px" }}> {rfEval.urgentReferral && (
           <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={16} strokeWidth={2} style={{ flexShrink: 0 }} />
@@ -888,6 +1036,8 @@ export default function Orthopedics({
               kb={kb} kbList={kbList} queixaKeys={queixaKeys}
               evidence={evidence} cifSuggestions={cifSuggestions} autoCIF={autoCIF} imc={imc}
               mergedRedFlags={mergedRedFlags} mergedEscalas={mergedEscalas}
+              appliedScales={assessmentScales}
+              onRecommendScale={(name) => scalesSectionRef.current?.openScale(name)}
               progSteps={progSteps} detectKB={detectKB}
               diagnosticoCinesio={diagnosticoCinesio} setDiagnosticoCinesio={setDiagnosticoCinesio}
               assessmentHistory={assessmentHistory} saveAssessment={saveAssessment}
@@ -903,13 +1053,33 @@ export default function Orthopedics({
           </Suspense>
         ))}
 
+        {tab === "avaliacao" && (
+          <ClinicalScalesSection
+            ref={scalesSectionRef}
+            value={assessmentScales}
+            onChange={setAssessmentScales}
+            recommended={mergedEscalas}
+            accent={C.green}
+            mode="avaliacao"
+          />
+        )}
+
         {tab === "evidencias" && (
           <Suspense fallback={<LazyFallback />}>
             <EvidencePanel evidence={EVIDENCE} kb={KB} />
           </Suspense>
         )}
 
-        {tab === "diario" && <> {pt.sessoesAuth && (
+        {tab === "diario" && <> <ClinicalScalesSection
+            ref={evolScalesSectionRef}
+            value={df.sessionScales || []}
+            onChange={setSessionScales}
+            recommended={mergedEscalas}
+            compareTo={assessmentScales}
+            accent={C.green}
+            mode="evolucao"
+          />
+          {pt.sessoesAuth && (
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 12, marginBottom: 14 }}> {[
                 ["Sessões realizadas", currentLogs.length, C.green],
                 ["Autorizadas", pt.sessoesAuth, C.amber],
@@ -958,27 +1128,30 @@ export default function Orthopedics({
                 <SingleSelect options={["Excelente melhora", "Boa melhora", "Melhora parcial", "Sem melhora", "Piora", "Intercorrência"]}
                   value={df.resposta} onChange={v => setDf(f => ({ ...f, resposta: v }))} activeColor={C.green} />
               </Field>
-              <Field l="Escala aplicada nesta sessão"> {evidence?.escalas ? (
-                  <>
-                    <div style={{ display: "flex", gap: 6 }}>
-                      <select value="" onChange={e => {
-                        const key = e.target.value;
-                        if (!key) return;
-                        let s = SCALES[key];
-                        if (!s) s = Object.values(SCALES).find(sc => sc.aliases?.includes(key));
-                        if (s) setScaleModal({ open: true, scale: s, key });
-                      }} style={{ ...sel({}), flex: 1, fontSize: 11 }}>
-                        <option value="">Selecionar escala…</option> {evidence.escalas.map(s =><option key={s} value={s}>{s}</option>)}
-                      </select> {df.escalas && !df.escalaData && (
-                        <button onClick={() => setDf(f => ({ ...f, escalas: "", escalaData: null }))} style={{ background: "transparent", border: `1px solid ${C.border}`, borderRadius: 8, width: 36, cursor: "pointer", fontSize: 16, color: C.textMuted, flexShrink: 0 }} title="Remover">×</button>
-                      )}
-                    </div> {df.escalaData && (
-                      <div style={{ fontSize: 11, color: "var(--green)", marginTop: 6, fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border)" }}> {df.escalaData.shortName || df.escalaData.scaleName}: {df.escalaData.pct}% — {df.escalaData.interpretation}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <input value={df.escalas} onChange={e => setDf(f => ({ ...f, escalas: e.target.value }))} style={inp()} placeholder="Ex: ODI=32%, KOOS=58…" />
+              <Field l="Escala aplicada nesta sessão">
+                <ScalePickerDropdown
+                  value=""
+                  accent={C.green}
+                  placeholder="Selecionar escala…"
+                  onSelect={(key) => {
+                    if (!key) return;
+                    let s = SCALES[key];
+                    if (!s) s = Object.values(SCALES).find(sc => sc.aliases?.includes(key));
+                    if (s) setScaleModal({ open: true, scale: s, key });
+                  }}
+                />
+                {df.sessionScales?.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                    {df.sessionScales.map((s, i) => (
+                      <span key={`${s.shortName}-${i}`} style={{ fontSize: 11, color: "var(--green)", fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "4px 10px", border: "1px solid var(--border)" }}>
+                        {s.shortName || s.scaleName}: {s.pct}% — {s.interpretation}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {df.sessionScales?.length === 0 && df.escalaData && (
+                  <div style={{ fontSize: 11, color: "var(--green)", marginTop: 6, fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border)" }}> {df.escalaData.shortName || df.escalaData.scaleName}: {df.escalaData.pct}% — {df.escalaData.interpretation}
+                  </div>
                 )}
               </Field>
             </Row>
@@ -1099,7 +1272,25 @@ export default function Orthopedics({
           ].filter(Boolean);
           const orthoSpecialTests = extractSpecialTestsRows(tests);
           const orthoScalesForReport = [];
-          if (df?.escalaData) {
+          for (const s of assessmentScales || []) {
+            orthoScalesForReport.push({
+              name: s.scaleName || s.shortName || s.scale,
+              score: s.raw ?? null,
+              pct: s.pct,
+              classification: s.interpretation || "",
+              source: "Avaliação",
+            });
+          }
+          for (const s of df?.sessionScales || []) {
+            orthoScalesForReport.push({
+              name: s.scaleName || s.shortName || s.scale,
+              score: s.raw ?? null,
+              pct: s.pct,
+              classification: s.interpretation || "",
+              source: "Evolução",
+            });
+          }
+          if (!(df?.sessionScales?.length) && df?.escalaData) {
             orthoScalesForReport.push({
               name: df.escalaData.scaleName || df.escalaData.shortName || df.escalaData.scale,
               score: df.escalaData.raw ?? null,
@@ -1108,14 +1299,23 @@ export default function Orthopedics({
             });
           }
           for (const l of currentLogs || []) {
-            if (l?.escalaData) {
+            for (const s of l?.sessionScales || []) {
+              orthoScalesForReport.push({
+                name: s.scaleName || s.shortName || s.scale,
+                score: s.raw ?? null,
+                pct: s.pct,
+                classification: s.interpretation || "",
+                source: `Sessão ${l.sessaoNum || l.data || l.date || ""}`,
+              });
+            }
+            if (!(l?.sessionScales?.length) && l?.escalaData) {
               orthoScalesForReport.push({
                 name: l.escalaData.scaleName || l.escalaData.shortName || l.escalaData.scale,
                 score: l.escalaData.raw ?? null,
                 pct: l.escalaData.pct,
                 classification: l.escalaData.interpretation || "",
               });
-            } else if (l?.escalas) {
+            } else if (!(l?.sessionScales?.length) && l?.escalas) {
               orthoScalesForReport.push({ name: "Escala da Sessão", scoreDisplay: l.escalas, classification: l.data || l.date || "" });
             }
           }
@@ -1252,7 +1452,10 @@ export default function Orthopedics({
                     <tbody>
                       {orthoScalesForReport.map((s, idx) => (
                         <tr key={`${s.name}-${idx}`}>
-                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>{safeText(s.name)}</td>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>
+                            {safeText(s.name)}
+                            {s.source && <div style={{ fontSize: 9.5, fontWeight: 400, color: "#94A3B8" }}>{safeText(s.source)}</div>}
+                          </td>
                           <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{s.scoreDisplay || (s.pct !== undefined ? `${s.pct}%` : safeText(s.score))}</td>
                           <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(s.classification)}</td>
                         </tr>

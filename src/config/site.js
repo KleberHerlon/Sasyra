@@ -17,6 +17,11 @@ export const SITE_COMPANY = Object.freeze({
   termsVersion: "2026-12-v2",
 });
 
+export const SITE_SOCIAL = Object.freeze({
+  instagramUrl: "https://instagram.com/sasyra.app",
+  instagramHandle: "@sasyra.app",
+});
+
 export const AI_CLINICAL_DISCLAIMER_PT =
   "Aviso Clínico (IA e COFFITO): Este conteúdo gerado com apoio de Inteligência Artificial tem caráter estritamente auxiliar/sugestivo, não constitui diagnóstico médico ou prescrição autônoma (software de apoio documental — não classificado como dispositivo médico/SaMD) e exige revisão técnica, validação clínica e assinatura obrigatória do fisioterapeuta habilitado (CREFITO).";
 

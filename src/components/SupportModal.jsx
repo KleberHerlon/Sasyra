@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, CircleAlert, Headphones, Loader2, Mail, Send, ShieldCheck, X } from "lucide-react";
 import { SITE_COMPANY, SITE_EMAILS } from "../config/site";
 import { supabase } from "../lib/supabase";
+import InstagramLink from "./InstagramLink";
 
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 
@@ -343,6 +344,9 @@ export default function SupportModal({ isOpen, onClose, userEmail = "" }) {
             <Link to="/consentimento" onClick={onClose} style={{ color: "var(--primary)", fontWeight: 600, textDecoration: "none" }}>
               Termo de Consentimento
             </Link>
+          </div>
+          <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
+            <InstagramLink variant="text" />
           </div>
         </div>
       </div>

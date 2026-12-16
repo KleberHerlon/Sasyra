@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ScaleModal from "../ScaleModal";
 import SCALES from "../scales";
+import ScalePickerDropdown from "./ScalePickerDropdown";
 
 const C = {
   card:"var(--card)",border:"var(--border)",green:"var(--green)",greenBg:"var(--greenBg)",
@@ -45,7 +46,7 @@ export default function ScaleSelector({ scaleNames, onSave, savedResults = [] })
     <div>
       <div style={{ fontSize:10, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:C.textMuted, marginBottom:8 }}> Escalas Padronizadas
       </div>
-      <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}> {scaleNames.map(name => {
+      <div style={{ display:"flex", flexWrap:"wrap", gap:5, marginBottom:10 }}> {scaleNames.map(name => {
           const saved = isSaved(name);
           return (
             <button key={name} onClick={() => handleOpen(name)}
@@ -62,6 +63,18 @@ export default function ScaleSelector({ scaleNames, onSave, savedResults = [] })
           );
         })}
       </div>
+
+      <div style={{ marginTop: 4 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, marginBottom: 6 }}>
+          + Adicionar outra escala
+        </div>
+        <ScalePickerDropdown
+          value=""
+          placeholder="Selecionar escala…"
+          onSelect={(name) => handleOpen(name)}
+        />
+      </div>
+
       <ScaleModal
         scale={modal.scale}
         open={modal.open}

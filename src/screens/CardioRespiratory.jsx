@@ -9,6 +9,7 @@ import { calcMinnesota, calcAgeFromBirthDate, calcTC6MPredito, calcSpirometry } 
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { CollapsibleSection, CollapsibleSub, Row, useMediaQuery, AudioField } from "../components";
 import ScaleSelector from "../components/ScaleSelector";
+import ClinicalScalesSection from "../components/ClinicalScalesSection";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
 import PatientIdentification from "../components/PatientIdentification";
@@ -298,6 +299,20 @@ export default function CardioRespiratory({ user, student, students, allPatients
     setSavedScales(next);
     persistCardio({ savedScales: next });
   };
+
+  const handleScalesChange = (next) => {
+    setSavedScales(next);
+    persistCardio({ savedScales: next });
+  };
+
+  const distinctScales = useMemo(() => {
+    const map = new Map();
+    (savedScales || []).forEach((r) => {
+      const id = r.scale || r.shortName || r.scaleName;
+      if (id) map.set(id, r);
+    });
+    return Array.from(map.values());
+  }, [savedScales]);
   const cardioColors = { ...C, accent: C.red, font: F };
   const isMobile = useMediaQuery("(max-width:767px)");
   // CIF auto (OMS 4 domínios b/s/d/e + qualificadores)
@@ -910,6 +925,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
             {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags} flags={["Dor torácica em repouso","Dispneia em repouso","Hemoptise","Síncope","Cianose central","Taquicardia >120 bpm em repouso","SpO2 <88% em repouso","PA sistólica >180 ou <90 mmHg","Febre >38°C + sintomas respiratórios","TEP suspeita (dor pleurítica + dispneia súbita)"]} colors={cardioColors} />
             )}
+            <ClinicalScalesSection
+              value={distinctScales}
+              onChange={handleScalesChange}
+              recommended={[]}
+              compareTo={savedScales}
+              accent={C.red}
+              mode="evolucao"
+            />
             <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" />
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI}
               summaryText={`Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${comorbidadesCardio.join(", ")}\nSintomas: ${sintomasCardio.join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`}
