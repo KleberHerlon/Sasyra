@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useIntegrations } from "../hooks/useIntegrations";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", cardAlt: "var(--cardAlt)",
@@ -155,7 +156,7 @@ function DeleteConfirmModal({ open, onClose, onConfirm, appt }) {
         padding: 24, maxWidth: 400, width: "100%", fontFamily: F,
       }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontSize: 18, fontWeight: 800, color: C.red, marginBottom: 8 }}>Excluir agendamento?</div>
-        <div style={{ fontSize: 13, color: C.textSub, lineHeight: 1.6, marginBottom: 16 }}> Esta ação removerá permanentemente o agendamento de <strong>{appt?.patientName}</strong> em {appt?.date} às {appt?.start}.
+        <div style={{ fontSize: 13, color: C.textSub, lineHeight: 1.6, marginBottom: 16 }}> Esta ação removerá permanentemente o agendamento de <strong>{appt?.patientName}</strong> em {formatDateBR(appt?.date)} às {appt?.start}.
           <br /><br />Deseja <strong>Cancelar</strong> (mantém registro) ou <strong>Excluir</strong> permanentemente?
         </div>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -258,7 +259,7 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 16, fontWeight: 800, color: C.text, marginBottom: 2 }}> {isBlock ? "Horário Bloqueado" : appt.patientName}
             </div>
-            <div style={{ fontSize: 12, color: C.textSub }}> {appt.date} • {appt.start}–{appt.end}
+            <div style={{ fontSize: 12, color: C.textSub }}> {formatDateBR(appt.date)} • {appt.start}–{appt.end}
             </div>
           </div>
           <span style={{
@@ -309,12 +310,12 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
               </button>
             )}
             {appt.type === "bloqueio" && (
-              <button onClick={() => { onDelete?.(appt.id); onClose?.(); }}
+              <button onClick={() => { onDelete?.(appt); onClose?.(); }}
                 style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.red, border: `1px solid ${C.red}50` }}> Excluir Remover Bloqueio
               </button>
             )}
             {(appt.status === "concluido" || appt.status === "cancelado_paciente" || appt.status === "falta_injustificada") && (
-              <button onClick={() => { onDelete?.(appt.id); onClose?.(); }}
+              <button onClick={() => { onDelete?.(appt); onClose?.(); }}
                 style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.red, border: `1px solid ${C.red}50` }}> Excluir
               </button>
             )}

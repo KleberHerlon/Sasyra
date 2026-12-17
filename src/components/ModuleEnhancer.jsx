@@ -6,7 +6,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, escapeHtml, extractSpecialTestsRows, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -878,7 +878,7 @@ export function ReportSection({
 
         {(pt.dataNasc || pt.sexo || pt.profissao || pt.convenio || pt.peso || pt.altura) && (
           <div className="report-block" style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
-            {pt.dataNasc && <span><strong>Nasc.:</strong> {pt.dataNasc}</span>}
+            {pt.dataNasc && <span><strong>Nasc.:</strong> {formatDateBR(pt.dataNasc)}</span>}
             {pt.sexo && <span><strong>Sexo:</strong> {pt.sexo}</span>}
             {pt.profissao && <span><strong>Profissão:</strong> {pt.profissao}</span>}
             {pt.convenio && <span><strong>Convênio:</strong> {pt.convenio}</span>}

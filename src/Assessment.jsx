@@ -29,7 +29,8 @@ import {
 import { AudioField, NumericDrum, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, SessionCounter, HonorariosCard, Section, Row, Field, BodyMap, useMediaQuery } from "./components";
 import { useClinicalScan } from "./hooks/useClinicalScan";
 import { useSemanticScanner } from "./hooks/useSemanticScanner";
-import { detectLocalDor, extractClinicalEntities } from "./utils/clinicalDetection";
+import { extractClinicalEntities } from "./utils/clinicalDetection";
+import { formatDateBR } from "./core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 
 function loadConvenioValores() {
@@ -203,7 +204,7 @@ export default function Assessment({
             style={sel({ maxWidth:260, fontSize:12 })}
           >
             <option value="">{t("moduleData.ortopedica.fields.selectPrevious")}</option> {patientAssessments.map(a => (
-              <option key={a.id} value={assessmentHistory.indexOf(a)}> {a.date} — {a.queixa?.slice(0,50) || "—"}
+              <option key={a.id} value={assessmentHistory.indexOf(a)}> {formatDateBR(a.date)} — {a.queixa?.slice(0,50) || "—"}
               </option>
             ))}
           </select>
@@ -329,7 +330,7 @@ export default function Assessment({
             <span style={{ fontSize:11, fontWeight:800, color:"var(--primary)", letterSpacing:"0.08em", textTransform:"uppercase" }}>{t("moduleData.ortopedica.fields.chiefComplaintTitle")}</span>
             <span style={{ fontSize:11, color:"var(--textSub)", fontWeight:400 }}>{t("moduleData.ortopedica.fields.chiefComplaintHint")}</span>
           </div>
-          <AudioField value={queixa} onChange={v => { const t = typeof v === "function" ? v(queixa) : v; setQueixa(t); setQueixaKey(detectKB(t)); const regions = detectLocalDor(t); if (regions.length > 0) setLocalDor(regions); const { painChars } = extractClinicalEntities(t); if (painChars.length > 0) setCaraterDor(prev => { const toAdd = painChars.filter(c => !prev.includes(c)); return toAdd.length > 0 ? [...prev, ...toAdd] : prev; }); }} placeholder={t("moduleData.ortopedica.fields.chiefComplaintPlaceholder")} rows={2} />
+          <AudioField value={queixa} onChange={v => { const t = typeof v === "function" ? v(queixa) : v; setQueixa(t); setQueixaKey(detectKB(t)); const { painChars } = extractClinicalEntities(t); if (painChars.length > 0) setCaraterDor(prev => { const toAdd = painChars.filter(c => !prev.includes(c)); return toAdd.length > 0 ? [...prev, ...toAdd] : prev; }); }} placeholder={t("moduleData.ortopedica.fields.chiefComplaintPlaceholder")} rows={2} />
         </div> {queixa && (entities.muscles.length > 0 || entities.laterality || entities.painChars.length > 0 || (entities.acronyms && entities.acronyms.length > 0)) && (
           <div style={{ background: C.blueBg, border: `1px solid ${C.blue}40`, borderRadius: 10, padding: "10px 14px", margin: "12px 0" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 700, color: C.blue, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>

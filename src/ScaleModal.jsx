@@ -13,7 +13,7 @@ function calcScale(scale, answers) {
 
 export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
   const [answers, setAnswers] = useState(initial || {});
-  const [simpleVal, setSimpleVal] = useState(initial?.raw ?? 0);
+  const [simpleVal, setSimpleVal] = useState(initial?.raw ?? "");
   const [saved, setSaved] = useState(false);
 
   if (!open || !scale) return null;
@@ -23,10 +23,12 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
     const [minR, maxR] = scale.range || [0, 100];
     const range = maxR - minR;
     const isHighGood = scale.goodDirection === "highIsGood";
-    const raw = Math.max(minR, Math.min(maxR, simpleVal));
-    const pct = Math.round(((raw - minR) / range) * 100);
+    const numVal = Number(simpleVal);
+    const hasValue = simpleVal !== "" && simpleVal !== null && Number.isFinite(numVal);
+    const raw = hasValue ? Math.max(minR, Math.min(maxR, numVal)) : null;
+    const pct = hasValue ? Math.round(((raw - minR) / range) * 100) : 0;
     const displayScore = pct;
-    const interpretation = scale.interpret(raw);
+    const interpretation = hasValue ? scale.interpret(raw) : null;
     const interp = interpretation?.pct || interpretation;
     const barColor = interp?.color || "var(--border)";
 
@@ -50,7 +52,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:14 }}>
                 <span style={{ fontSize:12, color:"var(--textMuted)", minWidth:30, textAlign:"right" }}>{minR}</span>
                 <input type="range" min={minR} max={maxR} step={range <= 10 ? 0.1 : 1}
-                  value={simpleVal}
+                  value={hasValue ? raw : minR}
                   onChange={e => setSimpleVal(Number(e.target.value))}
                   style={{ flex:1, accentColor:"var(--green)" }} />
                 <span style={{ fontSize:12, color:"var(--textMuted)", minWidth:30 }}>{maxR}</span>
@@ -58,11 +60,22 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:10, marginTop:10 }}>
                 <input type="number" min={minR} max={maxR} step={range <= 10 ? 0.1 : 1}
                   value={simpleVal}
-                  onChange={e => setSimpleVal(Number(e.target.value))}
+                  onChange={e => {
+                    const v = e.target.value;
+                    if (v === "") { setSimpleVal(""); return; }
+                    const n = Number(v);
+                    if (!Number.isFinite(n)) return;
+                    setSimpleVal(Math.max(minR, Math.min(maxR, n)));
+                  }}
+                  placeholder="—"
                   style={{ width:100, textAlign:"center", fontSize:28, fontWeight:800, color:"var(--text)", background:"transparent", border:"none", outline:"none", fontFamily:F }} />
+                {hasValue && <span style={{ fontSize:13, fontWeight:700, color:"var(--textMuted)" }}>/ {maxR}</span>}
               </div>
             </div>
 
+            {hasValue && (
+              <div style={{ fontSize:12, color:"var(--textMuted)", fontWeight:700, marginBottom:8 }}>{raw}/{maxR} · {displayScore}%</div>
+            )}
             <div style={{ height:8, background:"var(--border)", borderRadius:4, overflow:"hidden", marginBottom:8 }}>
               <div style={{ height:"100%", width:`${displayScore}%`, background:barColor, borderRadius:4, transition:"width 0.3s" }} />
             </div> {interp && (
@@ -77,7 +90,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
 
           <div style={{ display:"flex", gap:10, justifyContent:"flex-end", borderTop:"1px solid var(--border)", paddingTop:16 }}>
             <button onClick={onClose} style={{ background:"transparent", border:"1px solid var(--border)", borderRadius:8, padding:"8px 18px", fontSize:12, color:"var(--textMuted)", cursor:"pointer" }}>Fechar</button>
-            <button onClick={() => {
+            <button disabled={!hasValue} onClick={() => {
               onSave({
                 scale: scale.id,
                 shortName: scale.shortName,
@@ -91,7 +104,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
                 date: new Date().toISOString().slice(0,10),
               });
               setSaved(true);
-            }} style={{ background:"var(--green)", border:"none", borderRadius:8, padding:"8px 18px", fontSize:12, fontWeight:700, color:"var(--primaryText)", cursor:"pointer" }}> {saved ? "Salvo " : "Salvar resultado"}
+            }} style={{ background:hasValue?"var(--green)":"var(--border)", border:"none", borderRadius:8, padding:"8px 18px", fontSize:12, fontWeight:700, color:hasValue?"var(--primaryText)":"var(--textMuted)", cursor:hasValue?"pointer":"not-allowed" }}> {saved ? "Salvo " : "Salvar resultado"}
             </button>
           </div>
         </div>

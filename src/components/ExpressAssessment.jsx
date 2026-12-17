@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { AudioField, BodyMap, useMediaQuery } from "../components";
 import { REGIAO_CIF, PATOLOGIA_ESCALAS, HONORARIO_DEFAULT } from "../data/expressDefaults";
 import { EVIDENCE } from "../data/evidence";
-import { detectKB, detectLocalDor } from "../utils/clinicalDetection";
+import { detectKB } from "../utils/clinicalDetection";
 
 const C = {
   bg:"var(--bg)",surface:"var(--surface)",card:"var(--card)",cardAlt:"var(--cardAlt)",
@@ -62,14 +62,11 @@ export default function ExpressAssessment({
     setLocalDor(regions);
   };
 
-  // ── Auto-detection from queixa text ─────────────────────────────────────
+  // ── Queixa principal: detecta condição sem pré-selecionar áreas do mapa ─
   const handleQueixaChange = (v) => {
     const t = typeof v === "function" ? v(queixa) : v;
     setQueixa(t);
     setQueixaKey(t);
-    // Auto-detect body regions from text and update BodyMap
-    const detected = detectLocalDor(t);
-    if (detected.length > 0) setLocalDor(detected);
   };
 
   // ── Derive metadata from queixa for save ────────────────────────────────

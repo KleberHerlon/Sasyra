@@ -13,7 +13,6 @@ import ClinicalScalesSection from "../components/ClinicalScalesSection";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
 import PatientIdentification from "../components/PatientIdentification";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { extractClinicalEntities } from "../utils/clinicalDetection.js";
@@ -465,11 +464,6 @@ export default function CardioRespiratory({ user, student, students, allPatients
 
   const { entities } = useClinicalScan(queixaCardio);
   const { detected } = useSemanticScanner(queixaCardio, {});
-
-  useEffect(() => {
-    const regions = detectLocalDor(queixaCardio);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaCardio]);
 
   const handleSave = () => {
     persistCardio();

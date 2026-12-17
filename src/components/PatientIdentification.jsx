@@ -37,6 +37,7 @@ export default function PatientIdentification({ student, onUpdate, regiao, setRe
   const peso = parseDecimalNumber(normalizedPeso) || 0;
   const altura = parseDecimalNumber(normalizedAltura) || 0;
   const imc = peso > 0 && altura > 0 ? (peso / ((altura / 100) ** 2)).toFixed(1) : null;
+  const imcDisplay = imc ? imc.replace(".", ",") : null;
   const imcColor = imc ? (imc < 18.5 ? C.amber : imc < 25 ? C.green : imc < 30 ? C.amber : C.red) : C.textDim;
 
   return (
@@ -108,7 +109,7 @@ export default function PatientIdentification({ student, onUpdate, regiao, setRe
                   <span style={lbl()}>IMC</span>
                   <div style={{ background: C.surface, border: `1px solid ${imc ? imcColor + "40" : C.border}`, borderRadius: 8, height: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}> {imc ? (
                       <>
-                        <span style={{ fontSize: 22, fontWeight: 900, color: imcColor }}>{imc}</span>
+                        <span style={{ fontSize: 22, fontWeight: 900, color: imcColor }}>{imcDisplay}</span>
                         <span style={{ fontSize: 11, color: imcColor, fontWeight: 700 }}> {imc < 18.5 ? "Abaixo" : imc < 25 ? "Normal" : imc < 30 ? "Sobrepeso" : imc < 35 ? "Obesidade I" : "Obesidade II+"}
                         </span>
                       </>

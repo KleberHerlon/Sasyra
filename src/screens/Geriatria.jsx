@@ -7,7 +7,6 @@ import { CollapsibleSection, CollapsibleSub, AudioField } from "../components";
 import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import { calcMEEM, calcGDS15, calcSarcF, calcKatz, calcLawton, calcTinetti, calcFragilidade, calcBBS } from "../data/geriatriaScales";
 import PatientIdentification from "../components/PatientIdentification";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
@@ -314,11 +313,6 @@ export default function Geriatria({ student, students, allPatients, currentModul
 
   const { entities } = useClinicalScan(queixaGeriatria);
   const { detected } = useSemanticScanner(queixaGeriatria, {});
-
-  useEffect(() => {
-    const regions = detectLocalDor(queixaGeriatria);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaGeriatria]);
 
   const handleSave = () => {
     if (!student?.id && !student?.nome) return;

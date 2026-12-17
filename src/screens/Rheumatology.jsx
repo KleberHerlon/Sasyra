@@ -7,7 +7,6 @@ import { CollapsibleSection, CollapsibleSub, AudioField } from "../components";
 import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { extractClinicalEntities } from "../utils/clinicalDetection.js";
@@ -312,11 +311,6 @@ export default function Rheumatology({ student, students, allPatients, currentMo
 
   const { entities } = useClinicalScan(queixaReumato);
   const { detected } = useSemanticScanner(queixaReumato, {});
-
-  useEffect(() => {
-    const regions = detectLocalDor(queixaReumato);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaReumato]);
 
   useEffect(() => {
     const count = articulacoesDolorosas.length;

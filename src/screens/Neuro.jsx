@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "../utils/numericInput";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
@@ -6,7 +6,9 @@ import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysi
 import { AudioField, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, Section } from "../components";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
-import { detectLocalDor, extractClinicalEntities } from "../utils/clinicalDetection.js";
+import { extractClinicalEntities } from "../utils/clinicalDetection.js";
+import { computeClinicalRecordHash } from "../utils/integrityHash";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
@@ -448,6 +450,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
 
   // ── Assessment history ────────────────────────────────────────────────────────
   const [assessmentHistory, setAssessmentHistory] = useState([]);
+  const editingAssessmentIdRef = useRef(null);
   const sid = student?.id || student?.nome;
 
   // ── Patient data ──────────────────────────────────────────────────────────────
@@ -603,8 +606,6 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
   // ── Auto-detect pain location and character from queixa ───────────────────────
   useEffect(() => {
     if (!queixa) return;
-    const regions = detectLocalDor(queixa);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
     const { painChars } = extractClinicalEntities(queixa);
     if (painChars.length > 0) setCaraterDor(prev => [...new Set([...prev, ...painChars])]);
   }, [queixa]);
@@ -818,26 +819,39 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
 
   // ── Assessment history helpers ────────────────────────────────────────────────
   const saveAssessment = () => {
-    const entry = {
-      id: Date.now(),
-      date: new Date().toISOString().slice(0, 10),
-      queixa,
-      diagnosticoMedico,
-      tempoLesao,
-      evaMov,
-      evaRep,
-      masResult,
-      bbsResult,
-      mifResult,
-      gcsResult,
-      tisResult,
-      savedScales,
+    const nowIso = new Date().toISOString();
+    const todayStr = nowIso.slice(0, 10);
+    const coreFields = {
+      queixa, diagnosticoMedico, tempoLesao, evaMov, evaRep,
+      masResult, bbsResult, mifResult, gcsResult, tisResult, savedScales,
     };
+    const contentHash = computeClinicalRecordHash({ ...coreFields, data: todayStr });
+
+    const editingId = editingAssessmentIdRef.current;
+    const editingEntry = editingId != null ? assessmentHistory.find(a => a.id === editingId) : null;
+    if (editingEntry) {
+      const updatedEntry = { ...editingEntry, ...coreFields, date: todayStr, updatedAt: nowIso, contentHash };
+      const nextHistory = assessmentHistory.map(a => (a.id === editingId ? updatedEntry : a));
+      setAssessmentHistory(nextHistory);
+      persistNeuro({ assessmentHistory: nextHistory });
+      return;
+    }
+
+    const duplicateToday = assessmentHistory.some(a =>
+      a.patientId === sid && a.contentHash === contentHash && ((a.date || a.data) === todayStr)
+    );
+    if (duplicateToday) {
+      window.alert("Avaliação idêntica já foi salva hoje para este paciente. Nenhuma duplicata foi criada.");
+      return;
+    }
+
+    const entry = { id: Date.now(), patientId: sid, date: todayStr, createdAt: nowIso, updatedAt: nowIso, contentHash, ...coreFields };
     const nextHistory = [entry, ...assessmentHistory];
     setAssessmentHistory(nextHistory);
     persistNeuro({ assessmentHistory: nextHistory });
   };
   const loadAssessment = (entry) => {
+    editingAssessmentIdRef.current = entry?.id != null ? entry.id : null;
     if (entry && (entry.masResult || entry.bbsResult || entry.mifResult || entry.savedScales)) {
       if (entry.queixa !== undefined) setQueixa(entry.queixa || "");
       if (entry.diagnosticoMedico !== undefined) setDiagnosticoMedico(entry.diagnosticoMedico || "");
@@ -856,6 +870,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     if (saved) hydrateNeuroState(saved);
   };
   const resetAssessment = () => {
+    editingAssessmentIdRef.current = null;
     setQueixa(""); setDiagnosticoMedico(""); setTempoLesao(""); setMecanismoLesao("");
     setLadoAfetado(""); setHistoricoNeuro(""); setMedicacoes("");
     setComorbidadesNeuro([]); setSintomas([]); setAvdsNeuro([]);
@@ -1102,7 +1117,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           <Section title="Histórico de Avaliações">
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])loadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
-                <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.date} — {(a.queixa||"").slice(0,50)}</option>)}
+                <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{formatDateBR(a.date)} — {(a.queixa||"").slice(0,50)}</option>)}
               </select>
               <button onClick={saveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}> Salvar avaliação</button>
               <button onClick={resetAssessment} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button>

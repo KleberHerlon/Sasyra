@@ -314,6 +314,7 @@ export default function Orthopedics({
   const [waShare, setWaShare] = useState({ open: false, title: "", text: "", defaultRecipient: "patient" });
 
   const loadAssessment = (a) => {
+    editingAssessmentIdRef.current = a.id != null ? a.id : null;
     setQueixa(a.queixa || ""); setQueixaKey(a.queixaKey || "");
     setLocalDor(a.localDor || []); setCaraterDor(a.caraterDor || []);
     setTempoDor(a.tempoDor || ""); setMelhora(a.melhora || []); setPiora(a.piora || []);
@@ -332,6 +333,7 @@ export default function Orthopedics({
   };
 
   const resetAssessment = () => {
+    editingAssessmentIdRef.current = null;
     setQueixa(""); setQueixaKey(""); setLocalDor([]); setCaraterDor([]);
     setTempoDor(""); setMelhora([]); setPiora([]); setHda("");
     setComorbid([]); setAntec([]); setMeds(""); setYellowFlagsState([]); setSelectedRedFlags([]);
@@ -348,6 +350,7 @@ export default function Orthopedics({
   const lastPidRef = useRef(null);
   const hydratedPidsRef = useRef(new Set());
   const saveGuardRef = useRef(false);
+  const editingAssessmentIdRef = useRef(null);
   useEffect(() => {
     if (!pid) return;
     const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
@@ -449,6 +452,28 @@ export default function Orthopedics({
       diagnosticoCinesio, aiRes, scales: assessmentScales,
     };
     const contentHash = computeClinicalRecordHash({ ...coreFields, data: nowIso.slice(0, 10), recordedBy });
+
+    const editingId = editingAssessmentIdRef.current;
+    const editingEntry = editingId != null ? assessmentHistory.find(a => a.id === editingId) : null;
+    if (editingEntry) {
+      const updatedEntry = {
+        ...editingEntry,
+        ...coreFields,
+        date: nowIso.slice(0, 10),
+        data: nowIso.slice(0, 10),
+        updatedAt: nowIso,
+        contentHash,
+        recordedBy,
+        auditTrail: [
+          ...(Array.isArray(editingEntry.auditTrail) ? editingEntry.auditTrail : []).slice(-19),
+          { at: nowIso, action: "edited", by: recordedBy.nome, crefito: recordedBy.crefito, contentHash },
+        ],
+      };
+      setAssessmentHistory(prev => prev.map(a => (a.id === editingId ? updatedEntry : a)));
+      hydratedPidsRef.current.add(pid);
+      onPersistAssessment?.(updatedEntry);
+      return;
+    }
 
     const todayStr = nowIso.slice(0, 10);
     const duplicateToday = prevEntries.some(a =>

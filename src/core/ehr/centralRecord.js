@@ -149,6 +149,7 @@ function readSpecialtyModule(patientId, mod) {
 function collectConditionsAndFlags(specialties) {
   const conditionMap = new Map();
   const redFlagList = [];
+  const redFlagSeen = new Set();
 
   for (const spec of specialties) {
     const allAssessments = spec.assessments && spec.assessments.length > 0 ? spec.assessments : (spec.assessment ? [spec.assessment] : []);
@@ -176,6 +177,9 @@ function collectConditionsAndFlags(specialties) {
     }
 
     for (const rf of spec.redFlags || []) {
+      const rfKey = `${spec.moduleId}:${rf}`;
+      if (redFlagSeen.has(rfKey)) continue;
+      redFlagSeen.add(rfKey);
       redFlagList.push({
         flag: rf,
         sourceModuleId: spec.moduleId,
@@ -193,13 +197,19 @@ function collectConditionsAndFlags(specialties) {
 function buildTimeline(specialties, centralEvents) {
   const events = [];
   const seenIds = new Set();
+  const seenDedup = new Set();
+
+  const titleByModuleId = {};
+  for (const spec of specialties) titleByModuleId[spec.moduleId] = spec.title;
 
   for (const ce of centralEvents) {
     const uid = `ce:${ce.id}`;
     seenIds.add(uid);
+    const moduleId = normalizeEHRModuleKey(ce.moduleId);
     events.push({
       id: uid,
-      moduleId: normalizeEHRModuleKey(ce.moduleId),
+      moduleId,
+      moduleTitle: titleByModuleId[moduleId] || moduleId,
       type: ce.type || "event",
       date: String(ce.occurredAt || "").slice(0, 10),
       occurredAt: ce.occurredAt || "",
@@ -211,6 +221,10 @@ function buildTimeline(specialties, centralEvents) {
   for (const spec of specialties) {
     for (const a of spec.assessments || []) {
       const d = a.date || a.data || spec.lastUpdated || "";
+      const summary = a.queixa || a.diagnosticoCinesio || a.diagnostico || `Avaliação em ${spec.title}`;
+      const dedupKey = `assess:${spec.moduleId}:${summary}:${String(d).slice(0, 10)}`;
+      if (seenDedup.has(dedupKey)) continue;
+      seenDedup.add(dedupKey);
       events.push({
         id: `assess:${spec.moduleId}:${a.id || d}`,
         moduleId: spec.moduleId,
@@ -218,13 +232,17 @@ function buildTimeline(specialties, centralEvents) {
         type: "assessment",
         date: String(d).slice(0, 10),
         occurredAt: d,
-        summary: a.queixa || a.diagnosticoCinesio || a.diagnostico || `Avaliação em ${spec.title}`,
+        summary,
         eva: a.evaMov ?? spec.evaMov ?? null,
       });
     }
 
     for (const l of spec.logs || []) {
       const d = l.data || l.date || "";
+      const summary = l.evolucao || l.resposta || `Sessão (${spec.title})`;
+      const dedupKey = `log:${spec.moduleId}:${String(d).slice(0, 10)}:${l.eva ?? ""}`;
+      if (seenDedup.has(dedupKey)) continue;
+      seenDedup.add(dedupKey);
       events.push({
         id: `log:${spec.moduleId}:${l.id || d}`,
         moduleId: spec.moduleId,
@@ -232,7 +250,7 @@ function buildTimeline(specialties, centralEvents) {
         type: "session",
         date: String(d).slice(0, 10),
         occurredAt: d,
-        summary: l.evolucao || l.resposta || `Sessão (${spec.title})`,
+        summary,
         eva: l.eva ?? null,
       });
     }

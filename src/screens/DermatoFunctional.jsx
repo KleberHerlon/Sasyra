@@ -8,7 +8,6 @@ import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
 import PatientIdentification from "../components/PatientIdentification";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import LogoSVG from "../components/LogoSVG";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
@@ -239,11 +238,6 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
 
   const { entities } = useClinicalScan(queixaDermato);
   const { detected } = useSemanticScanner(queixaDermato, {});
-
-  useEffect(() => {
-    const regions = detectLocalDor(queixaDermato);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaDermato]);
 
   const handleSave = () => {
     if (!student?.id && !student?.nome) return;

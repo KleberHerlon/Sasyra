@@ -8,7 +8,6 @@ import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
 import PatientIdentification from "../components/PatientIdentification";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { extractClinicalEntities } from "../utils/clinicalDetection.js";
@@ -266,11 +265,6 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
 
   const { entities } = useClinicalScan(queixaOnco);
   const { detected } = useSemanticScanner(queixaOnco, {});
-
-  useEffect(() => {
-    const regions = detectLocalDor(queixaOnco);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaOnco]);
 
   const handleSave = () => {
     if (!student?.id && !student?.nome) return;

@@ -8,7 +8,6 @@ import { AudioField, CollapsibleSection, CollapsibleSub, SessionCounter, Honorar
 import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { extractClinicalEntities } from "../utils/clinicalDetection.js";
@@ -274,11 +273,6 @@ export default function UroGynecology({ student, students, allPatients, currentM
 
   const { entities } = useClinicalScan(queixaUro);
   const { detected } = useSemanticScanner(queixaUro, {});
-
-  useEffect(() => {
-    const regions = detectLocalDor(queixaUro);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaUro]);
 
   const handleSave = () => {
     if (!student?.id && !student?.nome) return;

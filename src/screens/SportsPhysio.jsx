@@ -8,7 +8,6 @@ import { CollapsibleSection, CollapsibleSub, AudioField } from "../components";
 import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { extractClinicalEntities } from "../utils/clinicalDetection.js";
@@ -298,11 +297,6 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
 
   const { entities } = useClinicalScan(queixaEsportiva);
   const { detected } = useSemanticScanner(queixaEsportiva, {});
-
-  useEffect(() => {
-    const regions = detectLocalDor(queixaEsportiva);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaEsportiva]);
 
   const handleSave = () => {
     if (!student?.id && !student?.nome) return;
