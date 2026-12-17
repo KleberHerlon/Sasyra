@@ -105,7 +105,9 @@ export function isOutOfRange(val, refStr) {
   if (!refStr||!val) return false;
   const m = refStr.match(/(\d+)[–-](\d+)/);
   if (!m) return false;
-  return Number(val) > Number(m[2]);
+  const v = Number(val);
+  const max = Number(m[2]);
+  return v > max || v < max * 0.8;
 }
 
 export function NumericDrum({ value, onChange, min, max, step=1, unit, label: lbl2 }) {

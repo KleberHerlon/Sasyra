@@ -13,7 +13,7 @@ function calcScale(scale, answers) {
 
 export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
   const [answers, setAnswers] = useState(initial || {});
-  const [simpleVal, setSimpleVal] = useState(initial?.raw ?? 50);
+  const [simpleVal, setSimpleVal] = useState(initial?.raw ?? 0);
   const [saved, setSaved] = useState(false);
 
   if (!open || !scale) return null;
@@ -25,9 +25,10 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
     const isHighGood = scale.goodDirection === "highIsGood";
     const raw = Math.max(minR, Math.min(maxR, simpleVal));
     const pct = Math.round(((raw - minR) / range) * 100);
-    const displayScore = isHighGood ? pct : 100 - pct;
+    const displayScore = pct;
     const interpretation = scale.interpret(raw);
-    const barColor = interpretation ? interpretation.color : "var(--border)";
+    const interp = interpretation?.pct || interpretation;
+    const barColor = interp?.color || "var(--border)";
 
     return (
       <div style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", padding:16, fontFamily:F }}>
@@ -64,8 +65,8 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
 
             <div style={{ height:8, background:"var(--border)", borderRadius:4, overflow:"hidden", marginBottom:8 }}>
               <div style={{ height:"100%", width:`${displayScore}%`, background:barColor, borderRadius:4, transition:"width 0.3s" }} />
-            </div> {interpretation && (
-              <div style={{ fontSize:12, color:interpretation.color, fontWeight:700 }}> {interpretation.level} — {interpretation.desc}
+            </div> {interp && (
+              <div style={{ fontSize:12, color:interp.color, fontWeight:700 }}> {interp.level} — {interp.desc}
               </div>
             )}
             {scale.mcid !== undefined && (
@@ -83,7 +84,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
                 scaleName: scale.name || scale.shortName,
                 raw,
                 pct: displayScore,
-                interpretation: interpretation?.level || "",
+                interpretation: interp?.level || "",
                 mcid: scale.mcid,
                 mdc: scale.mdc ?? (scale.mcid ? Math.round(scale.mcid * 0.6) : undefined),
                 answers: { value: raw },

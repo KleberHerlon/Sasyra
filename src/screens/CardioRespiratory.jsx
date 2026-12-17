@@ -318,7 +318,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
   // CIF auto (OMS 4 domínios b/s/d/e + qualificadores)
   const matchedCif = Object.entries(CARDIO_EVIDENCE).find(([key]) =>
     (queixaCardio||"").toLowerCase().includes(key.replace(/_/g,"")) ||
-    (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
+    (comorbidadesCardio||[]).some(c => String(c || "").toLowerCase().includes(key.replace(/_/g,"")))
   );
   const cifSuggestionsCardio = matchedCif ? matchedCif[1].cif || [] : [];
   const ageYears = calcAgeFromBirthDate(student?.dataNasc);
@@ -392,13 +392,13 @@ export default function CardioRespiratory({ user, student, students, allPatients
     if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
     setQueixaCardio(saved.queixaCardio || "");
     setHistoricoTabagismo(saved.historicoTabagismo || "");
-    setComorbidadesCardio(saved.comorbidadesCardio || []);
+    setComorbidadesCardio((saved.comorbidadesCardio || []).filter(c => typeof c === "string" && c.length > 0));
     setMedicamentosCardio(saved.medicamentosCardio || "");
     setCirurgiasCardio(saved.cirurgiasCardio || "");
     setAlergiasCardio(saved.alergiasCardio || "");
     setHistoricoFamiliarCardio(saved.historicoFamiliarCardio || "");
-    setSintomasCardio(saved.sintomasCardio || []);
-    setLimitacoesCardio(saved.limitacoesCardio || []);
+    setSintomasCardio((saved.sintomasCardio || []).filter(c => typeof c === "string" && c.length > 0));
+    setLimitacoesCardio((saved.limitacoesCardio || []).filter(c => typeof c === "string" && c.length > 0));
     setFc(saved.fc || "");
     setFr(saved.fr || "");
     setPaSist(saved.paSist || "");
@@ -969,7 +969,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
         {tab === "evidencias" && (() => {
           const matched = Object.entries(CARDIO_EVIDENCE).find(([key]) =>
             (queixaCardio||"").toLowerCase().includes(key.replace(/_/g,"")) ||
-            (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
+            (comorbidadesCardio||[]).some(c => String(c || "").toLowerCase().includes(key.replace(/_/g,"")))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
@@ -978,7 +978,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               <Section title="Diretrizes e Evidências em Reabilitação Cardiorrespiratória">
                 <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Diretrizes baseadas em evidências para reabilitação cardiorrespiratória, organizadas por condição.
                 </div> {Object.entries(CARDIO_EVIDENCE).map(([key, condition]) => {
-                  const active = (queixaCardio||"").toLowerCase().includes(key.replace(/_/g,"")) || (comorbidadesCardio||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")));
+                  const active = (queixaCardio||"").toLowerCase().includes(key.replace(/_/g,"")) || (comorbidadesCardio||[]).some(c => String(c || "").toLowerCase().includes(key.replace(/_/g,"")));
                   return (
                     <div key={key} style={{
                       ...card(),
