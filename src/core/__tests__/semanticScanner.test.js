@@ -92,4 +92,12 @@ describe("Varredura Semântica Clínica — Segmentos, Lateralidade, Siglas e V�
     expect(regionsMSD).toContain("Ombro D");
     expect(regionsMSD).not.toContain("Ombro E");
   });
+
+  it("respeita lateralidade em regiões resolvidas genericamente (face posterior da coxa direita não marca Perna E)", () => {
+    const regions = detectLocalDor("Dor na face posterior da coxa direita");
+    expect(regions).toContain("Perna D");
+    expect(regions).not.toContain("Perna E");
+    expect(regions).not.toContain("Quadril E");
+    expect(regions).not.toContain("Joelho E");
+  });
 });

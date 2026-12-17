@@ -40,7 +40,7 @@ function loadSub() {
       if (parsed.plan === "trial" || parsed.plan === "avulso") return parsed;
       return parsed;
     }
-  } catch {}
+  } catch { /* ignore */ }
   return {
     plan: "trial",
     startDate: today().toISOString(),
@@ -62,13 +62,14 @@ function loadSub() {
 
 export function useSubscription() {
   const [sub, setSubState] = useState(loadSub);
+  const [hydrated, setHydrated] = useState(() => !isSupabaseEnabled());
 
   useEffect(() => {
     const handler = () => {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) setSubState(JSON.parse(raw));
-      } catch {}
+      } catch { /* ignore */ }
     };
     window.addEventListener(SUB_EVENT, handler);
     return () => window.removeEventListener(SUB_EVENT, handler);
@@ -76,7 +77,7 @@ export function useSubscription() {
 
   const saveSub = useCallback((next) => {
     setSubState(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
     window.dispatchEvent(new CustomEvent(SUB_EVENT));
   }, []);
 
@@ -84,7 +85,10 @@ export function useSubscription() {
   subRef.current = sub;
 
   const refreshFromServer = useCallback(async () => {
-    if (!isSupabaseEnabled()) return null;
+    if (!isSupabaseEnabled()) {
+      setHydrated(true);
+      return null;
+    }
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const userId = sessionData?.session?.user?.id;
@@ -162,6 +166,8 @@ export function useSubscription() {
       return merged;
     } catch {
       return null;
+    } finally {
+      setHydrated(true);
     }
   }, [saveSub]);
 
@@ -529,7 +535,7 @@ export function useSubscription() {
     return true;
   }, [plan, limits, hasQuota, aiRemaining, isTrial]);
 
-  const useAI = useCallback((force = false) => {
+  const consumeAI = useCallback((force = false) => {
     if (plan === "avulso") return false;
     if (isTrial) {
       if (!trialStatus.canRunEvaluation && !force) return false;
@@ -622,7 +628,7 @@ export function useSubscription() {
     }
     if (isTrial && aiRemaining <= 0) return false;
     if (hasQuota && aiRemaining > 0) {
-      return useAI(false);
+      return consumeAI(false);
     }
     const amount = overage.pricePerAnalysis;
     const next = {
@@ -637,7 +643,7 @@ export function useSubscription() {
     };
     saveSub(next);
     return true;
-  }, [sub, saveSub, plan, hasQuota, aiRemaining, useAI, aiAnalysesUsed, overage, isTrial]);
+  }, [sub, saveSub, plan, hasQuota, aiRemaining, consumeAI, aiAnalysesUsed, overage, isTrial]);
 
   const addExtraUser = useCallback((user) => {
     if (plan !== "clinicas") return;
@@ -710,7 +716,7 @@ export function useSubscription() {
     aiRemaining, aiLimit, baseLimit, expansionLimit,
     aiAnalysesUsed, hasQuota, isAvulso,
     pctUsed, daysUntilReset,
-    useAI, purchaseAIExpansion, buyAndUseAI, hasExpansion: !!sub.aiExpansion,
+    consumeAI, purchaseAIExpansion, buyAndUseAI, hasExpansion: !!sub.aiExpansion,
     overage,
     setClinicId,
     unlockedModules,
@@ -723,6 +729,8 @@ export function useSubscription() {
     canExportFullReport,
     billingStatus: sub.billingStatus || (isTrial ? "trialing" : "active"),
     nextBilling: sub.nextBilling || null,
+    hydrated,
+    isSupabaseConfigured: isSupabaseEnabled(),
     refreshFromServer,
     cancelSubscription,
     consumeTrialEvaluation,

@@ -149,6 +149,19 @@ describe('Refinamento Clínico CIF: Deduplicação Hierárquica, Teto 6-10 e Agr
     expect(new Set(cardioHeavy.map(c => c.domain))).toEqual(new Set(['b', 's', 'd', 'e']));
   });
 
+  it('não gera código de estrutura de joelho/tornozelo quando a dor é na coxa (localDor) mesmo com queixaKey de gonalgia', () => {
+    const r = generateOrthoCIF({
+      evaMov: 6,
+      localDor: ['Perna D'],
+      queixaKeys: ['estiramento-isquiotibiais', 'gonalgia'],
+      tests: {},
+    });
+    const codes = r.map(c => c.code);
+    expect(codes).not.toContain('s75011');
+    expect(codes).not.toContain('s7502');
+    expect(codes).not.toContain('s740');
+  });
+
   it('expõe refineClinicalCifCodes em clinicalDetection e agrupa corretamente por domínio (b -> s -> d -> e)', () => {
     const raw = [
       { code: 'e120', qualifier: 2, polarity: 'facilitator' },

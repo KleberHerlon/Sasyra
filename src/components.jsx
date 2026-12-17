@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -664,12 +663,32 @@ const PEDIATRIC_LABEL_POS = {
   "Pé E":        { F:[450,1310], B:[970,1310] },
 };
 
+function initialBodyMapView(value, slugMap = PART_SLUG) {
+  const list = Array.isArray(value) ? value : [];
+  let backOnly = 0;
+  let frontOnly = 0;
+  for (const id of list) {
+    const m = slugMap[id];
+    if (!m) continue;
+    if (m.B && !m.F) backOnly++;
+    else if (m.F && !m.B) frontOnly++;
+  }
+  return backOnly > frontOnly ? "back" : "front";
+}
+
 export function BodyMap({ value, onChange, sex, pediatric }) {
-  const [view, setView] = useState("front");
+  const [view, setView] = useState(() => initialBodyMapView(value));
+  const viewSeededRef = useRef((value || []).length > 0);
+  useEffect(() => {
+    if (viewSeededRef.current) return;
+    if ((value || []).length > 0) {
+      setView(initialBodyMapView(value));
+      viewSeededRef.current = true;
+    }
+  }, [value]);
   const kv = view === "front" ? "F" : "B";
   const isMobile = useMediaQuery("(max-width:767px)");
   const bodyScale = pediatric ? (isMobile ? 1.0 : 1.5) : (isMobile ? 0.9 : 1.4);
-  const activeParts = pediatric ? PEDIATRIC_PARTS : Object.keys(PART_SLUG);
   const activeSlug = pediatric ? (() => {
     const map = {};
     PEDIATRIC_PARTS.forEach(id => { if (PART_SLUG[id]) map[id] = PART_SLUG[id]; });

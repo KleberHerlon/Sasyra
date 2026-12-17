@@ -144,6 +144,12 @@ export function detectLocalDor(txt) {
     if (hasExplicitMIE && !hasExplicitMID) MID_REGIONS.forEach(r => found.delete(r));
   }
 
+  // Respeita a lateralidade descrita na queixa para regiões resolvidas de forma
+  // genérica (ex.: "face posterior da coxa direita" não pode marcar "Perna E").
+  const detectedLat = detectLaterality(t);
+  if (detectedLat === "Direito") LEFT_REGIONS.forEach(r => found.delete(r));
+  else if (detectedLat === "Esquerdo") RIGHT_REGIONS.forEach(r => found.delete(r));
+
   return [...found];
 }
 

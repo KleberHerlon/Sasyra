@@ -42,7 +42,7 @@ import { computeClinicalRecordHash, formatShortHash } from "../utils/integrityHa
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -90,7 +90,6 @@ const C = {
 };
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const inp = (extra={}) => ({ width:"100%", boxSizing:"border-box", background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:13, padding:"9px 12px", outline:"none", fontFamily:F, ...extra });
-const sel = (extra={}) => ({...inp(), cursor:"pointer", ...extra});
 const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 18px", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
 const ghostBtn = (extra={}) => ({ background:C.surface, color:C.textSub, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 14px", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
 
@@ -227,7 +226,7 @@ export default function Orthopedics({
   canUseFeature,
   tryFeature,
   onUpgrade,
-  useAI,
+  consumeAI,
   buyAndUseAI,
   aiRemaining,
   aiLimit,
@@ -301,7 +300,7 @@ export default function Orthopedics({
   });
   const saveSignatures = (next) => {
     setSignatures(next);
-    try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch {}
+    try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch { /* ignore */ }
   };
 
   const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
@@ -348,6 +347,7 @@ export default function Orthopedics({
 
   const lastPidRef = useRef(null);
   const hydratedPidsRef = useRef(new Set());
+  const saveGuardRef = useRef(false);
   useEffect(() => {
     if (!pid) return;
     const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
@@ -430,6 +430,9 @@ export default function Orthopedics({
 
   const saveAssessment = () => {
     if (!pid) return;
+    if (saveGuardRef.current) return;
+    saveGuardRef.current = true;
+    setTimeout(() => { saveGuardRef.current = false; }, 1200);
     const nowIso = new Date().toISOString();
     const prevEntries = assessmentHistory.filter(a => a.patientId === pid);
     const prevEntry = prevEntries.length > 0 ? prevEntries[prevEntries.length - 1] : null;
@@ -446,6 +449,15 @@ export default function Orthopedics({
       diagnosticoCinesio, aiRes, scales: assessmentScales,
     };
     const contentHash = computeClinicalRecordHash({ ...coreFields, data: nowIso.slice(0, 10), recordedBy });
+
+    const todayStr = nowIso.slice(0, 10);
+    const duplicateToday = prevEntries.some(a =>
+      a.contentHash === contentHash && ((a.date || a.data) === todayStr)
+    );
+    if (duplicateToday) {
+      window.alert("Avaliação idêntica já foi salva hoje para este paciente. Nenhuma duplicata foi criada.");
+      return;
+    }
     const entry = {
       id: Date.now(),
       date: nowIso.slice(0, 10),
@@ -550,7 +562,7 @@ export default function Orthopedics({
             if (aiResult?.fallback) {
               return { allowed: true, skipped: true };
             }
-            const ok = payPerUse ? buyAndUseAI() : useAI();
+            const ok = payPerUse ? buyAndUseAI() : consumeAI();
             return { allowed: ok };
           }
           return { allowed: true };
@@ -1342,7 +1354,7 @@ export default function Orthopedics({
                 <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Identificação do Paciente</div>
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill,minmax(180px,1fr))", gap: 8 }}> {[
                     ["Nome", safeText(pt.nome)],
-                    ["Data de nascimento", safeText(pt.dataNasc)],
+                    ["Data de nascimento", formatDateBR(pt.dataNasc)],
                     ["Sexo", safeText(pt.sexo)],
                     ["Lateralidade", safeText(pt.lateralidade)],
                     ["Profissão", safeText(pt.profissao)],
@@ -1357,7 +1369,7 @@ export default function Orthopedics({
                 </div> {(pt.peso || pt.altura) && (
                   <div style={{ display: "flex", gap: 16, marginTop: 8, fontSize: 12 }}> {pt.peso && <span><strong style={{ color: "#7C8FA6" }}>Peso:</strong> {pt.peso} kg</span>}
                     {pt.altura && <span><strong style={{ color: "#7C8FA6" }}>Altura:</strong> {pt.altura} cm</span>}
-                    {imc && <span><strong style={{ color: "#7C8FA6" }}>IMC:</strong> {imc.value} ({imc.l})</span>}
+                    {imc && <span><strong style={{ color: "#7C8FA6" }}>IMC:</strong> {String(imc.value).replace(".", ",")} ({imc.l})</span>}
                   </div>
                 )}
               </div> {queixa && (
@@ -1367,10 +1379,20 @@ export default function Orthopedics({
                 </div>
               )}
 
-              {(evaMov != null || evaRep != null) && (
+              {(evaMov != null || evaRep != null || (localDor || []).length > 0) && (
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Avaliação da Dor</div>
                   <div><strong>EVA Movimento:</strong> {formatEva(evaMov)} &nbsp;|&nbsp; <strong>EVA Repouso:</strong> {formatEva(evaRep)}</div>
+                  {(localDor || []).length > 0 && (
+                    <div style={{ marginTop: 8 }}><strong>Localização (mapa de dor):</strong> {safeList(localDor)}</div>
+                  )}
+                </div>
+              )}
+
+              {(selectedRedFlags || []).length > 0 && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#DC2626", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Sinais de Alerta (Red Flags)</div>
+                  <div style={{ color: "#DC2626" }}>{safeList(selectedRedFlags)}</div>
                 </div>
               )}
 
@@ -1517,7 +1539,7 @@ export default function Orthopedics({
                 <div className="report-block" style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map(l => (
                     <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 10 }}>
-                      <div style={{ fontSize: 11, color: "#7C8FA6" }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {safeText(l.data || l.date)} · EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12, color: "#374151" }}>{l.evolucao}</div>}
+                      <div style={{ fontSize: 11, color: "#7C8FA6" }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {formatDateBR(l.data || l.date)} · EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12, color: "#374151" }}>{l.evolucao}</div>}
                     </div>
                   ))}
                 </div>

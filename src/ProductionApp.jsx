@@ -16,12 +16,14 @@ import {
   Headphones,
   Layers,
   Link2,
+  Loader2,
   Lock,
   LogOut,
   Menu,
   Moon,
   Plus,
   RotateCw,
+  Search,
   Sparkles,
   Stethoscope,
   Sun,
@@ -176,14 +178,21 @@ function PatientList({
   const [f, setF] = useState({ nome: "", dataNasc: "", sexo: "", profissao: "", convenio: "", telefone: "", peso: "", altura: "" });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [assignTarget, setAssignTarget] = useState(null);
+  const [search, setSearch] = useState("");
   const isMobile = useMediaQuery("(max-width:767px)");
 
-  const filteredPatients = useMemo(() => patients.filter(p => {
-      const am = p.assignedModules;
-      if (!am || am.length === 0) return true;
-      return am.includes("ortopedica");
-    }),
-    [patients]
+  const filteredPatients = useMemo(() => {
+      const q = search.trim().toLowerCase();
+      return patients.filter(p => {
+        const am = p.assignedModules;
+        if (am && am.length > 0 && !am.includes("ortopedica")) return false;
+        if (!q) return true;
+        const nome = String(p.nome || "").toLowerCase();
+        const tel = String(p.telefone || "").replace(/\D/g, "");
+        return nome.includes(q) || tel.includes(q.replace(/\D/g, ""));
+      });
+    },
+    [patients, search]
   );
 
   const redFlagCount = useMemo(() => {
@@ -267,13 +276,26 @@ function PatientList({
           </div>
         )}
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
           <span style={{ fontSize: 15, fontWeight: 700, color: C.text }}> Pacientes {filteredPatients.length > 0 && <span style={{ color: C.textMuted, fontWeight: 500, fontSize: 13 }}>({filteredPatients.length})</span>}
           </span>
           <button onClick={() => setShowForm(!showForm)} style={primaryBtn({ padding: "9px 16px", fontSize: 13 })}> {!showForm && <Plus size={15} strokeWidth={2} />}
             {showForm ? "Cancelar" : "Novo Paciente"}
           </button>
-        </div> {showForm && (
+        </div>
+        {!showForm && patients.length > 0 && (
+          <div style={{ position: "relative", marginBottom: 16 }}>
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Buscar por nome ou telefone…"
+              aria-label="Buscar paciente por nome ou telefone"
+              style={{ ...inp(), paddingLeft: 36 }}
+            />
+            <Search size={16} strokeWidth={1.75} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: C.textMuted, pointerEvents: "none" }} />
+          </div>
+        )}
+        {showForm && (
           <div style={{ ...cardStyle(), marginBottom: 16, borderColor: "var(--primary)" }}>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "12px 16px", marginBottom: 16 }}> {[
                 { k: "nome", l: t("patient.nameLabel"), pl: "Nome do paciente" },
@@ -431,7 +453,7 @@ function PatientList({
 // ── Executive Fisioterapia Module Picker ──────────────────────────────────────
 function FisioSubModulePicker({
   user, onSelect, onLogout, theme, onToggleTheme,
-  unlockedModules = [], maxModules = 2, isAllAccess = false, billingStatus = "active", onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel,
+  unlockedModules = [], maxModules = 2, isAllAccess = false, billingStatus = "active", onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel, hydrated = true,
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
@@ -528,7 +550,17 @@ function FisioSubModulePicker({
       }}>
         <SasyraLogo size="sm" />
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}> {trialStatus?.isTrial ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}> {!hydrated ? (
+            <div style={{
+              display: "inline-flex", alignItems: "center", gap: 7,
+              background: C.surface, color: C.textMuted,
+              border: `1px solid ${C.border}`,
+              borderRadius: 999, padding: "6px 12px", fontSize: 12, fontWeight: 600,
+            }}>
+              <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
+              <span>{t("dashboard.loadingPlan")}</span>
+            </div>
+          ) : trialStatus?.isTrial ? (
             <div style={{
               display: "inline-flex", alignItems: "center", gap: 7,
               background: C.amberBg, color: C.amber,
@@ -631,7 +663,9 @@ function FisioSubModulePicker({
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: C.textSub }}>
             <Layers size={17} strokeWidth={1.75} style={{ color: C.primary, flexShrink: 0 }} />
-            <span> {isAllAccess ? (
+            <span> {!hydrated ? (
+                <strong style={{ color: C.textMuted, fontWeight: 500 }}>{t("dashboard.loadingModules")}</strong>
+              ) : isAllAccess ? (
                 <strong style={{ color: C.emerald }}>{t("dashboard.allAccessBanner")}</strong>
               ) : (
                 <>
@@ -707,9 +741,22 @@ function FisioSubModulePicker({
           }}>
             {t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
           </div>
-          {unlockedActiveModules.map(renderModuleCard)}
+          {!hydrated ? (
+            <div style={{
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
+              padding: "32px 16px", color: C.textMuted, fontSize: 13,
+              background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14,
+            }}>
+              <Loader2 size={18} strokeWidth={1.75} className="animate-spin" />
+              <span>{t("dashboard.loadingModules")}</span>
+            </div>
+          ) : (
+            <>
+              {unlockedActiveModules.map(renderModuleCard)}
+            </>
+          )}
 
-          {lockedActiveModules.length > 0 && (
+          {hydrated && lockedActiveModules.length > 0 && (
             <div style={{
               background: C.cardAlt,
               border: `1px solid ${C.border}`,
@@ -1068,7 +1115,7 @@ export default function Sasyra() {
     if (targetId) {
       setPatients(ps => {
         const nextList = ps.map(p => (p.id || p.nome) === targetId ? { ...p, [field]: nextVal } : p);
-        try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+        try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch { /* ignore */ }
         return nextList;
       });
       persistUpdatedPatient?.(targetId, { [field]: nextVal });
@@ -1099,7 +1146,7 @@ export default function Sasyra() {
     const normalized = { assignedModules: ["ortopedica"], ...normalizePatientAnthropometrics(p), id: tempId, _tempId: true };
     setPatients(ps => {
       const nextList = [...ps, normalized];
-      try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+      try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch { /* ignore */ }
       return nextList;
     });
     const pending = persistNewPatient?.(normalized);
@@ -1108,7 +1155,7 @@ export default function Sasyra() {
         if (!saved?.id || saved.id === tempId) return;
         setPatients((ps) => {
           const nextList = ps.map((item) => ((item.id || item.nome) === tempId ? { ...item, ...saved, _tempId: false } : item));
-          try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+          try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch { /* ignore */ }
           return nextList;
         });
         setPt((curr) => ((curr.id || curr.nome) === tempId ? { ...curr, ...saved, _tempId: false } : curr));
@@ -1120,7 +1167,7 @@ export default function Sasyra() {
     const normalizedUpdates = normalizePatientAnthropometrics(updates);
     setPatients(ps => {
       const nextList = ps.map(p => (p.id || p.nome) === id ? { ...p, ...normalizedUpdates } : p);
-      try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch {}
+      try { localStorage.setItem("sasyra_patients", JSON.stringify(nextList)); } catch { /* ignore */ }
       return nextList;
     });
     setPt(prev => ((prev.id || prev.nome) === id ? { ...prev, ...normalizedUpdates } : prev));
@@ -1134,7 +1181,7 @@ export default function Sasyra() {
   };
 
   const handleLogout = async () => {
-    try { await supabase.auth.signOut(); } catch {}
+    try { await supabase.auth.signOut(); } catch { /* ignore */ }
     clearEHRCache();
     clearCache();
     try {
@@ -1151,7 +1198,7 @@ export default function Sasyra() {
           localStorage.removeItem(key);
         }
       }
-    } catch {}
+    } catch { /* ignore */ }
     setUser(null);
     setModule("fisioterapia");
     setSubModule(null);
@@ -1170,6 +1217,11 @@ export default function Sasyra() {
     setAppView("patients");
   }, [setAppView, setPatientView]);
 
+  const navigateAppView = useCallback((v) => {
+    if (v === "patients") setPatientView(true);
+    setAppView(v);
+  }, [setAppView, setPatientView]);
+
   const goToDashboard = useCallback((p) => {
     setPt(p);
     setAppView("globalDashboard");
@@ -1181,10 +1233,10 @@ export default function Sasyra() {
   // ── Subscription / Paywall ────────────────────────────────────────────────
   const {
     canAddPatient, canUseFeature, plan, label: planLabel,
-    useAI, buyAndUseAI, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion,
+    consumeAI, buyAndUseAI, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion,
     unlockedModules, moduleSwapAnchors, moduleSwapStatus, maxModules, isAllAccess,
     canAccessModule, confirmActivateModule, deactivateModule, nextBilling, billingStatus,
-    trialStatus, canExportFullReport,
+    trialStatus, canExportFullReport, hydrated,
   } = useSubscription();
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallMode, setPaywallMode] = useState("ai");
@@ -1264,9 +1316,9 @@ export default function Sasyra() {
     return res;
   }, [deactivateModule, subModule, setSubModule, t]);
 
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_patients", JSON.stringify(patients)); } catch {} }, 500); return () => clearTimeout(t); }, [patients]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_assessments", JSON.stringify(assessmentHistory)); } catch {} }, 500); return () => clearTimeout(t); }, [assessmentHistory]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_logs", JSON.stringify(logs)); } catch {} }, 500); return () => clearTimeout(t); }, [logs]);
+  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_patients", JSON.stringify(patients)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [patients]);
+  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_assessments", JSON.stringify(assessmentHistory)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [assessmentHistory]);
+  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_logs", JSON.stringify(logs)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [logs]);
 
   const saveExpressAssessment = (expressData) => {
     if (!pt.id && !pt.nome) return;
@@ -1313,8 +1365,8 @@ export default function Sasyra() {
   if (module === "fisioterapia" && !subModule) {
     if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
     if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
+    if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "integrations") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Integrations onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
     return (
       <>
@@ -1328,6 +1380,7 @@ export default function Sasyra() {
           billingStatus={billingStatus}
           trialStatus={trialStatus}
           planLabel={planLabel}
+          hydrated={hydrated}
           swapNotice={swapNotice}
           onUpgrade={() => setAppView("plans")}
           onSubscription={() => setAppView("subscription")}
@@ -1377,8 +1430,8 @@ export default function Sasyra() {
   if (module === "fisioterapia" && subModule && subModule !== "ortopedica") {
     if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
     if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
+    if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "integrations") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Integrations onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
     const mod = getModule(subModule);
     const Comp = getLazyModuleComponent(subModule);
@@ -1442,12 +1495,12 @@ export default function Sasyra() {
 
   if (appView === "agenda") return (
     <ErrorBoundary><Suspense fallback={<LazyFallback />}>
-      <Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} />
+      <Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} />
     </Suspense></ErrorBoundary>
   );
   if (appView === "financeiro") return (
     <ErrorBoundary><Suspense fallback={<LazyFallback />}>
-      <Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={(v) => setAppView(v)} />
+      <Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} />
     </Suspense></ErrorBoundary>
   );
   if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
@@ -1557,7 +1610,7 @@ export default function Sasyra() {
             canUseFeature={canUseFeature}
             tryFeature={tryFeature}
             onUpgrade={() => setAppView("plans")}
-            useAI={useAI}
+            useAI={consumeAI}
             buyAndUseAI={buyAndUseAI}
             aiRemaining={aiRemaining}
             aiLimit={aiLimit}

@@ -407,7 +407,12 @@ function inferOrthoStructureCodes({ localDor = [], queixaKeys = [], gonio = [], 
   const regions = (localDor || []).join(" ").toLowerCase();
   const keys = (queixaKeys || []).join(" ").toLowerCase();
   const joints = (gonio || []).map(g => String(g?.joint || "").toLowerCase()).join(" ");
-  const joined = `${regions} ${keys} ${joints}`;
+  // Quando a localização da dor é conhecida, os códigos de estrutura devem
+  // refletir a região real (não palavras-chave de patologia que apontam para
+  // outro segmento — ex.: "isquiotibiais"→"gonalgia" não pode gerar código de joelho).
+  const joined = (Array.isArray(localDor) && localDor.length > 0)
+    ? `${regions} ${joints}`
+    : `${regions} ${keys} ${joints}`;
 
   if (/lombar|lombociat|hernia-disco-lombar/.test(joined)) structures.push({ code: "s76002", q: 2 });
   if (/cervic/.test(joined)) structures.push({ code: "s76000", q: 2 });
@@ -416,7 +421,7 @@ function inferOrthoStructureCodes({ localDor = [], queixaKeys = [], gonio = [], 
   if (/cotovelo|antebra[çc]o|punho|m[ãa]o|carpo/.test(joined)) structures.push({ code: "s730", q: 2 });
   if (/quadril|pelv|sacro|coxartrose|gl[uú]teo/.test(joined)) structures.push({ code: "s740", q: 2 });
   if (/joelho|lca|lcp|menisc|patel|gonalgia|artrose-joelho/.test(joined)) structures.push({ code: "s75011", q: 2 });
-  if (/tornozelo|p[eé]|fascite|aquiles/.test(joined)) structures.push({ code: "s7502", q: 2 });
+  if (/tornozelo|fascite|aquiles|\bp[eé]s?\b/.test(joined)) structures.push({ code: "s7502", q: 2 });
 
   const hasPositiveTest = Object.values(tests || {}).some(v => v === "Positivo");
   const hasLigamentTest = Object.entries(tests || {}).some(

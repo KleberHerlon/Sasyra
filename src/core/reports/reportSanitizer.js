@@ -36,6 +36,31 @@ export function formatEva(eva) {
   return `${Number(eva)}/10`;
 }
 
+export function formatDateBR(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const s = String(value).trim();
+  if (!s || s === "undefined" || s === "NaN") return "—";
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) return d.toLocaleDateString("pt-BR");
+  return s;
+}
+
+export function formatDecimalBR(value, digits = 1) {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(String(value).replace(",", "."));
+  if (Number.isNaN(n)) return "—";
+  return n.toFixed(digits).replace(".", ",");
+}
+
+export function imcFromPatient(pt = {}) {
+  const p = parseFloat(String(pt.peso ?? "").replace(",", "."));
+  const h = parseFloat(String(pt.altura ?? "").replace(",", ".")) / 100;
+  if (!p || !h || h <= 0) return null;
+  return (p / (h * h)).toFixed(1).replace(".", ",");
+}
+
 export function replaceLatexSymbols(text = "") {
   if (!text) return "";
   let s = String(text);
@@ -259,7 +284,7 @@ export function buildModuleReportHTML({
     ? safeLogs.map((l, i) => {
         const evaLabel = formatEva(l?.eva);
         const color = evaColorHex(l?.eva);
-        const dateStr = safeText(l?.data || l?.date);
+        const dateStr = formatDateBR(l?.data || l?.date);
         const procs = safeList(l?.procedimentos, "");
         const recordedAtLabel = l?.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime())
           ? new Date(l.recordedAt).toLocaleString("pt-BR")
@@ -278,14 +303,16 @@ export function buildModuleReportHTML({
       }).join("")
     : "<p>Nenhuma sessão registrada.</p>";
 
+  const imcValue = imcFromPatient(pt);
   const patientDetails = [
     ["Nome", safeText(pt.nome || patientName)],
-    pt.dataNasc ? ["Nascimento", safeText(pt.dataNasc)] : null,
+    pt.dataNasc ? ["Nascimento", formatDateBR(pt.dataNasc)] : null,
     pt.sexo ? ["Sexo", safeText(pt.sexo)] : null,
     pt.profissao ? ["Profissão", safeText(pt.profissao)] : null,
     pt.convenio ? ["Convênio", safeText(pt.convenio)] : null,
     pt.peso ? ["Peso", `${safeText(pt.peso)} kg`] : null,
     pt.altura ? ["Altura", `${safeText(pt.altura)} cm`] : null,
+    imcValue ? ["IMC", imcValue] : null,
   ].filter(Boolean);
 
   const patientHtml = `
@@ -419,8 +446,8 @@ ${anamneseHtml}
 <div class="report-block">
   <h2>Avaliação da Dor (EVA)</h2>
   <p><strong>EVA Movimento:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaMov)}18;color:${evaColorHex(safePain.evaMov)};font-weight:700">${escapeHtml(formatEva(safePain.evaMov))}</span>
-  &nbsp; <strong>EVA Repouso:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaRep)}18;color:${evaColorHex(safePain.evaRep)};font-weight:700">${escapeHtml(formatEva(safePain.evaRep))}</span></p>
-  ${(safePain.localDor || []).length ? `<p><strong>Localização:</strong> ${escapeHtml(safeList(safePain.localDor))}</p>` : ""}
+  &nbsp; <strong>EVA Repouso:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaRep)}18;color:${evaColorHex(safePain.evaRep)};font-weight:700">${escapeHtml(formatEva(safePain.evaRep))}</span>${safePain.evaNoturna !== null && safePain.evaNoturna !== undefined && safePain.evaNoturna !== "" ? `&nbsp; <strong>EVA Noturna:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaNoturna)}18;color:${evaColorHex(safePain.evaNoturna)};font-weight:700">${escapeHtml(formatEva(safePain.evaNoturna))}</span>` : ""}</p>
+  ${(safePain.localDor || []).length ? `<p><strong>Localização (mapa de dor):</strong> ${escapeHtml(safeList(safePain.localDor))}</p>` : ""}
   ${(safePain.caraterDor || []).length ? `<p><strong>Caráter:</strong> ${escapeHtml(safeList(safePain.caraterDor))}</p>` : ""}
   ${(safePain.melhora || []).length ? `<p><strong>Melhora com:</strong> ${escapeHtml(safeList(safePain.melhora))}</p>` : ""}
   ${(safePain.piora || []).length ? `<p><strong>Piora com:</strong> ${escapeHtml(safeList(safePain.piora))}</p>` : ""}
