@@ -39,8 +39,15 @@ function AuthRecoveryInterceptor() {
 }
 
 export default function App() {
+  // O app é publicado em dois destinos: sasyra.com.br (raiz, Cloudflare) e
+  // GitHub Pages (subpasta /Sasyra). Detecta o basename em runtime para nunca
+  // deixar o router sem rota casada (tela branca silenciosa).
+  const basename =
+    typeof window !== "undefined" && window.location.pathname.startsWith("/Sasyra")
+      ? "/Sasyra"
+      : "/";
   return (
-    <BrowserRouter basename="/Sasyra">
+    <BrowserRouter basename={basename}>
       <AuthRecoveryInterceptor />
       <Routes>
         <Route path="/login" element={<Login />} />
