@@ -185,7 +185,7 @@ function PatientList({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [assignTarget, setAssignTarget] = useState(null);
   const [search, setSearch] = useState(patientSearchCache);
-  const handleSearchChange = (v) => { patientSearchCache = v; setSearch(v); };
+  const handleSearchChange = (v) => { patientSearchCache = v; setSearch(v); console.log("[SASYRA-busca] digitado:", JSON.stringify(v)); };
   const [aiTarget, setAiTarget] = useState(null);
   const [aiViewing, setAiViewing] = useState("");
   const isMobile = useMediaQuery("(max-width:767px)");
