@@ -59,6 +59,20 @@ function readStoredUserId() {
 }
 
 /**
+ * Se a tabela `activation_events` ainda não existir no Supabase (migração
+ * pendente), desativa silenciosamente o envio em nuvem para evitar 404 repetidos.
+ * O tracking local (localStorage) continua funcionando.
+ */
+let activationEventsCloudEnabled = true;
+
+function disableActivationEventsCloud(err) {
+  const msg = String(err?.message || err?.code || err?.status || "");
+  if (/does not exist|relation|42P01|404|PGRST204/i.test(msg)) {
+    activationEventsCloudEnabled = false;
+  }
+}
+
+/**
  * Registra um evento de ativação/conversão. `meta` deve conter APENAS
  * informações de produto (plano, etapa, timestamps) — jamais dado clínico.
  */
@@ -72,12 +86,14 @@ export function trackActivationEvent(eventType, meta = {}) {
   appendLocal(entry);
 
   const userId = readStoredUserId();
-  if (isSupabaseConfigured() && supabase && userId) {
+  if (activationEventsCloudEnabled && isSupabaseConfigured() && supabase && userId) {
     supabase
       .from("activation_events")
       .insert({ user_id: userId, event_type: eventType, meta: entry.meta })
       .then(() => {})
-      .catch(() => {});
+      .catch((err) => {
+        disableActivationEventsCloud(err);
+      });
   }
   return entry;
 }
