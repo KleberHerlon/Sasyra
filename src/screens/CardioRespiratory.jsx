@@ -782,13 +782,12 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <TagSelect options={["Deambular","Subir escadas","AVDs domésticas","Trabalho","Atividade sexual","Exercício físico","Carregar peso","Deitar-se","Dirigir"]}
                   value={limitacoesCardio} onChange={setLimitacoesCardio} activeColor={C.red} />
               </div>
-            </CollapsibleSection>
-
-            <CollapsibleSection title="Avaliação Geral" status={(localDor && localDor.length > 0) ? "completed" : "pending"} expanded={expandedSections.includes("geral")} onToggle={()=>toggleSection("geral")}>
               <GeneralAssessment storageKey="cardio" studentId={sid} colors={{ ...C, accent: C.red }} initialBodyPain={localDor} sex={student?.sexo} />
             </CollapsibleSection>
 
-            <CifSection cifSuggestions={cifSuggestionsCardio} autoCif={autoCifCardio} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
+            <CollapsibleSection title="Classificação CIF (OMS)" status={(autoCifCardio && autoCifCardio.length > 0) ? "completed" : "pending"} expanded={expandedSections.includes("cif")} onToggle={()=>toggleSection("cif")}>
+              <CifSection cifSuggestions={cifSuggestionsCardio} autoCif={autoCifCardio} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
+            </CollapsibleSection>
 
             <CollapsibleSection title="Exame Físico" status={(fc || fr || spo2 || paSist || paDiast) ? "completed" : "pending"} expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
