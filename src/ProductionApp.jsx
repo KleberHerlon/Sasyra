@@ -257,7 +257,6 @@ function PatientList({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 28, gap: 12, flexWrap: "wrap" }}>
             <SasyraLogo size="sm" />
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <HelpTips moduleId="default" />
               <AppMenu
                 hasPatient={false}
                 theme={theme}
@@ -297,9 +296,12 @@ function PatientList({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
           <span style={{ fontSize: 15, fontWeight: 700, color: C.text }}> Pacientes {filteredPatients.length > 0 && <span style={{ color: C.textMuted, fontWeight: 500, fontSize: 13 }}>({filteredPatients.length})</span>}
           </span>
-          <button onClick={() => setShowForm(!showForm)} style={primaryBtn({ padding: "9px 16px", fontSize: 13 })}> {!showForm && <Plus size={15} strokeWidth={2} />}
-            {showForm ? "Cancelar" : "Novo Paciente"}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <HelpTips moduleId="default" />
+            <button onClick={() => setShowForm(!showForm)} style={primaryBtn({ padding: "9px 16px", fontSize: 13 })}> {!showForm && <Plus size={15} strokeWidth={2} />}
+              {showForm ? "Cancelar" : "Novo Paciente"}
+            </button>
+          </div>
         </div>
         {!showForm && patients.length > 0 && (
           <div style={{ position: "relative", marginBottom: 16 }}>
