@@ -1454,6 +1454,7 @@ export default function Sasyra() {
         <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}>
           <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)}>
             <Suspense fallback={<LazyFallback />}>
+              {/* eslint-disable-next-line react-hooks/static-components -- lazy components are pre-created at module registration and cached; identity is stable */}
               <Comp key={subModule}
                 user={user}
                 students={filteredPatients}
@@ -1588,6 +1589,7 @@ export default function Sasyra() {
   return (
     <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}>
       <Suspense fallback={<LazyFallback />}> {OrthopedicsComp && (
+          /* eslint-disable-next-line react-hooks/static-components -- lazy components are pre-created at module registration and cached; identity is stable */
           <OrthopedicsComp
             user={user}
             pt={pt}

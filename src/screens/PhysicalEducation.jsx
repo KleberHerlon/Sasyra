@@ -1145,7 +1145,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                         <span style={{ fontSize:9, color:c, fontWeight:700 }}>{pt.percentualGordura}%</span>
                         <div style={{ width:"100%", height:Math.min(h, 100), background:c, borderRadius:"4px 4px 0 0", opacity:0.8, minHeight:6 }}
                           title={`${pt.data} — ${pt.protocolo}`} />
-                        <span style={{ fontSize:8, color:C.textDim, writingMode:"vertical-lr", textOrientation:"mixed", fontSize:7 }}>{pt.data?.slice(5)}</span>
+                        <span style={{ fontSize:7, color:C.textDim, writingMode:"vertical-lr", textOrientation:"mixed" }}>{pt.data?.slice(5)}</span>
                       </div>
                     );
                   })}

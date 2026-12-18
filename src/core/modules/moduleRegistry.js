@@ -56,6 +56,9 @@ export function registerModule(manifest) {
 
   REGISTRY.set(normalized.id, normalized);
   LAZY_COMPONENT_CACHE.delete(normalized.id);
+  if (typeof normalized.loader === "function") {
+    LAZY_COMPONENT_CACHE.set(normalized.id, lazy(normalized.loader));
+  }
   return normalized;
 }
 
@@ -93,14 +96,7 @@ export function getModuleLabelsMap() {
 }
 
 export function getLazyModuleComponent(moduleId) {
-  if (LAZY_COMPONENT_CACHE.has(moduleId)) {
-    return LAZY_COMPONENT_CACHE.get(moduleId);
-  }
-  const mod = REGISTRY.get(moduleId);
-  if (!mod || !mod.loader) return null;
-  const LazyComp = lazy(mod.loader);
-  LAZY_COMPONENT_CACHE.set(moduleId, LazyComp);
-  return LazyComp;
+  return LAZY_COMPONENT_CACHE.get(moduleId) || null;
 }
 
 export function resolveStorageAliases(moduleId) {

@@ -109,7 +109,7 @@ export function formatDisplayName(user) {
 
   const cleaned = raw
     .replace(/\b(dra?)\.\s*/gi, "$1. ")
-    .replace(/(?!\b(?:dr|dra)\.)[._+\-]+/gi, " ")
+    .replace(/(?!\b(?:dr|dra)\.)[._+-]+/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (!cleaned) return "Profissional";
