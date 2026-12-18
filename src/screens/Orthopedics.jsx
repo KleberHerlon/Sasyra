@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   BarChart3,
   Calendar,
+  CheckCircle2,
   ClipboardList,
   Copy,
   Download,
@@ -45,7 +46,7 @@ import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
-import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
+import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import {
   EVIDENCE, KB, generateCIF, calcIMC,
@@ -293,6 +294,7 @@ export default function Orthopedics({
   const [obs, setObs] = useState("");
   const [aiLoad, setAiLoad] = useState(false);
   const [aiRes, setAiRes] = useState("");
+  const [aiError, setAiError] = useState(null);
   const [impressaoClinica, setImpressaoClinica] = useState("");
 
   const [signatures, setSignatures] = useState(() => {
@@ -311,7 +313,17 @@ export default function Orthopedics({
   const scalesSectionRef = useRef(null);
   const evolScalesSectionRef = useRef(null);
   const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
-  const [waShare, setWaShare] = useState({ open: false, title: "", text: "", defaultRecipient: "patient" });
+  const [waShare, setWaShare] = useState({ open: false, title: "", text: "", defaultRecipient: "patient", pdfHtml: "", pdfFileName: "SASYRA_Evolucao.pdf" });
+  const [retificarState, setRetificarState] = useState({ open: false, logId: null });
+  const [retificarForm, setRetificarForm] = useState({ ciente: false, justificativa: "", texto: "" });
+  const [editLogId, setEditLogId] = useState(null);
+  const [editingLog, setEditingLog] = useState(null);
+  const [aiToast, setAiToast] = useState(null);
+  const [selectedCif, setSelectedCif] = useState([]);
+
+  const toggleCif = (formatted) => {
+    setSelectedCif(prev => prev.includes(formatted) ? prev.filter(x => x !== formatted) : [...prev, formatted]);
+  };
 
   const loadAssessment = (a) => {
     editingAssessmentIdRef.current = a.id != null ? a.id : null;
@@ -329,6 +341,7 @@ export default function Orthopedics({
     setTests(a.tests || {}); setObs(a.obs || ""); setRegiao(a.regiao || "Centro-Oeste");
     setDiagnosticoCinesio(a.diagnosticoCinesio || "");
     setAssessmentScales(Array.isArray(a.scales) ? a.scales : []);
+    setSelectedCif(Array.isArray(a.selectedCif) ? a.selectedCif : []);
     if (a.aiRes || a.impressaoClinica) setAiRes(a.aiRes || a.impressaoClinica || "");
   };
 
@@ -343,7 +356,7 @@ export default function Orthopedics({
     setGonio([{ id: 1, joint: "", movement: "", value: "" }]);
     setTests({}); setObs(""); setRegiao("Centro-Oeste");
     setDiagnosticoCinesio(""); setAiRes(""); setImpressaoClinica("");
-    setAssessmentScales([]);
+    setAssessmentScales([]); setSelectedCif([]);
     setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
@@ -427,6 +440,15 @@ export default function Orthopedics({
   );
   const imc = useMemo(() => calcIMC(pt.peso, pt.altura), [pt.peso, pt.altura]);
 
+  const cifForReport = useMemo(() => {
+    if (!Array.isArray(autoCIF) || autoCIF.length === 0) return [];
+    if (!Array.isArray(selectedCif) || selectedCif.length === 0) return autoCIF;
+    return autoCIF.filter(item => {
+      const code = item?.formatted || `${item?.code}.${item?.qualifier}` || item?.code;
+      return selectedCif.includes(code);
+    });
+  }, [autoCIF, selectedCif]);
+
   const isEvaValid = evaMov !== null && evaMov !== undefined && evaMov !== "";
   const hasFilledTests = kbList.length > 0 && Object.values(tests || {}).some(v => v !== "" && v !== undefined && v !== null && v !== "Não realizado");
   const { steps: progSteps, pct: progPct } = useProgress(pt, queixa, isEvaValid ? evaMov : null, gonio, hasFilledTests ? tests : {}, kb);
@@ -449,7 +471,7 @@ export default function Orthopedics({
       queixa, queixaKey, localDor, caraterDor, tempoDor, melhora, piora, hda,
       comorbid, antec, meds, yellowFlagsState, selectedRedFlags, evaMov, evaRep, avds, objTrat, nivelAti,
       postura, marcha, edema, palpacao, sensib, reflexos, forca, gonio, tests, obs, regiao,
-      diagnosticoCinesio, aiRes, scales: assessmentScales,
+      diagnosticoCinesio, aiRes, scales: assessmentScales, selectedCif,
     };
     const contentHash = computeClinicalRecordHash({ ...coreFields, data: nowIso.slice(0, 10), recordedBy });
 
@@ -511,7 +533,7 @@ export default function Orthopedics({
   };
 
   const runAI = async (payPerUse = false) => {
-    setAiLoad(true); setAiRes("");
+    setAiLoad(true); setAiRes(""); setAiError(null);
     try {
       const unified = pid ? getUnifiedPatientRecord(pt) : null;
       const snapshot = unified ? extractClinicalSnapshot(unified, "ortopedica") : null;
@@ -593,17 +615,19 @@ export default function Orthopedics({
           return { allowed: true };
         },
       });
-      setAiRes(result.text);
-    } catch (err) {
-      if (err?.status === 429 || err?.code === "AI_RATE_LIMIT") {
-        setAiRes(err.message);
-      } else {
-        const rawMsg = String(err?.message || "");
-        const safeMsg = /\/api\/anthropic|chave de api|proxy/i.test(rawMsg) || !rawMsg
-          ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
-          : rawMsg;
-        setAiRes(safeMsg);
+      const text = result && typeof result.text === "string" ? result.text : "";
+      setAiRes(text);
+      if (text) {
+        setAiToast("Análise por IA concluída!");
+        setTimeout(() => setAiToast(null), 5000);
       }
+    } catch (err) {
+      const rawMsg = String(err?.message || "");
+      const safeMsg = /\/api\/anthropic|chave de api|proxy|quota|limite/i.test(rawMsg) || !rawMsg
+        ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
+        : rawMsg;
+      setAiError(safeMsg);
+      setAiRes("");
     }
     setAiLoad(false);
   };
@@ -614,6 +638,33 @@ export default function Orthopedics({
       nome: user?.nome || "Fisioterapeuta",
       crefito: user?.crefito || "",
     };
+    if (editLogId && editingLog) {
+      // Edição dentro da janela de 1 hora: preserva o original íntegro em audit trail
+      // (COFFITO/LGPD) e aplica a nova versão sem apagar histórico.
+      const prevSnapshot = {
+        eva: editingLog.eva, procedimentos: editingLog.procedimentos || [],
+        resposta: editingLog.resposta || "", evolucao: editingLog.evolucao || "",
+        metas: editingLog.metas || "", pa: editingLog.pa || "",
+        adms: editingLog.adms || [], mrcs: editingLog.mrcs || [],
+        sessionScales: editingLog.sessionScales || [], escalaData: editingLog.escalaData || null,
+      };
+      const updated = {
+        ...editingLog,
+        ...df,
+        editedAt: nowIso,
+        auditTrail: [
+          ...(Array.isArray(editingLog.auditTrail) ? editingLog.auditTrail : []).slice(-19),
+          { at: nowIso, action: "edited_within_window", by: recordedBy.nome, crefito: recordedBy.crefito, previous: prevSnapshot },
+        ],
+      };
+      const contentHash = computeClinicalRecordHash(updated);
+      setLogs(prev => prev.map(l => (l.id === editLogId ? { ...updated, contentHash } : l)));
+      onPersistLog?.(updated);
+      setEditLogId(null);
+      setEditingLog(null);
+      setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+      return;
+    }
     const nextLogBase = {
       ...df,
       id: Date.now(),
@@ -630,6 +681,58 @@ export default function Orthopedics({
     setLogs(l => [newLog, ...l]);
     onPersistLog?.(newLog);
     setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  };
+
+  const logAgeMinutes = (log) => {
+    const ts = log?.recordedAt || log?.createdAt || log?.data;
+    if (!ts) return Infinity;
+    const t = new Date(ts).getTime();
+    if (Number.isNaN(t)) return Infinity;
+    return Math.floor((Date.now() - t) / 60000);
+  };
+
+  const openRetificar = (log) => {
+    setRetificarForm({ ciente: false, justificativa: "", texto: "" });
+    setRetificarState({ open: true, logId: log.id });
+  };
+
+  const submitRetificar = () => {
+    if (!retificarForm.ciente || !retificarForm.texto.trim()) return;
+    const retEntry = {
+      at: new Date().toISOString(),
+      by: user?.nome || "Fisioterapeuta",
+      crefito: user?.crefito || "",
+      justificativa: retificarForm.justificativa.trim(),
+      texto: retificarForm.texto.trim(),
+    };
+    setLogs(prev => prev.map(l => (l.id === retificarState.logId ? { ...l, retificacoes: [...(l.retificacoes || []), retEntry] } : l)));
+    setRetificarState({ open: false, logId: null });
+    setRetificarForm({ ciente: false, justificativa: "", texto: "" });
+  };
+
+  const startEditLog = (log) => {
+    setEditingLog(log);
+    setEditLogId(log.id);
+    setDf({
+      data: log.data || log.date || new Date().toISOString().slice(0, 10),
+      eva: log.eva ?? 5,
+      procedimentos: Array.isArray(log.procedimentos) ? log.procedimentos : [],
+      resposta: log.resposta || "",
+      evolucao: log.evolucao || "",
+      metas: log.metas || "",
+      escalas: log.escalas || "",
+      escalaData: log.escalaData || null,
+      sessionScales: Array.isArray(log.sessionScales) ? log.sessionScales : [],
+      pa: log.pa || "",
+      adms: Array.isArray(log.adms) ? log.adms : [],
+      mrcs: Array.isArray(log.mrcs) ? log.mrcs : [],
+    });
+  };
+
+  const cancelEditLog = () => {
+    setEditLogId(null);
+    setEditingLog(null);
+    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const handleScaleSave = (result) => {
@@ -1069,9 +1172,10 @@ export default function Orthopedics({
               gonio={gonio} addG={addG} updG={updG} remG={remG}
               tests={tests} setTests={setTests}
               obs={obs} setObs={setObs}
-              aiLoad={aiLoad} runAI={runAI} aiRes={aiRes}
+              aiLoad={aiLoad} runAI={runAI} aiRes={aiRes} aiError={aiError}
               kb={kb} kbList={kbList} queixaKeys={queixaKeys}
               evidence={evidence} cifSuggestions={cifSuggestions} autoCIF={autoCIF} imc={imc}
+              selectedCif={selectedCif} toggleCif={toggleCif}
               mergedRedFlags={mergedRedFlags} mergedEscalas={mergedEscalas}
               appliedScales={assessmentScales}
               onRecommendScale={(name) => scalesSectionRef.current?.openScale(name)}
@@ -1117,14 +1221,14 @@ export default function Orthopedics({
             mode="evolucao"
           />
           {pt.sessoesAuth && (
-            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 12, marginBottom: 14 }}> {[
-                ["Sessões realizadas", currentLogs.length, C.green],
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 14 }}> {[
+                ["Realizadas", currentLogs.length, C.green],
                 ["Autorizadas", pt.sessoesAuth, C.amber],
                 ["Restantes", Math.max(0, Number(pt.sessoesAuth) - currentLogs.length), currentLogs.length >= Number(pt.sessoesAuth) ? C.red : C.blue],
               ].map(([l2, v, c]) => (
-                <div key={l2} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 16px", textAlign: "center" }}>
-                  <div style={{ fontSize: 10, color: C.textMuted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{l2}</div>
-                  <div style={{ fontSize: 30, fontWeight: 900, color: c, lineHeight: 1 }}>{v}</div>
+                <div key={l2} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 8px", textAlign: "center" }}>
+                  <div style={{ fontSize: 9, color: C.textMuted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 3 }}>{l2}</div>
+                  <div style={{ fontSize: 24, fontWeight: 900, color: c, lineHeight: 1 }}>{v}</div>
                 </div>
               ))}
             </div>
@@ -1227,30 +1331,32 @@ export default function Orthopedics({
               </div>
             )}
 
-            <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
+            {editLogId ? (
+              <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
+                <button onClick={addLog} style={primaryBtn()}>Salvar edição</button>
+                <button onClick={cancelEditLog} style={{ ...primaryBtn({ background: "transparent", color: C.textMuted, border: `1px solid ${C.border}` }) }}>Cancelar</button>
+              </div>
+            ) : (
+              <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
+            )}
           </Section> {currentLogs.length > 0 && (
             <Section title={`Histórico — ${currentLogs.length} sessão(ões)`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map(log => {
                 const ec = (log.eva ?? 0) <= 3 ? C.green : (log.eva ?? 0) <= 6 ? C.amber : C.red;
+                const ageMin = logAgeMinutes(log);
+                const isEditable = ageMin <= 60;
+                const remainingMin = Math.max(0, 60 - ageMin);
+                const recordedLabel = log.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime())
+                  ? new Date(log.recordedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+                  : null;
+                const retifs = Array.isArray(log.retificacoes) ? log.retificacoes : [];
                 return (
                   <div key={log.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ fontSize: 11, background: C.greenBg, color: C.green, border: `1px solid ${C.green}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700 }}>Sessão {log.sessaoNum || "—"}</span>
-                        <span style={{ fontSize: 12, color: C.textMuted }}>{safeText(log.data || log.date)}</span>
-                        {log.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime()) && (
-                          <span style={{ fontSize: 10, color: C.textDim }}>
-                            · Reg. {new Date(log.recordedAt).toLocaleString("pt-BR")}
-                            {log.recordedBy?.crefito ? ` (${log.recordedBy.crefito})` : ""}
-                          </span>
-                        )}
-                        {log.contentHash && (
-                          <span title={`SHA-256: ${log.contentHash}`} style={{ fontSize: 9.5, fontWeight: 700, color: "#0F766E", background: "#CCFBF1", borderRadius: 5, padding: "1px 6px" }}>
-                            Imutável · {formatShortHash(log.contentHash, 8)}
-                          </span>
-                        )}
-                        {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>PA: {log.pa}</span>}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                        <span style={{ fontSize: 11, background: C.greenBg, color: C.green, border: `1px solid ${C.green}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700, whiteSpace: "nowrap" }}>Sessão {log.sessaoNum || "—"}</span>
+                        <span style={{ fontSize: 12, color: C.textMuted, whiteSpace: "nowrap" }}>{formatDateBR(log.data || log.date)}</span>
                       </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}> {log.resposta && <span style={{ fontSize: 11, color: C.textSub, background: C.cardAlt, borderRadius: 6, padding: "2px 8px" }}>{log.resposta}</span>}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                         <span style={{ fontSize: 20, fontWeight: 900, color: ec, lineHeight: 1 }}>{formatEva(log.eva)}</span>
                         <button
                           type="button"
@@ -1264,6 +1370,14 @@ export default function Orthopedics({
                               log,
                               professional: user,
                             }),
+                            pdfHtml: buildEvolutionReportHtml({
+                              patientName: pt.nome,
+                              patient: pt,
+                              moduleLabel: "Fisioterapia Ortopédica",
+                              log,
+                              professional: user,
+                            }),
+                            pdfFileName: `SASYRA_Evolucao_Sessao${log.sessaoNum || ""}.pdf`,
                           })}
                           title="Enviar evolução para paciente ou médico via WhatsApp"
                           style={{
@@ -1284,12 +1398,51 @@ export default function Orthopedics({
                           <MessageCircle size={12} strokeWidth={2} /> WhatsApp
                         </button>
                       </div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+                      {recordedLabel && <span style={{ fontSize: 10, color: C.textDim }}>Registrado em {recordedLabel}{log.recordedBy?.crefito ? ` · ${log.recordedBy.crefito}` : ""}</span>}
+                      {log.contentHash && (
+                        <span title={`SHA-256: ${log.contentHash}`} style={{ fontSize: 9.5, fontWeight: 700, color: "#0F766E", background: "#CCFBF1", borderRadius: 5, padding: "1px 6px" }}>
+                          Imutável · {formatShortHash(log.contentHash, 8)}
+                        </span>
+                      )}
+                      {log.resposta && <span style={{ fontSize: 11, color: C.textSub, background: C.cardAlt, borderRadius: 6, padding: "2px 8px" }}>{log.resposta}</span>}
+                      {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>PA: {log.pa}</span>}
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                      {isEditable ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEditLog(log)}
+                            style={{ fontSize: 11, fontWeight: 700, color: C.blue, background: C.blueBg, border: `1px solid ${C.blue}40`, borderRadius: 6, padding: "3px 10px", cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 4 }}
+                          >
+                            Editar
+                          </button>
+                          <span style={{ fontSize: 10, color: C.textDim }}>Editável por {remainingMin} min</span>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openRetificar(log)}
+                          style={{ fontSize: 11, fontWeight: 700, color: C.amber, background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 6, padding: "3px 10px", cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 4 }}
+                        >
+                          + Retificar
+                        </button>
+                      )}
                     </div> {(log.procedimentos || []).length > 0 && (
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}> {log.procedimentos.map(p =><span key={p} style={{ fontSize: 10, color: C.textMuted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "2px 7px" }}>{p}</span>)}
                       </div>
                     )}
                     {log.evolucao && <p style={{ margin: "4px 0", fontSize: 13, color: C.text, lineHeight: 1.6 }}>{log.evolucao}</p>}
                     {log.metas && <p style={{ margin: "6px 0 0", fontSize: 11, color: C.textMuted }}>→ Próxima: {log.metas}</p>}
+                    {retifs.map((r, ri) => (
+                      <div key={ri} style={{ marginTop: 8, background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 8, padding: "10px 12px" }}>
+                        <div style={{ fontSize: 10, fontWeight: 800, color: C.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Retificado · {formatDateBR(r.at)} {r.at && !Number.isNaN(new Date(r.at).getTime()) ? `às ${new Date(r.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}{r.crefito ? ` · ${r.crefito}` : ""}</div>
+                        {r.justificativa && <div style={{ fontSize: 11, color: C.textSub, marginBottom: 4 }}><strong>Justificativa:</strong> {r.justificativa}</div>}
+                        <div style={{ fontSize: 12, color: C.text, lineHeight: 1.6 }}>{r.texto}</div>
+                      </div>
+                    ))}
                   </div>
                 );
               })}
@@ -1414,12 +1567,14 @@ export default function Orthopedics({
                 </div>
               )}
 
-              {(selectedRedFlags || []).length > 0 && (
-                <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#DC2626", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Sinais de Alerta (Red Flags)</div>
+              <div className="report-block" style={{ marginBottom: 18 }}>
+                <div style={{ fontWeight: 800, color: (selectedRedFlags || []).length > 0 ? "#DC2626" : "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Sinais de Alerta (Red Flags)</div>
+                {(selectedRedFlags || []).length > 0 ? (
                   <div style={{ color: "#DC2626" }}>{safeList(selectedRedFlags)}</div>
-                </div>
-              )}
+                ) : (
+                  <div style={{ color: "#374151" }}>Nenhuma red flag identificada nesta avaliação.</div>
+                )}
+              </div>
 
               {(orthoExamRows.length > 0 || orthoSpecialTests.length > 0) && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
@@ -1512,11 +1667,11 @@ export default function Orthopedics({
                 </div>
               )}
 
-              {autoCIF.length > 0 && (
+              {cifForReport.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div>
                   <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 10 }}>
-                    {groupCifByDomain(autoCIF, { maxTotal: 10 }).map(group => (
+                    {groupCifByDomain(cifForReport, { maxTotal: 100 }).map(group => (
                       <div key={group.domain} style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 10px" }}>
                         <div style={{ fontSize: 11, fontWeight: 800, color: "#0F6E56", marginBottom: 4 }}>{group.heading}</div>
                         {group.items.map(c => (
@@ -1562,11 +1717,39 @@ export default function Orthopedics({
 
               {currentLogs.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map(l => (
-                    <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 10 }}>
-                      <div style={{ fontSize: 11, color: "#7C8FA6" }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {formatDateBR(l.data || l.date)} · EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12, color: "#374151" }}>{l.evolucao}</div>}
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map(l => {
+                    const procs = Array.isArray(l?.procedimentos) ? l.procedimentos.filter(Boolean) : [];
+                    const scales = (Array.isArray(l?.sessionScales) && l.sessionScales.length > 0) ? l.sessionScales : (l?.escalaData ? [l.escalaData] : []);
+                    const adms = Array.isArray(l?.adms) ? l.adms.filter(a => a?.value) : [];
+                    const mrcs = Array.isArray(l?.mrcs) ? l.mrcs.filter(m => m?.value) : [];
+                    const retif = Array.isArray(l?.retificacoes) ? l.retificacoes : [];
+                    return (
+                    <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 12 }}>
+                      <div style={{ fontSize: 11, color: "#7C8FA6", marginBottom: 2 }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {formatDateBR(l.data || l.date)} · EVA <strong style={{ color: (Number(l.eva) || 0) <= 3 ? "#16A34A" : (Number(l.eva) || 0) <= 6 ? "#CA8A04" : "#DC2626" }}>{formatEva(l.eva)}</strong>{l.resposta ? ` · ${l.resposta}` : ""}</div>
+                      {l.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime()) && (
+                        <div style={{ fontSize: 10, color: "#94A3B8", marginBottom: 4 }}>Registrado em {new Date(l.recordedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}{l.recordedBy?.nome ? ` · ${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}` : ""}</div>
+                      )}
+                      {procs.length > 0 && (
+                        <div style={{ fontSize: 11, color: "#374151", marginBottom: 3 }}><strong>Condutas / Procedimentos:</strong> {procs.join(", ")}</div>
+                      )}
+                      {l.pa && <div style={{ fontSize: 11, color: "#374151", marginBottom: 3 }}><strong>Sinais vitais:</strong> P.A. {l.pa}</div>}
+                      {adms.length > 0 && <div style={{ fontSize: 11, color: "#2563EB", marginBottom: 3 }}><strong>Goniometria:</strong> {adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")}</div>}
+                      {mrcs.length > 0 && <div style={{ fontSize: 11, color: "#7C3AED", marginBottom: 3 }}><strong>Força (MRC):</strong> {mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")}</div>}
+                      {scales.length > 0 && (
+                        <div style={{ fontSize: 11, color: "#6B46C1", marginBottom: 3 }}><strong>Escalas aplicadas:</strong> {scales.map(s => `${s.shortName || s.scaleName}: ${s.pct}%${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")}</div>
+                      )}
+                      {l.evolucao && <div style={{ fontSize: 12, color: "#374151", margin: "3px 0" }}>{l.evolucao}</div>}
+                      {l.metas && <div style={{ fontSize: 11, color: "#7C8FA6", marginTop: 3 }}>→ Próxima: {l.metas}</div>}
+                      {retif.length > 0 && retif.map((r, ri) => (
+                        <div key={ri} style={{ marginTop: 6, background: "#FFF7ED", border: "1px solid #FDBA74", borderRadius: 6, padding: "8px 10px", fontSize: 11 }}>
+                          <div style={{ fontWeight: 800, color: "#C2410C", marginBottom: 3 }}>Retificado em {formatDateBR(r.at)}</div>
+                          {r.justificativa && <div style={{ color: "#7C2D12", marginBottom: 2 }}><strong>Justificativa:</strong> {r.justificativa}</div>}
+                          <div style={{ color: "#374151" }}>{r.texto}</div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
@@ -1600,7 +1783,7 @@ export default function Orthopedics({
                     clinicalData: { queixa, diagnosticoCinesio, tests },
                     pain: { evaMov, evaRep, localDor },
                     scales: orthoScalesForReport,
-                    cifList: autoCIF,
+                    cifList: cifForReport,
                     logs: currentLogs,
                     aiRes,
                     professional: user,
@@ -1639,7 +1822,67 @@ export default function Orthopedics({
         patientName={pt.nome}
         patientPhone={pt.telefone || ""}
         defaultRecipient={waShare.defaultRecipient}
+        pdfHtml={waShare.pdfHtml}
+        pdfFileName={waShare.pdfFileName}
       />
+      {aiToast && (
+        <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 1500, background: "var(--green)", color: "#fff", borderRadius: 10, padding: "12px 20px", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 8, boxShadow: "var(--shadow-hover)", fontFamily: F, maxWidth: "90vw" }}>
+          <CheckCircle2 size={16} strokeWidth={2} /> {aiToast}
+          <button onClick={() => setTab("avaliacao")} style={{ background: "rgba(255,255,255,0.2)", border: "1px solid rgba(255,255,255,0.4)", color: "#fff", borderRadius: 6, padding: "3px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: F }}>Ver Análise</button>
+        </div>
+      )}
+      {retificarState.open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="retificar-title"
+          onClick={() => setRetificarState({ open: false, logId: null })}
+          style={{
+            position: "fixed", inset: 0, zIndex: 1300, background: "rgba(15,23,42,0.6)",
+            backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center",
+            padding: 16, fontFamily: F,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)",
+              borderRadius: 16, maxWidth: 560, width: "100%", maxHeight: "92vh", overflowY: "auto",
+              boxShadow: "var(--shadow-hover)", padding: "22px 24px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+              <div>
+                <h2 id="retificar-title" style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: "var(--text)" }}>Retificação de Registro Clínico</h2>
+                <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--textMuted)", lineHeight: 1.5 }}>
+                  Termo de Ciência — COFFITO / LGPD
+                </p>
+              </div>
+              <button type="button" onClick={() => setRetificarState({ open: false, logId: null })} aria-label="Fechar" style={{ background: "var(--cardAlt)", border: "1px solid var(--border)", color: "var(--textSub)", borderRadius: 8, width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <X size={16} />
+              </button>
+            </div>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 14, cursor: "pointer" }}>
+              <input type="checkbox" checked={retificarForm.ciente} onChange={(e) => setRetificarForm(f => ({ ...f, ciente: e.target.checked }))} style={{ marginTop: 3, flexShrink: 0 }} />
+              <span style={{ fontSize: 12.5, color: "var(--text)", lineHeight: 1.55 }}>
+                Declaro estar ciente de que este registro clínico está encerrado e não será apagado ou sobrescrito. A retificação será anexada ao prontuário com nova data, hora e autoria, mantendo o registro original íntegro (COFFITO/LGPD).
+              </span>
+            </label>
+            <div style={{ marginBottom: 12 }}>
+              <label htmlFor="retif-just" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Justificativa da retificação</label>
+              <input id="retif-just" value={retificarForm.justificativa} onChange={(e) => setRetificarForm(f => ({ ...f, justificativa: e.target.value }))} placeholder="Ex: erro de digitação na data / complementação de conduta" style={{ width: "100%", boxSizing: "border-box", background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, padding: "9px 11px", fontSize: 13, color: "var(--text)", fontFamily: F }} />
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <label htmlFor="retif-texto" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Texto da retificação / adendo</label>
+              <textarea id="retif-texto" rows={4} value={retificarForm.texto} onChange={(e) => setRetificarForm(f => ({ ...f, texto: e.target.value }))} placeholder="Descreva a correção ou o adendo ao registro..." style={{ width: "100%", boxSizing: "border-box", background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", fontSize: 13, lineHeight: 1.55, color: "var(--text)", fontFamily: F, resize: "vertical" }} />
+            </div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setRetificarState({ open: false, logId: null })} style={{ background: "var(--cardAlt)", color: "var(--textSub)", border: "1px solid var(--border)", borderRadius: 8, padding: "9px 16px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: F }}>Cancelar</button>
+              <button type="button" onClick={submitRetificar} disabled={!retificarForm.ciente || !retificarForm.texto.trim()} style={{ background: "var(--primary)", color: "var(--primaryText)", border: "none", borderRadius: 8, padding: "9px 16px", fontSize: 12.5, fontWeight: 700, cursor: retificarForm.ciente && retificarForm.texto.trim() ? "pointer" : "not-allowed", opacity: retificarForm.ciente && retificarForm.texto.trim() ? 1 : 0.5, fontFamily: F }}>Confirmar retificação</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

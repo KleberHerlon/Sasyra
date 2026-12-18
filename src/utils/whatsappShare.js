@@ -1,6 +1,6 @@
 import { groupCifByDomain } from "../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site.js";
-import { extractSpecialTestsRows, formatEva, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer.js";
+import { extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer.js";
 
 /**
  * Formata telefone brasileiro para link oficial `wa.me/` (apenas dígitos com DDI 55).
@@ -65,6 +65,99 @@ export function buildEvolutionWhatsAppText({
   lines.push(`*Profissional:* ${profName}${profCrefito}`);
   if (recordedLabel) lines.push(`_Registro eletrônico em ${recordedLabel}_`);
   return lines.join("\n");
+}
+
+/**
+ * Gera HTML timbrado (papel branco, padrão do RELATÓRIO DE AVALIAÇÃO FISIOTERAPÊUTICA)
+ * para uma sessão de evolução — pronto para imprimir em PDF ou anexar ao compartilhamento.
+ */
+export function buildEvolutionReportHtml({
+  patientName = "—",
+  patient = null,
+  moduleLabel = "Fisioterapia Ortopédica",
+  log = {},
+  professional = null,
+  generatedAt = new Date(),
+} = {}) {
+  const profName = safeText(professional?.nome, "Fisioterapeuta Responsável");
+  const profCrefito = professional?.crefito ? ` · CREFITO ${professional.crefito}` : " · CREFITO não informado";
+  const procs = Array.isArray(log?.procedimentos) ? log.procedimentos.filter(Boolean) : [];
+  const scales = (Array.isArray(log?.sessionScales) && log.sessionScales.length > 0) ? log.sessionScales : (log?.escalaData ? [log.escalaData] : []);
+  const adms = Array.isArray(log?.adms) ? log.adms.filter(a => a?.value) : [];
+  const mrcs = Array.isArray(log?.mrcs) ? log.mrcs.filter(m => m?.value) : [];
+  const retifs = Array.isArray(log?.retificacoes) ? log.retificacoes : [];
+
+  const vitals = [];
+  if (log?.pa) vitals.push(`P.A. ${log.pa}`);
+  if (log?.heartRate) vitals.push(`FC ${log.heartRate} bpm`);
+  if (log?.spo2) vitals.push(`SpO2 ${log.spo2}%`);
+
+  const scalesHtml = scales.length > 0
+    ? scales.map(s => `<tr><td><strong>${escapeHtml(safeText(s.shortName || s.scaleName))}</strong></td><td>${escapeHtml(s.pct !== undefined ? `${s.pct}%` : safeText(s.score))}</td><td>${escapeHtml(safeText(s.interpretation || s.classification))}</td></tr>`).join("")
+    : "";
+
+  const retifHtml = retifs.map((r, i) => `
+    <div class="retif">
+      <div class="retif-head">Retificado em ${escapeHtml(formatDateBR(r.at))}${r.at && !Number.isNaN(new Date(r.at).getTime()) ? ` às ${escapeHtml(new Date(r.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))}` : ""}${r.crefito ? ` · ${escapeHtml(r.crefito)}` : ""}</div>
+      ${r.justificativa ? `<div><strong>Justificativa:</strong> ${escapeHtml(r.justificativa)}</div>` : ""}
+      <div>${escapeHtml(r.texto)}</div>
+    </div>`).join("");
+
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório de Evolução — SASYRA</title>
+<style>
+@page{margin:15mm}
+body{font-family:Inter,'Segoe UI',sans-serif;color:#0F172A;line-height:1.65;font-size:13px;padding:36px;max-width:820px;margin:0 auto;background:#fff}
+.letterhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:14px;margin-bottom:22px}
+.doc-title{font-size:15px;font-weight:800;color:#0F766E;text-transform:uppercase;letter-spacing:.04em}
+.doc-sub{font-size:11px;color:#64748B;margin-top:2px}
+h2{color:#0F6E56;font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px;border-bottom:1px solid #E2E8F0;padding-bottom:4px}
+p{margin:4px 0}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #E2E8F0;vertical-align:top}
+th{background:#F8FAFC;color:#475569;font-weight:700}
+.chip{display:inline-block;background:#F0FDF4;color:#166534;padding:2px 10px;border-radius:999px;font-size:11px;margin:2px 4px 2px 0}
+.retif{margin-top:8px;background:#FFF7ED;border:1px solid #FDBA74;border-radius:6px;padding:8px 10px;font-size:11.5px}
+.retif-head{font-weight:800;color:#C2410C;margin-bottom:4px}
+.footer{margin-top:28px;padding-top:14px;border-top:1px solid #E2E8F0;text-align:center;font-size:10.5px;color:#64748B}
+@media print{body{padding:0}}
+</style></head><body>
+<div class="letterhead">
+  <div>
+    <div style="font-size:24px;font-weight:900;color:#033D47">SASYRA</div>
+    <div style="font-size:11px;color:#9E762A;font-weight:600">Padrão Ouro em Reabilitação &amp; Evidência</div>
+  </div>
+  <div style="text-align:right">
+    <div class="doc-title">Relatório de Evolução Fisioterapêutica</div>
+    <div class="doc-sub">${escapeHtml(formatDateBR(generatedAt.toISOString()))} · ${escapeHtml(safeText(moduleLabel))}</div>
+    <div class="doc-sub"><strong>${escapeHtml(profName)}</strong>${escapeHtml(profCrefito)}</div>
+  </div>
+</div>
+
+<h2>Identificação do Paciente</h2>
+<p><strong>Nome:</strong> ${escapeHtml(safeText(patientName))}${patient?.dataNasc ? ` &nbsp;·&nbsp; <strong>Nasc.:</strong> ${escapeHtml(formatDateBR(patient.dataNasc))}` : ""}${patient?.sexo ? ` &nbsp;·&nbsp; <strong>Sexo:</strong> ${escapeHtml(safeText(patient.sexo))}` : ""}</p>
+
+<h2>Resumo da Sessão</h2>
+<p><strong>Sessão:</strong> ${log?.sessaoNum ? `#${log.sessaoNum}` : "Registro"} &nbsp;·&nbsp; <strong>Data:</strong> ${escapeHtml(formatDateBR(log?.data || log?.date))} &nbsp;·&nbsp; <strong>EVA:</strong> ${escapeHtml(formatEva(log?.eva))}${log?.resposta ? ` &nbsp;·&nbsp; <strong>Resposta:</strong> ${escapeHtml(log.resposta)}` : ""}</p>
+${vitals.length ? `<p><strong>Sinais vitais:</strong> ${escapeHtml(vitals.join(" · "))}</p>` : ""}
+
+${procs.length ? `<h2>Condutas e Procedimentos Realizados</h2><p>${procs.map(p => `<span class="chip">${escapeHtml(p)}</span>`).join("")}</p>` : ""}
+
+${adms.length ? `<h2>Goniometria</h2><p>${escapeHtml(adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · "))}</p>` : ""}
+${mrcs.length ? `<h2>Força Muscular (MRC)</h2><p>${escapeHtml(mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · "))}</p>` : ""}
+
+${scalesHtml ? `<h2>Escalas Aplicadas na Sessão</h2><table><thead><tr><th>Escala</th><th>Pontuação</th><th>Interpretação</th></tr></thead><tbody>${scalesHtml}</tbody></table>` : ""}
+
+${log?.evolucao ? `<h2>Evolução Clínica</h2><p>${escapeHtml(log.evolucao)}</p>` : ""}
+
+${retifHtml ? `<h2>Retificações / Adendos</h2>${retifHtml}` : ""}
+
+${log?.metas ? `<h2>Meta para Próxima Sessão</h2><p>${escapeHtml(log.metas)}</p>` : ""}
+
+<div class="footer">
+  <strong>${escapeHtml(profName)}</strong>${escapeHtml(profCrefito)} · SASYRA — Sistema de Assistência e Análise em Saúde<br/>
+  Documento gerado em ${escapeHtml(generatedAt.toLocaleString("pt-BR"))}
+</div>
+</body></html>`;
 }
 
 /**

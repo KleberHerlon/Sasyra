@@ -48,6 +48,7 @@ import { SITE_COMPANY } from "./config/site";
 import { getModule, getActiveModules, getLazyModuleComponent } from "./core/modules/moduleRegistry";
 import SasyraLogo from "./components/SasyraLogo";
 import InstagramLink from "./components/InstagramLink";
+import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 import { ModuleIconBadge, formatDisplayName } from "./components/ClinicalIcon";
 import { applyTheme, getInitialTheme } from "./utils/theme";
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "./utils/numericInput";
@@ -179,7 +180,31 @@ function PatientList({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [assignTarget, setAssignTarget] = useState(null);
   const [search, setSearch] = useState("");
+  const [aiTarget, setAiTarget] = useState(null);
+  const [aiViewing, setAiViewing] = useState("");
   const isMobile = useMediaQuery("(max-width:767px)");
+
+  const aiAnalyses = useMemo(() => {
+    const map = {};
+    for (const p of patients) {
+      const pid = p.id || p.nome;
+      if (!pid) continue;
+      try {
+        const raw = localStorage.getItem(`sasyra_ai_analysis:ortopedica:${pid}`);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const text = typeof parsed === "string" ? parsed : (parsed?.text || "");
+        if (text && text !== "Carregando...") map[pid] = text;
+      } catch { /* ignore */ }
+    }
+    return map;
+  }, [patients]);
+
+  const openAiAnalysis = (p) => {
+    const pid = p.id || p.nome;
+    setAiViewing(aiAnalyses[pid] || "");
+    setAiTarget(p);
+  };
 
   const filteredPatients = useMemo(() => {
       const q = search.trim().toLowerCase();
@@ -401,6 +426,13 @@ function PatientList({
                   title="Dashboard Integrado">
                   <BarChart3 size={16} strokeWidth={1.75} />
                 </button>
+                {aiAnalyses[pid] && (
+                  <button onClick={() => openAiAnalysis(p)}
+                    style={{ background: C.card, border: `1px solid ${C.green}40`, borderRadius: 12, cursor: "pointer", width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.green, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
+                    title="Ver Análise por IA">
+                    <Sparkles size={16} strokeWidth={1.75} />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -445,6 +477,31 @@ function PatientList({
           }}
           onClose={() => setAssignTarget(null)}
         />
+      )}
+
+      {aiTarget && (
+        <div style={modalOverlay} onClick={() => setAiTarget(null)}>
+          <div onClick={e => e.stopPropagation()} style={{
+            background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: "22px 24px",
+            maxWidth: 640, width: "92%", maxHeight: "88vh", overflowY: "auto", fontFamily: F, boxShadow: "var(--shadow-hover)",
+          }}>
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                  <Sparkles size={15} strokeWidth={1.75} style={{ color: C.green }} />
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: C.text }}>Análise Clínica por IA</h2>
+                </div>
+                <p style={{ margin: 0, fontSize: 12, color: C.textMuted }}>Paciente: <strong>{aiTarget.nome}</strong></p>
+              </div>
+              <button type="button" onClick={() => setAiTarget(null)} aria-label="Fechar" style={{ background: C.cardAlt, border: `1px solid ${C.border}`, color: C.textSub, borderRadius: 8, width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ background: C.card, border: `1px solid ${C.green}30`, borderRadius: 10, padding: 16 }}>
+              <ClinicalAiFormattedText text={aiViewing} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -1127,6 +1184,13 @@ export default function Sasyra() {
     if (p.hasExpress) {
       setShowExpressModal(true);
     }
+    // Abertura inteligente: paciente com sessões registradas abre em "Evolução",
+    // paciente novo abre em "Avaliação". Nunca abre preso em "Relatório".
+    const pid = p?.id || p?.nome;
+    const hasSessions = Array.isArray(logs) && logs.some(l => (l?.patientId || l?.id || l?.nome) === pid || l?.patientId === pid);
+    const hasAssessment = Array.isArray(assessmentHistory) && assessmentHistory.some(a => (a?.id || a?.patientId) === pid || a?.patientId === pid);
+    const targetTab = hasSessions || hasAssessment ? "diario" : "avaliacao";
+    setTab(targetTab);
     setPatientView(false);
   };
 

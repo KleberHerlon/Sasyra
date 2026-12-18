@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, MessageCircle, ShieldCheck, Stethoscope, User, X } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, MessageCircle, Share2, ShieldCheck, Stethoscope, User, X } from "lucide-react";
 import { buildWhatsAppShareUrl, formatBrazilWhatsAppPhone } from "../utils/whatsappShare";
 
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
@@ -12,6 +12,8 @@ export default function WhatsAppShareModal({
   patientName = "",
   patientPhone = "",
   defaultRecipient = "patient",
+  pdfHtml = "",
+  pdfFileName = "SASYRA_Evolucao.pdf",
 }) {
   const [recipientType, setRecipientType] = useState(defaultRecipient);
   const [phone, setPhone] = useState(defaultRecipient === "patient" ? (patientPhone || "") : "");
@@ -49,6 +51,52 @@ export default function WhatsAppShareModal({
 
   const handleOpenWhatsApp = () => {
     window.open(shareUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const canShareFiles = typeof navigator !== "undefined" && !!navigator.canShare && !!navigator.share;
+
+  const makePdfFile = () => {
+    const html = pdfHtml || "";
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const name = /\.pdf$/i.test(pdfFileName) ? pdfFileName.replace(/\.pdf$/i, ".html") : `${pdfFileName}.html`;
+    return new File([blob], name, { type: "text/html" });
+  };
+
+  const handleSharePdf = async () => {
+    if (!pdfHtml) return;
+    const file = makePdfFile();
+    const short = text.trim() ? text.trim().slice(0, 300) : "Relatório de evolução SASYRA";
+    if (canShareFiles && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], text: short, title });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        // cai para fallback abaixo
+      }
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ text, title });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    handleOpenWhatsApp();
+  };
+
+  const handleDownloadPdf = () => {
+    if (!pdfHtml) return;
+    const blob = new Blob([pdfHtml], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = /\.pdf$/i.test(pdfFileName) ? pdfFileName.replace(/\.pdf$/i, ".html") : `${pdfFileName}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -301,6 +349,64 @@ export default function WhatsAppShareModal({
             {copied ? "Copiado!" : "Copiar Texto"}
           </button>
         </div>
+
+        {pdfHtml && (
+          <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
+              Documento em PDF (papel timbrado)
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {canShareFiles && (
+                <button
+                  type="button"
+                  onClick={handleSharePdf}
+                  style={{
+                    flex: 1,
+                    minWidth: 190,
+                    background: "var(--primary)",
+                    color: "var(--primaryText)",
+                    border: "none",
+                    borderRadius: 10,
+                    padding: "10px 16px",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 7,
+                    fontFamily: F,
+                  }}
+                >
+                  <Share2 size={16} /> Compartilhar PDF no WhatsApp
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                style={{
+                  background: "var(--cardAlt)",
+                  color: "var(--textSub)",
+                  border: "1px solid var(--border)",
+                  borderRadius: 10,
+                  padding: "10px 14px",
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontFamily: F,
+                }}
+              >
+                <Download size={14} /> Baixar PDF
+              </button>
+            </div>
+            <div style={{ fontSize: 10.5, color: "var(--textDim)", marginTop: 6, lineHeight: 1.45 }}>
+              O documento é gerado no mesmo padrão do relatório clínico (papel timbrado). Em dispositivos que não suportam anexo direto, o PDF pode ser baixado e enviado manualmente.
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

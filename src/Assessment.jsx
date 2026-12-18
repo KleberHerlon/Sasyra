@@ -118,8 +118,8 @@ export default function Assessment({
   gonio, addG, updG, remG,
   tests, setTests,
   obs, setObs,
-  aiLoad, runAI, aiRes,
-  kb, kbList, queixaKeys, cifSuggestions, autoCIF, imc,
+  aiLoad, runAI, aiRes, aiError,
+  kb, kbList, queixaKeys, cifSuggestions, autoCIF, imc, selectedCif, toggleCif,
   mergedRedFlags, mergedEscalas, appliedScales, onRecommendScale,
   progSteps, detectKB,
   assessmentHistory, saveAssessment, loadAssessment, resetAssessment, patientId, focusedSection,
@@ -184,7 +184,7 @@ export default function Assessment({
   const identDone = Boolean(pt.nome && pt.dataNasc && pt.sexo);
   const queixaDone = Boolean(queixa && queixa.trim().length > 5);
   const dorDone = evaMov !== null && evaMov !== "";
-  const exameDone = Boolean(pt.peso && pt.altura) || Boolean(marcha || edema || palpacao || postura?.length || forca?.some(f => f.value));
+  const exameDone = Boolean(marcha || edema || palpacao || (postura?.length > 0) || (forca?.some(f => f?.value)));
   const gonioDone = Boolean(gonio?.some(g => g?.joint && g?.movement && Number(g?.value) > 0));
   const neuroDone = Boolean(
     Object.values(neuroDermatomos).some(Boolean) ||
@@ -408,15 +408,40 @@ export default function Assessment({
               <div style={{ background: C.surface, borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF identificados automaticamente (4 domínios + qualificadores OMS)</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ fontSize: 10, color: C.textMuted }}>Toque nos códigos para escolher quais entrarão no relatório. Sem seleção, todos os sugeridos são impressos.</div>
                   {groupCifByDomain(autoCIF, { maxTotal: 10 }).map(group => (
                     <div key={group.domain}>
                       <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, marginBottom: 4 }}>{group.heading}</div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {group.items.map(item => (
-                          <span key={`${item.code}-${item.qualifier}`} style={{ fontSize: 11, color: C.purple, background: C.purpleBg, border: `1px solid ${C.purple}30`, borderRadius: 6, padding: "3px 10px" }}>
-                            <strong>{item.formatted || `${item.code}.${item.qualifier}`}</strong> — {item.desc || CIF[item.code]}
-                          </span>
-                        ))}
+                        {group.items.map(item => {
+                          const code = item.formatted || `${item.code}.${item.qualifier}`;
+                          const selected = (selectedCif || []).includes(code);
+                          return (
+                            <button
+                              key={`${item.code}-${item.qualifier}`}
+                              type="button"
+                              onClick={() => toggleCif?.(code)}
+                              aria-pressed={selected}
+                              title={selected ? "Selecionado para o relatório — clique para remover" : "Clique para incluir no relatório"}
+                              style={{
+                                fontSize: 11,
+                                color: selected ? "#fff" : C.purple,
+                                background: selected ? C.purple : C.purpleBg,
+                                border: `1px solid ${C.purple}50`,
+                                borderRadius: 6,
+                                padding: "3px 10px",
+                                cursor: "pointer",
+                                fontFamily: F,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                              }}
+                            >
+                              {selected && <Check size={11} strokeWidth={2.5} />}
+                              <strong>{code}</strong> — {item.desc || CIF[item.code]}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -697,7 +722,7 @@ export default function Assessment({
         onToggle={()=>toggleSection("neuro")}
       >
 
-        <CollapsibleSub title="Dermátomos — MMSS (C5–T1) e MMII (L1–S2)">
+        <CollapsibleSub title="Dermátomos — MMSS (C5–T1) e MMII (L1–S2)" defaultOpen={false}>
           <div style={{display:"grid", gridTemplateColumns:"minmax(80px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Raiz</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
@@ -710,7 +735,7 @@ export default function Assessment({
           </div>
         </CollapsibleSub>
 
-        <CollapsibleSub title="Miótomos — Escala MRC (0–5)">
+        <CollapsibleSub title="Miótomos — Escala MRC (0–5)" defaultOpen={false}>
           <div style={{display:"grid", gridTemplateColumns:"minmax(120px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Raiz / Movimento</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
@@ -728,7 +753,7 @@ export default function Assessment({
           </div>
         </CollapsibleSub>
 
-        <CollapsibleSub title="Reflexos Osteotendinosos — ROTs (0–4+)">
+        <CollapsibleSub title="Reflexos Osteotendinosos — ROTs (0–4+)" defaultOpen={false}>
           <div style={{display:"grid", gridTemplateColumns:"minmax(100px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Reflexo</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
@@ -744,7 +769,7 @@ export default function Assessment({
           </div>
         </CollapsibleSub>
 
-        <CollapsibleSub title="Reflexos Patológicos">
+        <CollapsibleSub title="Reflexos Patológicos" defaultOpen={false}>
           <div style={{display:"grid", gridTemplateColumns:"minmax(80px,auto) 1fr 1fr", gap:"3px 8px", alignItems:"center"}}>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase"}}>Reflexo</span>
             <span style={{fontSize:9, fontWeight:700, color:C.textDim, letterSpacing:"0.08em", textTransform:"uppercase", textAlign:"center"}}>Direito</span>
@@ -874,7 +899,17 @@ export default function Assessment({
               )}
             </div>
           )}
-        </div> {aiRes && (
+        </div> {aiError && !aiRes && (
+          <div style={{ marginTop: 16, background: C.redBg, border: `1px solid ${C.red}40`, borderRadius: 10, padding: "14px 16px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <AlertTriangle size={15} strokeWidth={1.75} style={{ color: C.red, flexShrink: 0 }} />
+              <span style={{ fontSize: 12.5, color: C.text, lineHeight: 1.5 }}>{aiError}</span>
+            </div>
+            <button onClick={() => runAI()} style={{ ...primaryBtn({ padding: "8px 16px", fontSize: 12 }) }}>
+              <RotateCcw size={13} strokeWidth={1.75} /> Tentar novamente
+            </button>
+          </div>
+        )} {aiRes && (
           <div style={{ marginTop: 16, background: C.surface, border: `1px solid ${C.green}30`, borderRadius: 10, padding: 18 }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}>ANÁLISE CLÍNICA — SASYRA IA</div>
             <ClinicalAiFormattedText text={aiRes} fontSize={13} lineHeight={1.8} textColor={C.text} headingColor={C.green} />
