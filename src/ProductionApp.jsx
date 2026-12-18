@@ -228,6 +228,14 @@ function PatientList({
     [patients, search]
   );
 
+  const modulePatientCount = useMemo(() => {
+    return patients.filter(p => {
+      const am = p.assignedModules;
+      if (am && am.length > 0 && !am.includes("ortopedica")) return false;
+      return true;
+    }).length;
+  }, [patients]);
+
   const redFlagCount = useMemo(() => {
     const map = {};
     const latest = {};
@@ -352,7 +360,9 @@ function PatientList({
               <Stethoscope size={24} strokeWidth={1.75} />
             </div>
             <div style={{ fontSize: 16, fontWeight: 700, color: C.text, marginBottom: 6 }}>Nenhum paciente encontrado</div>
-            <div style={{ fontSize: 13, color: C.textMuted }}> {patients.length > 0 ? "Nenhum paciente atribuído a este módulo. Utilize a atribuição abaixo." : 'Clique em "Novo Paciente" para iniciar o prontuário'}
+            <div style={{ fontSize: 13, color: C.textMuted }}> {modulePatientCount === 0
+                ? (patients.length > 0 ? "Nenhum paciente atribuído a este módulo. Utilize a atribuição abaixo." : 'Clique em "Novo Paciente" para iniciar o prontuário')
+                : "Nenhum resultado para o termo buscado."}
             </div>
           </div>
         )}

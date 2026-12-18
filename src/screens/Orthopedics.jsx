@@ -414,11 +414,19 @@ export default function Orthopedics({
     const list = logs.filter(l => l.patientId === pid);
     // Deduplicação apenas de exibição (legado): nunca apaga o registro original.
     const seen = new Set();
-    return list.filter(l => {
+    const deduped = list.filter(l => {
       const key = l.contentHash || `${l.id || ""}|${l.recordedAt || ""}|${l.data || l.date || ""}|${l.eva ?? ""}|${l.evolucao || ""}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
+    });
+    // Ordena cronologicamente (mais antiga primeiro) para numeração sequencial 1, 2, 3...
+    return deduped.sort((a, b) => {
+      const ta = a.recordedAt || a.data || a.date || "";
+      const tb = b.recordedAt || b.data || b.date || "";
+      const cmp = String(ta).localeCompare(String(tb));
+      if (cmp !== 0) return cmp;
+      return (Number(a.id) || 0) - (Number(b.id) || 0);
     });
   }, [logs, pid]);
   const kb = useMemo(() => resolveKBWithTests(queixaKey, KB), [queixaKey]);
@@ -1397,7 +1405,8 @@ export default function Orthopedics({
               <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
             )}
           </Section> {currentLogs.length > 0 && (
-            <Section title={`Histórico — ${currentLogs.length} sessão(ões)`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map(log => {
+            <Section title={`Histórico — ${currentLogs.length} sessão(ões)`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map((log, idx) => {
+                const sessaoNum = idx + 1;
                 const ec = (log.eva ?? 0) <= 3 ? C.green : (log.eva ?? 0) <= 6 ? C.amber : C.red;
                 const ageMin = logAgeMinutes(log);
                 const isEditable = ageMin <= 60;
@@ -1410,7 +1419,7 @@ export default function Orthopedics({
                   <div key={log.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                        <span style={{ fontSize: 11, background: C.greenBg, color: C.green, border: `1px solid ${C.green}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700, whiteSpace: "nowrap" }}>Sessão {log.sessaoNum || "—"}</span>
+                        <span style={{ fontSize: 11, background: C.greenBg, color: C.green, border: `1px solid ${C.green}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700, whiteSpace: "nowrap" }}>Sessão {sessaoNum}</span>
                         <span style={{ fontSize: 12, color: C.textMuted, whiteSpace: "nowrap" }}>{formatDateBR(log.data || log.date)}</span>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
@@ -1419,7 +1428,7 @@ export default function Orthopedics({
                           type="button"
                           onClick={() => setWaShare({
                             open: true,
-                            title: `Enviar Evolução (Sessão ${log.sessaoNum || "—"}) via WhatsApp`,
+                            title: `Enviar Evolução (Sessão ${sessaoNum}) via WhatsApp`,
                             defaultRecipient: "patient",
                             text: buildEvolutionWhatsAppText({
                               patientName: pt.nome,
@@ -1434,7 +1443,7 @@ export default function Orthopedics({
                               log,
                               professional: user,
                             }),
-                            pdfFileName: `SASYRA_Evolucao_Sessao${log.sessaoNum || ""}.pdf`,
+                            pdfFileName: `SASYRA_Evolucao_Sessao${sessaoNum}.pdf`,
                           })}
                           title="Enviar evolução para paciente ou médico via WhatsApp"
                           style={{
@@ -1545,14 +1554,15 @@ export default function Orthopedics({
               classification: df.escalaData.interpretation || "",
             });
           }
-          for (const l of currentLogs || []) {
+          (currentLogs || []).forEach((l, idx) => {
+            const sessaoNum = idx + 1;
             for (const s of l?.sessionScales || []) {
               orthoScalesForReport.push({
                 name: s.scaleName || s.shortName || s.scale,
                 score: s.raw ?? null,
                 pct: s.pct,
                 classification: s.interpretation || "",
-                source: `Sessão ${l.sessaoNum || l.data || l.date || ""}`,
+                source: `Sessão ${sessaoNum}`,
               });
             }
             if (!(l?.sessionScales?.length) && l?.escalaData) {
@@ -1565,7 +1575,7 @@ export default function Orthopedics({
             } else if (!(l?.sessionScales?.length) && l?.escalas) {
               orthoScalesForReport.push({ name: "Escala da Sessão", scoreDisplay: l.escalas, classification: l.data || l.date || "" });
             }
-          }
+          });
           return (
           <Section title="Relatório Clínico Ortopédico" icon={<BarChart3 size={15} strokeWidth={1.75} />}>
             {!user?.crefito && (
@@ -1774,7 +1784,8 @@ export default function Orthopedics({
 
               {currentLogs.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map(l => {
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx) => {
+                    const sessaoNum = currentLogs.length - revIdx;
                     const procs = Array.isArray(l?.procedimentos) ? l.procedimentos.filter(Boolean) : [];
                     const scales = (Array.isArray(l?.sessionScales) && l.sessionScales.length > 0) ? l.sessionScales : (l?.escalaData ? [l.escalaData] : []);
                     const adms = Array.isArray(l?.adms) ? l.adms.filter(a => a?.value) : [];
@@ -1782,7 +1793,7 @@ export default function Orthopedics({
                     const retif = Array.isArray(l?.retificacoes) ? l.retificacoes : [];
                     return (
                     <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 12 }}>
-                      <div style={{ fontSize: 11, color: "#7C8FA6", marginBottom: 2 }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {formatDateBR(l.data || l.date)} · EVA <strong style={{ color: (Number(l.eva) || 0) <= 3 ? "#16A34A" : (Number(l.eva) || 0) <= 6 ? "#CA8A04" : "#DC2626" }}>{formatEva(l.eva)}</strong>{l.resposta ? ` · ${l.resposta}` : ""}</div>
+                      <div style={{ fontSize: 11, color: "#7C8FA6", marginBottom: 2 }}><strong>Sessão {sessaoNum}</strong> · {formatDateBR(l.data || l.date)} · EVA <strong style={{ color: (Number(l.eva) || 0) <= 3 ? "#16A34A" : (Number(l.eva) || 0) <= 6 ? "#CA8A04" : "#DC2626" }}>{formatEva(l.eva)}</strong>{l.resposta ? ` · ${l.resposta}` : ""}</div>
                       {l.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime()) && (
                         <div style={{ fontSize: 10, color: "#94A3B8", marginBottom: 4 }}>Registrado em {new Date(l.recordedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}{l.recordedBy?.nome ? ` · ${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}` : ""}</div>
                       )}
