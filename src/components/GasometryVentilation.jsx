@@ -43,8 +43,8 @@ export default function GasometryVentilation({ C, value, onChange, alturaCm, sex
   const g = value?.gasometria || {};
   const vm = value?.ventilacao || {};
 
-  const setG = (k, v) => onChange({ gasometria: { ...g, [k]: v } });
-  const setVm = (k, v) => onChange({ ventilacao: { ...vm, [k]: v } });
+  const setG = (k, v) => onChange({ ...value, gasometria: { ...g, [k]: v } });
+  const setVm = (k, v) => onChange({ ...value, ventilacao: { ...vm, [k]: v } });
 
   const pf = useMemo(() => calcPaO2FiO2(g.paO2, g.fio2), [g.paO2, g.fio2]);
   const aa = useMemo(() => calcAaGradient(g.paO2, g.paCO2, g.fio2), [g.paO2, g.paCO2, g.fio2]);
