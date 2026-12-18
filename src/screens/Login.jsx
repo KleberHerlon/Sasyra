@@ -30,6 +30,7 @@ import SasyraLogo from '../components/SasyraLogo';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import SupportModal from '../components/SupportModal';
 import InstagramLink from '../components/InstagramLink';
+import LandingCarousel from '../components/LandingCarousel';
 import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from '../config/site';
 import { applyTheme, getInitialTheme } from '../utils/theme';
 import { getProfile } from '../data/supabaseService';
@@ -620,16 +621,35 @@ export default function Login() {
           </div>
         </div>
 
-        {/* Vídeo vertical de demonstração do sistema */}
+        {/* Carrossel de telas reais do sistema (pronto para vídeo vertical) */}
         <section className="landing-section login-demo-video-section" aria-label="Demonstração do sistema">
-          <div className="login-demo-video-wrap">
-            <div className="login-demo-video-frame" role="img" aria-label="Demonstração do SASYRA em uso">
-              <div className="login-demo-video-cover">
-                <Sparkles size={30} strokeWidth={1.75} />
-                <span>Veja o SASYRA em uso</span>
-              </div>
-            </div>
+          <div className="landing-section-header">
+            <h2 className="landing-section-title">{t('auth.demoSectionTitle')}</h2>
+            <p className="landing-section-subtitle">{t('auth.demoSectionSubtitle')}</p>
           </div>
+          <LandingCarousel />
+        </section>
+
+        {/* Preços dos planos */}
+        <section className="landing-section" aria-labelledby="pricing-heading">
+          <div className="landing-section-header">
+            <h2 id="pricing-heading" className="landing-section-title">{t('auth.pricingSectionTitle')}</h2>
+            <p className="landing-section-subtitle">{t('auth.pricingSectionSubtitle')}</p>
+          </div>
+          <div className="login-pricing-grid">
+            {[
+              { name: t('auth.plans.essencialName'), price: '69,90', period: t('auth.plans.perMonth'), desc: t('auth.plans.essencialDesc'), highlight: false },
+              { name: t('auth.plans.comboName'), price: '119,90', period: t('auth.plans.perMonth'), desc: t('auth.plans.comboDesc'), highlight: false },
+              { name: t('auth.plans.allAccessName'), price: '149,90', period: t('auth.plans.perMonth'), desc: t('auth.plans.allAccessDesc'), highlight: true },
+            ].map((p) => (
+              <div key={p.name} className={`login-price-card ${p.highlight ? 'is-highlight' : ''}`}>
+                <div className="login-price-name">{p.name}</div>
+                <div className="login-price-amount"><span className="login-price-currency">R$</span>{p.price}<span className="login-price-period">{p.period}</span></div>
+                <div className="login-price-desc">{p.desc}</div>
+              </div>
+            ))}
+          </div>
+          <div className="benchmark-footnote">{t('auth.heroCtaMicrocopy')}</div>
         </section>
 
         {/* Section 2: Timed Workflow Comparison (Traditional vs. SASYRA) */}

@@ -901,33 +901,44 @@ export default function CardioRespiratory({ user, student, students, allPatients
               <GasometryVentilation C={C} value={gasometryVentilation} onChange={setGasometryVentilation} alturaCm={student?.altura} sexo={student?.sexo} />
             </Section>
 
-            <Section title="Minnesota Living with Heart Failure (MLHFQ)">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação de qualidade de vida específica para insuficiência cardíaca. Cada item: 0 (ausente) a 5 (muito). Máximo 105 pontos.
-              </div> {MINNESOTA_QUESTIONS.map(q => (
-                <div key={q.id} style={{ marginBottom:8 }}>
-                  <span style={{ ...lbl({ fontSize:10, marginBottom:3 }) }}>{q.label}</span>
-                  <SingleSelect options={[
-                    { value:"0", label:"0 — Não" },
-                    { value:"1", label:"1 — Muito pouco" },
-                    { value:"2", label:"2 — Pouco" },
-                    { value:"3", label:"3 — Moderado" },
-                    { value:"4", label:"4 — Muito" },
-                    { value:"5", label:"5 — Multíssimo" },
-                  ]} value={minnesotaScores[q.id] || ""} onChange={v => {
-                    const next = { ...minnesotaScores, [q.id]: v };
-                    setMinnesotaScores(next);
-                    setMinnesotaResult(calcMinnesota(next));
-                  }} activeColor={C.red} />
-                </div>
-              ))}
-              {minnesotaResult && (
-                <div style={{ marginTop:12, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:10, padding:"14px 16px", textAlign:"center" }}>
-                  <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>MLHFQ</div>
-                  <div style={{ fontSize:32, fontWeight:900, color:minnesotaResult.color }}>{minnesotaResult.total}/{minnesotaResult.max}</div>
-                  <div style={{ fontSize:14, fontWeight:700, color:minnesotaResult.color, marginTop:4 }}>{minnesotaResult.level}</div>
+            <div style={card()}>
+              <div onClick={() => toggleSection("minnesota")} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", flexWrap:"wrap" }}>
+                <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform: expandedSections.includes("minnesota") ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
+                <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.red, flex:1 }}>Minnesota Living with Heart Failure (MLHFQ)</h3>
+                {minnesotaResult && <span style={{ fontSize:11, fontWeight:800, background:C.redBg, color:minnesotaResult.color, border:`1px solid ${C.red}40`, borderRadius:20, padding:"2px 10px" }}>{minnesotaResult.total}/{minnesotaResult.max}</span>}
+                <button onClick={(e)=>{ e.stopPropagation(); toggleSection("minnesota"); }} style={ghostBtn({ fontSize:10, padding:"4px 10px" })}>{expandedSections.includes("minnesota") ? "Recolher" : "Expandir"}</button>
+              </div>
+              <div style={{ fontSize:12, color:C.textMuted, margin:"6px 0 0", lineHeight:1.5 }}> Qualidade de vida específica para insuficiência cardíaca — 21 itens, cada um de 0 (ausente) a 5 (muito). Máximo 105 pontos.
+              </div>
+              {expandedSections.includes("minnesota") && (
+                <div style={{ marginTop:14 }}>
+                  {MINNESOTA_QUESTIONS.map(q => (
+                    <div key={q.id} style={{ marginBottom:8 }}>
+                      <span style={{ ...lbl({ fontSize:10, marginBottom:3 }) }}>{q.label}</span>
+                      <SingleSelect options={[
+                        { value:"0", label:"0 — Não" },
+                        { value:"1", label:"1 — Muito pouco" },
+                        { value:"2", label:"2 — Pouco" },
+                        { value:"3", label:"3 — Moderado" },
+                        { value:"4", label:"4 — Muito" },
+                        { value:"5", label:"5 — Multíssimo" },
+                      ]} value={minnesotaScores[q.id] || ""} onChange={v => {
+                        const next = { ...minnesotaScores, [q.id]: v };
+                        setMinnesotaScores(next);
+                        setMinnesotaResult(calcMinnesota(next));
+                      }} activeColor={C.red} />
+                    </div>
+                  ))}
+                  {minnesotaResult && (
+                    <div style={{ marginTop:12, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:10, padding:"14px 16px", textAlign:"center" }}>
+                      <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>MLHFQ</div>
+                      <div style={{ fontSize:32, fontWeight:900, color:minnesotaResult.color }}>{minnesotaResult.total}/{minnesotaResult.max}</div>
+                      <div style={{ fontSize:14, fontWeight:700, color:minnesotaResult.color, marginTop:4 }}>{minnesotaResult.level}</div>
+                    </div>
+                  )}
                 </div>
               )}
-            </Section>
+            </div>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
               <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>

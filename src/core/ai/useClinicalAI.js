@@ -6,6 +6,17 @@ import {
 } from "./aiService";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../ehr/centralRecord";
 
+const FRIENDLY_AI_ERROR =
+  "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
+
+// Só exibe mensagens que são comprovadamente amigáveis e intencionais (quota/limite).
+// Qualquer outra (raw de provedor, rede, JSON, status HTTP) vira a mensagem amigável padrão.
+function isFriendlyAiMessage(msg = "") {
+  const m = String(msg || "");
+  if (!m.trim()) return false;
+  return /avalia[çc][õo]es|trial|limite de|limite tempor[áa]rio|http 429|tente novamente|nenhum cr[ée]dito|nenhuma avalia[çc][ãa]o|aguarde/i.test(m);
+}
+
 /**
  * Hook isolado para execução e persistência de análises de IA clínica.
  * Lê o prontuário apenas via DTO read-only (`extractClinicalSnapshot`) quando
@@ -67,10 +78,16 @@ export function useClinicalAI({
     const queixaOverride = optsObj?.queixa || undefined;
     let snapshot = null;
 
-    if (!summaryText.trim() && patientId) {
-      const unified = getUnifiedPatientRecord(patientId);
-      snapshot = extractClinicalSnapshot(unified, moduleId);
-      summaryText = formatSnapshotForPrompt(snapshot);
+    try {
+      if (!summaryText.trim() && patientId) {
+        const unified = getUnifiedPatientRecord(patientId);
+        snapshot = extractClinicalSnapshot(unified, moduleId);
+        summaryText = formatSnapshotForPrompt(snapshot);
+      }
+    } catch {
+      setError(FRIENDLY_AI_ERROR);
+      setAiResState("");
+      return null;
     }
 
     setLoading(true);
@@ -99,9 +116,7 @@ export function useClinicalAI({
     } catch (err) {
       if (err && err.name === "AbortError") return null;
       const rawMsg = String((err && err.message) || "");
-      const safeMsg = /\/api\/anthropic|chave de api|proxy|quota|limite/i.test(rawMsg) || !rawMsg
-        ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
-        : rawMsg;
+      const safeMsg = isFriendlyAiMessage(rawMsg) ? rawMsg : FRIENDLY_AI_ERROR;
       if (!controller.signal.aborted) {
         setError(safeMsg);
         // Nunca marcar a análise como concluída em caso de erro: mantém status "Pendente".
