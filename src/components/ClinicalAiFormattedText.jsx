@@ -39,18 +39,28 @@ export default function ClinicalAiFormattedText({
   }
   flushList();
 
+  const MAIN_TOPIC = /conduta\s+e\s+plano\s+de\s+tratamento/i;
+
   return (
     <div style={{ fontSize, lineHeight, color: textColor }}>
       {grouped.map((node, idx) => {
         if (node.type === "h3") {
+          const headingText = (node.runs || []).map((r) => r.text).join("");
+          const isMainTopic = MAIN_TOPIC.test(headingText);
           return (
             <h4
               key={idx}
               style={{
-                margin: idx === 0 ? "0 0 6px" : "14px 0 6px",
-                fontSize: Math.max(fontSize, 13),
+                margin: idx === 0 ? "0 0 8px" : "18px 0 8px",
+                padding: isMainTopic ? "8px 12px" : "0 0 6px",
+                fontSize: isMainTopic ? Math.max(fontSize + 3, 16) : Math.max(fontSize + 1, 14),
                 fontWeight: 800,
-                color: headingColor,
+                color: isMainTopic ? "#ffffff" : headingColor,
+                background: isMainTopic ? headingColor : "transparent",
+                borderRadius: isMainTopic ? 8 : 0,
+                borderBottom: isMainTopic ? "none" : `2px solid ${headingColor}`,
+                display: isMainTopic ? "inline-block" : "block",
+                width: isMainTopic ? "auto" : "100%",
                 letterSpacing: "0.02em",
                 textTransform: "uppercase",
               }}
@@ -86,7 +96,7 @@ export default function ClinicalAiFormattedText({
           );
         }
         return (
-          <p key={idx} style={{ margin: "4px 0" }}>
+          <p key={idx} style={{ margin: "6px 0", textAlign: "justify" }}>
             {renderRuns(node.runs)}
           </p>
         );

@@ -28,6 +28,18 @@ export const AI_CLINICAL_DISCLAIMER_PT =
 export const AI_CLINICAL_DISCLAIMER_EN =
   "Clinical Notice (AI & Professional Responsibility): AI-assisted output is strictly an informational decision-support suggestion, does not constitute autonomous medical diagnosis (non-SaMD documentation tool), and requires mandatory clinical review, validation, and signature by a licensed clinician.";
 
+const PRODUCTION_HOSTS = ["sasyra.com.br", "www.sasyra.com.br", "kleberherlon.github.io"];
+
+export function getEnvironmentInfo() {
+  const host = typeof window !== "undefined" ? (window.location?.hostname || "") : "";
+  const isProduction = PRODUCTION_HOSTS.some((h) => host === h || host.endsWith("." + h));
+  return {
+    host,
+    isProduction,
+    label: isProduction ? "Produção" : "Ambiente de Testes",
+  };
+}
+
 export function buildSupportMailto(subject = "Suporte SASYRA", body = "") {
   const params = new URLSearchParams();
   if (subject) params.set("subject", subject);

@@ -5,6 +5,34 @@ import './index.css'
 import './i18n'
 import App from './App.jsx'
 import { applyTheme, getInitialTheme } from './utils/theme'
+import { getEnvironmentInfo } from './config/site'
+
+function EnvironmentBadge() {
+  const env = getEnvironmentInfo();
+  if (env.isProduction) return null;
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        bottom: 12,
+        left: 12,
+        zIndex: 99999,
+        background: '#7c3aed',
+        color: '#ffffff',
+        fontFamily: "'Inter', system-ui, sans-serif",
+        fontSize: 11,
+        fontWeight: 800,
+        letterSpacing: '0.06em',
+        padding: '6px 12px',
+        borderRadius: 999,
+        boxShadow: '0 4px 16px rgba(124,58,237,0.4)',
+        pointerEvents: 'none',
+      }}
+    >
+      ⚠ AMBIENTE DE TESTES
+    </div>
+  );
+}
 
 // Garante Light Mode padrão ("Clinical Precision") via chave versionada v2
 applyTheme(getInitialTheme())
@@ -80,5 +108,8 @@ if (!window.__sasyraRoot) {
   window.__sasyraRoot = createRoot(container)
 }
 window.__sasyraRoot.render(
-  <RootBoundary><App /></RootBoundary>
+  <RootBoundary>
+    <EnvironmentBadge />
+    <App />
+  </RootBoundary>
 )

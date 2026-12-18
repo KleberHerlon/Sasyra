@@ -412,7 +412,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
           )}
           {student?.nome && (
             <><div style={{ width:30, height:30, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:C.amber }}>{student.nome[0]?.toUpperCase()}</div>
-              <span style={{ fontSize:12, color:C.textSub, maxWidth:isMobile?100:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span></>
+              <span style={{ fontSize:12, color:C.textSub, whiteSpace:"normal", wordBreak:"break-word" }}>{student.nome}</span></>
           )}
         </div>
       </div>

@@ -506,7 +506,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
           )}
           {student?.nome && (
             <><div style={{ width:30, height:30, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, color:C.purple }}>{student.nome[0]?.toUpperCase()}</div>
-              <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span></>
+              <span style={{ fontSize:12, color:C.textSub, whiteSpace:"normal", wordBreak:"break-word" }}>{student.nome}</span></>
           )}
         </div>
       </div>

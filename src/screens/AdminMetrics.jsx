@@ -116,19 +116,39 @@ export default function AdminMetrics({ onBack }) {
     }
 
     // trials travados há mais de 48h (sem 1ª avaliação concluída)
+    const EVENT_LABEL = {
+      trial_started: "Trial iniciado",
+      first_patient: "1º paciente",
+      first_assessment_completed: "1ª avaliação",
+      report_generated: "Relatório gerado",
+      checklist_step: "Checklist em andamento",
+      subscribe_click: "Clicou assinar",
+    };
     const stuckTrials = [];
     for (const [uid, startTs] of trialUsers.entries()) {
       if (completedUsers.has(uid)) continue;
       const delta = Date.now() - new Date(startTs).getTime();
       if (delta > 48 * 3600 * 1000) {
         const last = ev.filter(e => (e.meta?.userId || e.meta?.email) === uid).pop();
-        stuckTrials.push({ email: uid, etapa: last?.event_type || "trial_started" });
+        stuckTrials.push({ email: uid, etapa: EVENT_LABEL[last?.event_type] || last?.event_type || "trial_started" });
       }
     }
 
+    // progresso do checklist de trial (eventos checklist_step)
+    const checklistSteps = byType("checklist_step");
+    const checklistByUser = new Map();
+    for (const e of checklistSteps) {
+      const uid = e.meta?.userId || e.meta?.email;
+      if (!uid) continue;
+      if (!checklistByUser.has(uid)) checklistByUser.set(uid, new Set());
+      checklistByUser.get(uid).add(e.meta?.stepId);
+    }
+    const checklistUsers = checklistByUser.size;
+    const checklistCompleted = Array.from(checklistByUser.values()).filter(s => s.size >= 6).length;
+
     return {
       users: users.size, trials, firstPatient, firstAssessmentDone, reports, subscribeClicks, paid, cancellations,
-      pctCompleted48, medianHours, paidByPlan, activeWeek, revenue, stuckTrials,
+      pctCompleted48, medianHours, paidByPlan, activeWeek, revenue, stuckTrials, checklistUsers, checklistCompleted,
     };
   }, [events]);
 
@@ -177,6 +197,8 @@ export default function AdminMetrics({ onBack }) {
           <Stat label="Concluiu 1ª aval. em 48h" value={`${metrics.pctCompleted48}%`} accent={C.green} />
           <Stat label="Tempo mediano p/ ativar" value={metrics.medianHours === "—" ? "—" : `${metrics.medianHours}h`} accent={C.amber} />
           <Stat label="Receita recorrente est." value={`R$ ${metrics.revenue.toFixed(2)}`} accent={C.green} />
+          <Stat label="Checklist de trial (usuários)" value={metrics.checklistUsers} accent={C.purple} />
+          <Stat label="Checklist completo (6/6)" value={metrics.checklistCompleted} accent={C.green} />
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>

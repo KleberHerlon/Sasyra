@@ -968,7 +968,7 @@ export default function Orthopedics({
                   <div style={{ width: 22, height: 22, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: C.green, flexShrink: 0 }}>
                     {pt.nome[0]?.toUpperCase()}
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text, maxWidth: isMobile ? 120 : 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text, whiteSpace: "normal", wordBreak: "break-word" }}>
                     {formatDisplayName({ nome: pt.nome })}
                   </span>
                 </div>

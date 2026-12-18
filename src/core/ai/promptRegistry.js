@@ -72,12 +72,34 @@ const FISIOTERAPIA_CORE_FORMAT_PT = `REGRAS CLÍNICAS DE ESCOPO E ESCALAS APLICA
 
 ${CIF_RULES_PT}
 
-ESTRUTURA DO PLANO DE TRATAMENTO — SIGA RIGOROSAMENTE ESTE FORMATO:
-1. Hipótese Diagnóstica Funcional (diagnóstico fisioterapêutico principal, diferenciais, fatores contribuintes e CIF nos 4 domínios b, s, d, e com qualificadores rigorosos).
-2. Alertas de Segurança (Red Flags / Yellow Flags, risco de queda quando Berg < 45, precauções de carga e necessidade de encaminhamento médico se aplicável).
-3. Metas SMART (Curto, Médio e Longo Prazo) & Escalas Complementares (somente escalas NÃO presentes em \`escalas_aplicadas\`).
-4. Plano de Tratamento dividido em FASES numeradas sequencialmente (Nome da fase, Sessões, Frequência, Duração em semanas, Objetivos, Intervenções com dose/série/reps/carga, Fonte científica verificável ou Consenso clínico).
-5. Resumo e Critérios: total de sessões, intervalo ideal, critérios de progressão, critérios de alta (retorno à função), prognóstico e recomendações ao paciente.`;
+COMPATIBILIDADE CLÍNICA (TESTES E ESCALAS):
+- Sugira APENAS testes especiais e escalas compatíveis com a condição, o segmento corporal e a lateralidade registrados no prontuário. NUNCA sugira testes de outro segmento (ex.: em lombalgia, PROIBIDO sugerir testes de tornozelo/pé, cotovelo ou ombro).
+- REMOVA URLs: nunca escreva URLs cruas (http/https) no texto. Quando houver vídeo demonstrativo, escreva apenas "Vídeo demonstrativo disponível na biblioteca de manobras".
+
+FORMATAÇÃO DA RESPOSTA — SIGA RIGOROSAMENTE ESTA ESTRUTURA COM OS TÍTULOS EXATOS:
+# Resumo do caso
+- Síntese curta (2 a 4 linhas) do quadro, segmento, lateralidade e limitações funcionais.
+# Achados principais
+- Liste os achados objetivos com números em destaque (EVA, ADM/goniometria, MRC, escalas) usando marcadores.
+# Alertas de segurança
+- Red Flags, Yellow Flags, risco de queda (Berg < 45) e necessidade de encaminhamento médico, se aplicável.
+# Evidência científica
+- Bases consultadas (apenas fontes permitidas) e nível de evidência quando verificável.
+# Conduta e plano de tratamento
+- Este é o tópico principal. Divida em FASES numeradas, cada fase em bloco separado com:
+  * Nome da fase e período (ex.: Fase 1 — Semanas 1 a 2).
+  * Objetivo da fase.
+  * Condutas (com dose, séries, repetições, carga/frequência quando aplicável).
+  * Critério para avançar para a próxima fase.
+# Prognóstico e pontos de atenção
+- Prognóstico estimado e cuidados de monitoramento.
+# Próximos passos
+- Orientações objetivas de continuidade, reavaliação e recomendações ao paciente.
+
+REGRAS DE FORMATAÇÃO:
+- Frases curtas e objetivas; use listas com marcadores ("- ").
+- Coloque números, escores (EVA, ADM, MRC) e nomes de testes/escalas em negrito (**...**).
+- Termine SEMPRE com o aviso: "Esta análise apoia o raciocínio clínico e NÃO substitui a decisão do fisioterapeuta."`;
 
 const FISIOTERAPIA_PROMPT = `Você é um fisioterapeuta especialista em medicina baseada em evidências.
 ${BASE_EVIDENCE_RULES}

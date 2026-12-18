@@ -680,7 +680,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
         <div style={{ display:"flex", alignItems:"center", gap:6 }}> {student?.nome && (
             <>
               <div style={{ width: isMobile ? 24 : 30, height: isMobile ? 24 : 30, background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: isMobile ? 10 : 13, fontWeight:800, color:C.purple }}> {student.nome[0]?.toUpperCase()}
-              </div> {!isMobile && <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>}
+              </div> {!isMobile && <span style={{ fontSize:12, color:C.textSub, whiteSpace:"normal", wordBreak:"break-word" }}>{student.nome}</span>}
             </>
           )}
         </div>

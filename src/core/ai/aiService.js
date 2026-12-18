@@ -20,21 +20,44 @@ function hasStorage() {
   return typeof localStorage !== "undefined";
 }
 
+const AI_SCHEMA_VERSION = 3;
+
+/**
+ * Análises antigas (pré-formatação em tópicos) não devem ser exibidas:
+ * detecta o formato legado ("HIPÓTESE DIAGNÓSTICA...", "METAS SMART...") e
+ * invalida para forçar reprocessamento, evitando textão antigo com testes errados.
+ */
+export function isOutdatedAIAnalysis(text = "") {
+  const t = String(text || "").trim();
+  if (!t) return false;
+  const hasNewStructure = /resumo do caso|achados principais|conduta e plano de tratamento/i.test(t);
+  const hasOldStructure = /hip[óo]tese diagn[óo]stica funcional|metas smart & plano/i.test(t);
+  return hasOldStructure && !hasNewStructure;
+}
+
 export function readSavedAIAnalysis(moduleId, patientId, legacyEnhancerKey = null) {
   if (!patientId || !hasStorage()) return "";
   try {
     const primary = localStorage.getItem(getAIAnalysisStorageKey(moduleId, patientId));
     if (primary) {
       const parsed = JSON.parse(primary);
-      return typeof parsed === "string" ? parsed : (parsed?.text || "");
+      const text = typeof parsed === "string" ? parsed : (parsed?.text || "");
+      if (parsed && typeof parsed === "object" && parsed.schemaVersion && parsed.schemaVersion < AI_SCHEMA_VERSION) {
+        return "";
+      }
+      if (isOutdatedAIAnalysis(text)) return "";
+      return text;
     }
     // Leitura retroativa caso análise antiga tenha ficado salva como string pura na chave legada
     if (legacyEnhancerKey) {
       const legacy = localStorage.getItem(legacyEnhancerKey);
       if (legacy) {
         const parsed = JSON.parse(legacy);
-        if (typeof parsed === "string") return parsed;
-        if (parsed && typeof parsed === "object" && typeof parsed.aiRes === "string") return parsed.aiRes;
+        let text = "";
+        if (typeof parsed === "string") text = parsed;
+        if (parsed && typeof parsed === "object" && typeof parsed.aiRes === "string") text = parsed.aiRes;
+        if (isOutdatedAIAnalysis(text)) return "";
+        return text;
       }
     }
   } catch {}
@@ -45,7 +68,7 @@ export function saveAIAnalysisResult(moduleId, patientId, text, meta = {}) {
   if (!patientId || !hasStorage()) return;
   try {
     const payload = {
-      schemaVersion: 2,
+      schemaVersion: AI_SCHEMA_VERSION,
       moduleId: moduleId || "geral",
       patientId,
       text: text || "",

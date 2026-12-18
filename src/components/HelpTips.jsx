@@ -1,6 +1,37 @@
 import { useState } from "react";
+import { trackActivationEvent } from "../data/activationEvents";
 
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
+
+const TRIAL_CHECKLIST_KEY = "sasyra_trial_checklist";
+
+const TRIAL_STEPS = [
+  { id: "patient", label: "Cadastre seu primeiro paciente" },
+  { id: "anamnese", label: "Preencha a anamnese e a queixa principal" },
+  { id: "exame", label: "Registre o exame físico (dor, ADM, força)" },
+  { id: "escala", label: "Aplique uma escala validada" },
+  { id: "ia", label: "Gere a análise clínica por IA" },
+  { id: "relatorio", label: "Exporte o relatório em PDF" },
+];
+
+function loadChecklist() {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(TRIAL_CHECKLIST_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistChecklist(state) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(TRIAL_CHECKLIST_KEY, JSON.stringify(state));
+  } catch {
+    /* ignore */
+  }
+}
 
 const pulseKeyframes = `
 @keyframes tipsPulse {
@@ -82,8 +113,19 @@ export function getModuleTips(moduleId) {
 
 export default function HelpTips({ moduleId, colors }) {
   const [open, setOpen] = useState(false);
+  const [checklist, setChecklist] = useState(loadChecklist);
   const C = colors || {};
   const { title, tips } = getModuleTips(moduleId);
+  const doneCount = TRIAL_STEPS.filter((s) => checklist[s.id]).length;
+
+  const toggleStep = (id) => {
+    setChecklist((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      persistChecklist(next);
+      return next;
+    });
+    trackActivationEvent("checklist_step", { stepId: id, total: TRIAL_STEPS.length });
+  };
 
   return (
     <>
@@ -98,7 +140,7 @@ export default function HelpTips({ moduleId, colors }) {
           transition: "all 0.2s",
         }}
         title="Guia de funcionalidades do módulo">
-        💡 Dicas
+        💡 Dicas{doneCount > 0 ? ` ${doneCount}/${TRIAL_STEPS.length}` : ""}
       </button>
 
       {open && (
@@ -120,6 +162,34 @@ export default function HelpTips({ moduleId, colors }) {
                 style={{ background: "transparent", border: "none", color: C.textMuted || "var(--textMuted)", fontSize: 20, cursor: "pointer", lineHeight: 1 }}>
                 ✕
               </button>
+            </div>
+
+            <div style={{
+              background: C.greenBg || "var(--greenBg)", borderRadius: 12, padding: "14px 16px",
+              border: `1px solid ${(C.green || "var(--green)")}30`, marginBottom: 16,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <strong style={{ fontSize: 13, color: C.text || "var(--text)" }}>✅ Passo a passo do Trial</strong>
+                <span style={{ fontSize: 11, color: C.textSub || "var(--textSub)" }}>{doneCount}/{TRIAL_STEPS.length}</span>
+              </div>
+              <div style={{ height: 6, background: C.borderLight || "var(--borderLight)", borderRadius: 999, overflow: "hidden", marginBottom: 10 }}>
+                <div style={{ height: "100%", width: `${(doneCount / TRIAL_STEPS.length) * 100}%`, background: C.green || "var(--green)", borderRadius: 999, transition: "width 0.3s" }} />
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {TRIAL_STEPS.map((s) => (
+                  <label key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, color: C.textSub || "var(--textSub)" }}>
+                    <input
+                      type="checkbox"
+                      checked={!!checklist[s.id]}
+                      onChange={() => toggleStep(s.id)}
+                      style={{ accentColor: C.green || "var(--green)", width: 15, height: 15, cursor: "pointer" }}
+                    />
+                    <span style={{ textDecoration: checklist[s.id] ? "line-through" : "none", opacity: checklist[s.id] ? 0.7 : 1 }}>
+                      {s.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
