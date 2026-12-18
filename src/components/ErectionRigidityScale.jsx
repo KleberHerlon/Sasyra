@@ -32,19 +32,15 @@ export default function ErectionRigidityScale({ value, onChange, colors }) {
 
   return (
     <div style={{ background: surface, border: `1px solid ${border}`, borderRadius: 10, padding: "14px 16px" }}>
-      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 10 }}>
-        Escala de Rigidez da Ereção (EHS)
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 10 }}> Escala de Rigidez da Ereção (EHS)
       </div>
 
-      <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-        {/* Imagem à esquerda */}
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}> {/* Imagem à esquerda */}
         <div style={{ position: "relative", background: "#fff", borderRadius: 8, border: `1px solid ${border}`, overflow: "hidden", width: 110, flexShrink: 0 }}>
           <img
             src={ehsImage}
-            alt="Escala de Rigidez da Ereção"
-            style={{ width: "100%", height: "auto", display: "block" }}
-          />
-          {TYPE_ZONES.map((zone, i) => {
+            alt="Escala de Rigidez da Ereção" style={{ width: "100%", height: "auto", display: "block" }}
+          /> {TYPE_ZONES.map((zone, i) => {
             const t = EHS_STAGES[i];
             const active = value === t.grade;
             const isHovered = hovered === t.grade;
@@ -66,15 +62,14 @@ export default function ErectionRigidityScale({ value, onChange, colors }) {
                   display: "flex", alignItems: "center", justifyContent: "flex-end",
                   paddingRight: 8,
                   boxSizing: "border-box",
-                }}>
-                {active && (
+                }}> {active && (
                   <span style={{
                     background: c, color: "#fff",
                     borderRadius: "50%", width: 18, height: 18,
                     display: "flex", alignItems: "center", justifyContent: "center",
                     fontSize: 10, fontWeight: 800,
                     boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
-                  }}>✓</span>
+                  }}></span>
                 )}
                 {isHovered && !active && (
                   <span style={{ fontSize: 8, color: c, fontWeight: 700, opacity: 0.8 }}>{t.label}</span>
@@ -82,11 +77,8 @@ export default function ErectionRigidityScale({ value, onChange, colors }) {
               </div>
             );
           })}
-        </div>
-
-        {/* Descrições à direita */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-          {EHS_STAGES.map((s) => {
+        </div> {/* Descrições à direita */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}> {EHS_STAGES.map((s) => {
             const active = value === s.grade;
             const c = gradeColor(s.grade);
             return (
@@ -101,8 +93,7 @@ export default function ErectionRigidityScale({ value, onChange, colors }) {
                   cursor: "pointer", fontFamily: font, transition: "all 0.12s",
                   textAlign: "left", lineHeight: 1.4,
                 }}>
-                <span style={{ minWidth: 18, fontWeight: 800, fontSize: 12, color: active ? c : textMuted }}>
-                  {active ? "✓" : s.grade}
+                <span style={{ minWidth: 18, fontWeight: 800, fontSize: 12, color: active ? c : textMuted }}> {active ? "" : s.grade}
                 </span>
                 <span style={{ fontWeight: 600 }}>{s.label}:</span>
                 <span style={{ color: active ? c : textMuted }}>{s.desc}</span>
@@ -111,9 +102,7 @@ export default function ErectionRigidityScale({ value, onChange, colors }) {
             );
           })}
           {value !== null && value !== undefined && (
-            <div style={{ marginTop: 4, fontSize: 11, color: textMuted, fontFamily: font }}>
-              Selecionado: <strong style={{ color: gradeColor(value) }}>{EHS_STAGES.find(s => s.grade === value)?.label}</strong>
-              {" — "}{EHS_STAGES.find(s => s.grade === value)?.detail}
+            <div style={{ marginTop: 4, fontSize: 11, color: textMuted, fontFamily: font }}> Selecionado: <strong style={{ color: gradeColor(value) }}>{EHS_STAGES.find(s => s.grade === value)?.label}</strong> {" — "}{EHS_STAGES.find(s => s.grade === value)?.detail}
             </div>
           )}
         </div>

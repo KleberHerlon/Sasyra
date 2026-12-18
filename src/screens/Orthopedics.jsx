@@ -1,0 +1,1645 @@
+import { useState, useEffect, useMemo, useRef, Suspense, lazy } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AlertTriangle,
+  BarChart3,
+  Calendar,
+  ClipboardList,
+  Copy,
+  Download,
+  FlaskConical,
+  LayoutGrid,
+  Lock,
+  Menu,
+  MessageCircle,
+  Moon,
+  Printer,
+  Settings,
+  Star,
+  Sun,
+  TrendingUp,
+  Users,
+  Video,
+  Wallet,
+  X,
+  Zap,
+} from "lucide-react";
+import ClinicalVideoLibraryModal from "../components/ClinicalVideoLibraryModal";
+import {
+  EvaSlider, TagSelect, SingleSelect, AudioField, useProgress, Section, Row, Field,
+  useMediaQuery, GonioRow, MRCRow, MUSCLES, JOINTS, MVMT, getRef, isOutOfRange,
+} from "../components";
+import ScaleModal from "../ScaleModal";
+import SCALES from "../scales";
+import ClinicalScalesSection from "../components/ClinicalScalesSection";
+import ScalePickerDropdown from "../components/ScalePickerDropdown";
+import InstagramLink from "../components/InstagramLink";
+import SasyraLogo, { getSasyraLogoPrintSvg } from "../components/SasyraLogo";
+import LanguageSwitcher from "../components/LanguageSwitcher";
+import { formatDisplayName } from "../components/ClinicalIcon";
+import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "../utils/clinicalDetection";
+import { computeClinicalRecordHash, formatShortHash } from "../utils/integrityHash";
+import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
+import { analyzeClinicalSnapshot } from "../core/ai/aiService";
+import { evaluateRedFlags } from "../core/clinical/flagsEngine";
+import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
+import WhatsAppShareModal from "../components/WhatsAppShareModal";
+import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
+import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
+import {
+  EVIDENCE, KB, generateCIF, calcIMC,
+  PROCEDIMENTOS_CATEGORIES, REGION_TO_JOINT, MRC_LABELS,
+} from "../data/orthoKnowledgeBase";
+import { dedupeCifCodeStrings, groupCifByDomain } from "../data/cifEngine";
+
+const Assessment = lazy(() => import("../Assessment"));
+const ExpressAssessment = lazy(() => import("../components/ExpressAssessment"));
+const EvidencePanel = lazy(() => import("../components/EvidencePanel"));
+
+const LazyFallback = () => (
+  <div style={{ padding: 40, textAlign: "center", color: "var(--textSub)", fontSize: 13 }}> Carregando...
+  </div>
+);
+
+const C = {
+  bg:          "var(--bg)",
+  surface:     "var(--surface)",
+  card:        "var(--card)",
+  cardAlt:     "var(--cardAlt)",
+  border:      "var(--border)",
+  borderLight: "var(--borderLight)",
+  green:       "var(--green)",
+  greenDim:    "var(--greenDim)",
+  greenDeep:   "var(--greenDeep)",
+  greenBg:     "var(--greenBg)",
+  greenBgHov:  "var(--greenBgHov)",
+  amber:       "var(--amber)",
+  amberBg:     "var(--amberBg)",
+  red:         "var(--red)",
+  redBg:       "var(--redBg)",
+  blue:        "var(--blue)",
+  blueBg:      "var(--blueBg)",
+  purple:      "var(--purple)",
+  purpleBg:    "var(--purpleBg)",
+  text:        "var(--text)",
+  textSub:     "var(--textSub)",
+  textMuted:   "var(--textMuted)",
+  textDim:     "var(--textDim)",
+  white:       "var(--white)",
+};
+const F = "'Inter','Segoe UI',system-ui,sans-serif";
+const inp = (extra={}) => ({ width:"100%", boxSizing:"border-box", background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:13, padding:"9px 12px", outline:"none", fontFamily:F, ...extra });
+const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 18px", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
+const ghostBtn = (extra={}) => ({ background:C.surface, color:C.textSub, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 14px", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
+
+const PROF_LABELS = { fisio: "Fisioterapeuta" };
+let _gId = 200;
+
+function SignaturePad({ label, value, onChange }) {
+  const canvasRef = useRef(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [isTyped, setIsTyped] = useState(false);
+  const [typedName, setTypedName] = useState("");
+
+  useEffect(() => {
+    if (!value && canvasRef.current) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }, [value]);
+
+  const startDraw = (e) => {
+    setIsDrawing(true);
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+    const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.strokeStyle = "#1a202c";
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = "round";
+  };
+
+  const draw = (e) => {
+    if (!isDrawing) return;
+    e.preventDefault();
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+    const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+
+  const stopDraw = () => {
+    if (!isDrawing) return;
+    setIsDrawing(false);
+    const dataUrl = canvasRef.current?.toDataURL();
+    if (dataUrl && dataUrl !== "data:,") onChange(dataUrl);
+  };
+
+  const clear = () => {
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setIsTyped(false);
+    setTypedName("");
+    onChange(null);
+  };
+
+  const saveTyped = () => {
+    if (!typedName.trim()) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = "italic 18px 'Dancing Script','Brush Script MT',cursive";
+    ctx.fillStyle = "#1a202c";
+    ctx.textAlign = "center";
+    ctx.fillText(typedName.trim(), canvas.width / 2, canvas.height / 2 + 6);
+    onChange(canvas.toDataURL());
+  };
+
+  if (value) {
+    return (
+      <div style={{ position:"relative" }}>
+        <img src={value} alt={label} style={{ width:"100%", height:"auto", maxHeight:70, border:"1px solid #E2E8F0", borderRadius:6 }} />
+        <button onClick={clear} style={{ position:"absolute", top:2, right:2, background:"#EF4444", color:"#fff", border:"none", borderRadius:4, fontSize:9, cursor:"pointer", padding:"1px 5px" }}>×</button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ fontSize:10, color:"#7C8FA6", marginBottom:4 }}>{label}</div>
+      <div style={{ display:"flex", gap:6, marginBottom:6 }}>
+        <button type="button" onClick={() => setIsTyped(t => !t)} style={{
+          background: isTyped ? "#0F6E56" : "transparent", color: isTyped ? "#fff" : "#7C8FA6",
+          border: `1px solid ${isTyped ? "#0F6E56" : "#E2E8F0"}`, borderRadius:6,
+          fontSize:10, padding:"4px 10px", cursor:"pointer", fontFamily:F
+        }}>Digitar</button>
+        <button type="button" onClick={clear} style={{
+          background:"transparent", color:"#94A3B8", border:"1px solid #E2E8F0",
+          borderRadius:6, fontSize:10, padding:"4px 10px", cursor:"pointer", fontFamily:F
+        }}>Limpar</button>
+      </div> {isTyped ? (
+        <div style={{ display:"flex", gap:6 }}>
+          <input value={typedName} onChange={e => setTypedName(e.target.value)}
+            style={{ ...inp({ fontSize:12, flex:1 }) }} placeholder="Nome completo" />
+          <button onClick={saveTyped} style={{ ...primaryBtn({ fontSize:10, padding:"5px 10px" }) }}>OK</button>
+        </div>
+      ) : (
+        <canvas ref={canvasRef} width={250} height={70}
+          onMouseDown={startDraw} onMouseMove={draw} onMouseUp={stopDraw} onMouseLeave={stopDraw}
+          onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw}
+          style={{ border:"1px dashed #CBD5E1", borderRadius:6, cursor:"crosshair", background:"#fff", width:"100%", maxWidth:250 }} />
+      )}
+    </div>
+  );
+}
+
+export default function Orthopedics({
+  user,
+  pt,
+  up,
+  regiao,
+  setRegiao,
+  tab,
+  setTab,
+  assessmentHistory,
+  setAssessmentHistory,
+  logs,
+  setLogs,
+  onPersistAssessment,
+  onPersistLog,
+  isExpress,
+  setIsExpress,
+  saveExpressAssessment,
+  plan,
+  planLabel,
+  canUseFeature,
+  tryFeature,
+  onUpgrade,
+  consumeAI,
+  buyAndUseAI,
+  aiRemaining,
+  aiLimit,
+  hasExpansion,
+  purchaseAIExpansion,
+  canExportFullReport = true,
+  onPaywallExport,
+  onBackToPatients,
+  onOpenAgenda,
+  onOpenFinanceiro,
+  onOpenSubscription,
+  theme = "light",
+  onToggleTheme,
+  onBackToModules,
+  paywallModal,
+  expressModal,
+}) {
+  const { t, i18n } = useTranslation();
+  const pid = pt?.id || pt?.nome;
+  const [focusedSection, setFocusedSection] = useState(null);
+
+  // Anamnese
+  const [queixa, setQueixa] = useState("");
+  const [queixaKey, setQueixaKey] = useState("");
+  const [localDor, setLocalDor] = useState([]);
+  const [caraterDor, setCaraterDor] = useState([]);
+  const [tempoDor, setTempoDor] = useState("");
+  const [melhora, setMelhora] = useState([]);
+  const [piora, setPiora] = useState([]);
+  const [hda, setHda] = useState("");
+  const [comorbid, setComorbid] = useState([]);
+  const [antec, setAntec] = useState([]);
+  const [meds, setMeds] = useState("");
+  const [yellowFlagsState, setYellowFlagsState] = useState([]);
+  const [selectedRedFlags, setSelectedRedFlags] = useState([]);
+
+  // Funcional
+  const [evaMov, setEvaMov] = useState(null);
+  const [evaRep, setEvaRep] = useState(null);
+  const [avds, setAvds] = useState([]);
+  const [objTrat, setObjTrat] = useState([]);
+  const [nivelAti, setNivelAti] = useState("");
+
+  // Físico
+  const [postura, setPostura] = useState([]);
+  const [marcha, setMarcha] = useState("");
+  const [edema, setEdema] = useState("");
+  const [palpacao, setPalpacao] = useState("");
+  const [sensib, setSensib] = useState("");
+  const [reflexos, setReflexos] = useState("");
+  const [forca, setForca] = useState([]);
+  const addF = () => setForca(f => [...f, { id: _gId++, muscle: "", value: "" }]);
+  const updF = (id, row) => setForca(f => f.map(r => r.id === id ? row : r));
+  const remF = id => setForca(f => f.filter(r => r.id !== id));
+
+  // Goniometria
+  const [gonio, setGonio] = useState([{ id: 1, joint: "", movement: "", value: "" }]);
+  const addG = () => setGonio(g => [...g, { id: _gId++, joint: "", movement: "", value: "" }]);
+  const updG = (id, row) => setGonio(g => g.map(r => r.id === id ? row : r));
+  const remG = id => setGonio(g => g.filter(r => r.id !== id));
+
+  const [tests, setTests] = useState({});
+  const [diagnosticoCinesio, setDiagnosticoCinesio] = useState("");
+  const [obs, setObs] = useState("");
+  const [aiLoad, setAiLoad] = useState(false);
+  const [aiRes, setAiRes] = useState("");
+  const [impressaoClinica, setImpressaoClinica] = useState("");
+
+  const [signatures, setSignatures] = useState(() => {
+    try { const d = localStorage.getItem("sasyra_signatures"); return d ? JSON.parse(d) : {}; } catch { return {}; }
+  });
+  const saveSignatures = (next) => {
+    setSignatures(next);
+    try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch { /* ignore */ }
+  };
+
+  const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  const [expandedCats, setExpandedCats] = useState([]);
+  const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [assessmentScales, setAssessmentScales] = useState([]);
+  const scalesSectionRef = useRef(null);
+  const evolScalesSectionRef = useRef(null);
+  const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
+  const [waShare, setWaShare] = useState({ open: false, title: "", text: "", defaultRecipient: "patient" });
+
+  const loadAssessment = (a) => {
+    editingAssessmentIdRef.current = a.id != null ? a.id : null;
+    setQueixa(a.queixa || ""); setQueixaKey(a.queixaKey || "");
+    setLocalDor(a.localDor || []); setCaraterDor(a.caraterDor || []);
+    setTempoDor(a.tempoDor || ""); setMelhora(a.melhora || []); setPiora(a.piora || []);
+    setHda(a.hda || ""); setComorbid(a.comorbid || []); setAntec(a.antec || []);
+    setMeds(a.meds || ""); setYellowFlagsState(a.yellowFlagsState || []); setSelectedRedFlags(a.selectedRedFlags || []);
+    setEvaMov(a.evaMov ?? null); setEvaRep(a.evaRep ?? null);
+    setAvds(a.avds || []); setObjTrat(a.objTrat || []); setNivelAti(a.nivelAti || "");
+    setPostura(a.postura || []); setMarcha(a.marcha || ""); setEdema(a.edema || "");
+    setPalpacao(a.palpacao || ""); setSensib(a.sensib || ""); setReflexos(a.reflexos || "");
+    setForca(Array.isArray(a.forca) ? a.forca : (a.forca && typeof a.forca === "object" ? Object.entries(a.forca).filter(([, v]) => v).map(([k, v]) => ({ id: _gId++, muscle: k, value: v })) : []));
+    setGonio(a.gonio || [{ id: 1, joint: "", movement: "", value: "" }]);
+    setTests(a.tests || {}); setObs(a.obs || ""); setRegiao(a.regiao || "Centro-Oeste");
+    setDiagnosticoCinesio(a.diagnosticoCinesio || "");
+    setAssessmentScales(Array.isArray(a.scales) ? a.scales : []);
+    if (a.aiRes || a.impressaoClinica) setAiRes(a.aiRes || a.impressaoClinica || "");
+  };
+
+  const resetAssessment = () => {
+    editingAssessmentIdRef.current = null;
+    setQueixa(""); setQueixaKey(""); setLocalDor([]); setCaraterDor([]);
+    setTempoDor(""); setMelhora([]); setPiora([]); setHda("");
+    setComorbid([]); setAntec([]); setMeds(""); setYellowFlagsState([]); setSelectedRedFlags([]);
+    setEvaMov(null); setEvaRep(null); setAvds([]); setObjTrat([]); setNivelAti("");
+    setPostura([]); setMarcha(""); setEdema(""); setPalpacao(""); setSensib("");
+    setReflexos(""); setForca([]);
+    setGonio([{ id: 1, joint: "", movement: "", value: "" }]);
+    setTests({}); setObs(""); setRegiao("Centro-Oeste");
+    setDiagnosticoCinesio(""); setAiRes(""); setImpressaoClinica("");
+    setAssessmentScales([]);
+    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  };
+
+  const lastPidRef = useRef(null);
+  const hydratedPidsRef = useRef(new Set());
+  const saveGuardRef = useRef(false);
+  const editingAssessmentIdRef = useRef(null);
+  useEffect(() => {
+    if (!pid) return;
+    const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+    const pidChanged = lastPidRef.current !== pid;
+    if (pidChanged) {
+      lastPidRef.current = pid;
+      if (patientAssessments.length > 0) {
+        const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+        loadAssessment(sorted[0]);
+        hydratedPidsRef.current.add(pid);
+      } else {
+        resetAssessment();
+      }
+      return;
+    }
+    if (!hydratedPidsRef.current.has(pid) && patientAssessments.length > 0) {
+      const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+      loadAssessment(sorted[0]);
+      hydratedPidsRef.current.add(pid);
+    }
+  }, [pid, assessmentHistory]);
+
+  useEffect(() => {
+    if (!queixa) return;
+    const regions = detectLocalDor(queixa);
+    if (regions.length === 0) return;
+    setGonio(g => {
+      const currentJoints = g.map(row => row.joint);
+      const jointsToAdd = [...new Set(regions.map(r => REGION_TO_JOINT[r]).filter(Boolean))].filter(j => !currentJoints.includes(j));
+      if (jointsToAdd.length === 0) return g;
+      const existing = [...g];
+      const onlyEmpty = existing.length === 1 && !existing[0].joint && !existing[0].movement && !existing[0].value;
+      if (onlyEmpty) {
+        existing[0] = { ...existing[0], joint: jointsToAdd[0] };
+        jointsToAdd.slice(1).forEach(j => existing.push({ id: _gId++, joint: j, movement: "", value: "" }));
+      } else {
+        jointsToAdd.forEach(j => existing.push({ id: _gId++, joint: j, movement: "", value: "" }));
+      }
+      return existing;
+    });
+  }, [queixa]);
+
+  const currentLogs = useMemo(() => logs.filter(l => l.patientId === pid), [logs, pid]);
+  const kb = useMemo(() => resolveKBWithTests(queixaKey, KB), [queixaKey]);
+  const queixaKeys = useMemo(() => detectMultipleKB(queixa), [queixa]);
+  const kbList = useMemo(() => queixaKeys.map(k => resolveKBWithTests(k, KB)).filter(Boolean), [queixaKeys]);
+  const evidence = EVIDENCE[queixaKey];
+  const cifSuggestions = useMemo(
+    () => dedupeCifCodeStrings([...new Set(queixaKeys.flatMap(k => EVIDENCE[k]?.cif || []))], { maxTotal: 10 }),
+    [queixaKeys]
+  );
+  const mergedRedFlags = useMemo(() => [...new Set(kbList.flatMap(k => k?.redFlags || []))], [kbList]);
+  const mergedEscalas = useMemo(() => [...new Set(kbList.flatMap(k => k?.escalas || []))], [kbList]);
+  const autoCIF = useMemo(
+    () => {
+      const gonioWithRef = (gonio || []).map(g => ({
+        ...g,
+        ref: g?.joint && g?.movement ? getRef(g.movement, g.joint) : null,
+      }));
+      return generateCIF({
+        evaMov,
+        evaRep,
+        avds,
+        localDor,
+        gonio: gonioWithRef,
+        forca,
+        tests,
+        yellowFlags: yellowFlagsState,
+        tempoDor,
+        queixaKeys,
+      });
+    },
+    [evaMov, evaRep, avds, localDor, gonio, forca, tests, yellowFlagsState, tempoDor, queixaKeys]
+  );
+  const imc = useMemo(() => calcIMC(pt.peso, pt.altura), [pt.peso, pt.altura]);
+
+  const isEvaValid = evaMov !== null && evaMov !== undefined && evaMov !== "";
+  const hasFilledTests = kbList.length > 0 && Object.values(tests || {}).some(v => v !== "" && v !== undefined && v !== null && v !== "Não realizado");
+  const { steps: progSteps, pct: progPct } = useProgress(pt, queixa, isEvaValid ? evaMov : null, gonio, hasFilledTests ? tests : {}, kb);
+
+  const saveAssessment = () => {
+    if (!pid) return;
+    if (saveGuardRef.current) return;
+    saveGuardRef.current = true;
+    setTimeout(() => { saveGuardRef.current = false; }, 1200);
+    const nowIso = new Date().toISOString();
+    const prevEntries = assessmentHistory.filter(a => a.patientId === pid);
+    const prevEntry = prevEntries.length > 0 ? prevEntries[prevEntries.length - 1] : null;
+    const prevTrail = Array.isArray(prevEntry?.auditTrail) ? prevEntry.auditTrail : [];
+    const recordedBy = {
+      nome: user?.nome || "Fisioterapeuta",
+      crefito: user?.crefito || "",
+    };
+    const coreFields = {
+      patientId: pid,
+      queixa, queixaKey, localDor, caraterDor, tempoDor, melhora, piora, hda,
+      comorbid, antec, meds, yellowFlagsState, selectedRedFlags, evaMov, evaRep, avds, objTrat, nivelAti,
+      postura, marcha, edema, palpacao, sensib, reflexos, forca, gonio, tests, obs, regiao,
+      diagnosticoCinesio, aiRes, scales: assessmentScales,
+    };
+    const contentHash = computeClinicalRecordHash({ ...coreFields, data: nowIso.slice(0, 10), recordedBy });
+
+    const editingId = editingAssessmentIdRef.current;
+    const editingEntry = editingId != null ? assessmentHistory.find(a => a.id === editingId) : null;
+    if (editingEntry) {
+      const updatedEntry = {
+        ...editingEntry,
+        ...coreFields,
+        date: nowIso.slice(0, 10),
+        data: nowIso.slice(0, 10),
+        updatedAt: nowIso,
+        contentHash,
+        recordedBy,
+        auditTrail: [
+          ...(Array.isArray(editingEntry.auditTrail) ? editingEntry.auditTrail : []).slice(-19),
+          { at: nowIso, action: "edited", by: recordedBy.nome, crefito: recordedBy.crefito, contentHash },
+        ],
+      };
+      setAssessmentHistory(prev => prev.map(a => (a.id === editingId ? updatedEntry : a)));
+      hydratedPidsRef.current.add(pid);
+      onPersistAssessment?.(updatedEntry);
+      return;
+    }
+
+    const todayStr = nowIso.slice(0, 10);
+    const duplicateToday = prevEntries.some(a =>
+      a.contentHash === contentHash && ((a.date || a.data) === todayStr)
+    );
+    if (duplicateToday) {
+      window.alert("Avaliação idêntica já foi salva hoje para este paciente. Nenhuma duplicata foi criada.");
+      return;
+    }
+    const entry = {
+      id: Date.now(),
+      date: nowIso.slice(0, 10),
+      data: nowIso.slice(0, 10),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      supersedesId: prevEntry?.id || null,
+      recordedBy,
+      contentHash,
+      isLocked: true,
+      auditTrail: [
+        ...prevTrail.slice(-19),
+        {
+          at: nowIso,
+          action: prevEntry ? "new_version" : "created",
+          by: recordedBy.nome,
+          crefito: recordedBy.crefito,
+          contentHash,
+        },
+      ],
+      ...coreFields,
+    };
+    setAssessmentHistory(prev => [...prev, entry]);
+    hydratedPidsRef.current.add(pid);
+    onPersistAssessment?.(entry);
+  };
+
+  const runAI = async (payPerUse = false) => {
+    setAiLoad(true); setAiRes("");
+    try {
+      const unified = pid ? getUnifiedPatientRecord(pt) : null;
+      const snapshot = unified ? extractClinicalSnapshot(unified, "ortopedica") : null;
+      const crossContext = snapshot && snapshot.specialties?.length > 1
+        ? `\n\nHISTÓRICO INTEGRADO MULTIESPECIALIDADE:\n${formatSnapshotForPrompt(snapshot)}`
+        : "";
+
+      const summary = [
+        `Paciente: [ANONIMIZADO], Idade: ${calcIdade}, Sexo: ${safeText(pt.sexo)}, Lateralidade: ${safeText(pt.lateralidade)}, Ocupação: ${safeText(pt.profissao)}`,
+        `IMC: ${imc?.value || "—"} (${imc?.l || "—"}), Peso: ${safeText(pt.peso)}kg, Altura: ${safeText(pt.altura)}cm`,
+        `Queixa: ${queixa}`,
+        `Local: ${localDor.join(", ")} | Caráter: ${caraterDor.join(", ")} | Tempo: ${tempoDor}`,
+        `Melhora: ${melhora.join(", ")} | Piora: ${piora.join(", ")}`,
+        `HDA: ${hda}`,
+        `EVA mov: ${evaMov ?? "—"}/10 | EVA rep: ${evaRep ?? "—"}/10`,
+        `Nível atividade: ${nivelAti} | AVDs comprometidas: ${avds.join(", ")}`,
+        `Postura: ${postura.join(", ")} | Marcha: ${marcha}`,
+        `Edema: ${edema} | Sensibilidade: ${sensib} | Reflexos: ${reflexos}`,
+        `Força: ${forca.filter(r => r.value).map(r => `${r.muscle}:${r.value}`).join(", ")}`,
+        `Goniometria: ${gonio.filter(g => g.value).map(g => `${g.joint} ${g.movement}:${g.value}°`).join("; ")}`,
+        `Testes: ${Object.entries(tests).filter(([, v]) => v && v !== "Não realizado").map(([k, v]) => { const s = k.indexOf("|"); return s > 0 ? `${k.slice(0, s)} — ${k.slice(s + 1)}: ${v}` : `${k}: ${v}`; }).join("; ")}`,
+        `Comorbidades: ${comorbid.join(", ")} | Antecedentes: ${antec.join(", ")} | Medicamentos: ${meds}`,
+        `Red Flags: ${selectedRedFlags.join(", ") || "Nenhuma"} | Yellow flags: ${yellowFlagsState.join(", ")}`,
+        `CIF auto (por domínio): ${groupCifByDomain(autoCIF, { maxTotal: 10 }).map(g => `${g.heading}: ${g.items.map(c => c.formatted || `${c.code}.${c.qualifier}`).join(", ")}`).join(" | ")}`,
+        `Observações: ${obs}`,
+        crossContext,
+      ].filter(Boolean).join("\n");
+
+      const appliedOrthoScales = [];
+      if (evaMov !== null && evaMov !== undefined && evaMov !== "") {
+        appliedOrthoScales.push({
+          name: "Escala Visual Analógica (EVA — Movimento)",
+          score: Number(evaMov),
+          max: 10,
+          classification: Number(evaMov) >= 7 ? "Dor intensa" : Number(evaMov) >= 4 ? "Dor moderada" : "Dor leve",
+        });
+      }
+      const pushScale = (s) => {
+        if (!s) return;
+        appliedOrthoScales.push({
+          name: s.scaleName || s.shortName || s.scale,
+          score: s.raw ?? null,
+          pct: s.pct,
+          classification: s.interpretation || "",
+        });
+      };
+      for (const s of assessmentScales || []) pushScale(s);
+      for (const s of df?.sessionScales || []) pushScale(s);
+      if (!(df?.sessionScales?.length) && df?.escalaData) pushScale(df.escalaData);
+      for (const l of currentLogs || []) {
+        if (l?.sessionScales?.length) for (const s of l.sessionScales) pushScale(s);
+        else if (l?.escalaData) pushScale(l.escalaData);
+      }
+
+      const result = await analyzeClinicalSnapshot({
+        moduleId: "ortopedica",
+        specialty: "ortopedica",
+        language: i18n.language || "pt-BR",
+        patientId: pid,
+        patientName: pt.nome,
+        queixa,
+        snapshot,
+        appliedScales: appliedOrthoScales,
+        summaryText: summary,
+        quotaHandler: ({ phase, result: aiResult }) => {
+          if (phase === "check") {
+            if (!payPerUse && aiRemaining <= 0 && !canUseFeature?.("ai")) {
+              return { allowed: false, reason: "Limite de avaliações/análises do plano atingido." };
+            }
+            return { allowed: true, deferredCommit: true };
+          }
+          if (phase === "commit") {
+            if (aiResult?.fallback) {
+              return { allowed: true, skipped: true };
+            }
+            const ok = payPerUse ? buyAndUseAI() : consumeAI();
+            return { allowed: ok };
+          }
+          return { allowed: true };
+        },
+      });
+      setAiRes(result.text);
+    } catch (err) {
+      if (err?.status === 429 || err?.code === "AI_RATE_LIMIT") {
+        setAiRes(err.message);
+      } else {
+        const rawMsg = String(err?.message || "");
+        const safeMsg = /\/api\/anthropic|chave de api|proxy/i.test(rawMsg) || !rawMsg
+          ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
+          : rawMsg;
+        setAiRes(safeMsg);
+      }
+    }
+    setAiLoad(false);
+  };
+
+  const addLog = () => {
+    const nowIso = new Date().toISOString();
+    const recordedBy = {
+      nome: user?.nome || "Fisioterapeuta",
+      crefito: user?.crefito || "",
+    };
+    const nextLogBase = {
+      ...df,
+      id: Date.now(),
+      patientId: pid,
+      moduleId: "ortopedica",
+      sessaoNum: logs.filter(x => x.patientId === pid).length + 1,
+      recordedAt: nowIso,
+      recordedBy,
+      immutableNotice: true,
+      isLocked: true,
+    };
+    const contentHash = computeClinicalRecordHash(nextLogBase);
+    const newLog = { ...nextLogBase, contentHash };
+    setLogs(l => [newLog, ...l]);
+    onPersistLog?.(newLog);
+    setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  };
+
+  const handleScaleSave = (result) => {
+    const str = `${result.shortName}: ${result.pct}% — ${result.interpretation}`;
+    setDf(f => {
+      const sessionScales = [...(f.sessionScales || [])];
+      const idx = sessionScales.findIndex(s => (s.scale || s.shortName) === (result.scale || result.shortName) || s.shortName === result.shortName);
+      if (idx >= 0) sessionScales[idx] = result;
+      else sessionScales.push(result);
+      return { ...f, escalas: str, escalaData: result, sessionScales };
+    });
+    setScaleModal({ open: false, scale: null });
+  };
+
+  const setSessionScales = (next) => {
+    setDf(f => ({ ...f, sessionScales: next, escalaData: next?.length ? next[next.length - 1] : null, escalas: next?.length ? `${next[next.length - 1].shortName}: ${next[next.length - 1].pct}% — ${next[next.length - 1].interpretation}` : "" }));
+  };
+
+  const handlePrintFullReport = () => {
+    if (!canExportFullReport && typeof onPaywallExport === "function") {
+      onPaywallExport();
+      return;
+    }
+    window.print();
+  };
+
+  const isMobile = useMediaQuery("(max-width:767px)");
+  const isCompactNav = useMediaQuery("(max-width:960px)");
+  const [now] = useState(() => Date.now());
+  const calcIdade = useMemo(() => pt.dataNasc ? `${Math.floor((now - new Date(pt.dataNasc).getTime()) / 31557600000)} anos` : "—", [pt.dataNasc, now]);
+  const rfEval = evaluateRedFlags(selectedRedFlags, "ortopedica");
+
+  const navItems = [
+    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment(); onBackToPatients?.(); }, active: false },
+    { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: onOpenAgenda, active: false },
+    { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: onOpenFinanceiro, active: false },
+    { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => setTab("avaliacao"), active: tab === "avaliacao" },
+    { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => setTab("diario"), active: tab === "diario" },
+    { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => setTab("relatorio"), active: tab === "relatorio" },
+    { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => setTab("evidencias"), active: tab === "evidencias" },
+  ];
+  const currentSectionLabel = (navItems.find((n) => n.active) || {}).lb || t("nav.assessment");
+
+  return (
+    <div style={{ background: C.bg, minHeight: "100vh", fontFamily: F, color: C.text }}>
+      {/* Wrapper sticky unificado para os 2 níveis de navegação */}
+      <div className="no-print" style={{ position: "sticky", top: 0, zIndex: 50 }}>
+        {/* Nível 1: Barra Global Limpa (sem quebrar linha no desktop) */}
+        <header style={{
+          background: C.surface,
+          borderBottom: `1px solid ${C.border}`,
+          padding: isMobile ? "8px 12px" : "0 14px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          minHeight: isMobile ? 56 : (isCompactNav ? "auto" : 56),
+          gap: 8,
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          overflowX: "clip",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
+            <SasyraLogo size="sm" showSubtitle={false} />
+          </div>
+
+          {isMobile ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                style={{
+                  background: C.surface,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 999,
+                  padding: "7px 14px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: C.text,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  maxWidth: "calc(100vw - 190px)",
+                  overflow: "hidden",
+                }}
+              >
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentSectionLabel}</span>
+                <span style={{ color: C.textMuted, fontSize: 12 }}>▾</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Abrir menu"
+                style={{
+                  width: 40, height: 40, borderRadius: 9,
+                  background: C.surface, border: `1px solid ${C.border}`,
+                  color: C.text, cursor: "pointer",
+                  display: "inline-flex", alignItems: "center", justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Menu size={18} strokeWidth={1.75} />
+              </button>
+            </>
+          ) : (
+            <>
+              <nav
+                aria-label="Clinical navigation"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 2,
+                  flexWrap: isCompactNav ? "wrap" : "nowrap",
+                  maxWidth: "100%",
+                }}
+              >
+                {navItems.map(({ k, IconComp, lb, onClick, active }) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={onClick}
+                    style={{
+                      background: active ? C.greenBg : "transparent",
+                      border: `1px solid ${active ? "var(--primary)" : "transparent"}`,
+                      borderRadius: 7,
+                      padding: "5px 7px",
+                      fontSize: 11.5,
+                      fontWeight: active ? 600 : 500,
+                      color: active ? C.green : C.textSub,
+                      cursor: "pointer",
+                      fontFamily: F,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      whiteSpace: "nowrap",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <IconComp size={13} strokeWidth={1.75} /> {lb}
+                  </button>
+                ))}
+              </nav>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={onOpenSubscription}
+                  style={{
+                    background: plan === "trial" ? C.amberBg : C.greenBg,
+                    border: `1px solid ${plan === "trial" ? C.amber : C.border}`,
+                    borderRadius: 7,
+                    padding: "4px 8px",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    color: plan === "trial" ? C.amber : C.green,
+                    cursor: "pointer",
+                    fontFamily: F,
+                    whiteSpace: "nowrap",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Star size={11} strokeWidth={1.75} /> {planLabel}
+                </button>
+                <LanguageSwitcher compact />
+                {onToggleTheme && (
+                  <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    style={{
+                      width: 28, height: 28, borderRadius: 7,
+                      background: C.surface, border: `1px solid ${C.border}`,
+                      color: C.textSub, cursor: "pointer",
+                      display: "inline-flex", alignItems: "center", justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                    title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                    aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                  >
+                    {theme === "dark" ? <Sun size={13} strokeWidth={1.75} /> : <Moon size={13} strokeWidth={1.75} />}
+                  </button>
+                )}
+                {onBackToModules && (
+                  <button
+                    type="button"
+                    onClick={() => { if (pid) saveAssessment(); onBackToModules(); }}
+                    style={ghostBtn({ padding: "5px 8px", fontSize: 11, whiteSpace: "nowrap", gap: 4 })}
+                    title={t("nav.modulesTooltip")}
+                  >
+                    <LayoutGrid size={12} strokeWidth={1.75} /> {t("nav.backToModules")}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </header>
+
+        {/* Nível 2: Contexto do Paciente Ativo & Progresso Clicável */}
+        <div style={{ background: C.cardAlt, borderBottom: `1px solid ${C.border}`, padding: isMobile ? "7px 12px" : "7px 16px" }}>
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: isMobile ? 8 : 16,
+            maxWidth: 1180,
+            margin: "0 auto",
+            flexWrap: isMobile ? "wrap" : "nowrap",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, flexWrap: isMobile ? "wrap" : "nowrap", maxWidth: "100%" }}>
+              {pt.nome && (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: "3px 10px 3px 4px" }}>
+                  <div style={{ width: 22, height: 22, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: C.green, flexShrink: 0 }}>
+                    {pt.nome[0]?.toUpperCase()}
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text, maxWidth: isMobile ? 120 : 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {formatDisplayName({ nome: pt.nome })}
+                  </span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsExpress(e => !e)}
+                style={{
+                  background: isExpress ? C.amberBg : C.surface,
+                  border: `1px solid ${isExpress ? C.amber : C.border}`,
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  fontSize: 11,
+                  fontWeight: isExpress ? 700 : 500,
+                  color: isExpress ? C.amber : C.textSub,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  whiteSpace: "nowrap",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <Zap size={12} strokeWidth={1.75} />
+                {isExpress ? t("moduleData.ortopedica.expressOnLabel") : t("moduleData.ortopedica.expressLabel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setVideoLibraryOpen(true)}
+                style={{
+                  background: C.surface,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: C.green,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  whiteSpace: "nowrap",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <Video size={12} strokeWidth={1.75} />
+                Biblioteca de Manobras
+              </button>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: isMobile ? "100%" : 280 }}>
+              <div style={{ display: "flex", gap: 4, flex: 1 }}>
+                {progSteps.map(s => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    onClick={() => {
+                      if (isExpress) setIsExpress(false);
+                      setTab("avaliacao");
+                      setFocusedSection({ key: s.key, ts: Date.now() });
+                    }}
+                    style={{
+                      flex: 1,
+                      background: "transparent",
+                      border: "none",
+                      padding: "2px 0",
+                      cursor: "pointer",
+                      fontFamily: F,
+                      textAlign: "center",
+                    }}
+                  >
+                    <div style={{ height: 3, background: s.done ? C.green : C.borderLight, borderRadius: 99, transition: "background 0.2s" }} />
+                    <div style={{ fontSize: 10, fontWeight: s.done ? 600 : 500, color: s.done ? C.green : C.textMuted, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {s.label}
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: progPct === 100 ? C.emerald : C.textSub, minWidth: 34, textAlign: "right" }}>
+                {progPct}%
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {isMobile && mobileMenuOpen && (
+        <div className="no-print" style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(15,23,42,0.5)", backdropFilter: "blur(2px)" }} onClick={() => setMobileMenuOpen(false)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "absolute", top: 0, right: 0, bottom: 0, width: "min(320px, 88vw)",
+              background: "var(--surface)", borderLeft: `1px solid ${C.border}`,
+              display: "flex", flexDirection: "column", fontFamily: F, color: C.text,
+              boxShadow: "var(--shadow-hover)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: `1px solid ${C.border}` }}>
+              <SasyraLogo size="sm" showSubtitle={false} />
+              <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Fechar menu" style={{ width: 36, height: 36, borderRadius: 8, background: C.surface, border: `1px solid ${C.border}`, color: C.text, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                <X size={18} strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", padding: "10px 12px" }}>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "8px 4px 8px" }}>Navegação</div>
+              {navItems.map(({ k, IconComp, lb, onClick, active }) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); onClick(); }}
+                  style={{
+                    width: "100%", minHeight: 46,
+                    background: active ? C.greenBg : "transparent",
+                    border: `1px solid ${active ? "var(--primary)" : "transparent"}`,
+                    borderRadius: 10, padding: "12px 14px",
+                    cursor: "pointer", fontFamily: F,
+                    display: "flex", alignItems: "center", gap: 12,
+                    fontSize: 14, fontWeight: active ? 700 : 500,
+                    color: active ? C.green : C.text,
+                    marginBottom: 4, textAlign: "left",
+                  }}
+                >
+                  <IconComp size={17} strokeWidth={1.75} style={{ color: active ? C.green : C.textSub, flexShrink: 0 }} />
+                  {lb}
+                </button>
+              ))}
+
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "18px 4px 8px", display: "flex", alignItems: "center", gap: 6 }}>
+                <Settings size={13} strokeWidth={1.75} /> Configurações / Preferências
+              </div>
+
+              {onBackToModules && (
+                <button
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); if (pid) saveAssessment(); onBackToModules(); }}
+                  style={{ width: "100%", minHeight: 44, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 6, textAlign: "left" }}
+                >
+                  <LayoutGrid size={16} strokeWidth={1.75} style={{ color: C.textSub }} /> Especialidade / Módulos
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); onOpenSubscription?.(); }}
+                style={{ width: "100%", minHeight: 44, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 6, textAlign: "left" }}
+              >
+                <Star size={16} strokeWidth={1.75} style={{ color: C.textSub }} /> Plano: {planLabel}
+              </button>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Idioma (PT-BR / EN)</span>
+                <LanguageSwitcher />
+              </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Modo {theme === "dark" ? "Claro" : "Escuro"}</span>
+                  <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    style={{ width: 40, height: 40, borderRadius: 9, background: C.surface, border: `1px solid ${C.border}`, color: C.textSub, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
+                  >
+                    {theme === "dark" ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}` }}>
+                <InstagramLink variant="text" />
+              </div>
+            </div>
+          </div>
+      )}
+
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: isMobile ? "12px 8px" : "20px 16px" }}> {rfEval.urgentReferral && (
+          <div style={{ background: C.redBg, border: `1.5px solid ${C.red}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+            <AlertTriangle size={16} strokeWidth={2} style={{ flexShrink: 0 }} />
+            <span>{rfEval.bannerMessage}</span>
+          </div>
+        )}
+
+        {isExpress ? (
+          <Suspense fallback={<LazyFallback />}>
+            <ExpressAssessment
+              pt={pt} up={up}
+              queixa={queixa} setQueixa={setQueixa} setQueixaKey={setQueixaKey}
+              localDor={localDor} setLocalDor={setLocalDor}
+              setRegiao={setRegiao}
+              impressaoClinica={impressaoClinica} setImpressaoClinica={setImpressaoClinica}
+              onSave={saveExpressAssessment}
+              onCancel={() => setIsExpress(false)}
+            />
+          </Suspense>
+        ) : (tab === "avaliacao" && (
+          <Suspense fallback={<LazyFallback />}>
+            <Assessment
+              pt={pt} up={up} regiao={regiao} setRegiao={setRegiao}
+              queixa={queixa} setQueixa={setQueixa} setQueixaKey={setQueixaKey}
+              localDor={localDor} setLocalDor={setLocalDor}
+              caraterDor={caraterDor} setCaraterDor={setCaraterDor}
+              tempoDor={tempoDor} setTempoDor={setTempoDor}
+              melhora={melhora} setMelhora={setMelhora}
+              piora={piora} setPiora={setPiora}
+              hda={hda} setHda={setHda}
+              comorbid={comorbid} setComorbid={setComorbid}
+              antec={antec} setAntec={setAntec}
+              meds={meds} setMeds={setMeds}
+              yellowFlagsState={yellowFlagsState} setYellowFlagsState={setYellowFlagsState}
+              selectedRedFlags={selectedRedFlags} setSelectedRedFlags={setSelectedRedFlags}
+              evaMov={evaMov} setEvaMov={setEvaMov}
+              evaRep={evaRep} setEvaRep={setEvaRep}
+              avds={avds} setAvds={setAvds}
+              objTrat={objTrat} setObjTrat={setObjTrat}
+              nivelAti={nivelAti} setNivelAti={setNivelAti}
+              postura={postura} setPostura={setPostura}
+              marcha={marcha} setMarcha={setMarcha}
+              edema={edema} setEdema={setEdema}
+              palpacao={palpacao} setPalpacao={setPalpacao}
+              sensib={sensib} setSensib={setSensib}
+              reflexos={reflexos} setReflexos={setReflexos}
+              forca={forca} addF={addF} updF={updF} remF={remF}
+              gonio={gonio} addG={addG} updG={updG} remG={remG}
+              tests={tests} setTests={setTests}
+              obs={obs} setObs={setObs}
+              aiLoad={aiLoad} runAI={runAI} aiRes={aiRes}
+              kb={kb} kbList={kbList} queixaKeys={queixaKeys}
+              evidence={evidence} cifSuggestions={cifSuggestions} autoCIF={autoCIF} imc={imc}
+              mergedRedFlags={mergedRedFlags} mergedEscalas={mergedEscalas}
+              appliedScales={assessmentScales}
+              onRecommendScale={(name) => scalesSectionRef.current?.openScale(name)}
+              progSteps={progSteps} detectKB={detectKB}
+              diagnosticoCinesio={diagnosticoCinesio} setDiagnosticoCinesio={setDiagnosticoCinesio}
+              assessmentHistory={assessmentHistory} saveAssessment={saveAssessment}
+              loadAssessment={loadAssessment} resetAssessment={resetAssessment}
+              patientId={pid}
+              focusedSection={focusedSection}
+              tryFeature={tryFeature} plan={plan} canUseFeature={canUseFeature}
+              onUpgrade={onUpgrade}
+              aiRemaining={aiRemaining} aiLimit={aiLimit}
+              hasExpansion={hasExpansion} purchaseAIExpansion={purchaseAIExpansion}
+              onOpenVideoLibrary={() => setVideoLibraryOpen(true)}
+            />
+          </Suspense>
+        ))}
+
+        {tab === "avaliacao" && (
+          <ClinicalScalesSection
+            ref={scalesSectionRef}
+            value={assessmentScales}
+            onChange={setAssessmentScales}
+            recommended={mergedEscalas}
+            accent={C.green}
+            mode="avaliacao"
+          />
+        )}
+
+        {tab === "evidencias" && (
+          <Suspense fallback={<LazyFallback />}>
+            <EvidencePanel evidence={EVIDENCE} kb={KB} />
+          </Suspense>
+        )}
+
+        {tab === "diario" && <> <ClinicalScalesSection
+            ref={evolScalesSectionRef}
+            value={df.sessionScales || []}
+            onChange={setSessionScales}
+            recommended={mergedEscalas}
+            compareTo={assessmentScales}
+            accent={C.green}
+            mode="evolucao"
+          />
+          {pt.sessoesAuth && (
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 12, marginBottom: 14 }}> {[
+                ["Sessões realizadas", currentLogs.length, C.green],
+                ["Autorizadas", pt.sessoesAuth, C.amber],
+                ["Restantes", Math.max(0, Number(pt.sessoesAuth) - currentLogs.length), currentLogs.length >= Number(pt.sessoesAuth) ? C.red : C.blue],
+              ].map(([l2, v, c]) => (
+                <div key={l2} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 16px", textAlign: "center" }}>
+                  <div style={{ fontSize: 10, color: C.textMuted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{l2}</div>
+                  <div style={{ fontSize: 30, fontWeight: 900, color: c, lineHeight: 1 }}>{v}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <Section title="Registrar Nova Sessão" icon={<Calendar size={15} strokeWidth={1.75} />}>
+            <Row cols="1fr 120px 1fr" mobileCols="1fr">
+              <Field l="Data"><input type="date" value={df.data} onChange={e => setDf(f => ({ ...f, data: e.target.value }))} style={inp()} /></Field>
+              <Field l="P.A. (mmHg)">
+                <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                  <input type="number" min="0" max="300" placeholder="120" value={df.pa?.split("/")[0] || ""} onChange={e => setDf(f => ({ ...f, pa: (e.target.value || "") + (df.pa?.includes("/") ? "/" + df.pa.split("/")[1] : "/") }))} style={{ ...inp({ textAlign: "center", padding: "9px 4px" }), flex: 1 }} />
+                  <span style={{ color: C.textMuted, fontWeight: 700, fontSize: 13 }}>/</span>
+                  <input type="number" min="0" max="200" placeholder="80" value={df.pa?.split("/")[1] || ""} onChange={e => setDf(f => ({ ...f, pa: (df.pa?.split("/")[0] || "") + "/" + (e.target.value || "") }))} style={{ ...inp({ textAlign: "center", padding: "9px 4px" }), flex: 1 }} />
+                </div>
+              </Field>
+              <EvaSlider label="EVA da sessão" value={df.eva} onChange={v => setDf(f => ({ ...f, eva: v }))} />
+            </Row>
+            <Field l="Procedimentos realizados"> {PROCEDIMENTOS_CATEGORIES.map(cat => {
+                const open = expandedCats.includes(cat.category);
+                return (
+                  <div key={cat.category} style={{ marginBottom: 6 }}>
+                    <div onClick={() => setExpandedCats(p => open ? p.filter(x => x !== cat.category) : [...p, cat.category])}
+                      style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "8px 10px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, userSelect: "none" }}>
+                      <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: C.green, flex: 1 }}>{cat.category}</span>
+                      <span style={{ fontSize: 10, color: C.textDim }}>{cat.items.length} procedimento{cat.items.length > 1 ? "s" : ""}</span>
+                    </div> {open && (
+                      <div style={{ padding: "8px 4px 4px 10px" }}>
+                        <TagSelect options={cat.items} value={df.procedimentos} onChange={v => setDf(f => ({ ...f, procedimentos: v }))} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </Field>
+            <Row cols="1fr 1fr" mobileCols="1fr">
+              <Field l="Resposta ao tratamento">
+                <SingleSelect options={["Excelente melhora", "Boa melhora", "Melhora parcial", "Sem melhora", "Piora", "Intercorrência"]}
+                  value={df.resposta} onChange={v => setDf(f => ({ ...f, resposta: v }))} activeColor={C.green} />
+              </Field>
+              <Field l="Escala aplicada nesta sessão">
+                <ScalePickerDropdown
+                  value=""
+                  accent={C.green}
+                  placeholder="Selecionar escala…"
+                  onSelect={(key) => {
+                    if (!key) return;
+                    let s = SCALES[key];
+                    if (!s) s = Object.values(SCALES).find(sc => sc.aliases?.includes(key));
+                    if (s) setScaleModal({ open: true, scale: s, key });
+                  }}
+                />
+                {df.sessionScales?.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                    {df.sessionScales.map((s, i) => (
+                      <span key={`${s.shortName}-${i}`} style={{ fontSize: 11, color: "var(--green)", fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "4px 10px", border: "1px solid var(--border)" }}>
+                        {s.shortName || s.scaleName}: {s.pct}% — {s.interpretation}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {df.sessionScales?.length === 0 && df.escalaData && (
+                  <div style={{ fontSize: 11, color: "var(--green)", marginTop: 6, fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border)" }}> {df.escalaData.shortName || df.escalaData.scaleName}: {df.escalaData.pct}% — {df.escalaData.interpretation}
+                  </div>
+                )}
+              </Field>
+            </Row>
+            <Field l="Meta para próxima sessão">
+              <input value={df.metas} onChange={e => setDf(f => ({ ...f, metas: e.target.value }))} style={inp()} placeholder="Progressão de carga, novo exercício…" />
+            </Field>
+            <Field l="Evolução clínica / prontuário">
+              <AudioField value={df.evolucao} onChange={v => setDf(f => ({ ...f, evolucao: typeof v === "function" ? v(f.evolucao) : v }))} rows={3}
+                placeholder="Paciente refere melhora de… Apresenta… Realizado… Tolerou bem…" />
+            </Field>
+
+            <div style={{ display: "flex", gap: 14, marginTop: 4, marginBottom: 6 }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
+                onClick={() => setDf(f => ({ ...f, _showAdm: !f._showAdm }))}> ADM {df._showAdm ? "▲" : "▼"}
+              </span>
+              <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
+                onClick={() => setDf(f => ({ ...f, _showMrc: !f._showMrc }))}> MRC {df._showMrc ? "▲" : "▼"}
+              </span>
+            </div> {df._showAdm && (
+              <div style={{ background: C.cardAlt, borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}> {df.adms.map((row, i) => (
+                  <GonioRow key={row._id || i} row={row} onUpdate={u => setDf(f => { const next = [...f.adms]; next[i] = u; return { ...f, adms: next }; })} onRemove={() => setDf(f => ({ ...f, adms: f.adms.filter((_, j) => j !== i) }))} />
+                ))}
+                <button onClick={() => setDf(f => ({ ...f, adms: [...f.adms, { _id: Date.now() + Math.random(), joint: JOINTS[0], movement: Object.keys(MVMT)[0], value: "" }] }))}
+                  style={{ background: "transparent", border: `1px dashed ${C.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: C.textMuted, cursor: "pointer", width: "100%", fontFamily: F, marginTop: 4 }}> + ADM
+                </button>
+              </div>
+            )}
+
+            {df._showMrc && (
+              <div style={{ background: C.cardAlt, borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}> {df.mrcs.map((row, i) => (
+                  <MRCRow key={row._id || i} row={row} onUpdate={u => setDf(f => { const next = [...f.mrcs]; next[i] = u; return { ...f, mrcs: next }; })} onRemove={() => setDf(f => ({ ...f, mrcs: f.mrcs.filter((_, j) => j !== i) }))} />
+                ))}
+                <button onClick={() => { const first = MUSCLES[0]; setDf(f => ({ ...f, mrcs: [...f.mrcs, { _id: Date.now() + Math.random(), muscle: first.id || first, value: "" }] })); }}
+                  style={{ background: "transparent", border: `1px dashed ${C.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: C.textMuted, cursor: "pointer", width: "100%", fontFamily: F, marginTop: 4 }}> + MRC
+                </button>
+              </div>
+            )}
+
+            <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
+          </Section> {currentLogs.length > 0 && (
+            <Section title={`Histórico — ${currentLogs.length} sessão(ões)`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map(log => {
+                const ec = (log.eva ?? 0) <= 3 ? C.green : (log.eva ?? 0) <= 6 ? C.amber : C.red;
+                return (
+                  <div key={log.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontSize: 11, background: C.greenBg, color: C.green, border: `1px solid ${C.green}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700 }}>Sessão {log.sessaoNum || "—"}</span>
+                        <span style={{ fontSize: 12, color: C.textMuted }}>{safeText(log.data || log.date)}</span>
+                        {log.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime()) && (
+                          <span style={{ fontSize: 10, color: C.textDim }}>
+                            · Reg. {new Date(log.recordedAt).toLocaleString("pt-BR")}
+                            {log.recordedBy?.crefito ? ` (${log.recordedBy.crefito})` : ""}
+                          </span>
+                        )}
+                        {log.contentHash && (
+                          <span title={`SHA-256: ${log.contentHash}`} style={{ fontSize: 9.5, fontWeight: 700, color: "#0F766E", background: "#CCFBF1", borderRadius: 5, padding: "1px 6px" }}>
+                            Imutável · {formatShortHash(log.contentHash, 8)}
+                          </span>
+                        )}
+                        {log.pa && <span style={{ fontSize: 11, color: C.red, fontWeight: 700 }}>PA: {log.pa}</span>}
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}> {log.resposta && <span style={{ fontSize: 11, color: C.textSub, background: C.cardAlt, borderRadius: 6, padding: "2px 8px" }}>{log.resposta}</span>}
+                        <span style={{ fontSize: 20, fontWeight: 900, color: ec, lineHeight: 1 }}>{formatEva(log.eva)}</span>
+                        <button
+                          type="button"
+                          onClick={() => setWaShare({
+                            open: true,
+                            title: `Enviar Evolução (Sessão ${log.sessaoNum || "—"}) via WhatsApp`,
+                            defaultRecipient: "patient",
+                            text: buildEvolutionWhatsAppText({
+                              patientName: pt.nome,
+                              moduleLabel: "Fisioterapia Ortopédica",
+                              log,
+                              professional: user,
+                            }),
+                          })}
+                          title="Enviar evolução para paciente ou médico via WhatsApp"
+                          style={{
+                            background: "#DCFCE7",
+                            color: "#15803D",
+                            border: "1px solid #16A34A40",
+                            borderRadius: 7,
+                            padding: "4px 9px",
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            fontFamily: F,
+                          }}
+                        >
+                          <MessageCircle size={12} strokeWidth={2} /> WhatsApp
+                        </button>
+                      </div>
+                    </div> {(log.procedimentos || []).length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}> {log.procedimentos.map(p =><span key={p} style={{ fontSize: 10, color: C.textMuted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "2px 7px" }}>{p}</span>)}
+                      </div>
+                    )}
+                    {log.evolucao && <p style={{ margin: "4px 0", fontSize: 13, color: C.text, lineHeight: 1.6 }}>{log.evolucao}</p>}
+                    {log.metas && <p style={{ margin: "6px 0 0", fontSize: 11, color: C.textMuted }}>→ Próxima: {log.metas}</p>}
+                  </div>
+                );
+              })}
+            </Section>
+          )}
+        </>}
+
+        {tab === "relatorio" && (() => {
+          const cleanOrthoAi = sanitizeAiForReport(aiRes);
+          const orthoExamRows = [
+            Array.isArray(postura) && postura.length > 0 ? ["Postura", safeList(postura)] : null,
+            marcha ? ["Padrão de Marcha", marcha] : null,
+            edema ? ["Edema", edema] : null,
+            palpacao ? ["Palpação", palpacao] : null,
+            sensib ? ["Sensibilidade", sensib] : null,
+            reflexos ? ["Reflexos", reflexos] : null,
+          ].filter(Boolean);
+          const orthoSpecialTests = extractSpecialTestsRows(tests);
+          const orthoScalesForReport = [];
+          for (const s of assessmentScales || []) {
+            orthoScalesForReport.push({
+              name: s.scaleName || s.shortName || s.scale,
+              score: s.raw ?? null,
+              pct: s.pct,
+              classification: s.interpretation || "",
+              source: "Avaliação",
+            });
+          }
+          for (const s of df?.sessionScales || []) {
+            orthoScalesForReport.push({
+              name: s.scaleName || s.shortName || s.scale,
+              score: s.raw ?? null,
+              pct: s.pct,
+              classification: s.interpretation || "",
+              source: "Evolução",
+            });
+          }
+          if (!(df?.sessionScales?.length) && df?.escalaData) {
+            orthoScalesForReport.push({
+              name: df.escalaData.scaleName || df.escalaData.shortName || df.escalaData.scale,
+              score: df.escalaData.raw ?? null,
+              pct: df.escalaData.pct,
+              classification: df.escalaData.interpretation || "",
+            });
+          }
+          for (const l of currentLogs || []) {
+            for (const s of l?.sessionScales || []) {
+              orthoScalesForReport.push({
+                name: s.scaleName || s.shortName || s.scale,
+                score: s.raw ?? null,
+                pct: s.pct,
+                classification: s.interpretation || "",
+                source: `Sessão ${l.sessaoNum || l.data || l.date || ""}`,
+              });
+            }
+            if (!(l?.sessionScales?.length) && l?.escalaData) {
+              orthoScalesForReport.push({
+                name: l.escalaData.scaleName || l.escalaData.shortName || l.escalaData.scale,
+                score: l.escalaData.raw ?? null,
+                pct: l.escalaData.pct,
+                classification: l.escalaData.interpretation || "",
+              });
+            } else if (!(l?.sessionScales?.length) && l?.escalas) {
+              orthoScalesForReport.push({ name: "Escala da Sessão", scoreDisplay: l.escalas, classification: l.data || l.date || "" });
+            }
+          }
+          return (
+          <Section title="Relatório Clínico Ortopédico" icon={<BarChart3 size={15} strokeWidth={1.75} />}>
+            {!user?.crefito && (
+              <div className="no-print" style={{ background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                <span><strong>Resolução COFFITO nº 414/2012:</strong> Preencha seu número de registro no CREFITO em Assinatura / Perfil para que conste obrigatoriamente no cabeçalho e rodapé dos laudos.</span>
+              </div>
+            )}
+            <div className="report-sheet" style={{ background: "#fff", borderRadius: 12, padding: 28, color: "#0F172A", fontFamily: F, fontSize: 13, lineHeight: 1.6, border: "1px solid #E2E8F0" }}>
+              <div className="report-block" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16, borderBottom: "2px solid #0F766E", paddingBottom: 14, marginBottom: 22 }}>
+                <SasyraLogo size="sm" variant="print" />
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: "#0F766E", letterSpacing: "0.04em", textTransform: "uppercase" }}>Relatório de Avaliação Fisioterapêutica</div>
+                  <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>{new Date().toLocaleDateString("pt-BR")} · Fisioterapia Ortopédica</div>
+                  <div style={{ fontSize: 11, color: "#475569", marginTop: 1 }}>
+                    <strong>{safeText(user?.nome)}</strong> — {PROF_LABELS[user?.prof] || user?.prof || "Fisioterapeuta"} · {user?.crefito ? user.crefito : "CREFITO pendente (preencher no perfil)"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="report-block" style={{ marginBottom: 20 }}>
+                <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Identificação do Paciente</div>
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill,minmax(180px,1fr))", gap: 8 }}> {[
+                    ["Nome", safeText(pt.nome)],
+                    ["Data de nascimento", formatDateBR(pt.dataNasc)],
+                    ["Sexo", safeText(pt.sexo)],
+                    ["Lateralidade", safeText(pt.lateralidade)],
+                    ["Profissão", safeText(pt.profissao)],
+                    ["Convênio", safeText(pt.convenio)],
+                    ["Idade", calcIdade],
+                  ].map(([k, v]) => (
+                    <div key={k} style={{ display: "flex", gap: 4 }}>
+                      <span style={{ fontWeight: 700, color: "#7C8FA6", fontSize: 11 }}>{k}:</span>
+                      <span style={{ color: "#1a202c", fontSize: 12 }}>{v}</span>
+                    </div>
+                  ))}
+                </div> {(pt.peso || pt.altura) && (
+                  <div style={{ display: "flex", gap: 16, marginTop: 8, fontSize: 12 }}> {pt.peso && <span><strong style={{ color: "#7C8FA6" }}>Peso:</strong> {pt.peso} kg</span>}
+                    {pt.altura && <span><strong style={{ color: "#7C8FA6" }}>Altura:</strong> {pt.altura} cm</span>}
+                    {imc && <span><strong style={{ color: "#7C8FA6" }}>IMC:</strong> {String(imc.value).replace(".", ",")} ({imc.l})</span>}
+                  </div>
+                )}
+              </div> {queixa && (
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Anamnese</div>
+                  <p style={{ margin: 0, fontSize: 13 }}>{queixa}</p> {hda && <p style={{ margin: "6px 0 0", fontSize: 13, color: "#374151" }}>{hda}</p>}
+                </div>
+              )}
+
+              {(evaMov != null || evaRep != null || (localDor || []).length > 0) && (
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Avaliação da Dor</div>
+                  <div><strong>EVA Movimento:</strong> {formatEva(evaMov)} &nbsp;|&nbsp; <strong>EVA Repouso:</strong> {formatEva(evaRep)}</div>
+                  {(localDor || []).length > 0 && (
+                    <div style={{ marginTop: 8 }}><strong>Localização (mapa de dor):</strong> {safeList(localDor)}</div>
+                  )}
+                </div>
+              )}
+
+              {(selectedRedFlags || []).length > 0 && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#DC2626", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Sinais de Alerta (Red Flags)</div>
+                  <div style={{ color: "#DC2626" }}>{safeList(selectedRedFlags)}</div>
+                </div>
+              )}
+
+              {(orthoExamRows.length > 0 || orthoSpecialTests.length > 0) && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Exame Físico e Testes Especiais</div>
+                  {orthoExamRows.length > 0 && (
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: orthoSpecialTests.length > 0 ? 12 : 0 }}>
+                      <thead>
+                        <tr style={{ background: "#F8FAFC", color: "#475569" }}>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0", width: "32%" }}>Parâmetro</th>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Achado Clínico</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orthoExamRows.map(([k, v]) => (
+                          <tr key={k}>
+                            <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>{k}</td>
+                            <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(v)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {orthoSpecialTests.length > 0 && (
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                      <thead>
+                        <tr style={{ background: "#F8FAFC", color: "#475569" }}>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Teste Especial</th>
+                          <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0", width: "32%" }}>Resultado</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orthoSpecialTests.map((t, idx) => {
+                          const color = /positivo/i.test(t.result) ? "#DC2626" : (/negativo/i.test(t.result) ? "#16A34A" : "#64748B");
+                          return (
+                            <tr key={`${t.name}-${idx}`}>
+                              <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>{safeText(t.name)}</td>
+                              <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 700, color }}>{safeText(t.result)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
+              {gonio.filter(g => g.value).length > 0 && (
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Goniometria</div> {gonio.filter(g => g.value).map(g => {
+                    const ref = getRef(g.movement, g.joint);
+                    const oor = isOutOfRange(g.value, ref);
+                    return <div key={g.id} style={{ fontSize: 12 }}>{g.joint} {g.movement}: <strong>{g.value}°</strong> ({oor ? "↓ Limitado" : "Normal"})</div>;
+                  })}
+                </div>
+              )}
+
+              {forca.some(r => r.value) && (
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Força Muscular (MRC)</div> {forca.filter(r => r.value).map(r => {
+                    const m = MRC_LABELS.find(x => x.id === r.muscle);
+                    return <div key={r.id} style={{ fontSize: 12 }}>{m?.l || r.muscle}: <strong>{r.value}/5</strong></div>;
+                  })}
+                </div>
+              )}
+
+              {orthoScalesForReport.length > 0 && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Escalas Clínicas Aplicadas</div>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                    <thead>
+                      <tr style={{ background: "#F8FAFC", color: "#475569" }}>
+                        <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Escala</th>
+                        <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Pontuação</th>
+                        <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>Classificação</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orthoScalesForReport.map((s, idx) => (
+                        <tr key={`${s.name}-${idx}`}>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0", fontWeight: 600 }}>
+                            {safeText(s.name)}
+                            {s.source && <div style={{ fontSize: 9.5, fontWeight: 400, color: "#94A3B8" }}>{safeText(s.source)}</div>}
+                          </td>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{s.scoreDisplay || (s.pct !== undefined ? `${s.pct}%` : safeText(s.score))}</td>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(s.classification)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {autoCIF.length > 0 && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 10 }}>
+                    {groupCifByDomain(autoCIF, { maxTotal: 10 }).map(group => (
+                      <div key={group.domain} style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 10px" }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: "#0F6E56", marginBottom: 4 }}>{group.heading}</div>
+                        {group.items.map(c => (
+                          <div key={c.code} style={{ fontSize: 12, marginBottom: 2 }}>
+                            <strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {c.desc} {c.qualifier !== null && c.qualifier !== undefined ? `(Q: ${c.qualifier})` : ""}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {cleanOrthoAi && (
+                <div className="report-block" style={{ marginBottom: 18, background: "#fff", borderRadius: 12, border: "1px solid #0F6E5640", overflow: "hidden" }}>
+                  <div style={{ background: "linear-gradient(135deg, #0F6E5615, #0F6E5608)", borderBottom: "1px solid #0F6E5630", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0F6E56" }}>SASYRA — Análise Clínica Baseada em Evidências</div>
+                    <div style={{ fontSize: 10, color: "#7C8FA6" }}>{safeText(pt.nome)}</div>
+                  </div>
+                  <div style={{ padding: "14px 16px" }}>
+                    <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor="#1a202c" headingColor="#0F6E56" />
+                    <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
+                      <button type="button" onClick={() => {
+                        if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
+                        const editorialHtml = renderClinicalAiToHtml(aiRes);
+                        const html = `<!DOCTYPE html><html lang="${i18n.language || "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — Análise IA</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}.ai-disclaimer{margin-top:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(i18n.language)}</div><h1 style="font-size:18px;color:#0F766E">Análise Clínica (Ortopedia)</h1><p><strong>Paciente:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}<div class="ai-disclaimer">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div></body></html>`;
+                        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `SASYRA_Analise_IA_${safeText(pt.nome, "paciente")}_${new Date().toISOString().slice(0, 10)}.html`;
+                        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                      }} style={{ background: "#0F766E", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}> {canExportFullReport ? <><Download size={13} strokeWidth={1.75} /> Baixar Análise</> : <><Lock size={13} strokeWidth={1.75} /> Baixar (Planos)</>}
+                      </button>
+                      <button type="button" onClick={() => navigator.clipboard?.writeText(cleanOrthoAi)} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <Copy size={13} strokeWidth={1.75} /> Copiar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {currentLogs.length > 0 && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map(l => (
+                    <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 10 }}>
+                      <div style={{ fontSize: 11, color: "#7C8FA6" }}><strong>Sessão {l.sessaoNum || "—"}</strong> · {formatDateBR(l.data || l.date)} · EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12, color: "#374151" }}>{l.evolucao}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="report-block" style={{ borderTop: "2px solid #E2E8F0", marginTop: 24, paddingTop: 18 }}>
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 20 }}>
+                  <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#374151", marginBottom: 4 }}>Fisioterapeuta Responsável</div>
+                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(user?.nome)}</strong> · {user?.crefito ? user.crefito : "CREFITO pendente (preencher no perfil)"}</div>
+                    <SignaturePad label="Assinatura do profissional" value={signatures[`fisio_${pid}`]} onChange={dataUrl => saveSignatures({ ...signatures, [`fisio_${pid}`]: dataUrl })} />
+                  </div>
+                  <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#374151", marginBottom: 4 }}>Paciente</div>
+                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(pt.nome)}</strong></div>
+                    <SignaturePad label="Assinatura do paciente" value={signatures[`paciente_${pid}`]} onChange={dataUrl => saveSignatures({ ...signatures, [`paciente_${pid}`]: dataUrl })} />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="no-print" style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button onClick={handlePrintFullReport} style={primaryBtn()}> {canExportFullReport ? <><Printer size={15} strokeWidth={1.75} /> Imprimir / PDF</> : <><Lock size={15} strokeWidth={1.75} /> Imprimir / PDF (Assine para exportar)</>}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWaShare({
+                  open: true,
+                  title: "Enviar Relatório Clínico via WhatsApp",
+                  defaultRecipient: "physician",
+                  text: buildReportWhatsAppText({
+                    patientName: pt.nome,
+                    moduleLabel: "Fisioterapia Ortopédica",
+                    clinicalData: { queixa, diagnosticoCinesio, tests },
+                    pain: { evaMov, evaRep, localDor },
+                    scales: orthoScalesForReport,
+                    cifList: autoCIF,
+                    logs: currentLogs,
+                    aiRes,
+                    professional: user,
+                  }),
+                })}
+                style={{
+                  background: "#16A34A",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: 8,
+                  padding: "9px 16px",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  fontFamily: F,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <MessageCircle size={15} strokeWidth={2} /> Enviar via WhatsApp
+              </button>
+            </div>
+          </Section>
+          );
+        })()}
+      </div> {paywallModal}
+      {expressModal}
+      <ScaleModal scale={scaleModal.scale} open={scaleModal.open} onClose={() => setScaleModal({ open: false, scale: null })} onSave={handleScaleSave} initial={{}} />
+      <ClinicalVideoLibraryModal open={videoLibraryOpen} onClose={() => setVideoLibraryOpen(false)} initialSpecialty="ortopedica" />
+      <WhatsAppShareModal
+        isOpen={waShare.open}
+        onClose={() => setWaShare((s) => ({ ...s, open: false }))}
+        title={waShare.title}
+        initialText={waShare.text}
+        patientName={pt.nome}
+        patientPhone={pt.telefone || ""}
+        defaultRecipient={waShare.defaultRecipient}
+      />
+    </div>
+  );
+}

@@ -60,22 +60,19 @@ export default function GeneralAssessment({ storageKey, studentId, colors, onSav
   return (
     <div style={{ background:colors.card, border:`1px solid ${colors.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14 }}>
       <h3 style={{ margin:"0 0 16px", fontSize:14, fontWeight:700, color:colors.text, display:"flex", alignItems:"center", gap:8 }}>
-        <span>📋</span> Avaliação Geral
+        <span></span> Avaliação Geral
       </h3>
 
-      <div style={{ marginBottom:14 }}>
-        {renderLabel("Localização da dor")}
+      <div style={{ marginBottom:14 }}> {renderLabel("Localização da dor")}
         <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:accent, ...colors }} pediatric={pediatric} sex={sex} />
       </div>
 
-      <div style={{ marginBottom:12 }}>
-        {renderLabel("Caráter da dor")}
+      <div style={{ marginBottom:12 }}> {renderLabel("Caráter da dor")}
         <TagSelect options={["Latejante","Queimação","Pontada","Pressão","Facada","Formigamento","Peso","Cãibra","Choques","Mecânica","Inflamatória","Neuropática"]}
           value={caraterDor} onChange={setCaraterDor} activeColor={accent} />
       </div>
 
-      <div style={{ marginBottom:12 }}>
-        {renderLabel("Duração / tempo de dor")}
+      <div style={{ marginBottom:12 }}> {renderLabel("Duração / tempo de dor")}
         <SingleSelect options={[
           { value:"aguda", label:"<2 semanas (aguda)" },
           { value:"subaguda", label:"2-6 semanas (subaguda)" },
@@ -88,31 +85,25 @@ export default function GeneralAssessment({ storageKey, studentId, colors, onSav
       </div>
 
       <div style={{ marginBottom:12, display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-        <div>
-          {renderLabel("Fatores de melhora")}
+        <div> {renderLabel("Fatores de melhora")}
           <TagSelect options={["Repouso","Calor","Frio","Movimento","Analgésico","Posição específica","Fisioterapia","Sono"]}
             value={melhora} onChange={setMelhora} activeColor={accent} />
         </div>
-        <div>
-          {renderLabel("Fatores de piora")}
+        <div> {renderLabel("Fatores de piora")}
           <TagSelect options={["Movimento","Carga","Postura estática","Frio","Stress emocional","Noite/repouso","Trabalho","Após atividade"]}
             value={piora} onChange={setPiora} activeColor={accent} />
         </div>
       </div>
 
-      <div style={{ marginBottom:12 }}>
-        {renderLabel("Yellow Flags (Fatores Psicossociais)")}
-        <TagSelect options={YELLOW_FLAGS} value={yellowFlags} onChange={setYellowFlags} activeColor={colors.amber || "#FBBF24"} />
-        {yellowFlags.length >= 3 && (
-          <div style={{ background:colors.amberBg || "rgba(251,191,36,0.10)", borderRadius:8, padding:"8px 12px", fontSize:11, color:colors.amber || "#FBBF24", lineHeight:1.6, marginTop:6 }}>
-            ⚠️ {yellowFlags.length} yellow flags. Considerar abordagem biopsicossocial (CFT, PNE).
+      <div style={{ marginBottom:12 }}> {renderLabel("Yellow Flags (Fatores Psicossociais)")}
+        <TagSelect options={YELLOW_FLAGS} value={yellowFlags} onChange={setYellowFlags} activeColor={colors.amber || "#FBBF24"} /> {yellowFlags.length >= 3 && (
+          <div style={{ background:colors.amberBg || "rgba(251,191,36,0.10)", borderRadius:8, padding:"8px 12px", fontSize:11, color:colors.amber || "#FBBF24", lineHeight:1.6, marginTop:6 }}> Alerta: {yellowFlags.length} yellow flags. Considerar abordagem biopsicossocial (CFT, PNE).
           </div>
         )}
       </div>
 
       <button type="button" onClick={persist}
-        style={{ background:accent, color:"#fff", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:"'Inter',sans-serif" }}>
-        💾 Salvar Avaliação Geral
+        style={{ background:accent, color:"#fff", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:"'Inter',sans-serif" }}> Salvar Avaliação Geral
       </button>
     </div>
   );

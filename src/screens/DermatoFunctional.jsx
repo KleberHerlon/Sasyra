@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useEnhancer, PainSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
+import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import CifSection from "../components/CifSection";
 import { CIF } from "../data/cif";
@@ -8,7 +8,6 @@ import ScaleSelector from "../components/ScaleSelector";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import GeneralAssessment from "../components/GeneralAssessment";
 import PatientIdentification from "../components/PatientIdentification";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import LogoSVG from "../components/LogoSVG";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
@@ -29,16 +28,15 @@ const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surf
 const sel = (e={}) => ({...inp(), cursor:"pointer", ...e });
 const lbl = (e={}) => ({ display:"block", fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:C.textMuted, marginBottom:5, ...e });
 const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, ...e });
-const primaryBtn = (e={}) => ({ background:C.amber, color:"#0E141B", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
+const primaryBtn = (e={}) => ({ background:C.amber, color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.amber, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.amber, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value === v;
-        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => onChange(active ? "" : v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -47,10 +45,9 @@ function SingleSelect({ options, value, onChange, activeColor }) {
 function TagSelect({ options, value, onChange, activeColor }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value, v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v = o.value || o, l = o.label || o, active = value.includes(v);
-        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={() => toggle(v)} style={iconBtn(active, activeColor || C.amber)}>{active && <span style={{fontSize:10}}></span>}{l}</button>;
       })}
     </div>
   );
@@ -62,8 +59,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -188,8 +184,8 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
   const dermatoColors = { ...C, accent: C.amber, font: F };
   const autoCifDermato = generateCIFDermato({ evaMov: enhancer.pain.evaMov });
   const matchedCif = Object.entries(DERMATO_EVIDENCE).find(([key]) =>
-    (queixaDermato||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-    (doencasDermato||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+    (queixaDermato||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+    (doencasDermato||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
   );
   const cifSuggestionsDermato = matchedCif ? matchedCif[1].cif || [] : [];
 
@@ -233,11 +229,6 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
   const { entities } = useClinicalScan(queixaDermato);
   const { detected } = useSemanticScanner(queixaDermato, {});
 
-  useEffect(() => {
-    const regions = detectLocalDor(queixaDermato);
-    if (regions.length > 0) setLocalDor(prev => [...new Set([...prev, ...regions])]);
-  }, [queixaDermato]);
-
   const handleSave = () => {
     if (!student?.id && !student?.nome) return;
     const sid = student.id || student.nome;
@@ -260,21 +251,16 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Paciente"}
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
           </button>
         </div>
         <div style={{ marginTop:8 }}>
           <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.amber} />
-        </div>
-
-        {showForm && (
+        </div> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.amber}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -285,10 +271,8 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -312,8 +296,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -323,13 +306,11 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -339,21 +320,19 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">✏️</button>
+                  title="Editar paciente">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">🗑</button>
+                  title="Excluir paciente">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && deleteStep === 1 && (
+      </div> {deleteTarget && deleteStep === 1 && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>⚠️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Alerta: </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Excluir paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
@@ -370,10 +349,9 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>🔴</div>
+            <div style={{ fontSize:40, marginBottom:12 }}></div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>Confirmação final</div>
-            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-              Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
+            <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de avaliação de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. Esta operação <strong style={{color:C.red}}>não pode ser desfeita</strong>.
             </div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -389,7 +367,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.amber}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.amber, marginBottom:8 }}>Editar dados do paciente</div>
             <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{editTarget.nome}</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados cadastrais de <strong>{editTarget.nome}</strong>?</div>
@@ -406,7 +384,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                 setEditTarget(null);
                 setShowForm(true);
               }}
-                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"#0E141B", cursor:"pointer", fontFamily:F }}>Continuar</button>
+                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"var(--primaryText)", cursor:"pointer", fontFamily:F }}>Continuar</button>
             </div>
           </div>
         </div>
@@ -415,24 +393,20 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
   );
 
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
-      {/* Header */}
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}> {/* Header */}
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:isMobile?"10px 12px":"0 24px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", minHeight:isMobile?"auto":60, gap:isMobile?8:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          <HelpTips moduleId="dermato" colors={C} />
-        </div>
-        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
-          {[["avaliacao","🔬","Avaliação"],["evolucao","📈","Evolução"],["relatorio","📊","Relatório"],["evidencias","🔬","Evidências"]].map(([k,ic,lb]) => (
+          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
+          <HelpTips moduleId="dermato" colors={C} />        </div>
+        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{ background:tab === k ? C.amberBg : "transparent", border:`1px solid ${tab === k ? C.amber + "50" : "transparent"}`, borderRadius:8, padding:isMobile?"5px 10px":"7px 16px", fontSize:isMobile?11:13, fontWeight:tab === k ? 700 : 400, color:tab === k ? C.amber : C.textMuted, cursor:"pointer", fontFamily:F }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
@@ -442,15 +416,12 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}>
-        {tab === "avaliacao" && (
+      <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}> {tab === "avaliacao" && (
           <>
             <BridgeAlerts studentId={sid} />
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <Section title="Anamnese Dermatofuncional" icon="📋">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Preencha os dados da avaliação dermatofuncional, queixa principal, histórico cirúrgico e condições de pele do paciente.
-              </div>
+            <Section title="Anamnese Dermatofuncional">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação dermatofuncional, queixa principal, histórico cirúrgico e condições de pele do paciente.              </div>
               <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -460,12 +431,10 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                   <span style={{ fontSize:10, color:C.red, opacity:0.7 }}>— digite ou use o microfone</span>
                 </div>
                 <AudioField value={queixaDermato} onChange={v => setQueixaDermato(typeof v === "function" ? v(queixaDermato) : v)} placeholder="Ex: Cicatriz hipertrófica pós-cirurgia, celulite, queimadura..." rows={2} style={{background:C.surface,border:"1px solid var(--border)",borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-              </div>
-              {queixaDermato && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+              </div> {queixaDermato && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:C.blueBg, border:"1px solid rgba(96,165,250,0.25)", borderRadius:10, padding:"10px 14px", margin:"0 0 12px 0" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}>🔍 Varredura Semântica</div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}>
-                    {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
+                  <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
                     {entities.laterality && <span style={{color:C.textSub}}>Lateralidade: <strong style={{color:C.text}}>{entities.laterality}</strong></span>}
                     {entities.painChars?.length>0 && <span style={{color:C.textSub}}>Caráter: <strong style={{color:C.text}}>{entities.painChars.join(", ")}</strong></span>}
                   </div>
@@ -526,9 +495,8 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
 
             <CifSection cifSuggestions={cifSuggestionsDermato} autoCif={autoCifDermato} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 
-            <Section title="Escala de Vancouver (VSS)" icon="📏">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Avaliação de cicatrizes: Pigmentação (0-2), Vascularização (0-3), Flexibilidade (0-5), Altura (0-3). Máximo 13 pontos.
+            <Section title="Escala de Vancouver (VSS)">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação de cicatrizes: Pigmentação (0-2), Vascularização (0-3), Flexibilidade (0-5), Altura (0-3). Máximo 13 pontos.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
                 <div>
@@ -586,13 +554,11 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                     setVancouverResult(calcVancouver(next));
                   }} activeColor={C.amber} />
                 </div>
-              </div>
-              {vancouverResult && (
+              </div> {vancouverResult && (
                 <div style={{ marginTop:12, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"14px 16px", textAlign:"center" }}>
                   <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>Vancouver Scar Scale</div>
                   <div style={{ fontSize:32, fontWeight:900, color:vancouverResult.color }}>{vancouverResult.total}/{vancouverResult.max}</div>
-                  <div style={{ fontSize:13, color:C.textSub, marginTop:4 }}>
-                    Pig: {vancouverResult.pigmentation} | Vas: {vancouverResult.vascularity} | Flex: {vancouverResult.pliability} | Alt: {vancouverResult.height}
+                  <div style={{ fontSize:13, color:C.textSub, marginTop:4 }}> Pig: {vancouverResult.pigmentation} | Vas: {vancouverResult.vascularity} | Flex: {vancouverResult.pliability} | Alt: {vancouverResult.height}
                   </div>
                   <div style={{ fontSize:14, fontWeight:700, color:vancouverResult.color, marginTop:4 }}>{vancouverResult.level}</div>
                 </div>
@@ -601,8 +567,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
 
             <CollapsibleSub title="POSAS — Patient and Observer Scar Assessment Scale" defaultOpen={false}>
               <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Escala composta: avaliação do paciente (6 itens) + observador (6 itens). Cada item 1-10.</div>
-              <div style={{fontWeight:700,fontSize:11,color:C.text,marginBottom:6}}>Parte do Paciente</div>
-              {[
+              <div style={{fontWeight:700,fontSize:11,color:C.text,marginBottom:6}}>Parte do Paciente</div> {[
                 {id:"posas_p_dor",label:"A cicatriz tem sido dolorida?"},
                 {id:"posas_p_prurido",label:"A cicatriz tem coçado (prurido)?"},
                 {id:"posas_p_cor",label:"A cor da cicatriz é diferente da pele normal?"},
@@ -614,8 +579,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                 <input type="range" min={1} max={10} value={posasScores?.[q.id]||1} onChange={e=>setPosasScores(p=>({...p,[q.id]:Number(e.target.value)}))} style={{width:80,accentColor:C.amber}} />
                 <span style={{fontSize:10,color:C.textMuted,minWidth:18,textAlign:"right"}}>{posasScores?.[q.id]||1}</span>
               </div>))}
-              <div style={{marginTop:10,fontWeight:700,fontSize:11,color:C.text,marginBottom:6}}>Parte do Observador</div>
-              {[
+              <div style={{marginTop:10,fontWeight:700,fontSize:11,color:C.text,marginBottom:6}}>Parte do Observador</div> {[
                 {id:"posas_o_vascularizacao",label:"Vascularização (vascularity)"},
                 {id:"posas_o_pigmentacao",label:"Pigmentação"},
                 {id:"posas_o_espessura",label:"Espessura"},
@@ -639,7 +603,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
               <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Capture ou faça upload de fotos para acompanhamento da evolução. As imagens são armazenadas como data URIs no localStorage.</div>
               <div style={{display:"flex",gap:8,marginBottom:8}}>
                 <div style={{position:"relative",overflow:"hidden",display:"inline-block"}}>
-                  <button style={ghostBtn({padding:"6px 12px",fontSize:11})}>📷 Capturar / Upload</button>
+                  <button style={ghostBtn({padding:"6px 12px",fontSize:11})}> Capturar / Upload</button>
                   <input type="file" accept="image/*" capture="environment" onChange={e=>{
                     const file=e.target.files?.[0];if(!file)return;
                     const reader=new FileReader();reader.onload=()=>setFotosDermato(p=>[...p,{id:Date.now(),dataUrl:reader.result,data:new Date().toISOString().slice(0,10),nota:""}]);
@@ -647,22 +611,19 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                   }} style={{position:"absolute",inset:0,opacity:0,cursor:"pointer"}} />
                 </div>
                 <span style={{fontSize:9,color:C.textMuted,alignSelf:"center"}}>{fotosDermato.length} foto(s) registrada(s)</span>
-              </div>
-              {fotosDermato.length>0&&<div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"1fr 1fr 1fr",gap:8}}>
-                {fotosDermato.map((foto,i)=>(<div key={foto.id} style={{position:"relative",background:C.cardAlt,border:`1px solid ${C.border}`,borderRadius:8,padding:4}}>
+              </div> {fotosDermato.length>0&&<div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"1fr 1fr 1fr",gap:8}}> {fotosDermato.map((foto,i)=>(<div key={foto.id} style={{position:"relative",background:C.cardAlt,border:`1px solid ${C.border}`,borderRadius:8,padding:4}}>
                   <img src={foto.dataUrl} alt={`Foto ${i+1}`} style={{width:"100%",height:120,objectFit:"cover",borderRadius:4}} />
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:4}}>
                     <span style={{fontSize:9,color:C.textMuted}}>{foto.data}</span>
-                    <button onClick={()=>setFotosDermato(p=>p.filter(x=>x.id!==foto.id))} style={{background:"transparent",border:"none",color:C.red,fontSize:10,cursor:"pointer",fontFamily:F}}>✕</button>
+                    <button onClick={()=>setFotosDermato(p=>p.filter(x=>x.id!==foto.id))} style={{background:"transparent",border:"none",color:C.red,fontSize:10,cursor:"pointer",fontFamily:F}}>x </button>
                   </div>
                   <input type="text" value={foto.nota} onChange={e=>{const nx=[...fotosDermato];nx[i]={...nx[i],nota:e.target.value};setFotosDermato(nx)}} placeholder="Nota (ex: pré-tto)" style={{...inp({fontSize:9,padding:"2px 6px",marginTop:2,borderRadius:4})}} />
                 </div>))}
               </div>}
             </CollapsibleSub>
 
-            <Section title="Perimetria Segmentar" icon="📐">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Circunferência do membro em mm em diferentes pontos de referência para avaliação de edema e volumetria.
+            <Section title="Perimetria Segmentar">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Circunferência do membro em mm em diferentes pontos de referência para avaliação de edema e volumetria.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="Ponto 1 (proximal)" value={perimetria.ponto1} onChange={v => setPerimetria(p => ({...p, ponto1: v}))} unit="mm" min={0} max={999} />
@@ -670,20 +631,17 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                 <NumericField label="Ponto 3 (médio)" value={perimetria.ponto3} onChange={v => setPerimetria(p => ({...p, ponto3: v}))} unit="mm" min={0} max={999} />
                 <NumericField label="Ponto 4" value={perimetria.ponto4} onChange={v => setPerimetria(p => ({...p, ponto4: v}))} unit="mm" min={0} max={999} />
                 <NumericField label="Ponto 5 (distal)" value={perimetria.ponto5} onChange={v => setPerimetria(p => ({...p, ponto5: v}))} unit="mm" min={0} max={999} />
-              </div>
-              {Object.values(perimetria).some(v => v !== "") && (
+              </div> {Object.values(perimetria).some(v => v !== "") && (
                 <div style={{ marginTop:12, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"14px 16px", textAlign:"center" }}>
                   <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em" }}>Volumetria Estimada</div>
-                  <div style={{ fontSize:14, fontWeight:700, color:C.amber }}>
-                    Soma: {Object.values(perimetria).reduce((a,b) => a + (Number(b)||0), 0)} mm
+                  <div style={{ fontSize:14, fontWeight:700, color:C.amber }}> Soma: {Object.values(perimetria).reduce((a,b) => a + (Number(b)||0), 0)} mm
                   </div>
                 </div>
               )}
             </Section>
 
-            <Section title="Bioimpedância / Dobras Cutâneas" icon="⚡">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Dados de composição corporal para acompanhamento de resultados estéticos e funcionais.
+            <Section title="Bioimpedância / Dobras Cutâneas">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Dados de composição corporal para acompanhamento de resultados estéticos e funcionais.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr", gap:"12px 16px" }}>
                 <NumericField label="Gordura (%)" value={bioimpedancia.gordura} onChange={v => setBioimpedancia(p => ({...p, gordura: v}))} unit="%" min={0} max={99} step={0.1} />
@@ -693,16 +651,14 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
               </div>
             </Section>
 
-            <Section title="Avaliação de Fibrose / Aderências" icon="🔗">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Selecione as áreas com fibrose e classifique a severidade (0 = ausente, 1 = leve, 2 = moderada, 3 = grave).
+            <Section title="Avaliação de Fibrose / Aderências">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Selecione as áreas com fibrose e classifique a severidade (0 = ausente, 1 = leve, 2 = moderada, 3 = grave).
               </div>
               <div style={{ marginBottom:12 }}>
                 <span style={lbl()}>Áreas com fibrose</span>
                 <TagSelect options={["Abdome","Mamas","MMSS D","MMSS E","MMII D","MMII E","Dorso","Glúteos","Cicatriz cirúrgica","Cicatriz de queimadura"]}
                   value={fibrose} onChange={setFibrose} activeColor={C.amber} />
-              </div>
-              {fibrose.map(area => (
+              </div> {fibrose.map(area => (
                 <div key={area} style={{ marginBottom:8 }}>
                   <span style={lbl()}>Severidade — {area}</span>
                   <SingleSelect options={[
@@ -715,9 +671,8 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
               ))}
             </Section>
 
-            <Section title="Classificação de Queimaduras" icon="🔥">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Classificação da profundidade da queimadura e estimativa da superfície corporal atingida (regra dos 9).
+            <Section title="Classificação de Queimaduras">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Classificação da profundidade da queimadura e estimativa da superfície corporal atingida (regra dos 9).
               </div>
               <div style={{ marginBottom:12 }}>
                 <span style={lbl()}>Grau da queimadura</span>
@@ -735,20 +690,17 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                   <input type="number" min={0} max={100} value={superficieQueimada} onChange={e => setSuperficieQueimada(e.target.value)} style={{ ...inp({ maxWidth:100, textAlign:"center", fontSize:16, fontWeight:700 }) }} />
                   <span style={{ fontSize:13, color:C.textMuted }}>% (Regra dos 9)</span>
                 </div>
-              </div>
-              {tipoQueimadura && (
+              </div> {tipoQueimadura && (
                 <div style={{ marginTop:10, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"12px 14px" }}>
                   <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Regra dos 9 — Referência</div>
-                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.8 }}>
-                    Cabeça/pescoço: 9% | Tronco anterior: 18% | Tronco posterior: 18% | MMSS (cada): 9% | MMII (cada): 18% | Períneo: 1%
+                  <div style={{ fontSize:12, color:C.textSub, lineHeight:1.8 }}> Cabeça/pescoço: 9% | Tronco anterior: 18% | Tronco posterior: 18% | MMSS (cada): 9% | MMII (cada): 18% | Períneo: 1%
                   </div>
                 </div>
               )}
             </Section>
 
-            <Section title="Escala de Edema" icon="💧">
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}>
-                Avaliação da intensidade do edema por digitopressão. 0 = ausente, 4 = grave (&gt;6mm).
+            <Section title="Escala de Edema">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação da intensidade do edema por digitopressão. 0 = ausente, 4 = grave (&gt;6mm).
               </div>
               <div>
                 <span style={lbl()}>Nível de edema</span>
@@ -762,8 +714,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                   setEdemaNivel(v);
                   setEdemaResult(v ? calcEdema(v) : null);
                 }} activeColor={C.amber} />
-              </div>
-              {edemaResult && (
+              </div> {edemaResult && (
                 <div style={{ marginTop:10, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:10, padding:"12px 14px", textAlign:"center" }}>
                   <div style={{ fontSize:14, fontWeight:700, color:edemaResult.color }}>{edemaResult.description}</div>
                 </div>
@@ -771,17 +722,14 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
             </Section>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}>💾 Salvar Avaliação</button>
-            </div>
-            {/* 📊 Escalas Padronizadas */}
-            <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+            </div> {/*  Escalas Padronizadas */}
+            <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["LEFS","DLQI","Patient-Specific Functional Scale (PSFS)"]} onSave={handleScaleSave} savedResults={savedScales} />
-              {savedScales.length > 0 && (
+                             <ScaleSelector scaleNames={["LEFS","DLQI","Patient-Specific Functional Scale (PSFS)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                    {savedScales.slice().reverse().map((r,i) => (
+                  <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                         <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                         <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -796,23 +744,20 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
 
         {/* ════════ TAB: EVOLUÇÃO ════════ */}
         {tab === "evolucao" && (
-          <>
-            {enhancer.redFlags.length > 0 && (
+          <> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
                 flags={["Sangramento ativo","Infecção local (pus, calor, rubor)","Deiscência de sutura","Necrose tecidual","Trombose venosa profunda suspeita","Queimadura de 3º grau face/mãos/genitália","Síndrome compartimental"]}
                 colors={dermatoColors} />
             )}
-            <Section title="Evolução e Reavaliação" icon="📈">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                Registre a evolução do paciente dermatofuncional, resposta às intervenções e planejamento das próximas sessões.
+            <Section title="Evolução e Reavaliação">
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Registre a evolução do paciente dermatofuncional, resposta às intervenções e planejamento das próximas sessões.
               </div>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>Evolução clínica / Observações</span>
                 <textarea value={evolucaoDermato} onChange={e => setEvolucaoDermato(e.target.value)} rows={4}
                   style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
                   placeholder="Descreva a evolução desde a última sessão: melhora da cicatriz, redução de edema, ganho de ADM, aderência ao tratamento..." />
-              </div>
-              {vancouverResult && (
+              </div> {vancouverResult && (
                 <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Última avaliação</div>
                   <div style={{ fontSize:13, color:C.textSub, lineHeight:1.7 }}>
@@ -826,7 +771,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
               summaryText={`Paciente: ${student?.nome || "—"}\nQueixa: ${queixaDermato}\nTipo cirurgia: ${tipoCirurgia}\nData: ${dataCirurgia}\nDoenças: ${doencasDermato.join(", ")}\nVancouver: ${vancouverResult?.total || "—"}/13\nPerimetria: ${Object.values(perimetria).reduce((a,b) => a + (Number(b)||0), 0) || "—"} mm\nEdema: ${edemaResult?.description || "—"}\nFibrose: ${fibrose.join(", ")}\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nEvolução: ${evolucaoDermato}`}
               colors={dermatoColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}
@@ -842,19 +787,17 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
 
         {tab === "evidencias" && (() => {
           const matched = Object.entries(DERMATO_EVIDENCE).find(([key]) =>
-            (queixaDermato||"").toLowerCase().includes(key.replace(/_/g," ")) ||
-            (doencasDermato||[]).some(c => c.toLowerCase().includes(key.replace(/_/g," ")))
+            (queixaDermato||"").toLowerCase().includes(key.replace(/_/g,"")) ||
+            (doencasDermato||[]).some(c => c.toLowerCase().includes(key.replace(/_/g,"")))
           );
           const cifCodes = matched ? matched[1].cif || [] : [];
           return (
             <>
               <CifAndHonorarios cifCodes={cifCodes} convenio={student?.convenio} regiao={regiao} setRegiao={setRegiao} sessoesAuth={student?.sessoesAuth} color={C.amber} />
-              <Section title="Diretrizes e Evidências em Dermatofuncional" icon="🔬">
-                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}>
-                  Diretrizes baseadas em evidências para reabilitação dermatofuncional, organizadas por condição.
-                </div>
-                {Object.entries(DERMATO_EVIDENCE).map(([key, condition]) => {
-                  const active = queixaDermato.toLowerCase().includes(key.replace(/_/g," ")) || doencasDermato.some(c => c.toLowerCase().includes(key.replace(/_/g," ")));
+              <Section title="Diretrizes e Evidências em Dermatofuncional">
+                <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Diretrizes baseadas em evidências para reabilitação dermatofuncional, organizadas por condição.
+                </div> {Object.entries(DERMATO_EVIDENCE).map(([key, condition]) => {
+                  const active = queixaDermato.toLowerCase().includes(key.replace(/_/g,"")) || doencasDermato.some(c => c.toLowerCase().includes(key.replace(/_/g,"")));
                   return (
                     <div key={key} style={{
                       ...card(),
@@ -862,14 +805,11 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
                       opacity: active ? 1 : 0.6,
                       cursor:"pointer"
                     }}>
-                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-                        {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada ✓</span>}
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.amber, background:C.amberBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
                         <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                       </div>
-                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8, whiteSpace:"pre-line" }}>{condition.goldStandard}</div>
-                      {condition.escalas && (
-                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                          {condition.escalas.map(s => (
+                      <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8, whiteSpace:"pre-line" }}>{condition.goldStandard}</div> {condition.escalas && (
+                        <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}> {condition.escalas.map(s => (
                             <span key={s} style={{ fontSize:10, color:C.amber, background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:6, padding:"2px 8px" }}>{s}</span>
                           ))}
                         </div>

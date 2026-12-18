@@ -7,7 +7,10 @@ body {
   overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
-  transition: background 0.2s, color 0.2s;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 #root {
@@ -18,12 +21,11 @@ body {
   flex-direction: column;
 }
 
-/* Mobile tap highlight suppression */
 button, input, select, textarea {
   -webkit-tap-highlight-color: transparent;
+  font-family: inherit;
 }
 
-/* Remove spinner for number inputs */
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -31,74 +33,123 @@ input[type=number]::-webkit-outer-spin-button {
 }
 input[type=number] { -moz-appearance: textfield; }
 
-/* ── Theme CSS Variables ──────────────────────────────────────────────────── */
-:root, [data-theme="dark"] {
-  --bg:          #0E141B;
-  --surface:     #111822;
-  --card:        #19243A;
-  --cardAlt:     #162030;
-  --border:      #1F2E45;
-  --borderLight: #2A3F5C;
-  --green:       #4ADE80;
-  --green-rgb:   74, 222, 128;
-  --greenDim:    #22C55E;
-  --greenDeep:   #0D9E5C;
-  --greenBg:     rgba(74,222,128,0.09);
-  --greenBgHov:  rgba(74,222,128,0.16);
-  --amber:       #FBBF24;
-  --amberBg:     rgba(251,191,36,0.10);
-  --red:         #F87171;
-  --redBg:       rgba(248,113,113,0.09);
-  --blue:        #60A5FA;
-  --blueBg:      rgba(96,165,250,0.09);
-  --purple:      #A78BFA;
-  --purpleBg:    rgba(167,139,250,0.09);
-  --text:        #DDE6F0;
-  --textSub:     #A8BECC;
-  --textMuted:   #5E7A96;
-  --textDim:     #364D62;
-  --white:       #FFFFFF;
-  --bodyFill:    #2A3F5C;
-  --bodyStroke:  #3D5675;
+/* ── Clinical Precision Theme Variables ───────────────────────────────────── */
+:root, [data-theme="light"] {
+  --bg:            #F8FAFC;
+  --surface:       #FFFFFF;
+  --card:          #FFFFFF;
+  --cardAlt:       #F1F5F9;
+  --border:        #E2E8F0;
+  --borderLight:   #CBD5E1;
+  --shadow-card:   0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-hover:  0 4px 12px rgba(15, 23, 42, 0.07);
+
+  --text:          #0F172A;
+  --textSub:       #475569;
+  --textMuted:     #64748B;
+  --textDim:       #94A3B8;
+
+  --primary:       #0F766E;
+  --primaryHover:  #115E59;
+  --primaryText:   #FFFFFF;
+
+  --green:         #0F766E;
+  --green-rgb:     15, 118, 110;
+  --greenDim:      #115E59;
+  --greenDeep:     #134E4A;
+  --greenBg:       rgba(15, 118, 110, 0.08);
+  --greenBgHov:    rgba(15, 118, 110, 0.14);
+
+  --emerald:       #059669;
+  --emeraldBg:     rgba(5, 150, 105, 0.09);
+  --amber:         #B45309;
+  --amberBg:       rgba(180, 83, 9, 0.09);
+  --red:           #BE123C;
+  --redBg:         rgba(190, 18, 60, 0.08);
+  --blue:          #4338CA;
+  --blueBg:        rgba(67, 56, 202, 0.08);
+  --purple:        #6D28D9;
+  --purpleBg:      rgba(109, 40, 217, 0.08);
+
+  --spec-ortho-bg:   #F0FDFA;
+  --spec-ortho-fg:   #0F766E;
+  --spec-neuro-bg:   #EEF2FF;
+  --spec-neuro-fg:   #4338CA;
+  --spec-cardio-bg:  #FFF1F2;
+  --spec-cardio-fg:  #BE123C;
+
+  --white:         #FFFFFF;
+  --bodyFill:      #E2E8F0;
+  --bodyStroke:    #CBD5E1;
 }
 
-[data-theme="light"] {
-  --bg:          #F8FAFC;
-  --surface:     #FFFFFF;
-  --card:        #FFFFFF;
-  --cardAlt:     #F1F5F9;
-  --border:      #E2E8F0;
-  --borderLight: #CBD5E1;
-  --green:       #16A34A;
-  --green-rgb:   22, 163, 74;
-  --greenDim:    #15803D;
-  --greenDeep:   #166534;
-  --greenBg:     rgba(22,163,74,0.08);
-  --greenBgHov:  rgba(22,163,74,0.15);
-  --amber:       #D97706;
-  --amberBg:     rgba(217,119,6,0.10);
-  --red:         #DC2626;
-  --redBg:       rgba(220,38,38,0.08);
-  --blue:        #2563EB;
-  --blueBg:      rgba(37,99,235,0.08);
-  --purple:      #7C3AED;
-  --purpleBg:    rgba(124,58,237,0.08);
-  --text:        #0F172A;
-  --textSub:     #334155;
-  --textMuted:   #64748B;
-  --textDim:     #94A3B8;
-  --white:       #FFFFFF;
-  --bodyFill:    #E2E8F0;
-  --bodyStroke:  #CBD5E1;
+[data-theme="dark"] {
+  --bg:            #090D16;
+  --surface:       #0F172A;
+  --card:          #111827;
+  --cardAlt:       #1E293B;
+  --border:        #1E293B;
+  --borderLight:   #334155;
+  --shadow-card:   0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-hover:  0 6px 16px rgba(0, 0, 0, 0.45);
+
+  --text:          #F8FAFC;
+  --textSub:       #CBD5E1;
+  --textMuted:     #94A3B8;
+  --textDim:       #64748B;
+
+  --primary:       #14B8A6;
+  --primaryHover:  #0D9488;
+  --primaryText:   #042F2E;
+
+  --green:         #14B8A6;
+  --green-rgb:     20, 184, 166;
+  --greenDim:      #0D9488;
+  --greenDeep:     #0F766E;
+  --greenBg:       rgba(20, 184, 166, 0.12);
+  --greenBgHov:    rgba(20, 184, 166, 0.20);
+
+  --emerald:       #10B981;
+  --emeraldBg:     rgba(16, 185, 129, 0.12);
+  --amber:         #F59E0B;
+  --amberBg:       rgba(245, 158, 11, 0.12);
+  --red:           #FB7185;
+  --redBg:         rgba(251, 113, 133, 0.12);
+  --blue:          #818CF8;
+  --blueBg:        rgba(129, 140, 248, 0.12);
+  --purple:        #A78BFA;
+  --purpleBg:      rgba(167, 139, 250, 0.12);
+
+  --spec-ortho-bg:   rgba(19, 78, 74, 0.55);
+  --spec-ortho-fg:   #2DD4BF;
+  --spec-neuro-bg:   rgba(49, 46, 129, 0.55);
+  --spec-neuro-fg:   #818CF8;
+  --spec-cardio-bg:  rgba(136, 19, 55, 0.55);
+  --spec-cardio-fg:  #FB7185;
+
+  --white:         #FFFFFF;
+  --bodyFill:      #1E293B;
+  --bodyStroke:    #334155;
 }
 
-/* Print */
+@page {
+  margin: 15mm;
+}
+
 @media print {
-  body { background: #fff !important; }
-  #root > div > div:first-child { display: none !important; }
+  body { background: #fff !important; color: #0F172A !important; }
+  header, nav, aside, .no-print, #root > div > div:first-child { display: none !important; }
+  .report-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+  .report-block, .print-avoid-break { break-inside: avoid !important; page-break-inside: avoid !important; }
 }
 
-/* Mobile */
+.sasyra-subtle-input::placeholder {
+  color: #94A3B8;
+  font-weight: 400;
+  font-size: 13px;
+  opacity: 1;
+}
+
 @media (max-width: 767px) {
   .dashboard-summary-grid { grid-template-columns: repeat(2, 1fr) !important; }
 }

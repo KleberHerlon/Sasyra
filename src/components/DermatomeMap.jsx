@@ -63,17 +63,12 @@ export default function DermatomeMap({ value = [], onChange, colors }) {
 
   return (
     <div style={{ background: surface, border: `1px solid ${border}`, borderRadius: 10, padding: "12px 14px" }}>
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 8 }}>
-        Mapa de Sensibilidade por Dermátomos (C2–S4)
-      </div>
-
-      {/* Grade D/E */}
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 8 }}> Mapa de Sensibilidade por Dermátomos (C2–S4)
+      </div> {/* Grade D/E */}
       <div style={{ display: "grid", gridTemplateColumns: "60px 1fr 1fr", gap: 2, fontSize: 11, fontFamily: font }}>
         <div style={{ padding: "6px 4px", color: textMuted, fontWeight: 700, textAlign: "center", borderBottom: `1px solid ${border}` }}>Derm.</div>
         <div style={{ padding: "6px 4px", color: textMuted, fontWeight: 700, textAlign: "center", borderBottom: `1px solid ${border}` }}>Direito</div>
-        <div style={{ padding: "6px 4px", color: textMuted, fontWeight: 700, textAlign: "center", borderBottom: `1px solid ${border}` }}>Esquerdo</div>
-
-        {DERMATOMOS.map((d) => {
+        <div style={{ padding: "6px 4px", color: textMuted, fontWeight: 700, textAlign: "center", borderBottom: `1px solid ${border}` }}>Esquerdo</div> {DERMATOMOS.map((d) => {
           const cellD = cellSummary(d, "D");
           const cellE = cellSummary(d, "E");
           const isActiveD = active.derm === d && active.lado === "D";
@@ -89,31 +84,25 @@ export default function DermatomeMap({ value = [], onChange, colors }) {
           return (
             <div key={d} style={{ display: "contents" }}>
               <div style={{ padding: "5px 4px", color: textMuted, fontWeight: 700, textAlign: "center", fontSize: 10 }}>{d}</div>
-              <button style={cellBtn(cellD, isActiveD)} onClick={() => setActive({ derm: d, lado: "D" })}>
-                {cellD ? cellD.valor : "—"}
+              <button style={cellBtn(cellD, isActiveD)} onClick={() => setActive({ derm: d, lado: "D" })}> {cellD ? cellD.valor : "—"}
               </button>
-              <button style={cellBtn(cellE, isActiveE)} onClick={() => setActive({ derm: d, lado: "E" })}>
-                {cellE ? cellE.valor : "—"}
+              <button style={cellBtn(cellE, isActiveE)} onClick={() => setActive({ derm: d, lado: "E" })}> {cellE ? cellE.valor : "—"}
               </button>
             </div>
           );
         })}
-      </div>
-
-      {/* Painel de edição da célula ativa */}
+      </div> {/* Painel de edição da célula ativa */}
       {active.derm && (
         <div style={{ marginTop: 10, background: cardAlt, border: `1px solid ${accent}40`, borderRadius: 8, padding: "10px 12px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: accent }}>Dermátomo {active.derm} — Lado {active.lado}</span>
             <button onClick={() => setActive({ derm: null, lado: null })} style={{ background: "none", border: "none", color: textMuted, cursor: "pointer", fontSize: 14 }}>×</button>
-          </div>
-          {MODALIDADES.map((mod) => {
+          </div> {MODALIDADES.map((mod) => {
             const cur = activeMods.find((e) => e.modalidade === mod);
             return (
               <div key={mod} style={{ marginBottom: 8 }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: textMuted, marginBottom: 4 }}>{mod}</div>
-                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                  {GRADUACOES.map((g) => {
+                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}> {GRADUACOES.map((g) => {
                     const isCur = cur?.valor === g.v;
                     return (
                       <button
@@ -126,8 +115,7 @@ export default function DermatomeMap({ value = [], onChange, colors }) {
                           borderRadius: 6, padding: "4px 10px", fontSize: 10, fontWeight: isCur ? 700 : 400,
                           cursor: "pointer", fontFamily: font,
                         }}
-                      >
-                        {isCur && "✓ "}{g.v}
+                      > {isCur && ""}{g.v}
                       </button>
                     );
                   })}
@@ -139,16 +127,14 @@ export default function DermatomeMap({ value = [], onChange, colors }) {
             <button
               onClick={() => { onChange(value.filter((e) => !(e.dermatomo === active.derm && e.lado === active.lado))); setActive({ derm: null, lado: null }); }}
               style={{ background: "transparent", border: `1px solid ${border}`, color: textMuted, borderRadius: 6, padding: "5px 10px", fontSize: 10, cursor: "pointer", fontFamily: font, marginTop: 4 }}
-            >
-              Limpar dermátomo
+            > Limpar dermátomo
             </button>
           )}
         </div>
       )}
 
       {/* Legenda + resumo */}
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10, fontSize: 9, color: textMuted }}>
-        {GRADUACOES.map((g) => (
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10, fontSize: 9, color: textMuted }}> {GRADUACOES.map((g) => (
           <span key={g.v} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
             <span style={{ width: 10, height: 10, background: g.color, borderRadius: 2 }} /> {g.v}
           </span>

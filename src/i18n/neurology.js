@@ -1,0 +1,46 @@
+export const NEUROLOGY_I18N = {
+  "pt-BR": {
+    title: "Fisioterapia Neurofuncional",
+    shortTitle: "Neurofuncional",
+    desc: "Reabilitação neurofuncional: escalas (MAS, BBS, MIF, Glasgow, TIS), avaliação de marcha, tônus, dermátomos, reflexos e treino funcional",
+    terminology: {
+      stroke: "AVE / AVC",
+      mas: "Escala Modificada de Ashworth (MAS)",
+      bbs: "Escala de Equilíbrio de Berg (BBS)",
+      fim: "Medida de Independência Funcional (MIF)",
+      glasgow: "Escala de Coma de Glasgow",
+      tis: "Trunk Impairment Scale (TIS)",
+    },
+    sections: {
+      identification: "Identificação do Paciente",
+      complaint: "Queixa e Diagnóstico Neurológico",
+      toneAndMotor: "Tônus, Espasticidade e Controle Motor",
+      scales: "Escalas Neurofuncionais Validadas",
+      gaitAndBalance: "Marcha, Equilíbrio e Transferências",
+      aiAnalysis: "Análise Neurofuncional por IA",
+      report: "Relatório Neurofuncional",
+    },
+  },
+  en: {
+    title: "Neurofunctional Physical Therapy",
+    shortTitle: "Neurology",
+    desc: "Neurorehabilitation: validated scales (MAS, BBS, FIM, Glasgow, TIS), gait assessment, tone, dermatomes, reflexes and functional training",
+    terminology: {
+      stroke: "Stroke / CVA",
+      mas: "Modified Ashworth Scale (MAS)",
+      bbs: "Berg Balance Scale (BBS)",
+      fim: "Functional Independence Measure (FIM)",
+      glasgow: "Glasgow Coma Scale (GCS)",
+      tis: "Trunk Impairment Scale (TIS)",
+    },
+    sections: {
+      identification: "Patient Identification",
+      complaint: "Chief Complaint & Neurological Diagnosis",
+      toneAndMotor: "Muscle Tone, Spasticity & Motor Control",
+      scales: "Validated Neurofunctional Scales",
+      gaitAndBalance: "Gait, Balance & Transfers",
+      aiAnalysis: "AI Neurofunctional Analysis",
+      report: "Neurofunctional Report",
+    },
+  },
+};

@@ -62,25 +62,18 @@ export default function ReflexMatrix({ reflexos = {}, onChange, colors }) {
 
   return (
     <div style={{ background: surface, border: `1px solid ${border}`, borderRadius: 10, padding: "12px 14px" }}>
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 10 }}>
-        Reflexos Osteotendíneos (ROT)
-      </div>
-
-      {/* ROT header */}
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 10 }}> Reflexos Osteotendíneos (ROT)
+      </div> {/* ROT header */}
       <div style={{ display: "grid", gridTemplateColumns: "140px 1fr 1fr", gap: 4, marginBottom: 6 }}>
         <span style={{ fontSize: 9, color: textMuted, fontWeight: 700 }}>Reflexo</span>
         <span style={{ fontSize: 9, color: textMuted, fontWeight: 700, textAlign: "center" }}>Direito</span>
         <span style={{ fontSize: 9, color: textMuted, fontWeight: 700, textAlign: "center" }}>Esquerdo</span>
-      </div>
-
-      {ROT_SEGMENTS.map((seg) => (
+      </div> {ROT_SEGMENTS.map((seg) => (
         <div key={seg.id} style={{ display: "grid", gridTemplateColumns: "140px 1fr 1fr", gap: 4, marginBottom: 4 }}>
-          <span style={{ fontSize: 10, color: textMuted, alignSelf: "center", fontWeight: 600 }}>{seg.label}</span>
-          {["D", "E"].map((lado) => {
+          <span style={{ fontSize: 10, color: textMuted, alignSelf: "center", fontWeight: 600 }}>{seg.label}</span> {["D", "E"].map((lado) => {
             const k = `${seg.id}${lado}`;
             return (
-              <div key={k} style={{ display: "flex", gap: 2, justifyContent: "center" }}>
-                {ROT_GRADES.map((g) => {
+              <div key={k} style={{ display: "flex", gap: 2, justifyContent: "center" }}> {ROT_GRADES.map((g) => {
                   const active = isActive(k, g.v);
                   return (
                     <button
@@ -99,8 +92,7 @@ export default function ReflexMatrix({ reflexos = {}, onChange, colors }) {
                         transition: "all 0.1s",
                         opacity: active ? 1 : 0.6,
                       }}
-                    >
-                      {g.label}
+                    > {g.label}
                     </button>
                   );
                 })}
@@ -111,14 +103,11 @@ export default function ReflexMatrix({ reflexos = {}, onChange, colors }) {
       ))}
 
       {/* Reflexos Patológicos */}
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginTop: 14, marginBottom: 8 }}>
-        Reflexos Patológicos
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginTop: 14, marginBottom: 8 }}> Reflexos Patológicos
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "140px 1fr 1fr", gap: 4 }}>
-        {PATHOLOGICOS.map((pat) => (
+      <div style={{ display: "grid", gridTemplateColumns: "140px 1fr 1fr", gap: 4 }}> {PATHOLOGICOS.map((pat) => (
           <div key={pat.id} style={{ display: "contents" }}>
-            <span style={{ fontSize: 10, color: textMuted, alignSelf: "center", fontWeight: 600, padding: "4px 0" }}>{pat.label}</span>
-            {["D", "E"].map((lado) => {
+            <span style={{ fontSize: 10, color: textMuted, alignSelf: "center", fontWeight: 600, padding: "4px 0" }}>{pat.label}</span> {["D", "E"].map((lado) => {
               const k = `${pat.id}${lado}`;
               const present = reflexos[k] === "1" || reflexos[k] === true;
               return (
@@ -133,25 +122,21 @@ export default function ReflexMatrix({ reflexos = {}, onChange, colors }) {
                     fontWeight: present ? 700 : 400, cursor: "pointer", fontFamily: font,
                     transition: "all 0.1s",
                   }}
-                >
-                  {present ? "⊕ Presente" : "⊖ Ausente"}
+                > {present ? "⊕ Presente" : "⊖ Ausente"}
                 </button>
               );
             })}
           </div>
         ))}
-      </div>
-
-      {/* Resumo */}
+      </div> {/* Resumo */}
       {Object.values(reflexos).filter((v) => v).length > 0 && (
-        <div style={{ marginTop: 10, fontSize: 9, color: textMuted, lineHeight: 1.5 }}>
-          {Object.values(reflexos).filter((v) => Number(v) >= 3).length > 0 && (
-            <span style={{ color: red, fontWeight: 700 }}>⚠ {Object.values(reflexos).filter((v) => Number(v) >= 3).length} reflexo(s) exacerbado(s). </span>
+        <div style={{ marginTop: 10, fontSize: 9, color: textMuted, lineHeight: 1.5 }}> {Object.values(reflexos).filter((v) => Number(v) >= 3).length > 0 && (
+            <span style={{ color: red, fontWeight: 700 }}>Alerta: {Object.values(reflexos).filter((v) => Number(v) >= 3).length} reflexo(s) exacerbado(s). </span>
           )}
           {Object.values(reflexos).filter((v) => v === "1" || v === true).length > 0 && (
             <span style={{ color: amber, fontWeight: 700 }}>{Object.entries(reflexos).filter(([, v]) => v === "1" || v === true).length} patológico(s).</span>
           )}
-          {Object.values(reflexos).every((v) => !v) && <span style={{ color: green }}>✓ Nenhuma alteração registrada.</span>}
+          {Object.values(reflexos).every((v) => !v) && <span style={{ color: green }}>Nenhuma alteração registrada.</span>}
         </div>
       )}
     </div>

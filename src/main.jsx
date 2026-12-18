@@ -1,41 +1,84 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
+import { AlertTriangle, RotateCw } from 'lucide-react'
 import './index.css'
 import './i18n'
 import App from './App.jsx'
+import { applyTheme, getInitialTheme } from './utils/theme'
 
-// PWA — registra service worker e gerencia install prompt
+// Garante Light Mode padrão ("Clinical Precision") via chave versionada v2
+applyTheme(getInitialTheme())
+
+// PWA — registra service worker, força atualização imediata e gerencia install prompt
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
-  });
+    navigator.serviceWorker
+      .register(import.meta.env.BASE_URL + 'sw.js')
+      .then((reg) => {
+        reg.update().catch(() => {})
+      })
+      .catch(() => {})
+  })
 }
 
 // PWA — detecta prompt de instalação
-let deferredPrompt = null;
+let deferredPrompt = null
 window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  window.__sasyraDeferredPrompt = deferredPrompt;
-});
+  e.preventDefault()
+  deferredPrompt = e
+  window.__sasyraDeferredPrompt = deferredPrompt
+})
 
 window.__sasyraInstallPWA = async () => {
-  const prompt = window.__sasyraDeferredPrompt;
-  if (!prompt) return false;
-  prompt.prompt();
-  const result = await prompt.userChoice;
-  window.__sasyraDeferredPrompt = null;
-  return result.outcome === 'accepted';
-};
+  const prompt = window.__sasyraDeferredPrompt
+  if (!prompt) return false
+  prompt.prompt()
+  const result = await prompt.userChoice
+  window.__sasyraDeferredPrompt = null
+  return result.outcome === 'accepted'
+}
 
 // ── Root Error Boundary ────────────────────────────────────────────────
 class RootBoundary extends React.Component {
-  constructor(props){super(props);this.state={hasError:false,error:null}}
-  static getDerivedStateFromError(e){return{hasError:true,error:e}}
-  componentDidCatch(e,info){console.error("[SASYRA] Root error:",e,info)}
-  render(){return this.state.hasError?<div style={{padding:40,textAlign:"center",fontFamily:"system-ui",color:"#4ADE80",background:"#0E141B",minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16}}><span style={{fontSize:48}}>🔧</span><h1 style={{fontSize:18,fontWeight:800,margin:0}}>Algo deu errado</h1><p style={{fontSize:13,color:"#5E7A96",margin:0}}>O SASYRA encontrou um erro inesperado. Os dados estão salvos no seu navegador.</p><button onClick={()=>{this.setState({hasError:false});window.location.reload()}} style={{background:"#4ADE80",color:"#0E141B",border:"none",borderRadius:8,padding:"10px 24px",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"system-ui"}}>↻ Recarregar</button></div>:this.props.children}
+  constructor(props) { super(props); this.state = { hasError: false, error: null } }
+  static getDerivedStateFromError(e) { return { hasError: true, error: e } }
+  componentDidCatch(e, info) { console.error('[SASYRA] Root error:', e, info) }
+  render() {
+    if (!this.state.hasError) return this.props.children
+    return (
+      <div style={{
+        padding: 40, textAlign: 'center', fontFamily: "'Inter', system-ui, sans-serif",
+        color: 'var(--text)', background: 'var(--bg)', minHeight: '100vh',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16
+      }}>
+        <div style={{
+          width: 52, height: 52, borderRadius: 14, background: 'var(--redBg)', color: 'var(--red)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border)'
+        }}>
+          <AlertTriangle size={26} strokeWidth={1.75} />
+        </div>
+        <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Algo deu errado</h1>
+        <p style={{ fontSize: 13, color: 'var(--textSub)', margin: 0, maxWidth: 420 }}> O SASYRA encontrou um erro inesperado. Seus registros clínicos permanecem protegidos no navegador.
+        </p>
+        <button
+          onClick={() => { this.setState({ hasError: false }); window.location.reload() }}
+          style={{
+            background: 'var(--primary)', color: 'var(--primaryText)', border: 'none', borderRadius: 8,
+            padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+            display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'inherit'
+          }}
+        >
+          <RotateCw size={15} strokeWidth={1.75} /> Recarregar aplicação
+        </button>
+      </div>
+    )
+  }
 }
 
-createRoot(document.getElementById('root')).render(
+const container = document.getElementById('root')
+if (!window.__sasyraRoot) {
+  window.__sasyraRoot = createRoot(container)
+}
+window.__sasyraRoot.render(
   <RootBoundary><App /></RootBoundary>
 )

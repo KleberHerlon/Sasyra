@@ -81,13 +81,13 @@ export function getDiretriz(objetivo) {
 }
 
 export const OBJETIVOS = [
-  { id: "hipertrofia", label: "Hipertrofia Muscular", icon: "💪" },
-  { id: "forca", label: "Força Máxima", icon: "🏋️" },
-  { id: "resistencia", label: "Resistência Muscular", icon: "🔁" },
-  { id: "potencia", label: "Potência Muscular", icon: "⚡" },
-  { id: "aerobico_saude", label: "Saúde Cardiovascular", icon: "❤️" },
-  { id: "aerobico_alto", label: "Performance Aeróbica", icon: "🏃" },
-  { id: "emagrecimento", label: "Emagrecimento", icon: "🔥" },
+  { id: "hipertrofia", label: "Hipertrofia Muscular", icon: "" },
+  { id: "forca", label: "Força Máxima", icon: "" },
+  { id: "resistencia", label: "Resistência Muscular", icon: "" },
+  { id: "potencia", label: "Potência Muscular", icon: "" },
+  { id: "aerobico_saude", label: "Saúde Cardiovascular", icon: "" },
+  { id: "aerobico_alto", label: "Performance Aeróbica", icon: "" },
+  { id: "emagrecimento", label: "Emagrecimento", icon: "" },
 ];
 
 export const DIVISOES_TREINO = [

@@ -1,6 +1,28 @@
-/* eslint-disable react-refresh/only-export-components */
 import { useState, useRef, useEffect, useMemo } from "react";
-import YouTube from "react-youtube";
+import { useTranslation } from "react-i18next";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Baby,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  Layers,
+  Lightbulb,
+  Lock,
+  Mic,
+  Play,
+  Search,
+  Sparkles,
+  Square,
+  Unlock,
+  Wallet,
+  X,
+} from "lucide-react";
+import ClinicalVideoModal from "./components/ClinicalVideoModal";
+import { extractYouTubeVideoId } from "./data/clinicalVideos";
 
 export function useMediaQuery(query) {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches);
@@ -83,7 +105,9 @@ export function isOutOfRange(val, refStr) {
   if (!refStr||!val) return false;
   const m = refStr.match(/(\d+)[–-](\d+)/);
   if (!m) return false;
-  return Number(val) > Number(m[2]);
+  const v = Number(val);
+  const max = Number(m[2]);
+  return v > max || v < max * 0.9;
 }
 
 export function NumericDrum({ value, onChange, min, max, step=1, unit, label: lbl2 }) {
@@ -110,21 +134,18 @@ export function EvaSlider({ label: lbl2, value, onChange }) {
   const currentVal = isDefined ? value : 0;
   const pct = (currentVal / 10) * 100;
   const color = !isDefined ? C.textDim : currentVal <= 3 ? C.green : currentVal <= 6 ? C.amber : C.red;
-  const faces = ["😌","😐","😟","😣","😭"];
-  const face = isDefined ? faces[Math.min(4, Math.floor(currentVal / 2.5))] : "⚪";
   const desc = !isDefined ? "Não avaliado" : currentVal === 0 ? "Sem dor" : currentVal <= 3 ? "Leve" : currentVal <= 6 ? "Moderada" : currentVal <= 8 ? "Intensa" : "Máxima";
   return (
-    <div style={{ opacity: isDefined ? 1 : 0.6, transition:"opacity 0.2s" }}>
+    <div style={{ opacity: isDefined ? 1 : 0.65, transition:"opacity 0.2s" }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
         <span style={lbl()}>{lbl2}</span>
         <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          <span style={{ fontSize:20 }}>{face}</span>
-          <span style={{ fontSize:24, fontWeight:900, color, lineHeight:1 }}>{isDefined ? currentVal : "—"}</span>
-          <span style={{ fontSize:10, color:C.textMuted }}>{isDefined ? `/10 · ${desc}` : desc}</span>
+          <span style={{ width:10, height:10, borderRadius:999, background:color, display:"inline-block" }} />
+          <span style={{ fontSize:24, fontWeight:800, color, lineHeight:1 }}>{isDefined ? currentVal : "—"}</span>
+          <span style={{ fontSize:11, color:C.textMuted }}>{isDefined ? `/10 · ${desc}` : desc}</span>
         </div>
       </div>
-      <div style={{ position:"relative", height:8, background:C.surface, borderRadius:99, border:`1px solid ${C.border}`, marginBottom:4 }}>
-        {isDefined && <div style={{ position:"absolute", left:0, top:0, height:"100%", width:`${pct}%`, background:`linear-gradient(90deg, ${C.green}, ${color})`, borderRadius:99, transition:"width 0.1s" }}/>}
+      <div style={{ position:"relative", height:8, background:C.surface, borderRadius:99, border:`1px solid ${C.border}`, marginBottom:4 }}> {isDefined && <div style={{ position:"absolute", left:0, top:0, height:"100%", width:`${pct}%`, background:`linear-gradient(90deg, ${C.green}, ${color})`, borderRadius:99, transition:"width 0.1s" }}/>}
       </div>
       <input type="range" min="0" max="10" step="1" value={currentVal} onChange={e=>onChange(Number(e.target.value))}
         style={{ width:"100%", accentColor: isDefined ? color : C.border, cursor:"pointer", marginBottom:2 }}/>
@@ -138,10 +159,9 @@ export function EvaSlider({ label: lbl2, value, onChange }) {
 export function TagSelect({ options, value, onChange, activeColor=C.green }) {
   const toggle = v => onChange(value.includes(v) ? value.filter(x=>x!==v) : [...value,v]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v=o.value??o, l=o.label??o, active=value.includes(v);
-        return <button key={v} onClick={()=>toggle(v)} style={iconBtn(active,activeColor)}>{active && <span style={{fontSize:10}}>✓ </span>}{l}</button>;
+        return <button key={v} onClick={()=>toggle(v)} style={{ ...iconBtn(active,activeColor), display:"inline-flex", alignItems:"center", gap:5 }}>{active && <Check size={12} strokeWidth={2} />}{l}</button>;
       })}
     </div>
   );
@@ -149,8 +169,7 @@ export function TagSelect({ options, value, onChange, activeColor=C.green }) {
 
 export function SingleSelect({ options, value, onChange, activeColor=C.green }) {
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
-      {options.map(o => {
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}> {options.map(o => {
         const v=o.value??o, l=o.label??o, active=value===v;
         return <button key={v} onClick={()=>onChange(active?"":v)} style={iconBtn(active,activeColor)}>{l}</button>;
       })}
@@ -159,11 +178,28 @@ export function SingleSelect({ options, value, onChange, activeColor=C.green }) 
 }
 
 export function SessionCounter({ value, onChange }) {
+  const { t } = useTranslation();
   return (
     <div>
-      <span style={lbl()}>Sessões autorizadas</span>
-      <input type="number" min="1" max="120" value={value} onChange={e=>onChange(e.target.value)}
-        style={{...inp({width:"100%",textAlign:"center",fontSize:16,fontWeight:700,padding:"12px 14px"})}} placeholder="Nº de sessões"/>
+      <span style={lbl()}>{t("moduleData.ortopedica.fields.authorizedSessions")}</span>
+      <input
+        type="number"
+        min="1"
+        max="120"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className="sasyra-subtle-input"
+        style={{
+          ...inp({
+            width: "100%",
+            textAlign: "left",
+            fontSize: 14,
+            fontWeight: value ? 600 : 400,
+            padding: "9px 12px",
+          }),
+        }}
+        placeholder={t("moduleData.ortopedica.fields.authorizedSessionsPlaceholder")}
+      />
     </div>
   );
 }
@@ -178,7 +214,7 @@ export function AudioField({ value, onChange, placeholder, rows=3 }) {
     if (!supported) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const r = new SR(); r.lang="pt-BR"; r.continuous=true; r.interimResults=false;
-    r.onresult = e => { const t=Array.from(e.results).map(x=>x[0].transcript).join(" "); onChangeRef.current(p=>(p?p+" "+t:t)); };
+    r.onresult = e => { const t=Array.from(e.results).map(x=>x[0].transcript).join(""); onChangeRef.current(p=>(p?p+""+t:t)); };
     r.onend = () => setRec(false);
     rRef.current = r;
     return () => { try { r.stop(); } catch { /* ignore */ } };
@@ -187,11 +223,9 @@ export function AudioField({ value, onChange, placeholder, rows=3 }) {
   return (
     <div style={{ position:"relative" }}>
       <textarea rows={rows} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
-        style={{...inp({resize:"vertical",lineHeight:1.6}), paddingRight:supported?48:12}}/>
-      {supported && (
+        style={{...inp({resize:"vertical",lineHeight:1.6}), paddingRight:supported?48:12}}/> {supported && (
         <button onClick={toggle} title={rec?"Parar":"Ditar por voz"}
-          style={{ position:"absolute", right:8, top:8, background:rec?C.redBg:C.greenBg, border:`1px solid ${rec?C.red:C.green}50`, borderRadius:8, padding:"6px 8px", cursor:"pointer", display:"flex", alignItems:"center", gap:4, fontSize:12, color:rec?C.red:C.green, fontFamily:F, fontWeight:700 }}>
-          {rec ? "⏹ Stop" : "🎙"}
+          style={{ position:"absolute", right:8, top:8, background:rec?C.redBg:C.greenBg, border:`1px solid ${rec?C.red:C.green}50`, borderRadius:8, padding:"6px 8px", cursor:"pointer", display:"flex", alignItems:"center", gap:4, fontSize:12, color:rec?C.red:C.green, fontFamily:F, fontWeight:700 }}> {rec ? <><Square size={11} strokeWidth={2} /> Parar</> : <Mic size={13} strokeWidth={1.75} />}
         </button>
       )}
     </div>
@@ -217,8 +251,7 @@ export function MRCSelect({ value, onChange }) {
   const grades = ["0 – Sem contração","1 – Frêmito","2 – Sem gravidade","3 – Contra gravidade","4 – Resistência parcial","5 – Normal"];
   return (
     <select value={value} onChange={e=>onChange(e.target.value)} style={sel()}>
-      <option value="">MRC…</option>
-      {grades.map((g,i)=><option key={i} value={String(i)}>{g}</option>)}
+      <option value="">MRC…</option> {grades.map((g,i)=><option key={i} value={String(i)}>{g}</option>)}
     </select>
   );
 }
@@ -228,8 +261,7 @@ export function MRCRow({ row, onUpdate, onRemove }) {
   return (
     <div style={{ display:"grid", gridTemplateColumns:isMobile ? "1fr 100px 28px" : "2fr 200px 28px", gap:8, alignItems:"center", padding:"9px 0", borderBottom:`1px solid ${C.border}` }}>
       <select value={row.muscle} onChange={e=>onUpdate({...row,muscle:e.target.value})} style={sel()}>
-        <option value="">Músculo…</option>
-        {MUSCLES.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
+        <option value="">Músculo…</option> {MUSCLES.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
       </select>
       <MRCSelect value={row.value} onChange={v=>onUpdate({...row,value:v})} />
       <button onClick={onRemove} style={{ background:"none", border:"none", color:C.textDim, fontSize:18, cursor:"pointer", padding:0, justifySelf:"center" }}>×</button>
@@ -245,63 +277,86 @@ export function GonioRow({ row, onUpdate, onRemove }) {
   return (
     <div style={{ display:"grid", gridTemplateColumns:isMobile ? "1fr 1fr 100px 28px" : "1.8fr 1.8fr 76px 72px 28px", gap:8, alignItems:"center", padding:"9px 0", borderBottom:`1px solid ${C.border}` }}>
       <select value={row.joint} onChange={e=>onUpdate({...row,joint:e.target.value,movement:""})} style={sel()}>
-        <option value="">Articulação…</option>
-        {JOINTS.map(j=><option key={j} value={j}>{j}</option>)}
+        <option value="">Articulação…</option> {JOINTS.map(j=><option key={j} value={j}>{j}</option>)}
       </select>
       <select value={row.movement} onChange={e=>onUpdate({...row,movement:e.target.value})} style={sel()} disabled={!row.joint}>
-        <option value="">Movimento…</option>
-        {mvts.map(m=><option key={m} value={m}>{m}</option>)}
+        <option value="">Movimento…</option> {mvts.map(m=><option key={m} value={m}>{m}</option>)}
       </select>
       <input type="number" min="0" max="360" value={row.value} onChange={e=>onUpdate({...row,value:e.target.value})}
         style={{...inp({textAlign:"center",border:`1.5px solid ${oor?C.red:C.border}`,fontWeight:700})}} placeholder="°"/>
-      <div style={{ fontSize:11, color:oor?C.red:C.textMuted, textAlign:"center", fontWeight:oor?700:400 }}>{ref?`${ref}°`:"—"}{oor?" ⚠":""}</div>
+      <div style={{ fontSize:11, color:oor?C.red:C.textMuted, textAlign:"center", fontWeight:oor?700:400, display:"flex", alignItems:"center", justifyContent:"center", gap:3 }}>{ref?`${ref}°`:"—"}{oor && <AlertTriangle size={12} strokeWidth={2} />}</div>
       <button onClick={onRemove} style={{ background:"none", border:"none", color:C.textDim, fontSize:18, cursor:"pointer", padding:0 }}>×</button>
     </div>
   );
 }
 
-export function TestCard({ test, result, onResult }) {
+export function TestCard({ test, result, onResult, specialty = "ortopedica" }) {
   const [open, setOpen] = useState(false);
-  const [showVideo, setShowVideo] = useState(false);
-  const playerRef = useRef(null);
+  const [videoModalMode, setVideoModalMode] = useState(null);
   const borderColor = result==="Positivo"?`${C.red}60`:result==="Negativo"?`${C.green}50`:C.border;
-  const videoId = test.video ? test.video.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/)?.[1] : null;
-  useEffect(()=>()=>{try{playerRef.current?.pauseVideo?.()}catch{}},[playerRef]);
+  const videoId = test.videoStatus === "broken" ? null : extractYouTubeVideoId(test.video || test.videoUrl);
   return (
     <div style={{ background:C.surface, border:`1px solid ${borderColor}`, borderRadius:10, padding:"12px 14px", marginBottom:8 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8 }}>
-        <div style={{ flex:1 }}>
-          <div style={{ fontWeight:700, fontSize:14, color:C.text }}>{test.name}</div>
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ fontWeight:700, fontSize:14, color:C.text }}>{test.name || test.nome}</div>
           <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}>{test.desc}</div>
         </div>
-        <div style={{ display:"flex", gap:6, flexShrink:0 }}>
-          {videoId && <button onClick={()=>setShowVideo(s=>!s)}
-            style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.green, cursor:"pointer", fontWeight:700 }}>{showVideo?"▽ Fechar":"▶ Vídeo"}</button>}
-          <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer", fontSize:16, padding:"0 4px" }}>{open?"▲":"▼"}</button>
+        <div style={{ display:"flex", gap:6, flexShrink:0, alignItems:"center" }}>
+          {videoId ? (
+            <button
+              type="button"
+              onClick={() => setVideoModalMode("video")}
+              style={{ background:C.greenBg, border:`1px solid ${C.green}40`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.green, cursor:"pointer", fontWeight:600, display:"inline-flex", alignItems:"center", gap:5, fontFamily:F }}
+            >
+              <Play size={11} strokeWidth={2} /> Vídeo
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setVideoModalMode("suggest")}
+              style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:6, padding:"4px 10px", fontSize:11, color:C.textSub, cursor:"pointer", fontWeight:600, display:"inline-flex", alignItems:"center", gap:5, fontFamily:F }}
+            >
+              <Search size={11} strokeWidth={2} /> Sugerir vídeo
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
+            aria-label={open ? "Ocultar passo a passo" : "Mostrar passo a passo"}
+            style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer", padding:"2px 4px", display:"inline-flex", alignItems:"center" }}
+          >
+            {open ? <ChevronUp size={16} strokeWidth={1.75} /> : <ChevronDown size={16} strokeWidth={1.75} />}
+          </button>
         </div>
       </div>
-      {showVideo && videoId && (
-        <div onClick={e=>e.stopPropagation()} style={{ marginTop:10, aspectRatio:"16/9", maxWidth:320 }}>
-          <YouTube videoId={videoId} opts={{ height:"100%", width:"100%", playerVars:{ rel:0, modestbranding:1 } }}
-            onReady={e=>{playerRef.current=e.target}} />
-        </div>
-      )}
       {open && (
         <div style={{ marginTop:10, background:C.card, borderRadius:8, padding:"10px 12px", fontSize:12, color:C.text, lineHeight:1.7 }}>
           <span style={{ color:C.green, fontWeight:700 }}>Como executar: </span>{test.how}
         </div>
       )}
       <div style={{ display:"flex", gap:6, marginTop:10 }}>
-        {["Positivo","Negativo","Não realizado"].map(r=>{
+        {["Positivo","Negativo","Não realizado"].map(r => {
           const ac = r==="Positivo"?C.red:r==="Negativo"?C.green:C.amber;
           return (
-            <button key={r} onClick={()=>onResult(r)}
-              style={{ flex:1, background:result===r?`${ac}15`:C.card, border:`1px solid ${result===r?ac:C.border}`, borderRadius:8, padding:"6px 4px", fontSize:11, fontWeight:result===r?700:400, color:result===r?ac:C.textMuted, cursor:"pointer", fontFamily:F }}>
+            <button
+              key={r}
+              type="button"
+              onClick={() => onResult?.(r)}
+              style={{ flex:1, background:result===r?`${ac}15`:C.card, border:`1px solid ${result===r?ac:C.border}`, borderRadius:8, padding:"6px 4px", fontSize:11, fontWeight:result===r?700:400, color:result===r?ac:C.textMuted, cursor:"pointer", fontFamily:F }}
+            >
               {r}
             </button>
           );
         })}
       </div>
+      <ClinicalVideoModal
+        open={Boolean(videoModalMode)}
+        onClose={() => setVideoModalMode(null)}
+        item={test}
+        specialty={specialty}
+        initialMode={videoModalMode || "video"}
+      />
     </div>
   );
 }
@@ -330,13 +385,13 @@ export function MoneyCell({ label, suggested, value, onChange, btnStyle }) {
         />
         <button style={bs} onClick={() => adjust(10)} title="+10">+10</button>
         <button style={bs} onClick={() => adjust(50)} title="+50">+50</button>
-      </div>
-      {value == null && <div style={{ fontSize:10, marginTop:4, color:C.textMuted }}>Sugerido: <strong>R$ {suggested.toFixed(2)}</strong></div>}
+      </div> {value == null && <div style={{ fontSize:10, marginTop:4, color:C.textMuted }}>Sugerido: <strong>R$ {suggested.toFixed(2)}</strong></div>}
     </div>
   );
 }
 
 export function useProgress(patient, queixa, evaMov, gonio, testResults, kb) {
+  const { t } = useTranslation();
   const isMeaningfulGonioRow = (g) => {
     const v = g?.value;
     const num = v === "" || v === null || v === undefined ? NaN : Number(v);
@@ -344,12 +399,12 @@ export function useProgress(patient, queixa, evaMov, gonio, testResults, kb) {
   };
 
   const steps = [
-    { key:"ident",  label:"Identificação", done: !!(patient.nome && patient.dataNasc && patient.sexo) },
-    { key:"queixa", label:"Queixa",        done: queixa.length > 5 },
-    { key:"dor",    label:"EVA",           done: evaMov !== null && evaMov !== "" },
-    { key:"fisico", label:"Exame físico",  done: !!(patient.peso && patient.altura) },
-    { key:"gonio",  label:"Goniometria",   done: gonio?.some(isMeaningfulGonioRow) },
-    { key:"testes", label:"Testes",        done: kb ? Object.values(testResults||{}).some(v=>v && v!=="Não realizado") : false },
+    { key:"ident",  label: t("moduleData.ortopedica.progress.ident"),  done: !!(patient.nome && patient.dataNasc && patient.sexo) },
+    { key:"queixa", label: t("moduleData.ortopedica.progress.queixa"), done: queixa.length > 5 },
+    { key:"dor",    label: t("moduleData.ortopedica.progress.dor"),    done: evaMov !== null && evaMov !== "" },
+    { key:"fisico", label: t("moduleData.ortopedica.progress.fisico"), done: !!(patient.peso && patient.altura) },
+    { key:"gonio",  label: t("moduleData.ortopedica.progress.gonio"),  done: gonio?.some(isMeaningfulGonioRow) },
+    { key:"testes", label: t("moduleData.ortopedica.progress.testes"), done: kb ? Object.values(testResults||{}).some(v=>v && v!=="Não realizado") : false },
   ];
   const pct = Math.round((steps.filter(s=>s.done).length / steps.length)*100);
   return { steps, pct };
@@ -361,10 +416,8 @@ export function Section({ title, icon, badge, children, accent }) {
     <div style={cardStyle({ padding: isMobile ? "14px 12px" : "20px 22px", borderLeft: accent ? `3px solid ${accent}` : undefined })}>
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:isMobile?12:18, paddingBottom:isMobile?10:12, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3>
-        {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
-      </div>
-      {children}
+        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+      </div> {children}
     </div>
   );
 }
@@ -381,8 +434,7 @@ export function Field({ l, children, span }) {
 
 export function SubHeading({ children }) {
   return (
-    <div style={{ fontSize:11, fontWeight:800, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, paddingBottom:6, marginBottom:12, marginTop:18 }}>
-      {children}
+    <div style={{ fontSize:11, fontWeight:800, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, paddingBottom:6, marginBottom:12, marginTop:18 }}> {children}
     </div>
   );
 }
@@ -412,7 +464,7 @@ export function HonorariosCard({ convenio, regiao, sessoesAuth }) {
   const btnStyle = { background:"transparent", border:`1px solid ${C.purple}44`, borderRadius:6, padding:"6px 0", flex:"0 0 auto", width:36, fontSize:13, fontWeight:700, color:C.purple, cursor:"pointer", fontFamily:F };
   return (
     <div style={{ background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:12, padding:"16px 18px", marginTop:12 }}>
-      <div style={{ fontSize:10, fontWeight:800, color:C.purple, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12 }}>💰 HONORÁRIOS CREFITO — REFERÊNCIA PARA ATENDIMENTO PARTICULAR</div>
+      <div style={{ fontSize:10, fontWeight:700, color:C.purple, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12, display:"flex", alignItems:"center", gap:6 }}><Wallet size={13} strokeWidth={1.75} /> HONORÁRIOS CREFITO — REFERÊNCIA PARA ATENDIMENTO PARTICULAR</div>
       <div style={{ fontSize:10, color:C.textMuted, marginBottom:10 }}>Baseado na Tabela de Honorários do COFFITO (Res. 424/2013) e reajustes regionais. Valores em R$ (referência 2024).</div>
       <div style={{ background:C.card, borderRadius:8, padding:"10px 14px", border:`1px solid ${C.purple}30`, marginBottom:10 }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
@@ -437,8 +489,9 @@ export function HonorariosCard({ convenio, regiao, sessoesAuth }) {
         <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>Valor total</div>
         <div style={{ fontSize:22, fontWeight:900, color:C.purple }}>R$ {totalEstimado.toFixed(2)}</div>
       </div>
-      <div style={{ fontSize:10, color:C.textMuted, marginTop:8, lineHeight:1.5 }}>
-        ⚠️ Estes valores são <strong>referências mínimas</strong> sugeridas pelo CREFITO. O profissional pode definir seus honorários acima destes valores com base em especialização, experiência e localidade. Consulte sempre a tabela vigente do seu CREFITO regional.
+      <div style={{ fontSize:10, color:C.textMuted, marginTop:8, lineHeight:1.5, display:"flex", alignItems:"flex-start", gap:6 }}>
+        <AlertTriangle size={13} strokeWidth={1.75} style={{ color:C.amber, flexShrink:0, marginTop:2 }} />
+        <span>Estes valores são <strong>referências mínimas</strong> sugeridas pelo CREFITO. O profissional pode definir seus honorários acima destes valores com base em especialização, experiência e localidade. Consulte sempre a tabela vigente do seu CREFITO regional.</span>
       </div>
     </div>
   );
@@ -612,15 +665,35 @@ const PEDIATRIC_LABEL_POS = {
   "Pé E":        { F:[450,1310], B:[970,1310] },
 };
 
+function initialBodyMapView(value, slugMap = PART_SLUG) {
+  const list = Array.isArray(value) ? value : [];
+  let backOnly = 0;
+  let frontOnly = 0;
+  for (const id of list) {
+    const m = slugMap[id];
+    if (!m) continue;
+    if (m.B && !m.F) backOnly++;
+    else if (m.F && !m.B) frontOnly++;
+  }
+  return backOnly > frontOnly ? "back" : "front";
+}
+
 export function BodyMap({ value, onChange, sex, pediatric, colors }) {
-  const [view, setView] = useState("front");
+  const [view, setView] = useState(() => initialBodyMapView(value));
+  const viewSeededRef = useRef((value || []).length > 0);
+  useEffect(() => {
+    if (viewSeededRef.current) return;
+    if ((value || []).length > 0) {
+      setView(initialBodyMapView(value));
+      viewSeededRef.current = true;
+    }
+  }, [value]);
   const kv = view === "front" ? "F" : "B";
   const isMobile = useMediaQuery("(max-width:767px)");
   const isTiny = useMediaQuery("(max-width:400px)");
   const bodyScale = pediatric
     ? (isTiny ? 0.75 : isMobile ? 0.95 : 1.5)
     : (isTiny ? 0.65 : isMobile ? 0.85 : 1.4);
-  const activeParts = pediatric ? PEDIATRIC_PARTS : Object.keys(PART_SLUG);
   const activeSlug = pediatric ? (() => {
     const map = {};
     PEDIATRIC_PARTS.forEach(id => { if (PART_SLUG[id]) map[id] = PART_SLUG[id]; });
@@ -707,7 +780,7 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
   return (
     <div style={{ textAlign:"center" }}>
       <div style={{ display:"flex", justifyContent:"center", gap: isTiny ? 3 : 6, marginBottom:6 }}>
-        {pediatric && <span style={{ fontSize: isTiny ? 9 : 10, color: C_BODY.textMuted, marginRight:4, alignSelf:"center" }}>🧸</span>}
+        {pediatric && <span style={{ fontSize: isTiny ? 9 : 10, color: C_BODY.textMuted, marginRight:4, alignSelf:"center", display:"inline-flex" }}><Baby size={isTiny ? 12 : 14} strokeWidth={1.75} /></span>}
         <button onClick={() => setView("front")} style={tglStyle("front")}>Frente</button>
         <button onClick={() => setView("back")} style={tglStyle("back")}>Costas</button>
       </div>
@@ -717,13 +790,10 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
           side={view}
           gender={sex === "Feminino" ? "female" : "male"}
           onBodyPartPress={handlePartPress}
-          defaultFill="var(--bodyFill)"
-          defaultStroke="var(--bodyStroke)"
-          defaultStrokeWidth={0.5}
+          defaultFill="var(--bodyFill)" defaultStroke="var(--bodyStroke)" defaultStrokeWidth={0.5}
           scale={bodyScale}
           border="#3D5675"
-        />
-        {(value||[]).map(id => {
+        /> {(value||[]).map(id => {
           const pos = activeLabelPos[id];
           if (!pos) return null;
           const xy = pos[kv];
@@ -732,39 +802,33 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
           const left = kv === "F" ? (sx / SVG_W) * 100 : ((sx - SVG_W) / SVG_W) * 100;
           const top = (sy / SVG_H) * 100;
           return (
-            <div key={id} style={{ ...labelStyle, left: left + "%", top: top + "%" }}>
-              {id}
+            <div key={id} style={{ ...labelStyle, left: left + "%", top: top + "%" }}> {id}
             </div>
           );
         })}
-      </div>
-      {(value||[]).length > 0 && (
+      </div> {(value||[]).length > 0 && (
         <div style={{ marginTop: isTiny ? 6 : 10, textAlign:"left", background:"var(--card)", border:"1px solid var(--border)", borderRadius:10, padding: isTiny ? "6px 8px" : "10px 12px" }}>
-          <div style={{ fontSize: isTiny ? 8 : 9, fontWeight:800, color:"var(--textMuted)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}>
-            {pediatric ? "Áreas selecionadas" : "Áreas selecionadas — articulação e músculos"}
-          </div>
-          {(value||[]).map(id => {
+          <div style={{ fontSize: isTiny ? 8 : 9, fontWeight:800, color:"var(--textMuted)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}> {pediatric ? "Áreas selecionadas" : "Áreas selecionadas — articulação e músculos"}
+          </div> {(value||[]).map(id => {
             const d = activeDetails[id];
             if (!d) return null;
             return (
               <div key={id} style={{ marginBottom:6, padding:"6px 8px", background:"var(--surface)", borderRadius:6, border:"1px solid var(--borderLight)" }}>
-                <div style={{ fontSize:11, fontWeight:700, color:"var(--green)" }}>{id}</div>
-                {d.joint && <div style={{ fontSize:10, color:"var(--textSub)", marginTop:2 }}>{d.joint}</div>}
+                <div style={{ fontSize:11, fontWeight:700, color:"var(--green)" }}>{id}</div> {d.joint && <div style={{ fontSize:10, color:"var(--textSub)", marginTop:2 }}>{d.joint}</div>}
                 {d.muscles && <div style={{ fontSize:10, color:"var(--textMuted)", marginTop:1 }}>{d.muscles}</div>}
               </div>
             );
           })}
         </div>
       )}
-      <div style={{ fontSize: isTiny ? 9 : 10, color: C_BODY.textMuted, marginTop: isTiny ? 4 : 6, lineHeight:1.4 }}>
-        {pediatric ? "Toque nas áreas para marcar onde a criança sente dor" : "Clique nas áreas do corpo para adicionar/remover"}
+      <div style={{ fontSize: isTiny ? 9 : 10, color: C_BODY.textMuted, marginTop: isTiny ? 4 : 6, lineHeight:1.4 }}> {pediatric ? "Toque nas áreas para marcar onde a criança sente dor" : "Clique nas áreas do corpo para adicionar/remover"}
       </div>
     </div>
   );
 }
 
 // ── PaywallModal ──────────────────────────────────────────────────────────────
-export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrade }) {
+export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrade, mode = "ai" }) {
   if (!open) return null;
   const C2 = {
     bg:          "var(--bg)",
@@ -774,44 +838,95 @@ export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrad
     green:       "var(--green)",
     greenBg:     "var(--greenBg)",
     greenBgHov:  "var(--greenBgHov)",
+    amber:       "var(--amber)",
     text:        "var(--text)",
     textMuted:   "var(--textMuted)",
   };
+  const isModuleLock = mode === "module";
+  const isReportLock = mode === "report";
   return (
     <div style={{ position:"fixed", inset:0, zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", background:"rgba(0,0,0,0.6)", backdropFilter:"blur(4px)", padding:16 }}
       onClick={onClose}>
-      <div style={{ background:C2.surface, border:`1px solid ${C2.border}`, borderRadius:16, padding:"32px 28px", maxWidth:440, width:"100%", textAlign:"center" }}
+      <div style={{ background:C2.surface, border:`1px solid ${C2.border}`, borderRadius:16, padding:"32px 28px", maxWidth:480, width:"100%", textAlign:"center" }}
         onClick={e=>e.stopPropagation()}>
-        <div style={{ fontSize:48, marginBottom:8 }}>🔒</div>
-        <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:800, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-          {featureName} disponível nos planos <span style={{ color:C2.green }}>Evidência</span> e <span style={{ color:C2.green }}>Clínica</span>
-        </h2>
-        {featureDesc && (
-          <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 20px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-            {featureDesc}
-          </p>
+        <div style={{ width:52, height:52, borderRadius:14, background:"var(--amberBg)", color:"var(--amber)", display:"inline-flex", alignItems:"center", justifyContent:"center", marginBottom:12 }}>
+          <Lock size={24} strokeWidth={1.75} />
+        </div> {isModuleLock ? (
+          <>
+            <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:700, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}> Desbloqueie o 3º módulo com o plano <span style={{ color:C2.green }}>All Access</span>
+            </h2>
+            <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 18px", fontFamily:"'Inter','Segoe UI',sans-serif" }}> {featureDesc || `O módulo "${featureName}" excede o limite de especialidades ativas do seu plano atual.`}
+            </p>
+            <div style={{ fontSize:12, color:C2.textMuted, lineHeight:1.75, margin:"0 0 18px", background:C2.card, border:`1px solid ${C2.border}`, borderRadius:10, padding:"12px 14px", textAlign:"left", fontFamily:"'Inter','Segoe UI',sans-serif", display:"flex", flexDirection:"column", gap:6 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:7 }}><Sparkles size={14} strokeWidth={1.75} style={{ color:C2.green, flexShrink:0 }} /><span><strong style={{ color:C2.green }}>All Access (R$ 149,90/mês)</strong> — 3 módulos ativos (Ortopedia + Neurofuncional + Cardiorrespiratória)</span></div>
+              <div style={{ display:"flex", alignItems:"center", gap:7 }}><Layers size={14} strokeWidth={1.75} style={{ color:C2.green, flexShrink:0 }} /><span>Prontuário Central multiespecialidade + 120 análises IA/mês</span></div>
+              <div style={{ display:"flex", alignItems:"center", gap:7 }}><CheckCircle2 size={14} strokeWidth={1.75} style={{ color:C2.green, flexShrink:0 }} /><span>Todas as futuras especialidades e atualizações inclusas</span></div>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              <button onClick={()=>{onUpgrade?.(); onClose?.();}}
+                style={{ background:"var(--primary)", color:"var(--primaryText)", border:"none", borderRadius:10, padding:"12px 24px", fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif", display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+                <span>Fazer Upgrade para All Access</span><ArrowRight size={16} strokeWidth={1.75} />
+              </button>
+              <button onClick={onClose}
+                style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}> Continuar com meus módulos ativos
+              </button>
+            </div>
+          </>
+        ) : isReportLock ? (
+          <>
+            <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:700, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}> Exportação de relatório completo no plano <span style={{ color:C2.green }}>Profissional</span>
+            </h2>
+            <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 18px", fontFamily:"'Inter','Segoe UI',sans-serif" }}> {featureDesc || "No Trial Gratuito você pode testar as avaliações na tela. Assine qualquer plano para imprimir ou exportar PDF completo."}
+            </p>
+            <div style={{ fontSize:12, color:C2.textMuted, lineHeight:1.65, margin:"0 0 16px", background:C2.card, border:`1px solid ${C2.border}`, borderRadius:10, padding:"12px 14px", textAlign:"left", fontFamily:"'Inter','Segoe UI',sans-serif", display:"flex", flexDirection:"column", gap:5 }}>
+              <div>• <strong>1 Especialidade (R$ 69,90/mês)</strong> — 1 módulo + 30 IA/mês + PDF completo</div>
+              <div>• <strong>Combo 2 Especialidades (R$ 119,90/mês)</strong> — 2 módulos + 60 IA/mês + PDF integrado</div>
+              <div>• <strong>All Access (R$ 149,90/mês)</strong> — 3 módulos + 120 IA/mês + futuras atualizações</div>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              <button onClick={()=>{onUpgrade?.(); onClose?.();}}
+                style={{ background:"var(--primary)", color:"var(--primaryText)", border:"none", borderRadius:10, padding:"12px 24px", fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif", display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+                <Unlock size={15} strokeWidth={1.75} /> Desbloquear Exportação Completa
+              </button>
+              <button onClick={onClose}
+                style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}> Continuar no Trial
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 style={{ margin:"0 0 4px", fontSize:20, fontWeight:700, color:C2.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}> {featureName} disponível nos planos <span style={{ color:C2.green }}>Sasyra Pro</span>
+            </h2> {featureDesc && (
+              <p style={{ fontSize:13, color:C2.textMuted, lineHeight:1.6, margin:"12px 0 20px", fontFamily:"'Inter','Segoe UI',sans-serif" }}> {featureDesc}
+              </p>
+            )}
+            <div style={{ fontSize:12, color:C2.textMuted, lineHeight:1.65, margin:"0 0 16px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              <div>• <strong>1 Especialidade (R$ 69,90/mês)</strong> — 1 módulo + 30 análises IA/mês</div>
+              <div>• <strong>Combo 2 Especialidades (R$ 119,90/mês)</strong> — 2 módulos + 60 análises IA/mês</div>
+              <div>• <strong>All Access (R$ 149,90/mês)</strong> — 3 módulos ativos + 120 IA/mês + atualizações</div>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              <button onClick={()=>{onUpgrade?.(); onClose?.();}}
+                style={{ background:"var(--primary)", color:"var(--primaryText)", border:"none", borderRadius:10, padding:"12px 24px", fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif", display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+                <Unlock size={15} strokeWidth={1.75} /> Ver Planos Disponíveis
+              </button>
+              <button onClick={onClose}
+                style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}> Continuar sem este recurso
+              </button>
+            </div>
+          </>
         )}
-        <div style={{ fontSize:11, color:C2.textMuted, lineHeight:1.5, margin:"0 0 16px", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-          🔹 Assine <strong>Evidência (R$ 59,90/mês)</strong> — 40 análises IA/mês + CIF + relatório completo<br/>
-          🔹 Ou <strong>Clínica (R$ 149,90/mês)</strong> — 150 análises/mês (equipe) + agenda compartilhada
-        </div>
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          <button onClick={()=>{onUpgrade?.(); onClose?.();}}
-            style={{ background:C2.green, color:"#061A0C", border:"none", borderRadius:10, padding:"12px 24px", fontSize:15, fontWeight:800, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-            🔓 Ver Opções com IA
-          </button>
-          <button onClick={onClose}
-            style={{ background:"transparent", border:`1px solid ${C2.border}`, borderRadius:10, padding:"10px 20px", fontSize:13, fontWeight:600, color:C2.textMuted, cursor:"pointer", fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-            Continuar sem IA
-          </button>
-        </div>
       </div>
     </div>
   );
 }
 
 // ── PlanCard ──────────────────────────────────────────────────────────────────
-export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
+export function PlanCard({ plan, billingCycle, isAnnual, onSelect, isCurrent }) {
+  const { t, i18n } = useTranslation();
+  const isPt = String(i18n?.language || "pt-BR").toLowerCase().startsWith("pt");
+  const fmtPrice = (val) => Number(val || 0).toLocaleString(isPt ? "pt-BR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const cycle = billingCycle || (isAnnual ? "yearly" : "monthly");
   const isHighlight = plan.highlight;
   const C3 = {
     surface:     "var(--surface)",
@@ -826,7 +941,6 @@ export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
   };
   const accent = isHighlight ? C3.green : C3.textMuted;
   const accentBg = isHighlight ? C3.greenBg : "transparent";
-  const price = isAnnual ? plan.yearlyMonth : plan.monthly;
   const allFeatures = Object.entries(plan.features);
   const unlocked = allFeatures.filter(([, f]) => f[plan.key]);
   const locked = allFeatures.filter(([, f]) => !f[plan.key]);
@@ -838,67 +952,73 @@ export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
       borderRadius:16, padding:"28px 22px", display:"flex", flexDirection:"column",
       position:"relative", overflow:"hidden",
       boxShadow: plan.highlight ? `0 0 30px ${C3.green}15` : "none",
-    }}>
-      {plan.badge && (
+    }}> {plan.badge && (
         <div style={{
-          position:"absolute", top:12, right:-28, background:C3.green, color:"#061A0C",
-          fontSize:10, fontWeight:800, padding:"4px 32px", transform:"rotate(45deg)",
+          position:"absolute", top:12, right:-28, background:"var(--primary)", color:"var(--primaryText)",
+          fontSize:10, fontWeight:700, padding:"4px 32px", transform:"rotate(45deg)",
           letterSpacing:"0.05em", fontFamily:"'Inter','Segoe UI',sans-serif",
-        }}>
-          {plan.badge}
+        }}> {plan.badge}
         </div>
       )}
       {plan.highlight ? (
         <div style={{ position:"absolute", top:0, left:0, right:0, height:2, background:`linear-gradient(90deg,transparent,${C3.green},transparent)` }} />
       ) : null}
       <div style={{ fontSize:11, fontWeight:700, color:C3.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.name}</div>
-      <div style={{ fontSize:13, color:C3.textMuted, marginBottom:12, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.tagline}</div>
-
-      {plan.featuredNote && (
-        <div style={{ fontSize:11, color:C3.text, lineHeight:1.5, marginBottom:16, padding:"8px 10px", background:accentBg, borderRadius:8, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-          {plan.featuredNote}
+      <div style={{ fontSize:13, color:C3.textMuted, marginBottom:12, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.tagline}</div> {plan.featuredNote && (
+        <div style={{ fontSize:11, color:C3.text, lineHeight:1.5, marginBottom:16, padding:"8px 10px", background:accentBg, borderRadius:8, fontFamily:"'Inter','Segoe UI',sans-serif" }}> {plan.featuredNote}
         </div>
       )}
 
-      <div style={{ marginBottom:16 }}>
-        {isAnnual ? (
+      <div style={{ marginBottom:16 }}> {plan.monthly === 0 ? (
           <>
-            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {plan.yearlyMonth.toFixed(2)}</span>
-            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>/mês</span>
-            <div style={{ fontSize:11, color:C3.amber, marginTop:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-              <s style={{ color:C3.textMuted }}>R$ {plan.monthly.toFixed(2)}</s> — 20% de desconto
+            <span style={{ fontSize:30, fontWeight:800, color:C3.green, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ 0</span>
+            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:6, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.trialTerm")}</span>
+          </>
+        ) : cycle === "yearly" ? (
+          <>
+            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {fmtPrice(plan.yearlyMonth)}</span>
+            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.perMonth")}</span>
+            <div style={{ fontSize:11, color:C3.amber, marginTop:4, fontWeight:600, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              <s style={{ color:C3.textMuted, fontWeight:400 }}>R$ {fmtPrice(plan.monthly)}</s> — {t("plans.discountBadge")}
             </div>
-            <div style={{ fontSize:11, color:C3.textMuted, marginTop:2, fontFamily:"'Inter','Segoe UI',sans-serif" }}> Cobrado R$ {plan.yearly.toFixed(2)}/ano</div>
+            <div style={{ fontSize:11.5, fontWeight:600, color:C3.text, marginTop:6, padding:"6px 9px", borderRadius:8, background:C3.greenBg, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              {t("plans.perYearBilled", { amount: fmtPrice(plan.yearly) })}
+            </div>
+          </>
+        ) : cycle === "quarterly" ? (
+          <>
+            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {fmtPrice(plan.quarterlyMonth)}</span>
+            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.perMonth")}</span>
+            <div style={{ fontSize:11, color:C3.amber, marginTop:4, fontWeight:600, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              <s style={{ color:C3.textMuted, fontWeight:400 }}>R$ {fmtPrice(plan.monthly)}</s> — {t("plans.discountBadgeQuarterly")}
+            </div>
+            <div style={{ fontSize:11.5, fontWeight:600, color:C3.text, marginTop:6, padding:"6px 9px", borderRadius:8, background:C3.greenBg, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
+              {t("plans.perQuarterBilled", { amount: fmtPrice(plan.quarterly) })}
+            </div>
           </>
         ) : (
           <>
-            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {plan.monthly.toFixed(2)}</span>
-            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>/mês</span>
+            <span style={{ fontSize:30, fontWeight:800, color:C3.text, fontFamily:"'Inter','Segoe UI',sans-serif" }}>R$ {fmtPrice(plan.monthly)}</span>
+            <span style={{ fontSize:13, color:C3.textMuted, marginLeft:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{t("plans.perMonth")}</span>
           </>
         )}
-      </div>
-
-      {/* Unlocked features */}
+      </div> {/* Unlocked features */}
       <div style={{ marginBottom:8 }}>
-        <div style={{ fontSize:10, fontWeight:700, color:accent, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:6, fontFamily:"'Inter','Segoe UI',sans-serif" }}>✓ Incluso</div>
-        {unlocked.map(([key, feat]) => (
+        <div style={{ fontSize:10, fontWeight:700, color:accent, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:6, fontFamily:"'Inter','Segoe UI',sans-serif", display:"flex", alignItems:"center", gap:4 }}><Check size={12} strokeWidth={2} /> {t("plans.included")}</div> {unlocked.map(([key, feat]) => (
           <div key={key} style={{ display:"flex", alignItems:"flex-start", gap:8, marginBottom:6, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-            <span style={{ fontSize:14, lineHeight:"1.3", flexShrink:0, color:accent }}>✅</span>
+            <CheckCircle2 size={14} strokeWidth={1.75} style={{ flexShrink:0, color:"var(--emerald)", marginTop:2 }} />
             <div>
               <div style={{ fontSize:12, fontWeight:600, color:C3.text }}>{feat.label}</div>
               <div style={{ fontSize:11, color:C3.textMuted }}>{feat.value}</div>
             </div>
           </div>
         ))}
-      </div>
-
-      {/* Locked features */}
+      </div> {/* Locked features */}
       {locked.length > 0 && (
-        <div style={{ marginBottom:8, padding:"8px 10px", background:C3.amberBg, borderRadius:8 }}>
-          <div style={{ fontSize:10, fontWeight:700, color:C3.amber, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>⚠ Não incluso</div>
-          {locked.map(([key, feat]) => (
+        <div style={{ marginBottom:12, padding:"8px 10px", background:C3.amberBg, borderRadius:8 }}>
+          <div style={{ fontSize:10, fontWeight:700, color:C3.amber, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:4, fontFamily:"'Inter','Segoe UI',sans-serif", display:"flex", alignItems:"center", gap:4 }}><AlertTriangle size={12} strokeWidth={1.75} /> {t("plans.notIncluded")}</div> {locked.map(([key, feat]) => (
             <div key={key} style={{ display:"flex", alignItems:"flex-start", gap:6, marginBottom:3, fontFamily:"'Inter','Segoe UI',sans-serif" }}>
-              <span style={{ fontSize:11, lineHeight:"1.5", color:C3.amber }}>✕</span>
+              <X size={12} strokeWidth={2} style={{ color:C3.amber, flexShrink:0, marginTop:2 }} />
               <span style={{ fontSize:11, color:C3.textMuted }}>{feat.label}: <strong style={{color:C3.amber}}>{feat.note || feat.value}</strong></span>
             </div>
           ))}
@@ -908,15 +1028,15 @@ export function PlanCard({ plan, isAnnual, onSelect, isCurrent }) {
       <button onClick={()=>onSelect?.(plan.key)}
         style={{
           marginTop:"auto", width:"100%",
-          background: isCurrent ? C3.border : (plan.highlight ? C3.green : "transparent"),
-          color: isCurrent ? C3.textMuted : (plan.highlight ? "#061A0C" : C3.green),
-          border: `1px solid ${isCurrent ? C3.border : (plan.highlight ? C3.green : C3.green+"50")}`,
-          borderRadius:10, padding:"12px 16px", fontSize:14, fontWeight:800,
+          background: isCurrent ? C3.border : (plan.highlight ? "var(--primary)" : "transparent"),
+          color: isCurrent ? C3.textMuted : (plan.highlight ? "var(--primaryText)" : C3.green),
+          border: `1px solid ${isCurrent ? C3.border : (plan.highlight ? "var(--primary)" : C3.green)}`,
+          borderRadius:10, padding:"11px 16px", fontSize:13, fontWeight:600,
           cursor: isCurrent ? "default" : "pointer",
           fontFamily:"'Inter','Segoe UI',sans-serif",
           transition:"all 0.12s",
-        }}>
-        {isCurrent ? "✓ Plano Atual" : (plan.key === "avulso" ? "Usar Avulso" : plan.key === "start" ? "Ativar Start" : "Adquirir Plano")}
+          display:"inline-flex", alignItems:"center", justifyContent:"center", gap:6,
+        }}> {isCurrent ? <><Check size={14} strokeWidth={2} /> {t("plans.currentPlanBtn")}</> : (plan.key === "trial" ? t("plans.useTrialBtn") : t("plans.selectPlanBtn"))}
       </button>
     </div>
   );
@@ -932,37 +1052,33 @@ export function Tooltip({ text, children, position = "top" }) {
   };
   return (
     <div style={{ position: "relative", display: "inline-flex" }}
-      onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}>
-      {children}
+      onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}> {children}
       {show && (
         <div style={{
           position: "absolute", ...positions[position], zIndex: 9999,
           background: C.textSub, color: C.bg, fontSize: 11, fontWeight: 600,
           padding: "4px 10px", borderRadius: 6, whiteSpace: "nowrap",
           pointerEvents: "none", fontFamily: F, lineHeight: 1.4,
-        }}>
-          {text}
+        }}> {text}
         </div>
       )}
     </div>
   );
 }
 
-export function HelpHint({ text, icon = "💡" }) {
+export function HelpHint({ text }) {
   const [show, setShow] = useState(false);
   return (
-    <span style={{ position: "relative", display: "inline-flex", cursor: "pointer" }}
+    <span style={{ position: "relative", display: "inline-flex", cursor: "pointer", alignItems: "center" }}
       onClick={() => setShow(s => !s)}>
-      <span style={{ fontSize: 11, opacity: 0.6 }}>{icon}</span>
-      {show && (
+      <HelpCircle size={13} strokeWidth={1.75} style={{ color: C.textMuted }} /> {show && (
         <div style={{
           position: "absolute", top: "100%", left: 0, zIndex: 9999, marginTop: 4,
           background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,
           padding: "8px 12px", fontSize: 11, color: C.textSub, lineHeight: 1.5,
           minWidth: 200, maxWidth: 280, fontWeight: 400,
-          boxShadow: "0 8px 24px rgba(0,0,0,0.3)", fontFamily: F,
-        }} onClick={(e) => e.stopPropagation()}>
-          {text}
+          boxShadow: "var(--shadow-hover)", fontFamily: F,
+        }} onClick={(e) => e.stopPropagation()}> {text}
         </div>
       )}
     </span>
@@ -978,27 +1094,24 @@ export function OnboardingDica({ dicas, storageKey }) {
   const dica = dicas[step];
   return (
     <div style={{
-      background: `linear-gradient(135deg, ${C.greenBg}, ${C.blueBg})`,
-      border: `1px solid ${C.green}30`, borderRadius: 10,
-      padding: "10px 14px", marginBottom: 12, display: "flex", alignItems: "center", gap: 8, fontSize: 12,
+      background: C.greenBg,
+      border: `1px solid ${C.border}`, borderRadius: 10,
+      padding: "10px 14px", marginBottom: 12, display: "flex", alignItems: "center", gap: 10, fontSize: 12,
     }}>
-      <span style={{ fontSize: 16 }}>{dica.icon || "💡"}</span>
+      <Lightbulb size={16} strokeWidth={1.75} style={{ color: C.green, flexShrink: 0 }} />
       <div style={{ flex: 1, color: C.textSub, lineHeight: 1.5 }}>
         <strong style={{ color: C.text }}>{dica.titulo}</strong>: {dica.texto}
       </div>
-      <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-        {step < dicas.length - 1 ? (
+      <div style={{ display: "flex", gap: 4, flexShrink: 0 }}> {step < dicas.length - 1 ? (
           <button onClick={() => setStep(s => s + 1)}
-            style={{ background: C.green, border: "none", color: "#061A0C", borderRadius: 6, padding: "4px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
-            Próximo →</button>
+            style={{ background: "var(--primary)", border: "none", color: "var(--primaryText)", borderRadius: 6, padding: "5px 12px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}> Próximo →</button>
         ) : (
           <button onClick={() => { localStorage.setItem("sasyra_onboarding_" + storageKey, "1"); setStep(-1); }}
-            style={{ background: C.green, border: "none", color: "#061A0C", borderRadius: 6, padding: "4px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
-            ✓ Entendi</button>
+            style={{ background: "var(--primary)", border: "none", color: "var(--primaryText)", borderRadius: 6, padding: "5px 12px", fontSize: 11, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <Check size={12} strokeWidth={2} /> Entendi</button>
         )}
         <button onClick={() => { localStorage.setItem("sasyra_onboarding_" + storageKey, "1"); setStep(-1); }}
-          style={{ background: "none", border: "none", color: C.textMuted, fontSize: 10, cursor: "pointer", padding: "4px 6px" }}>
-          Fechar ×</button>
+          style={{ background: "none", border: "none", color: C.textMuted, fontSize: 11, cursor: "pointer", padding: "4px 6px" }}> Fechar</button>
       </div>
     </div>
   );
@@ -1012,10 +1125,8 @@ export function CollapsibleSection({ title, icon, badge, expanded, onToggle, chi
         style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3>
-        {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
-      </div>
-      {expanded && <div>{children}</div>}
+        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+      </div> {expanded && <div>{children}</div>}
     </div>
   );
 }
@@ -1029,8 +1140,7 @@ export function CollapsibleSub({ title, defaultOpen = true, children }) {
         style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", userSelect: "none", paddingBottom: open ? 8 : 0, borderBottom: open ? `1px solid ${C.border}` : "none", marginBottom: open ? 10 : 0 }}>
         <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
         <span style={{ fontSize: 11, fontWeight: 800, color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", flex: 1 }}>{title}</span>
-      </div>
-      {open && <div>{children}</div>}
+      </div> {open && <div>{children}</div>}
     </div>
   );
 }

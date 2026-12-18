@@ -15,8 +15,7 @@ const F = "'Inter','Segoe UI',system-ui,sans-serif";
 function MiniBarChart({ data, valueKey, labelKey, colorKey, height, maxValue }) {
   const mx = maxValue || Math.max(...data.map(d => d[valueKey] || 0), 1);
   return (
-    <div style={{ display:"flex", alignItems:"flex-end", gap:6, height: height || 80, padding:"4px 0" }}>
-      {data.map((d, i) => {
+    <div style={{ display:"flex", alignItems:"flex-end", gap:6, height: height || 80, padding:"4px 0" }}> {data.map((d, i) => {
         const h = ((d[valueKey] || 0) / mx) * (height || 80);
         const c = colorKey ? d[colorKey] : C.green;
         return (
@@ -62,20 +61,20 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
   if (bfEvolution?.length >= 3) {
     const last3 = bfEvolution.slice(-3);
     const stable = last3.every((v, i, a) => i === 0 || Math.abs(v.percentualGordura - a[i - 1].percentualGordura) < 0.5);
-    if (stable) plateauAlerts.push("📊 % Gordura estabilizado nas últimas 3 avaliações. Considere ajustar o protocolo.");
+    if (stable) plateauAlerts.push(" % Gordura estabilizado nas últimas 3 avaliações. Considere ajustar o protocolo.");
   }
   if (rmEvolution?.length >= 3) {
     const last3 = rmEvolution.slice(-3);
     const stable = last3.every((v, i, a) => i === 0 || Math.abs(v.rm - a[i - 1].rm) < 2);
-    if (stable) plateauAlerts.push("💪 1RM estagnado nas últimas 3 avaliações. Talvez seja hora de periodizar.");
+    if (stable) plateauAlerts.push(" 1RM estagnado nas últimas 3 avaliações. Talvez seja hora de periodizar.");
   }
   if (pseSessoes?.length >= 4) {
     const last4 = pseSessoes.slice(-4);
     const pseTrend = last4.map(s => s.pse);
     const allHigh = pseTrend.every(p => p >= 7);
     const allLow = pseTrend.every(p => p <= 3);
-    if (allHigh) plateauAlerts.push("🔥 PSE consistentemente alto (≥7). Pode indicar acúmulo de fadiga — considere deload.");
-    if (allLow) plateauAlerts.push("💤 PSE consistentemente baixo (≤3). Talvez os estímulos estejam sub-ótimos.");
+    if (allHigh) plateauAlerts.push(" PSE consistentemente alto (≥7). Pode indicar acúmulo de fadiga — considere deload.");
+    if (allLow) plateauAlerts.push(" PSE consistentemente baixo (≤3). Talvez os estímulos estejam sub-ótimos.");
   }
 
   const interpretacoes = [];
@@ -99,10 +98,8 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
   }
 
   return (
-    <div>
-      {/* Summary Cards */}
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(140px, 1fr))", gap:8, marginBottom:16 }} className="dashboard-summary-grid">
-        {[
+    <div> {/* Summary Cards */}
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(140px, 1fr))", gap:8, marginBottom:16 }} className="dashboard-summary-grid"> {[
           { label:"% Gordura Atual", val: bfEvolution?.length > 0 ? `${bfEvolution[bfEvolution.length - 1].percentualGordura}%` : "—", delta: bfEvolution?.length >= 2 ? `${(bfEvolution[bfEvolution.length - 1].percentualGordura - bfEvolution[0].percentualGordura).toFixed(1)} pp` : null, color: C.green },
           { label:"VO₂ Máx", val: ultimaAvaliacao?.cooper?.vo2max ? `${ultimaAvaliacao.cooper.vo2max}` : cooperResult?.vo2max || "—", sub: "ml/kg/min", color: C.blue, delta: vo2Evolution?.length >= 2 ? `${(vo2Evolution[vo2Evolution.length - 1].vo2max - vo2Evolution[0].vo2max).toFixed(1)}` : null },
           { label:"1RM Estimado", val: ultimaAvaliacao?.rm?.rm ? `${ultimaAvaliacao.rm.rm} kg` : rmResult?.rm ? `${rmResult.rm} kg` : "—", color: C.purple, delta: rmEvolution?.length >= 2 ? `${(rmEvolution[rmEvolution.length - 1].rm - rmEvolution[0].rm).toFixed(0)} kg` : null },
@@ -111,38 +108,31 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
         ].map((c, i) => (
           <div key={i} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"14px 16px", textAlign:"center" }}>
             <div style={{ fontSize:9, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{c.label}</div>
-            <div style={{ fontSize:22, fontWeight:900, color:c.color }}>{c.val}<span style={{ fontSize:10, color:C.textMuted, fontWeight:400 }}> {c.sub || ""}</span></div>
-            {c.delta && (
+            <div style={{ fontSize:22, fontWeight:900, color:c.color }}>{c.val}<span style={{ fontSize:10, color:C.textMuted, fontWeight:400 }}> {c.sub || ""}</span></div> {c.delta && (
               <div style={{ fontSize:10, fontWeight:700, color: parseFloat(c.delta) < 0 ? C.green : C.red, marginTop:2 }}>
                 Δ {c.delta}
               </div>
             )}
           </div>
         ))}
-      </div>
-
-      {!hasData && (
-        <div style={{ textAlign:"center", padding:"48px 24px", color:C.textDim, fontSize:13 }}>
-          Nenhum dado disponível. Realize avaliações e registre sessões PSE para ver o dashboard.
+      </div> {!hasData && (
+        <div style={{ textAlign:"center", padding:"48px 24px", color:C.textDim, fontSize:13 }}> Nenhum dado disponível. Realize avaliações e registre sessões PSE para ver o dashboard.
         </div>
       )}
 
       {/* Metas / Goals */}
       {goals.some(g => g.target) && (
-        <Accordion title="🎯 Metas e Progresso" icon="🎯" defaultOpen>
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(160px, 1fr))", gap:8 }}>
-            {goals.map((g, i) => (
+        <Accordion title=" Metas e Progresso" defaultOpen>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(160px, 1fr))", gap:8 }}> {goals.map((g, i) => (
               <div key={i} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 12px" }}>
                 <div style={{ fontSize:9, fontWeight:700, color:C.textMuted, textTransform:"uppercase", marginBottom:2 }}>{g.label}</div>
-                <div style={{ fontSize:16, fontWeight:800, color:C.text }}>{g.current ?? "—"} <span style={{ fontSize:9, color:C.textMuted }}>{g.unit}</span></div>
-                {g.target ? (
+                <div style={{ fontSize:16, fontWeight:800, color:C.text }}>{g.current ?? "—"} <span style={{ fontSize:9, color:C.textMuted }}>{g.unit}</span></div> {g.target ? (
                   <>
                     <div style={{ fontSize:10, color:C.textMuted, marginBottom:4 }}>Meta: {g.target}{g.unit}</div>
                     <div style={{ height:4, background:C.border, borderRadius:99, overflow:"hidden", marginBottom:2 }}>
                       <div style={{ height:"100%", width:`${g.progress}%`, background: g.achieved ? C.green : C.amber, borderRadius:99, minWidth:4 }} />
                     </div>
-                    <div style={{ fontSize:9, color: g.achieved ? C.green : C.amber }}>
-                      {g.achieved ? "✓ Meta atingida!" : `${g.progress}% da meta`}
+                    <div style={{ fontSize:9, color: g.achieved ? C.green : C.amber }}> {g.achieved ? "Meta atingida!" : `${g.progress}% da meta`}
                     </div>
                   </>
                 ) : (
@@ -156,11 +146,9 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
 
       {/* Plateau Alerts */}
       {plateauAlerts.length > 0 && (
-        <Accordion title={`⚠️ Alertas de Platô (${plateauAlerts.length})`} icon="⚠️" defaultOpen accent={C.amber}>
-          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-            {plateauAlerts.map((alert, i) => (
-              <div key={i} style={{ background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:8, padding:"8px 12px", fontSize:11, color:C.textSub, lineHeight:1.5 }}>
-                {alert}
+        <Accordion title={`Alerta: Alertas de Platô (${plateauAlerts.length})`} icon="Alerta: " defaultOpen accent={C.amber}>
+          <div style={{ display:"flex", flexDirection:"column", gap:6 }}> {plateauAlerts.map((alert, i) => (
+              <div key={i} style={{ background:C.amberBg, border:`1px solid ${C.amber}30`, borderRadius:8, padding:"8px 12px", fontSize:11, color:C.textSub, lineHeight:1.5 }}> {alert}
               </div>
             ))}
           </div>
@@ -169,11 +157,9 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
 
       {/* Interpretação Automática */}
       {interpretacoes.length > 0 && (
-        <Accordion title={`💡 Análise de Evolução (${interpretacoes.length} indicadores)`} icon="💡" defaultOpen accent={C.blue}>
-          <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
-            {interpretacoes.map((item, i) => (
-              <div key={i} style={{ fontSize:11, color:item.color, fontWeight:600, padding:"3px 0" }}>
-                {item.text}
+        <Accordion title={` Análise de Evolução (${interpretacoes.length} indicadores)`} defaultOpen accent={C.blue}>
+          <div style={{ display:"flex", flexDirection:"column", gap:4 }}> {interpretacoes.map((item, i) => (
+              <div key={i} style={{ fontSize:11, color:item.color, fontWeight:600, padding:"3px 0" }}> {item.text}
               </div>
             ))}
           </div>
@@ -182,13 +168,12 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
 
       {/* Charts */}
       {bfEvolution?.length > 0 && (
-        <Accordion title={`Evolução %BF (${bfEvolution.length} avaliações)`} icon="📈" defaultOpen>
+        <Accordion title={`Evolução %BF (${bfEvolution.length} avaliações)`} defaultOpen>
           <MiniBarChart data={bfEvolution} valueKey="percentualGordura" labelKey="data" height={100} maxValue={50} />
           <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:C.textMuted, marginTop:4 }}>
             <span>{bfEvolution[0].data} — {bfEvolution[0].percentualGordura}%</span>
             <span>{bfEvolution[bfEvolution.length - 1].data} — {bfEvolution[bfEvolution.length - 1].percentualGordura}%</span>
-          </div>
-          {bfEvolution.length >= 2 && (
+          </div> {bfEvolution.length >= 2 && (
             <div style={{ textAlign:"center", marginTop:4 }}>
               <span style={{ fontSize:11, fontWeight:700, color: bfEvolution[bfEvolution.length - 1].percentualGordura < bfEvolution[0].percentualGordura ? C.green : C.red }}>
                 Δ {+(bfEvolution[bfEvolution.length - 1].percentualGordura - bfEvolution[0].percentualGordura).toFixed(1)} p.p.
@@ -200,7 +185,7 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
       )}
 
       {vo2Evolution?.length > 0 && (
-        <Accordion title={`Evolução VO₂máx (${vo2Evolution.length} avaliações)`} icon="❤️">
+        <Accordion title={`Evolução VO₂máx (${vo2Evolution.length} avaliações)`}>
           <MiniBarChart data={vo2Evolution} valueKey="vo2max" labelKey="data" height={100} maxValue={60} />
           <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:C.textMuted, marginTop:4 }}>
             <span>{vo2Evolution[0].data} — {vo2Evolution[0].vo2max}</span>
@@ -210,7 +195,7 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
       )}
 
       {rmEvolution?.length > 0 && (
-        <Accordion title={`Evolução 1RM (${rmEvolution.length} avaliações)`} icon="💪">
+        <Accordion title={`Evolução 1RM (${rmEvolution.length} avaliações)`}>
           <MiniBarChart data={rmEvolution} valueKey="rm" labelKey="data" height={100} />
           <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:C.textMuted, marginTop:4 }}>
             <span>{rmEvolution[0].data} — {rmEvolution[0].rm} kg</span>
@@ -221,9 +206,8 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
 
       {/* PSE Timeline */}
       {pseSessoes?.length > 0 && (
-        <Accordion title={`Timeline PSE (${pseSessoes.length} sessões)`} icon="📊" defaultOpen>
-          <div style={{ display:"flex", alignItems:"flex-end", gap:4, height:80, padding:"4px 0" }}>
-            {pseSessoes.map((s, i) => {
+        <Accordion title={`Timeline PSE (${pseSessoes.length} sessões)`} defaultOpen>
+          <div style={{ display:"flex", alignItems:"flex-end", gap:4, height:80, padding:"4px 0" }}> {pseSessoes.map((s, i) => {
               const h = ((s.pse || 0) / 10) * 80;
               const c = PSE_COLORS[Math.round(s.pse)] || C.green;
               return (
@@ -234,8 +218,7 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
               );
             })}
           </div>
-          <div style={{ fontSize:10, color:C.textMuted, marginTop:4 }}>
-            PSE médio: <strong style={{color:C.text}}>{pseMedio}/10</strong> · 
+          <div style={{ fontSize:10, color:C.textMuted, marginTop:4 }}> PSE médio: <strong style={{color:C.text}}>{pseMedio}/10</strong> · 
             Carga total: <strong style={{color:C.text}}>{pseSessoes.reduce((s, se) => s + (se.cargaInternaUA || 0), 0).toLocaleString()} UA</strong>
           </div>
         </Accordion>
@@ -243,9 +226,8 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
 
       {/* Weekly Volume */}
       {weeklyVolume?.length > 0 && (
-        <Accordion title="Volume Semanal por Grupo Muscular" icon="📊">
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))", gap:6 }}>
-            {weeklyVolume.map(g => {
+        <Accordion title="Volume Semanal por Grupo Muscular">
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))", gap:6 }}> {weeklyVolume.map(g => {
               const maxVol = Math.max(...weeklyVolume.map(x => x.volumeLoad), 1);
               const volPct = (g.volumeLoad / maxVol) * 100;
               const intensity = g.volumeLoad > maxVol * 0.7 ? C.red : g.volumeLoad > maxVol * 0.4 ? C.amber : C.green;
@@ -268,25 +250,23 @@ export default function PerformanceDashboard({ student, bfEvolution, savedAssess
 
       {/* ACSM Risk */}
       {acsmRisk && (
-        <Accordion title="Estratificação de Risco ACSM" icon="🛡️">
+        <Accordion title="Estratificação de Risco ACSM">
           <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
-            <span style={{ fontSize:18 }}>{acsmRisk.estagio === 3 ? "🔴" : acsmRisk.estagio === 2 ? "🟡" : "🟢"}</span>
+            <span style={{ fontSize:18 }}>{acsmRisk.estagio === 3 ? "" : acsmRisk.estagio === 2 ? "" : ""}</span>
             <span style={{ fontWeight:700, fontSize:13, color: acsmRisk.cor }}>{acsmRisk.label}</span>
           </div>
           <div style={{ fontSize:11, color:C.textSub, lineHeight:1.6 }}>{acsmRisk.descricao}</div>
-          <div style={{ fontSize:11, color: acsmRisk.cor, background:`${acsmRisk.cor}18`, borderRadius:6, padding:"6px 10px", marginTop:6, lineHeight:1.5 }}>
-            📋 {acsmRisk.recomendacao}
+          <div style={{ fontSize:11, color: acsmRisk.cor, background:`${acsmRisk.cor}18`, borderRadius:6, padding:"6px 10px", marginTop:6, lineHeight:1.5 }}> {acsmRisk.recomendacao}
           </div>
         </Accordion>
       )}
 
       {/* Periodization */}
       {macrociclo && (
-        <Accordion title="Periodização Ativa" icon="📅">
+        <Accordion title="Periodização Ativa">
           <div style={{ fontSize:11, color:C.textMuted, marginBottom:8 }}>
             <strong style={{color:C.text}}>{macrociclo.params?.label}</strong> · {macrociclo.totalSemanas} semanas · {macrociclo.nivel}
-          </div>
-          {macrociclo.mesociclos?.map((meso, i) => (
+          </div> {macrociclo.mesociclos?.map((meso, i) => (
             <div key={i} style={{
               background: meso.ehDeload ? C.amberBg : C.surface,
               border:`1px solid ${meso.ehDeload ? C.amber + "40" : C.border}`,

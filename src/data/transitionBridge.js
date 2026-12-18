@@ -1,3 +1,5 @@
+import { getUnifiedPatientRecord } from "../core/ehr/centralRecord";
+
 const BRIDGE_MAP = {
   condromalacia: {
     tipo: "alerta",
@@ -18,10 +20,10 @@ const BRIDGE_MAP = {
   gonartrose: {
     tipo: "modificacao",
     local: "Joelho",
-    descricao: "Preferir exercícios de baixo impacto (bicicleta, natação). Evitar saltos e corrida em superfície rígida",
-    alternativa: "Substituir corrida por bicicleta ou elíptico; evitar agachamento profundo",
+    descricao: "Preferir exercícios de baixo impacto. Evitar saltos, corrida em superfície rígida e agachamento profundo",
+    alternativa: "Bicicleta, natação, agachamento parcial (0-60°), cadeira extensora com amplitude reduzida",
     origem: "Fisioterapia",
-    evidencia: "OARSI 2023 — Evidência A para exercício aeróbio de baixo impacto em osteoartrite de joelho.",
+    evidencia: "OARSI 2023 — Evidência A para exercício aeróbio de baixo impacto em osteoartrite.",
   },
   "tendinopatia-patelar": {
     tipo: "modificacao",
@@ -71,14 +73,6 @@ const BRIDGE_MAP = {
     origem: "Fisioterapia",
     evidencia: "ACSM — Evitar sobrecarga axial em condições cervicais.",
   },
-  gonartose: {
-    tipo: "modificacao",
-    local: "Joelho",
-    descricao: "Preferir exercícios de baixo impacto. Evitar saltos, corrida em superfície rígida e agachamento profundo",
-    alternativa: "Bicicleta, natação, agachamento parcial (0-60°), cadeira extensora com amplitude reduzida",
-    origem: "Fisioterapia",
-    evidencia: "OARSI 2023 — Evidência A para exercício aeróbio de baixo impacto em osteoartrite.",
-  },
 };
 
 const KEYWORD_PATTERNS = Object.entries(BRIDGE_MAP).reduce((acc, [key, value]) => {
@@ -94,66 +88,88 @@ const KEYWORD_PATTERNS = Object.entries(BRIDGE_MAP).reduce((acc, [key, value]) =
   return acc;
 }, []);
 
+function toArray(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.filter(Boolean);
+  if (typeof val === "string") return val.split(",").map(s => s.trim()).filter(Boolean);
+  return [];
+}
+
+/**
+ * Lê restrições clínicas de todas as especialidades registradas no Prontuário Central
+ * do paciente/aluno (não apenas da última avaliação ortopédica), deduplicando por condição.
+ */
 export function readFisioterapiaRestrictions(studentId) {
   if (!studentId) return [];
   try {
-    const raw = localStorage.getItem("sasyra_assessments");
-    if (!raw) return [];
-    const assessments = JSON.parse(raw);
-    const studentAssessments = assessments.filter(
-      a => a.patientId === studentId
-    );
-    if (studentAssessments.length === 0) return [];
+    const unified = getUnifiedPatientRecord(studentId);
+    if (!unified || !unified.specialties || unified.specialties.length === 0) {
+      return [];
+    }
 
-    const latest = studentAssessments.sort((a, b) => (b.id || 0) - (a.id || 0))[0];
     const restrictions = [];
-
-    const textsToScan = [
-      latest.queixa || "",
-      latest.diagnosticoCinesio || "",
-      ...(latest.comorbid || []),
-      ...(latest.localDor || []),
-      latest.hda || "",
-    ].filter(Boolean);
-
-    const joined = textsToScan.join(" ").toLowerCase();
-
     const seen = new Set();
-    for (const entry of KEYWORD_PATTERNS) {
-      if (entry.pattern.test(joined) && !seen.has(entry.key)) {
-        seen.add(entry.key);
-        restrictions.push({
-          key: entry.key,
-          tipo: entry.tipo,
-          local: entry.local,
-          descricao: entry.descricao,
-          alternativa: entry.alternativa,
-          origem: entry.origem,
-          evidencia: entry.evidencia,
-          dataAvaliacao: latest.date,
-        });
+    const allComorbidities = new Set();
+    let latestComorbidDate = null;
+
+    for (const spec of unified.specialties) {
+      const originLabel = spec.moduleId === "ortopedica" ? "Fisioterapia" : spec.title;
+      const allAssessments = spec.assessments && spec.assessments.length > 0
+        ? spec.assessments
+        : (spec.assessment ? [spec.assessment] : []);
+
+      for (const a of allAssessments) {
+        const textsToScan = [
+          a.queixa || "",
+          a.diagnosticoCinesio || a.diagnostico || a.impressaoClinica || "",
+          ...toArray(a.comorbid),
+          ...toArray(a.localDor),
+          ...(spec.pain?.localDor || []),
+          a.hda || "",
+        ].filter(Boolean);
+
+        const joined = textsToScan
+          .join("")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+
+        for (const entry of KEYWORD_PATTERNS) {
+          if (entry.pattern.test(joined) && !seen.has(entry.key)) {
+            seen.add(entry.key);
+            restrictions.push({
+              key: entry.key,
+              tipo: entry.tipo,
+              local: entry.local,
+              descricao: entry.descricao,
+              alternativa: entry.alternativa,
+              origem: originLabel,
+              evidencia: entry.evidencia,
+              dataAvaliacao: a.date || a.data || spec.lastUpdated,
+            });
+          }
+        }
+
+        for (const c of toArray(a.comorbid)) {
+          allComorbidities.add(c);
+          if (!latestComorbidDate) latestComorbidDate = a.date || a.data || spec.lastUpdated;
+        }
       }
     }
 
-    if (latest.comorbid && latest.comorbid.length > 0) {
-      const comorbidities = Array.isArray(latest.comorbid)
-        ? latest.comorbid
-        : typeof latest.comorbid === "string"
-          ? latest.comorbid.split(",").map(s => s.trim())
-          : [];
-      if (comorbidities.length > 0) {
-        restrictions.push({
-          key: "comorbidades",
-          tipo: "informativo",
-          local: "Geral",
-          descricao: `Comorbidades registradas na fisioterapia: ${comorbidities.join(", ")}`,
-          alternativa: "Avaliar impacto de cada condição na prescrição do treino",
-          origem: "Fisioterapia",
-          evidencia: "ACSM Guidelines 2024 — Avaliação pré-participação deve considerar comorbidades.",
-          dataAvaliacao: latest.date,
-          comorbidades: comorbidities,
-        });
-      }
+    if (allComorbidities.size > 0) {
+      const comorbidities = Array.from(allComorbidities);
+      restrictions.push({
+        key: "comorbidades",
+        tipo: "informativo",
+        local: "Geral",
+        descricao: `Comorbidades registradas na fisioterapia: ${comorbidities.join(", ")}`,
+        alternativa: "Avaliar impacto de cada condição na prescrição do treino",
+        origem: "Fisioterapia",
+        evidencia: "ACSM Guidelines 2024 — Avaliação pré-participação deve considerar comorbidades.",
+        dataAvaliacao: latestComorbidDate,
+        comorbidades: comorbidities,
+      });
     }
 
     return restrictions;

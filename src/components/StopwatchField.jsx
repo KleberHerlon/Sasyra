@@ -58,23 +58,20 @@ export default function StopwatchField({ value, onChange, label = "Tempo", unit 
     <div style={{ background: surface, border: `1px solid ${border}`, borderRadius: 10, padding: "12px 14px" }}>
       <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted, marginBottom: 8 }}>{label}</div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 26, fontWeight: 900, color: running ? accent : text, fontFamily: "monospace", lineHeight: 1, minWidth: 90 }}>
-          {running ? fmt(elapsed) : (value ? `${value}${unit}` : `0.0${unit}`)}
-        </div>
-        {!running ? (
+        <div style={{ fontSize: 26, fontWeight: 900, color: running ? accent : text, fontFamily: "monospace", lineHeight: 1, minWidth: 90 }}> {running ? fmt(elapsed) : (value ? `${value}${unit}` : `0.0${unit}`)}
+        </div> {!running ? (
           <button onClick={start} style={btn(`${accent}18`, accent, "Iniciar", start)}>▶ Iniciar</button>
         ) : (
           <button onClick={stop} style={btn(`${red}18`, red, "Parar", stop)}>⏸ Parar</button>
         )}
-        <button onClick={reset} style={btn("transparent", textMuted, "Reset", reset)} disabled={!elapsed && !value}>🔄 Zerar</button>
+        <button onClick={reset} style={btn("transparent", textMuted, "Reset", reset)} disabled={!elapsed && !value}> Zerar</button>
       </div>
       <div style={{ marginTop: 10, fontSize: 10, color: textMuted, marginBottom: 4 }}>Ou preencha manualmente:</div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, maxWidth: 180 }}>
         <input
           type="number" min="0" max="300" step="0.1" value={value || ""}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="0.0"
-          style={{ width: "100%", boxSizing: "border-box", background: surface, border: `1px solid ${border}`, borderRadius: 8, color: text, fontSize: 14, fontWeight: 700, padding: "8px 10px", outline: "none", fontFamily: font, textAlign: "center" }}
+          placeholder="0.0" style={{ width: "100%", boxSizing: "border-box", background: surface, border: `1px solid ${border}`, borderRadius: 8, color: text, fontSize: 14, fontWeight: 700, padding: "8px 10px", outline: "none", fontFamily: font, textAlign: "center" }}
         />
         <span style={{ fontSize: 12, color: textMuted }}>{unit}</span>
       </div>

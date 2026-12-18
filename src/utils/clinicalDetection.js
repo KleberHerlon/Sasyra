@@ -1,68 +1,87 @@
+import {
+  dedupeCifHierarchy,
+  dedupeCifCodeStrings,
+  selectBalancedCifCodes,
+  groupCifByDomain,
+} from "../data/cifEngine.js";
+
 // ── Special compound region expansions ───────────────────────────────────────
-const LEFT_REGIONS = ["Ombro E", "Braço E", "Antebraço E", "Mão E", "Quadril E", "Joelho E", "Perna E", "Tornozelo E", "Pé E", "Adutores E"];
-const RIGHT_REGIONS = ["Ombro D", "Braço D", "Antebraço D", "Mão D", "Quadril D", "Joelho D", "Perna D", "Tornozelo D", "Pé D", "Adutores D"];
-const MMSS_REGIONS = ["Ombro D", "Ombro E", "Braço D", "Braço E", "Antebraço D", "Antebraço E", "Mão D", "Mão E"];
-const MMII_REGIONS = ["Quadril D", "Quadril E", "Joelho D", "Joelho E", "Perna D", "Perna E", "Tornozelo D", "Tornozelo E", "Pé D", "Pé E", "Adutores D", "Adutores E"];
+const MSD_REGIONS = ["Ombro D", "Braço D", "Antebraço D", "Mão D"];
+const MSE_REGIONS = ["Ombro E", "Braço E", "Antebraço E", "Mão E"];
+const MID_REGIONS = ["Quadril D", "Joelho D", "Perna D", "Tornozelo D", "Pé D", "Adutores D"];
+const MIE_REGIONS = ["Quadril E", "Joelho E", "Perna E", "Tornozelo E", "Pé E", "Adutores E"];
+
+const LEFT_REGIONS = [...MSE_REGIONS, ...MIE_REGIONS];
+const RIGHT_REGIONS = [...MSD_REGIONS, ...MID_REGIONS];
+const MMSS_REGIONS = [...MSD_REGIONS, ...MSE_REGIONS];
+const MMII_REGIONS = [...MID_REGIONS, ...MIE_REGIONS];
+
+function normalizeText(txt = "") {
+  return String(txt).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
 
 function expandLaterality(t) {
-  const d = (t.match(/direit[ao]|d\b(?!\s+[aáàâãeéêiíoóôõuú])/gi) || []).length;
-  const e = (t.match(/esquerd[ao]/gi) || []).length;
-  if (/bilateral|ambos|dos\s*dois\s*lados|simétrico|simetrico/i.test(t) || (d > 0 && e > 0)) return "Bilateral";
-  if (e > 0) return "Esquerdo";
-  if (d > 0) return "Direito";
+  const hasRight = /\bmsd\b|\bmid\b|membro\s*superior\s*direito|membro\s*inferior\s*direito|direit[ao]|\bd\b(?!\s+[aáàâãeéêiíoóôõuú])/i.test(t);
+  const hasLeft = /\bmse\b|\bmie\b|membro\s*superior\s*esquerdo|membro\s*inferior\s*esquerdo|esquerd[ao]|\be\b/i.test(t);
+  if (/bilateral|ambos|dos\s*dois\s*lados|simetrico/i.test(t) || (hasRight && hasLeft)) return "Bilateral";
+  if (hasLeft) return "Esquerdo";
+  if (hasRight) return "Direito";
   return "";
 }
 
 // ── DOR_KEYWORDS: mapeia texto da queixa a regiões anatômicas ────────────────
 const DOR_KEYWORDS = [
-  { parts: ["Cabeça"],      pat: /cabeça|cefal[eé]ia|cefaleia|cranio|crânio|atm|mandibular|temporal|occipital|parietal|cefaleia|face|facial|hemiface|paralisia\s*facial/i },
-  { parts: ["Cervical"],    pat: /cervical|pescoço|pescoco|nuca|cervicalgia|radiculopatia\s*cervical|cervicobraquialgia|cervicobraquial/i },
-  { parts: ["Trapézio"],    pat: /trapézio|trapezio|trapécio|trapacio/i },
-  { parts: ["Torácica"],    pat: /torácica|toracica|dorsal|coluna\s*tor[aá]cica|torácica\s*alta|dorsalgia|desfiladeiro|precordial|dor\s*tor[aá]cica|aperto\s*no\s*peito/i },
-  { parts: ["Lombar"],      pat: /lombar|lombalgia|lomb|costa|ciatica|ciatalgia|isquialgia|lombociatalgia|lombociática/i },
-  { parts: ["Sacroilíaca"], pat: /sacroil[ií]aca|sacro|il[ií]aca|sacroiliaca|sacroilíaca|crista\s*il[ií]aca|sacro/i },
-  { parts: ["Glúteos"],     pat: /glúte|gluteo|gluteal|nádegas|nadegas/i },
+  { parts: ["Cabeça"],      pat: /cabeca|cefaleia|cranio|\batm\b|dtm|mandibular|temporal|occipital|parietal|\bface\b(?!\s+(?:posterior|anterior|lateral|medial|interna|externa|dorsal|ventral|plantar|palmar)\b)|facial|hemiface|paralisia\s*facial/i },
+  { parts: ["Cervical"],    pat: /cervical|pescoco|nuca|cervicalgia|radiculopatia\s*cervical|cervicobraquialgia|cervicobraquial/i },
+  { parts: ["Trapézio"],    pat: /trapezio|cintura\s*escapular/i },
+  { parts: ["Torácica"],    pat: /toracica|dorsal|coluna\s*toracica|toracica\s*alta|dorsalgia|desfiladeiro|precordial|dor\s*toracica|aperto\s*no\s*peito|dpoc/i },
+  { parts: ["Lombar"],      pat: /lombar|lombalgia|ciatica|ciatalgia|isquialgia|lombociatalgia|hernia\s*(de\s*)?discal|hernia\s*(de\s*)?disco(?!.*cerv)/i },
+  { parts: ["Sacroilíaca"], pat: /sacroiliaca|sacro|iliaca|crista\s*iliaca|cintura\s*pelvica/i },
+  { parts: ["Glúteos"],     pat: /glute|nadega|cintura\s*pelvica/i },
   { parts: ["Peitoral"],    pat: /peitoral|peito|esterno|costela|intercostal/i },
-  { parts: ["Abdômen"],     pat: /abdômen|abdomen|abdominal|barriga|ventre|reto\s*abdominal|obl[ií]quo/i },
+  { parts: ["Abdômen"],     pat: /abdomen|abdominal|barriga|ventre|reto\s*abdominal|obliquo/i },
 
-  { parts: ["Ombro D"],      base: "Ombro", pat: /ombro\s*(d[íi]reito|d\b)/i },
-  { parts: ["Ombro E"],      base: "Ombro", pat: /ombro\s*esquerdo|ombro\s*e\b/i },
-  { parts: ["Braço D"],      base: "Braço", pat: /bra[çc]o\s*(d[íi]reito|d\b)|braço\s*d\b/i },
-  { parts: ["Braço E"],      base: "Braço", pat: /bra[çc]o\s*esquerdo|braço\s*e\b/i },
-  { parts: ["Antebraço D"],  base: "Antebraço", pat: /antebra[çc]o\s*(d[íi]reito|d\b)|cotovelo\s*(d[íi]reito|d\b)/i },
-  { parts: ["Antebraço E"],  base: "Antebraço", pat: /antebra[çc]o\s*esquerdo|cotovelo\s*esquerdo/i },
-  { parts: ["Mão D"],        base: "Mão",   pat: /m[ãa]o\s*(d[íi]reit[ao]|d\b)|dedo\s*(d[íi]reito|d\b)|punho\s*(d[íi]reito|d\b)/i },
-  { parts: ["Mão E"],        base: "Mão",   pat: /m[ãa]o\s*esquerda|dedo\s*esquerdo|punho\s*esquerdo/i },
-  { parts: ["Quadril D"],    base: "Quadril", pat: /quadril\s*(d[íi]reito|d\b)/i },
-  { parts: ["Quadril E"],    base: "Quadril", pat: /quadril\s*esquerdo/i },
-  { parts: ["Adutores D"],   base: "Adutores", pat: /adutor\s*(d[íi]reito|d\b)/i },
-  { parts: ["Adutores E"],   base: "Adutores", pat: /adutor\s*esquerdo/i },
-  { parts: ["Joelho D"],     base: "Joelho", pat: /joelho\s*(d[íi]reito|d\b)|patel[ao]\s*(d[íi]reito|d\b)|menisco\s*(d[íi]reito|d\b)/i },
-  { parts: ["Joelho E"],     base: "Joelho", pat: /joelho\s*esquerdo|patel[ao]\s*esquerdo|menisco\s*esquerdo/i },
-  { parts: ["Perna D"],      base: "Perna",  pat: /perna\s*(d[íi]reit[ao]|d\b)|t[ií]bia\s*(d[íi]reit[ao]|d\b)/i },
-  { parts: ["Perna E"],      base: "Perna",  pat: /perna\s*esquerda|t[ií]bia\s*esquerda/i },
-  { parts: ["Tornozelo D"],  base: "Tornozelo", pat: /tornozelo\s*(d[íi]reito|d\b)|aquiles\s*(d[íi]reito|d\b)/i },
-  { parts: ["Tornozelo E"],  base: "Tornozelo", pat: /tornozelo\s*esquerdo|aquiles\s*esquerdo/i },
-  { parts: ["Pé D"],         base: "Pé",    pat: /p[ée]\s*(d[íi]reito|d\b)/i },
-  { parts: ["Pé E"],         base: "Pé",    pat: /p[ée]\s*esquerdo/i },
+  // Lateralidade específica de segmentos
+  { parts: ["Ombro D"],      base: "Ombro", pat: /ombro\s*(direito|d\b)|cintura\s*escapular\s*(direita|d\b)/i },
+  { parts: ["Ombro E"],      base: "Ombro", pat: /ombro\s*(esquerdo|e\b)|cintura\s*escapular\s*(esquerda|e\b)/i },
+  { parts: ["Braço D"],      base: "Braço", pat: /braco\s*(direito|d\b)/i },
+  { parts: ["Braço E"],      base: "Braço", pat: /braco\s*(esquerdo|e\b)/i },
+  { parts: ["Antebraço D"],  base: "Antebraço", pat: /antebraco\s*(direito|d\b)|cotovelo\s*(direito|d\b)|epicondil\w*\s*(lateral|medial)?\s*(direit[ao]|d\b)/i },
+  { parts: ["Antebraço E"],  base: "Antebraço", pat: /antebraco\s*(esquerdo|e\b)|cotovelo\s*(esquerdo|e\b)|epicondil\w*\s*(lateral|medial)?\s*(esquerd[ao]|e\b)/i },
+  { parts: ["Mão D"],        base: "Mão",   pat: /mao\s*(direita|d\b)|dedo\s*(direito|d\b)|punho\s*(direito|d\b)/i },
+  { parts: ["Mão E"],        base: "Mão",   pat: /mao\s*(esquerda|e\b)|dedo\s*(esquerdo|e\b)|punho\s*(esquerdo|e\b)/i },
+  { parts: ["Quadril D"],    base: "Quadril", pat: /quadril\s*(direito|d\b)|cintura\s*pelvica\s*(direita|d\b)/i },
+  { parts: ["Quadril E"],    base: "Quadril", pat: /quadril\s*(esquerdo|e\b)|cintura\s*pelvica\s*(esquerda|e\b)/i },
+  { parts: ["Adutores D"],   base: "Adutores", pat: /adutor\s*(direito|d\b)/i },
+  { parts: ["Adutores E"],   base: "Adutores", pat: /adutor\s*(esquerdo|e\b)/i },
+  { parts: ["Joelho D"],     base: "Joelho", pat: /(joelho|patel[ao]|menisco|lca|lcp)\s*(direito|d\b)/i },
+  { parts: ["Joelho E"],     base: "Joelho", pat: /(joelho|patel[ao]|menisco|lca|lcp)\s*(esquerdo|e\b)/i },
+  { parts: ["Perna D"],      base: "Perna",  pat: /(perna|tibia|panturrilha)\s*(direit[ao]|d\b)/i },
+  { parts: ["Perna E"],      base: "Perna",  pat: /(perna|tibia|panturrilha)\s*(esquerd[ao]|e\b)/i },
+  { parts: ["Tornozelo D"],  base: "Tornozelo", pat: /(tornozelo|aquiles|entorse\s*de\s*tornozelo)\s*(direito|d\b)/i },
+  { parts: ["Tornozelo E"],  base: "Tornozelo", pat: /(tornozelo|aquiles|entorse\s*de\s*tornozelo)\s*(esquerdo|e\b)/i },
+  { parts: ["Pé D"],         base: "Pé",    pat: /(pe|fascite|fasciite)\s*(direit[ao]|d\b)/i },
+  { parts: ["Pé E"],         base: "Pé",    pat: /(pe|fascite|fasciite)\s*(esquerd[ao]|e\b)/i },
 
-  { parts: ["Ombro D", "Ombro E"],      base: "Ombro", pat: /ombro|ombralgia|deltoide|supraespinhal|manguito|subacromial|impacto.*ombro|capsulite|bursite(?!.*olecran)|desfiladeiro/i },
-  { parts: ["Braço D", "Braço E"],      base: "Braço", pat: /braço|braco|b[ií]ceps\s*braquial|tr[ií]ceps\s*braquial|umero|úmero|braquial/i },
-  { parts: ["Antebraço D", "Antebraço E"], base: "Antebraço", pat: /antebraço|antebraco|cotovelo|epicondil|olecran|cotov/i },
-  { parts: ["Mão D", "Mão E"],          base: "Mão",   pat: /mão|mao|mãos|maos|dedo|polegar|pinca|quervain|carpo|metacarpo|punho|túnel\s*carpo|tunel\s*carpo|compressão\s*mediano|rizoartrose|tenossinovite|base\s*(do\s*)?polegar/i },
-  { parts: ["Quadril D", "Quadril E"],   base: "Quadril", pat: /quadril|coxartrose|trocanter|femoroacetabular|anca|psoas|iliopsoas|artrose\s*quadril|sindrome\s*dolorosa\s*trocanter/i },
-  { parts: ["Adutores D", "Adutores E"], base: "Adutores", pat: /adutor|virilha|pubalgia|inguinal|pub[ií]s/i },
-  { parts: ["Joelho D", "Joelho E"],    base: "Joelho", pat: /joelho|gon[áa]lgia|gonalgia|patel[ao]|menisco|femoro|f[eê]mur|t[ií]bia|popl[ií]teo|artrose\s*joelho|gonartrose|tendinopatia\s*patelar|joelho\s*saltador|condromalacia|bursite.*patelar|síndrome\s*patelofemoral|sindrome\s*patelofemoral|LCA|cruzado\s*anterior|cruzado\s*posterior|joelho/i },
-  { parts: ["Perna D", "Perna E"],      base: "Perna",  pat: /perna|t[ií]bia|canelite|panturrilha|gastrocn[eê]mio|g[eê]meos|s[oó]leo|isquiotibiais|fibular|tibial\s*anterior|soleo|popliteo|quadrado\s*plantar|tensor\s*da\s*f[áa]scia\s*lata|tfl|trato\s*iliotibial|banda\s*iliotibial|coxa|posterior\s*da\s*coxa/i },
-  { parts: ["Tornozelo D", "Tornozelo E"], base: "Tornozelo", pat: /tornozelo|tornoz|entorse|ltfa|aquiles|aquileu|calc[âa]neo|talo|retrop[eé]|mediop[eé]|s[íi]ndrome\s*do\s*trato\s*iliotibial|fibular|fibulares/i },
-  { parts: ["Pé D", "Pé E"],            base: "Pé",    pat: /p[ée]\b|fascite|fascia|fasceite|metatarso|morton|espor[ãa]o|calc[âa]neo|dedo.*gatilho|h[áa]lux|hallux|podod[aá]ctilo|metatarsalgia|neuroma|artrite\s*reumatoide/i },
+  // Regiões bilaterais/genéricas (sem lado explícito)
+  { parts: ["Ombro D", "Ombro E"],      base: "Ombro", pat: /ombro|ombralgia|deltoide|supraespinhal|manguito|subacromial|impacto.*ombro|capsulite|bursite(?!.*olecran)|desfiladeiro|cintura\s*escapular/i },
+  { parts: ["Braço D", "Braço E"],      base: "Braço", pat: /braco|biceps\s*braquial|triceps\s*braquial|umero|braquial/i },
+  { parts: ["Antebraço D", "Antebraço E"], base: "Antebraço", pat: /antebraco|cotovelo|epicondil|olecran|\becr\b|extensor\s*radial\s*curto/i },
+  { parts: ["Mão D", "Mão E"],          base: "Mão",   pat: /\bmao\b|\bmaos\b|dedo|polegar|quervain|carpo|metacarpo|punho|tunel\s*carpo|compressao\s*mediano|rizoartrose|tenossinovite|base\s*(do\s*)?polegar/i },
+  { parts: ["Quadril D", "Quadril E"],   base: "Quadril", pat: /quadril|coxartrose|trocanter|femoroacetabular|anca|psoas|iliopsoas|artrose\s*quadril|cintura\s*pelvica/i },
+  { parts: ["Adutores D", "Adutores E"], base: "Adutores", pat: /adutor|virilha|pubalgia|inguinal|pubis/i },
+  { parts: ["Joelho D", "Joelho E"],    base: "Joelho", pat: /joelho|gonalgia|patel[ao]|menisco|femoro|femur|popliteo|artrose\s*joelho|gonartrose|tendinopatia\s*patelar|joelho\s*saltador|condromalacia|patelofemoral|\blca\b|\blcp\b|cruzado\s*anterior|cruzado\s*posterior/i },
+  { parts: ["Perna D", "Perna E"],      base: "Perna",  pat: /perna|tibia|canelite|panturrilha|gastrocnemio|gemeos|soleo|isquiotibiais|fibular|tibial\s*anterior|tensor\s*da\s*fascia\s*lata|\btfl\b|trato\s*iliotibial|banda\s*iliotibial|coxa/i },
+  { parts: ["Tornozelo D", "Tornozelo E"], base: "Tornozelo", pat: /tornozelo|entorse|ltfa|aquiles|aquileu|calcaneo|talofibular|fibulares/i },
+  { parts: ["Pé D", "Pé E"],            base: "Pé",    pat: /\bpe\b|fascite|fasciite|fascia\s*plantar|metatarso|morton|esporao|dedo.*gatilho|halux|hallux|pododactilo|metatarsalgia|neuroma/i },
 ];
 
 export function detectLocalDor(txt) {
   if (!txt) return [];
-  const t = txt.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const t = normalizeText(txt);
   const found = new Set();
   const resolvedBases = new Set();
+
   DOR_KEYWORDS.forEach(({ parts, pat, base }) => {
     if (base && parts.length === 1 && pat.test(t)) {
       parts.forEach(p => found.add(p));
@@ -77,18 +96,21 @@ export function detectLocalDor(txt) {
     }
   });
 
-  // ── Compound region expansions ──────────────────────────────────────────
-  const hasHemiparesia = /hemiparesi[ea]|hemiplegi[ea]|hemi-?corpo|hemiparético|hemiparetic[ao]|hemi\s*esquerdo|hemi\s*direito|paralisia\s*(de\s*)?(bell|face|facial)/i.test(t);
-  const hasMMSS = /\bmmss\b|membro\s*superior|membros\s*superiores/i.test(t);
-  const hasMMII = /\bmmii\b|membro\s*inferior|membros\s*inferiores/i.test(t);
+  // ── Expansões diretas de siglas de segmento com lateralidade ───────────
+  if (/\bmsd\b|membro\s*superior\s*direito/i.test(t)) MSD_REGIONS.forEach(r => found.add(r));
+  if (/\bmse\b|membro\s*superior\s*esquerdo/i.test(t)) MSE_REGIONS.forEach(r => found.add(r));
+  if (/\bmid\b|membro\s*inferior\s*direito/i.test(t)) MID_REGIONS.forEach(r => found.add(r));
+  if (/\bmie\b|membro\s*inferior\s*esquerdo/i.test(t)) MIE_REGIONS.forEach(r => found.add(r));
+
+  const hasHemiparesia = /hemiparesi[ea]|hemiplegi[ea]|hemi-?corpo|hemiparetic[ao]|hemi\s*esquerdo|hemi\s*direito|paralisia\s*(de\s*)?(bell|face|facial)/i.test(t);
+  const hasMMSS = /\bmmss\b|membros?\s*superiores?/i.test(t);
+  const hasMMII = /\bmmii\b|membros?\s*inferiores?/i.test(t);
 
   if (hasHemiparesia) {
     const lat = expandLaterality(t);
     if (lat === "Direito") RIGHT_REGIONS.forEach(r => found.add(r));
     if (lat === "Esquerdo") LEFT_REGIONS.forEach(r => found.add(r));
     if (lat === "Bilateral" || !lat) {
-      // Se explicitamente bilateral OU se nenhuma lateralidade foi detectada (ex: "hemiparesia" sem lado),
-      // marcamos ambos os lados — o fisioterapeuta poderá refinar depois.
       RIGHT_REGIONS.forEach(r => found.add(r));
       LEFT_REGIONS.forEach(r => found.add(r));
     }
@@ -96,21 +118,37 @@ export function detectLocalDor(txt) {
 
   if (hasMMSS) {
     const latMMSS = expandLaterality(t);
-    const msD = ["Ombro D","Braço D","Antebraço D","Mão D"];
-    const msE = ["Ombro E","Braço E","Antebraço E","Mão E"];
-    if (latMMSS === "Direito") msD.forEach(r => found.add(r));
-    else if (latMMSS === "Esquerdo") msE.forEach(r => found.add(r));
+    if (latMMSS === "Direito") MSD_REGIONS.forEach(r => found.add(r));
+    else if (latMMSS === "Esquerdo") MSE_REGIONS.forEach(r => found.add(r));
     else MMSS_REGIONS.forEach(r => found.add(r));
   }
 
   if (hasMMII) {
     const latMMII = expandLaterality(t);
-    const miD = ["Quadril D","Joelho D","Perna D","Tornozelo D","Pé D","Adutores D"];
-    const miE = ["Quadril E","Joelho E","Perna E","Tornozelo E","Pé E","Adutores E"];
-    if (latMMII === "Direito") miD.forEach(r => found.add(r));
-    else if (latMMII === "Esquerdo") miE.forEach(r => found.add(r));
+    if (latMMII === "Direito") MID_REGIONS.forEach(r => found.add(r));
+    else if (latMMII === "Esquerdo") MIE_REGIONS.forEach(r => found.add(r));
     else MMII_REGIONS.forEach(r => found.add(r));
   }
+
+  // Limpeza de lateralidade unilateral quando o usuário explicitou MSD/MSE/MID/MIE sem menção bilateral/contralateral
+  const hasExplicitMSD = /\bmsd\b|membro\s*superior\s*direito/i.test(t);
+  const hasExplicitMSE = /\bmse\b|membro\s*superior\s*esquerdo/i.test(t);
+  const hasExplicitMID = /\bmid\b|membro\s*inferior\s*direito/i.test(t);
+  const hasExplicitMIE = /\bmie\b|membro\s*inferior\s*esquerdo/i.test(t);
+  const hasBilateralHint = /bilateral|ambos|dos\s*dois\s*lados|simetrico/i.test(t);
+
+  if (!hasBilateralHint) {
+    if (hasExplicitMSD && !hasExplicitMSE) MSE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMSE && !hasExplicitMSD) MSD_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMID && !hasExplicitMIE) MIE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMIE && !hasExplicitMID) MID_REGIONS.forEach(r => found.delete(r));
+  }
+
+  // Respeita a lateralidade descrita na queixa para regiões resolvidas de forma
+  // genérica (ex.: "face posterior da coxa direita" não pode marcar "Perna E").
+  const detectedLat = detectLaterality(t);
+  if (detectedLat === "Direito") LEFT_REGIONS.forEach(r => found.delete(r));
+  else if (detectedLat === "Esquerdo") RIGHT_REGIONS.forEach(r => found.delete(r));
 
   return [...found];
 }
@@ -118,58 +156,53 @@ export function detectLocalDor(txt) {
 // ── Shared detection constants ──────────────────────────────────────────────
 const KB_CONDS = [
   // ── Neurological conditions ───────────────────────────────────
-  ["avc",                  /avc|acidente\s*vascular\s*cerebral|derrame|isquemia\s*cerebral|hemorragia\s*cerebral|hemiparesi[ea]|hemiplegi[ea]/i],
-  ["parkinson",            /parkinson|doença\s*de\s*parkinson|mal\s*de\s*parkinson|lsvt|rigidez\s*plástica|roda\s*denteada/i],
-  ["esclerose-multipla",   /esclerose\s*múltipla|esclerose\s*multipla|neurite\s*óptica|desmielinizante|em\s*(?!.*paciente)/i],
-  ["ela",                  /ela\b|esclerose\s*lateral\s*amiotrófica|esclerose\s*lateral\s*amiotrofica|doença\s*do\s*neurônio\s*motor|doenca\s*do\s*neuronio\s*motor/i],
-  ["tce",                  /tce|traumatismo\s*cranioencefálico|traumatismo\s*cranioencefalico|trauma\s*craniano|concussão|concussao|lesão\s*cerebral\s*traumática|lesao\s*cerebral\s*traumatica/i],
-  ["ataxia",               /ataxia|cerebelar|dismetria|disfunção\s*cerebelar|disfuncao\s*cerebelar|frenkel|diadococinesia/i],
-  ["neuropatia-periferica",/neuropatia\s*periférica|polineuropatia|desmielinizante|charcot.*marie|monofilamento/i],
-  ["distrofia-muscular",   /distrofia\s*muscular|duchenne|becker|dmd\b/i],
-  ["paralisia-facial",     /paralisia\s*facial|paralisia\s*de\s*bell|paresia\s*facial|bell\b/i],
-  ["lesao-medular",        /lesão\s*medular|lesao\s*medular|paraplégi[ao]|tetraplégi[ao]|paraplegi[ao]|tetraplegi[ao]|trauma\s*raquimedular/i],
-  ["hernia-disco-cervical",/hernia\s*(de\s*)?disco\s*cervical|protrusao\s*discal\s*cervical|hérnia\s*de\s*disco\s*cervical/i],
-  ["radiculopatia-cervical",/radiculopatia\s*cervical|foraminal|esporao\s*cervical|estenose\s*de\s*canal\s*cervical|estenose\s*cervical/i],
+  ["avc",                  /\bavc\b|\bave\b|acidente\s*vascular\s*(cerebral|encefalico)|derrame|isquemia\s*cerebral|hemorragia\s*cerebral|hemiparesi[ea]|hemiplegi[ea]/i],
+  ["parkinson",            /parkinson|doenca\s*de\s*parkinson|mal\s*de\s*parkinson|lsvt|rigidez\s*plastica|roda\s*denteada/i],
+  ["esclerose-multipla",   /esclerose\s*multipla|neurite\s*optica|desmielinizante/i],
+  ["ela",                  /\bela\b|esclerose\s*lateral\s*amiotrofica|doenca\s*do\s*neuronio\s*motor/i],
+  ["tce",                  /\btce\b|traumatismo\s*cranioencefalico|trauma\s*craniano|concussao|lesao\s*cerebral\s*traumatica/i],
+  ["ataxia",               /ataxia|cerebelar|dismetria|disfuncao\s*cerebelar|frenkel|diadococinesia/i],
+  ["neuropatia-periferica",/neuropatia\s*periferica|polineuropatia|charcot.*marie|monofilamento/i],
+  ["distrofia-muscular",   /distrofia\s*muscular|duchenne|becker|\bdmd\b/i],
+  ["paralisia-facial",     /paralisia\s*facial|paralisia\s*de\s*bell|paresia\s*facial|\bbell\b/i],
+  ["lesao-medular",        /lesao\s*medular|paraplegi[ao]|tetraplegi[ao]|trauma\s*raquimedular/i],
+  ["hernia-disco-cervical",/hernia\s*(de\s*)?disc(?:o|al)\s*cervical|protrusao\s*discal\s*cervical/i],
+  ["radiculopatia-cervical",/radiculopatia\s*cervical|cervicobraquialgia|cervicobraquial|foraminal|esporao\s*cervical|estenose\s*(de\s*canal\s*)?cervical/i],
 
   // ── Specific pathologies (checked before generic regions) ───
-  ["estenose-lombar",      /estenose\s*(do\s*)?canal\s*lombar|estenose\s*lombar|piora.*andar.*melhora.*sentar/i],
-  ["hernia-disco-lombar",  /hernia\s*(de\s*)?disco(?!.*cerv)/i],
-  ["hernia-disco-lombar",  /hernia\s*(de\s*)?disco\s*lombar|protrusao\s*discal\s*lombar/i],
+  ["estenose-lombar",      /estenose\s*(do\s*)?(canal\s*)?lombar|piora.*andar.*melhora.*sentar/i],
+  ["hernia-disco-lombar",  /hernia\s*(de\s*)?disc(?:o|al)(?!.*cerv)|protrusao\s*discal\s*lombar|lombociatalgia/i],
   ["espondilolistese",     /espondilolistese|espondilolise/i],
-  ["cervicalgia",          /cerv|pescoco|cervicalgia/i],
-  ["capsulite-adesiva",    /capsulite\s*adesiva|ombro\s*congelado|aderencia\s*articular|rigidez.*capsular|capsular.*rigidez|perda.*movimento.*ombro/i],
+  ["capsulite-adesiva",    /capsulite\s*adesiva|ombro\s*congelado|aderencia\s*articular|rigidez.*capsular|perda.*movimento.*ombro/i],
   ["instabilidade-ombro",  /instabilidade\s*anterior\s*(do\s*)?ombro|luxacao\s*glenoumeral|bankart|saiu\s*do\s*lugar|frouxidao/i],
   ["manguito-rotador",     /lesao\s*(do\s*)?manguito\s*rotador|manguito|ruptura\s*manguito|supraespinhal/i],
   ["impacto-ombro",        /sindrome\s*(do\s*)?impacto\s*(do\s*)?ombro|impacto\s*subacromial|pinzamento|impacto.*ombro/i],
-  ["lca",                  /lca|lesao\s*(do\s*)?lca|ruptura\s*lca|reconstrucao\s*lca|cruzado\s*anterior/i],
+  ["lca",                  /\blca\b|\blcp\b|lesao\s*(do\s*)?(lca|lcp)|ruptura\s*(lca|lcp)|reconstrucao\s*(lca|lcp)|cruzado\s*anterior|cruzado\s*posterior/i],
   ["lesao-meniscal",       /lesao\s*meniscal|menisco|meniscectomia|travamento.*(mecanico|joelho)/i],
   ["artrose-joelho",       /artrose\s*(de\s*)?joelho|osteoartrite\s*joelho|oa\s*joelho|gonartrose/i],
-  ["sindrome-patelo femoral", /dor\s*patelofemoral|sindrome\s*patelofemoral|patelofemoral/i],
-  ["tendinopatia-patelar", /tendinopatia\s*patelar|tendao\s*patelar/i],
-  ["tendinopatia-patelar", /joelho\s*(de\s*)?saltador/i],
-  ["condromalacia",        /condromalacia\s*patelar|amolecimento\s*patela/i],
+  ["condromalacia",        /condromalacia\s*patelar|amolecimento\s*patela|dor\s*patelofemoral|sindrome\s*patelofemoral|patelofemoral/i],
+  ["tendinopatia-patelar", /tendinopatia\s*patelar|tendao\s*patelar|joelho\s*(de\s*)?saltador/i],
   ["subluxacao-patelar",   /subluxacao\s*patelar|instabilidade\s*patelar/i],
   ["tendinopatia-gluteo",  /tendinopatia\s*(de\s*)?gluteo|bursite\s*trocanterica|sindrome\s*dolorosa\s*trocanter/i],
   ["impacto-femoroacetabular", /impacto\s*femoroacetabular|pincer|cam\s*lesao|pincamento/i],
-  ["coxartrose",           /artrose\s*(de\s*)?quadril|osteoartrite\s*quadril|coxartrose/i],
-  ["coxartrose",           /\bquadril\b/i],
-  ["tendinopatia-aquiles", /tendinopatia\s*(de\s*)?aquiles|tendao\s*(de\s*)?aquiles|aquileu/i],
-  ["entorse-tornozelo",    /entorse\s*(de\s*)?tornozelo|torcao\s*tornozelo|ltfa/i],
-  ["fascite-plantar",      /fascite\s*plantar|fasceite|windlass|sola.*pe.*primeiros.*passos|dor.*sola.*pe/i],
+  ["coxartrose",           /artrose\s*(de\s*)?quadril|osteoartrite\s*quadril|coxartrose|\bquadril\b|cintura\s*pelvica/i],
+  ["tendinopatia-aquiles", /tendinopatia\s*(de\s*)?(aquiles|calcaneo)|tendao\s*(de\s*)?aquiles|aquileu/i],
+  ["entorse-tornozelo",    /entorse\s*(de\s*)?(tornozelo|pe)?|torcao\s*tornozelo|\bltfa\b/i],
+  ["fascite-plantar",      /fascite\s*plantar|fasciite\s*(plantar)?|fasceite|windlass|sola.*pe.*primeiros.*passos|dor.*sola.*pe/i],
   ["fratura-colles",       /fratura\s*(de\s*)?colles|fratura\s*radio\s*distal|fratura\s*punho/i],
-  ["epicondilite-lateral", /epicondilite\s*lateral|cotovelo\s*(de\s*)?tenista|epicondilalgia\s*lateral|lateral\s*(do\s*)?cotovelo/i],
-  ["epicondilite-medial",  /epicondilite\s*medial|cotovelo\s*(de\s*)?golfista|epicondilalgia\s*medial|interna\s*(do\s*)?cotovelo/i],
+  ["epicondilite-lateral", /epicondilite\s*lateral|cotovelo\s*(de\s*)?tenista|epicondilalgia\s*lateral|\becr\b|extensor\s*radial\s*curto/i],
+  ["epicondilite-medial",  /epicondilite\s*medial|cotovelo\s*(de\s*)?golfista|epicondilalgia\s*medial/i],
   ["bursite-olecraniana",  /bursite\s*olecraniana/i],
   ["tunel-carpo",          /sindrome\s*(do\s*)?tunel\s*(do\s*)?carpo|tunel\s*carpo|compressao\s*mediano|formigamento.*(dedo|mao|palma)/i],
   ["de-quervain",          /tenossinovite\s*(de\s*)?quervain|de\s*quervain|base\s*(do\s*)?polegar/i],
-  ["osteoartrite-mao",     /rizartrose|artrose\s*(de\s*)?mao|artrose\s*dodos/i],
+  ["osteoartrite-mao",     /rizartrose|artrose\s*(de\s*)?mao|artrose\s*dedos/i],
   ["dedo-gatilho",         /dedo\s*gatilho|dedos\s*gatilho|tenossinovite\s*flexor/i],
   ["desfiladeiro-toracico",/desfiladeiro\s*toracico|sindrome\s*do\s*desfiladeiro/i],
-  ["pos-artroplastia-joelho", /artroplastia\s*(de\s*)?joelho|protese\s*(de\s*)?joelho|pos-operatorio\s*joelho/i],
-  ["pos-artroplastia-quadril", /artroplastia\s*(de\s*)?quadril|protese\s*(de\s*)?quadril|pos-operatorio\s*quadril/i],
+  ["pos-artroplastia-joelho", /artroplastia\s*(de\s*)?joelho|protese\s*(de\s*)?joelho|(pos-?operatorio|\bpo\b).*joelho/i],
+  ["pos-artroplastia-quadril", /artroplastia\s*(de\s*)?quadril|protese\s*(de\s*)?quadril|(pos-?operatorio|\bpo\b).*quadril/i],
   ["estiramento-isquiotibiais", /estiramento\s*(de\s*)?isquiotibiais|isquiotibiais|distensao\s*isquio|posterior\s*coxa/i],
   ["distensao-gemeos",     /distensao\s*(de\s*)?gemeos|panturrilha|gastrocnemio\s*lesao/i],
-  ["trato-iliotibial",     /sindrome\s*(do\s*)?trato\s*iliotibial|banda\s*iliotibial|tfl|iliotibial/i],
+  ["trato-iliotibial",     /sindrome\s*(do\s*)?trato\s*iliotibial|banda\s*iliotibial|\btfl\b|iliotibial/i],
   ["pubalgia",             /pubalgia|osteite\s*pubica|dor\s*inguinal\s*esforco/i],
   ["canelite",             /canelite|sindrome\s*(do\s*)?estresse\s*tibial|shin\s*splint/i],
   ["miosite-ossificante",  /miosite\s*ossificante/i],
@@ -177,32 +210,28 @@ const KB_CONDS = [
   ["metatarsalgia",        /metatarsalgia|dor\s*metatarso/i],
   ["neuroma-morton",       /neuroma\s*(de\s*)?morton|neuroma/i],
   ["esporao-calcaneo",     /esporao\s*(de\s*)?calcaneo|calcaneo\s*dor/i],
-  ["artrite-reumatoide",   /artrite\s*reumatoide|ar\s*joelho/i],
+  ["artrite-reumatoide",   /artrite\s*reumatoide/i],
+  ["dtm",                  /\bdtm\b|\batm\b|disfuncao\s*temporomandibular/i],
   // ── Cardiorespiratory conditions ──────────────────────────────
-  ["insuficiencia-cardiaca", /insuficiência\s*cardíaca|insuficiencia\s*cardiaca|icc|dispneia\s*esforço|ortopneia/i],
-  ["dpoc",                 /dpoc|doença\s*pulmonar\s*obstrutiva\s*crônica|doenca\s*pulmonar\s*obstrutiva\s*cronica|enfisema|bronquite\s*crônica|bronquite\s*cronica/i],
-  ["asma",                 /asma|sibilo|chiado|broncoespasmo|crise\s*asmática|crise\s*asmatica/i],
-  ["pos-covid",            /pós\s*covid|pos\s*covid|covid-19|covid\s*longo|sequela\s*covid|sindrome\s*pós\s*covid|sindrome\s*pos\s*covid/i],
+  ["insuficiencia-cardiaca", /insuficiencia\s*cardiaca|\bicc\b|dispneia\s*esforco|ortopneia/i],
+  ["dpoc",                 /\bdpoc\b|doenca\s*pulmonar\s*obstrutiva\s*cronica|enfisema|bronquite\s*cronica/i],
+  ["asma",                 /asma|sibilo|chiado|broncoespasmo|crise\s*asmatica/i],
+  ["pos-covid",            /pos\s*covid|covid-19|covid\s*longo|sequela\s*covid|sindrome\s*pos\s*covid/i],
   // ── Pediatric conditions ──────────────────────────────────────
-  ["paralisia-cerebral",   /paralisia\s*cerebral|pc\s*(?!.*computador)|encefalopatia\s*crônica|encefalopatia\s*cronica|pc.*infantil/i],
-  ["torcicolo-congenito",  /torcicolo\s*muscular|torcicolo\s*congênito|torcicolo\s*congenito|torcicolo\s*infantil/i],
-  ["atraso-motor",         /atraso\s*motor|atraso\s*do\s*desenvolvimento|desenvolvimento\s*neuropsicomotor|dnpm|marco\s*motor/i],
-  ["mielomeningocele",     /mielomeningocele|espinha\s*bífida|espinha\s*bifida|mielo/i],
+  ["paralisia-cerebral",   /paralisia\s*cerebral|encefalopatia\s*cronica/i],
+  ["torcicolo-congenito",  /torcicolo\s*muscular|torcicolo\s*congenito|torcicolo\s*infantil/i],
+  ["atraso-motor",         /atraso\s*motor|atraso\s*do\s*desenvolvimento|desenvolvimento\s*neuropsicomotor|\bdnpm\b|marco\s*motor/i],
+  ["mielomeningocele",     /mielomeningocele|espinha\s*bifida/i],
   // ── Generic / broad regions (checked last) ────────────────────
-  ["lombalgia",            /ciatica|ciatalgia|dor\s*ciatica|isquialgia/i],
-  ["lombalgia",            /lomb[aeio]|costa|dor\s*lombar|lombalgia|lomb|costa/i],
-  ["cervicalgia",          /cerv|pescoco|cervicalgia/i],
-  ["gonalgia",             /joelho\s*(inchado|edema|entorse)/i],
-  ["gonalgia",             /\bjoelho\b/i],
-  ["ombralgia",            /bursite(?!.*olecran)/i],
-  ["ombralgia",            /ombr|ombralgia/i],
-  ["cotovelo",             /cotov|olecran/i],
-  ["tornozelo",            /tornoz|pe\s/i],
-  ["fibromialgia",         /cansaco\s*cronico|fadiga\s*cronica|dor\s*generalizada/i],
-  ["fibromialgia",         /fibromialgia/i],
-  ["escoliose",            /escoliose\s*idiopatica|escoliose/i],
-  ["hipercifose",          /hipercifose\s*toracica|hipercifose|cifose/i],
-  ["dtm",                  /dtm|disfuncao\s*temporomandibular|atm\s*dor/i],
+  ["lombalgia",            /ciatica|ciatalgia|dor\s*ciatica|isquialgia|lombociatalgia|lomb[aeio]|dor\s*lombar|lombalgia/i],
+  ["cervicalgia",          /cervical|pescoco|cervicalgia|cervicobraquial/i],
+  ["gonalgia",             /joelho|gonalgia/i],
+  ["ombralgia",            /ombro|ombralgia|cintura\s*escapular|bursite(?!.*olecran)/i],
+  ["cotovelo",             /cotovelo|olecran/i],
+  ["tornozelo",            /tornozelo|\bpe\b/i],
+  ["fibromialgia",         /cansaco\s*cronico|fadiga\s*cronica|dor\s*generalizada|fibromialgia/i],
+  ["escoliose",            /escoliose/i],
+  ["hipercifose",          /hipercifose|cifose/i],
 ];
 
 const KB_MUSCLE_MAP = {
@@ -234,8 +263,39 @@ const KB_MUSCLE_TERMS = {
   "quadrado-plantar":/quadrado\s*plantar/,
 };
 
+const CLINICAL_ACRONYMS = [
+  { pat: /\bmmss\b/i, acronym: "MMSS", meaning: "Membros Superiores", category: "segmento" },
+  { pat: /\bmmii\b/i, acronym: "MMII", meaning: "Membros Inferiores", category: "segmento" },
+  { pat: /\bmsd\b/i,  acronym: "MSD",  meaning: "Membro Superior Direito", category: "segmento" },
+  { pat: /\bmse\b/i,  acronym: "MSE",  meaning: "Membro Superior Esquerdo", category: "segmento" },
+  { pat: /\bmid\b/i,  acronym: "MID",  meaning: "Membro Inferior Direito", category: "segmento" },
+  { pat: /\bmie\b/i,  acronym: "MIE",  meaning: "Membro Inferior Esquerdo", category: "segmento" },
+  { pat: /\badm\b/i,  acronym: "ADM",  meaning: "Amplitude de Movimento", category: "parametro" },
+  { pat: /\bfm\b/i,   acronym: "FM",   meaning: "Força Muscular (MRC)", category: "parametro" },
+  { pat: /\beva\b/i,  acronym: "EVA",  meaning: "Escala Visual Analógica", category: "parametro" },
+  { pat: /\bavds?\b/i,acronym: "AVDs", meaning: "Atividades de Vida Diária", category: "funcional" },
+  { pat: /\bdpoc\b/i, acronym: "DPOC", meaning: "Doença Pulmonar Obstrutiva Crônica", category: "condicao" },
+  { pat: /\bave\b|\bavc\b/i, acronym: "AVE/AVC", meaning: "Acidente Vascular Encefálico / Cerebral", category: "condicao" },
+  { pat: /\blca\b/i,  acronym: "LCA",  meaning: "Ligamento Cruzado Anterior", category: "condicao" },
+  { pat: /\blcp\b/i,  acronym: "LCP",  meaning: "Ligamento Cruzado Posterior", category: "condicao" },
+  { pat: /\becr\b/i,  acronym: "ECR",  meaning: "Extensor Radial Curto do Carpo", category: "condicao" },
+  { pat: /\batm\b|\bdtm\b/i, acronym: "ATM/DTM", meaning: "Articulação / Disfunção Temporomandibular", category: "segmento" },
+  { pat: /\bpo\b|pos-?\s*operatori[oa]/i, acronym: "PO", meaning: "Pós-operatório", category: "antecedente" },
+];
+
+export function detectClinicalAcronyms(txt) {
+  if (!txt) return [];
+  const t = normalizeText(txt);
+  return CLINICAL_ACRONYMS.filter(item => item.pat.test(t)).map(({ acronym, meaning, category }) => ({
+    acronym,
+    meaning,
+    category,
+  }));
+}
+
 export function detectKB(txt) {
-  const t = txt.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (!txt) return "";
+  const t = normalizeText(txt);
   for (const [key, regex] of KB_CONDS) {
     if (regex.test(t)) return key;
   }
@@ -247,7 +307,7 @@ export function detectKB(txt) {
 
 export function detectMultipleKB(txt) {
   if (!txt) return [];
-  const t = txt.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const t = normalizeText(txt);
   const found = [];
   const seen = new Set();
   for (const [key, regex] of KB_CONDS) {
@@ -266,6 +326,121 @@ export function detectMultipleKB(txt) {
     }
   }
   return found;
+}
+
+const CONDITION_TEST_FALLBACK = {
+  "impacto-ombro": "ombralgia",
+  "manguito-rotador": "ombralgia",
+  "capsulite-adesiva": "ombralgia",
+  "instabilidade-ombro": "ombralgia",
+  "tendinopatia-biceps": "ombralgia",
+  "desfiladeiro-toracico": "ombralgia",
+  "lca": "gonalgia",
+  "lesao-meniscal": "gonalgia",
+  "artrose-joelho": "gonalgia",
+  "condromalacia": "gonalgia",
+  "tendinopatia-patelar": "gonalgia",
+  "subluxacao-patelar": "gonalgia",
+  "pos-artroplastia-joelho": "gonalgia",
+  "trato-iliotibial": "gonalgia",
+  "estiramento-isquiotibiais": "gonalgia",
+  "hernia-disco-lombar": "lombalgia",
+  "espondilolistese": "lombalgia",
+  "escoliose": "lombalgia",
+  "hernia-disco-cervical": "cervicalgia",
+  "radiculopatia-cervical": "cervicalgia",
+  "hipercifose": "cervicalgia",
+  "epicondilite-lateral": "cotovelo",
+  "epicondilite-medial": "cotovelo",
+  "bursite-olecraniana": "cotovelo",
+  "entorse-tornozelo": "tornozelo",
+  "fascite-plantar": "tornozelo",
+  "esporao-calcaneo": "tornozelo",
+  "canelite": "tornozelo",
+  "distensao-gemeos": "tornozelo",
+  "metatarsalgia": "tornozelo",
+  "neuroma-morton": "tornozelo",
+  "tendinopatia-gluteo": "coxartrose",
+  "pubalgia": "coxartrose",
+  "pos-artroplastia-quadril": "coxartrose",
+  "fratura-colles": "tunel-carpo",
+  "osteoartrite-mao": "tunel-carpo",
+  "dedo-gatilho": "tunel-carpo",
+};
+
+function resolveRegionFallbackKeys(regions = []) {
+  const keys = [];
+  const joined = normalizeText(regions.join(""));
+  if (/ombro|braco|escapul/.test(joined)) keys.push("ombralgia");
+  if (/cotovelo|antebraco/.test(joined)) keys.push("cotovelo");
+  if (/mao|punho/.test(joined)) keys.push("tunel-carpo");
+  if (/cervical/.test(joined)) keys.push("cervicalgia");
+  if (/lombar|sacroiliaca/.test(joined)) keys.push("lombalgia");
+  if (/quadril|adutores/.test(joined)) keys.push("coxartrose");
+  if (/joelho|perna/.test(joined)) keys.push("gonalgia");
+  if (/tornozelo|pe\b/.test(joined)) keys.push("tornozelo");
+  return [...new Set(keys)];
+}
+
+export function resolveKBWithTests(key, kbMap = {}) {
+  if (!key || !kbMap) return null;
+  const entry = kbMap[key];
+  if (!entry) return null;
+  if (Array.isArray(entry.tests) && entry.tests.length > 0) return entry;
+  const fallbackKey = CONDITION_TEST_FALLBACK[key];
+  const fallbackEntry = fallbackKey ? kbMap[fallbackKey] : null;
+  if (fallbackEntry && Array.isArray(fallbackEntry.tests) && fallbackEntry.tests.length > 0) {
+    return { ...entry, tests: fallbackEntry.tests };
+  }
+  return entry;
+}
+
+/**
+ * Gera recomendações contextualizadas de testes clínicos e vídeos demonstrativos
+ * alinhadas às condições, regiões anatômicas e lateralidade detectadas.
+ */
+export function recommendClinicalTestsAndVideos(txt, kbMap = {}) {
+  if (!txt) return [];
+  const conditionKeys = detectMultipleKB(txt);
+  const regions = detectLocalDor(txt);
+  const laterality = detectLaterality(normalizeText(txt));
+  const recommendations = [];
+  const seenTests = new Set();
+
+  const keysToInspect = conditionKeys.length > 0 ? conditionKeys : resolveRegionFallbackKeys(regions);
+
+  for (const key of keysToInspect) {
+    const entry = kbMap[key];
+    const fallbackKey = CONDITION_TEST_FALLBACK[key];
+    const testSource = Array.isArray(entry?.tests) && entry.tests.length > 0
+      ? entry
+      : (fallbackKey && Array.isArray(kbMap[fallbackKey]?.tests) ? kbMap[fallbackKey] : null);
+    if (!testSource) continue;
+
+    for (const test of testSource.tests) {
+      const uid = `${key}:${test.name}`;
+      if (seenTests.has(uid)) continue;
+      seenTests.add(uid);
+      const hasValidVideo = Boolean(
+        test.video &&
+        test.videoStatus !== "broken" &&
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[&?#]|$)/.test(test.video)
+      );
+      recommendations.push({
+        conditionKey: key,
+        conditionLabel: entry?.label || testSource.label || key,
+        testName: test.name,
+        desc: test.desc || "",
+        how: test.how || "",
+        laterality: laterality || "Avaliar bilateralmente",
+        regions,
+        videoUrl: test.video || null,
+        hasValidVideo,
+      });
+    }
+  }
+
+  return recommendations;
 }
 
 // ── Muscle → body region mapping (for detailed entity detection) ──────────
@@ -295,19 +470,19 @@ const MUSCLE_TO_REGION = {
 
 // ── Pain character keywords ─────────────────────────────────────────────────
 const PAIN_CHAR_KEYWORDS = [
-  { chars:["Aguda"],      pat:/aguda|agudo|s[iú]bita|repentina|recente|in[ií]cio\s*repentino/i },
-  { chars:["Crônica"],    pat:/crônica|cronica|cr[oô]nica|persistente|h[aá] \d+\s*(meses|anos)|recorrente/i },
-  { chars:["Mecânica"],   pat:/mec[âa]nica|movimento|esfor[çc]o|sobrecarga|postura|atividade/i },
-  { chars:["Inflamatória"], pat:/inflama[tóo]ria|edema|calor|rubor|incha[çc]o|derrame|sinovite|bursite/i },
-  { chars:["Neuropática"], pat:/neurop[aá]tica|queima[çc][ãa]o|formigamento|choque|agulhada|dorm[êe]ncia|parestesia|radiculopatia/i },
-  { chars:["Referida"],   pat:/referida|irradia[çc][ãa]o|projetada|dist[aâ]ncia|difusa/i },
+  { chars:["Aguda"],      pat:/aguda|agudo|subita|repentina|recente|inicio\s*repentino/i },
+  { chars:["Crônica"],    pat:/cronica|persistente|ha \d+\s*(meses|anos)|recorrente/i },
+  { chars:["Mecânica"],   pat:/mecanica|movimento|esforco|sobrecarga|postura|atividade/i },
+  { chars:["Inflamatória"], pat:/inflamatoria|edema|calor|rubor|inchaco|derrame|sinovite|bursite/i },
+  { chars:["Neuropática"], pat:/neuropatica|queimacao|formigamento|choque|agulhada|dormencia|parestesia|radiculopatia|lombociatalgia|cervicobraquialgia/i },
+  { chars:["Referida"],   pat:/referida|irradiacao|projetada|distancia|difusa/i },
 ];
 
 // ── Laterality detection ────────────────────────────────────────────────────
 const LAT_PAT = {
-  direito: /d[íi]reit[ao]/i,
-  esquerdo: /esquerd[ao]/i,
-  bilateral: /bilateral|ambos|dos\s*dois\s*lados|sim[eé]trico/i,
+  direito: /\bmsd\b|\bmid\b|membro\s*superior\s*direito|membro\s*inferior\s*direito|direit[ao]/i,
+  esquerdo: /\bmse\b|\bmie\b|membro\s*superior\s*esquerdo|membro\s*inferior\s*esquerdo|esquerd[ao]/i,
+  bilateral: /bilateral|ambos|dos\s*dois\s*lados|simetrico/i,
 };
 
 // ── Extract laterality from normalized text ─────────────────────────────────
@@ -324,21 +499,35 @@ function detectLaterality(t) {
 // ── Extract pain characteristics from raw text ──────────────────────────────
 function detectPainChars(txt) {
   if (!txt) return [];
-  const t = txt.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const t = normalizeText(txt);
   const found = new Set();
   PAIN_CHAR_KEYWORDS.forEach(({ chars, pat }) => {
     if (pat.test(t)) chars.forEach(c => found.add(c));
   });
+  // Limpeza de lateralidade unilateral quando o usuário explicitou MSD/MSE/MID/MIE sem menção bilateral/contralateral
+  const hasExplicitMSD = /\bmsd\b|membro\s*superior\s*direito/i.test(t);
+  const hasExplicitMSE = /\bmse\b|membro\s*superior\s*esquerdo/i.test(t);
+  const hasExplicitMID = /\bmid\b|membro\s*inferior\s*direito/i.test(t);
+  const hasExplicitMIE = /\bmie\b|membro\s*inferior\s*esquerdo/i.test(t);
+  const hasBilateralHint = /bilateral|ambos|dos\s*dois\s*lados|simetrico/i.test(t);
+
+  if (!hasBilateralHint) {
+    if (hasExplicitMSD && !hasExplicitMSE) MSE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMSE && !hasExplicitMSD) MSD_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMID && !hasExplicitMIE) MIE_REGIONS.forEach(r => found.delete(r));
+    if (hasExplicitMIE && !hasExplicitMID) MID_REGIONS.forEach(r => found.delete(r));
+  }
+
   return [...found];
 }
 
 // ── Extract specific muscle names mentioned ─────────────────────────────────
 function detectMuscles(txt) {
   if (!txt) return [];
-  const t = txt.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const t = normalizeText(txt);
   const found = [];
-  for (const [slug, _region] of Object.entries(MUSCLE_TO_REGION)) {
-    const display = slug.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  for (const [slug] of Object.entries(MUSCLE_TO_REGION)) {
+    const display = slug.replace(/_/g, "").replace(/\b\w/g, c => c.toUpperCase());
     if (new RegExp(slug.replace(/_/g, "[\\s-]?"), "i").test(t)) {
       if (!found.includes(display)) found.push(display);
     }
@@ -357,7 +546,13 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }) {
       "entorse-tornozelo":"Entorse de Tornozelo",
       "fascite-plantar":"Fascite Plantar",
       "tendinopatia-aquiles":"Tendinopatia de Aquiles",
-      avc:"AVC / Hemiparesia", parkinson:"Doença de Parkinson",
+      "impacto-ombro":"Síndrome do Impacto Subacromial",
+      "hernia-disco-lombar":"Hérnia Discal / Lombociatalgia",
+      "radiculopatia-cervical":"Radiculopatia / Cervicobraquialgia",
+      "epicondilite-lateral":"Epicondilite Lateral (ECR)",
+      lca:"Lesão / PO de LCA/LCP",
+      condromalacia:"Síndrome Patelofemoral / Condromalácia",
+      avc:"AVE / AVC — Hemiparesia", parkinson:"Doença de Parkinson",
       "esclerose-multipla":"Esclerose Múltipla", ela:"ELA",
       tce:"TCE", ataxia:"Ataxia",
       "neuropatia-periferica":"Neuropatia Periférica",
@@ -372,7 +567,7 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }) {
       "insuficiencia-cardiaca":"Insuficiência Cardíaca",
       "pos-covid":"Pós-COVID",
     };
-    parts.push(nameMap[conditionKey] || conditionKey.replace(/-/g, " "));
+    parts.push(nameMap[conditionKey] || conditionKey.replace(/-/g, ""));
   }
   if (muscles.length > 0) {
     parts.push(`envolvendo ${muscles.join(" e ")}`);
@@ -385,20 +580,37 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }) {
   if (laterality && laterality !== "Bilateral") {
     parts.push(`(${laterality})`);
   }
-  return parts.length > 0 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) + (parts.length > 1 ? ", " + parts.slice(1).join(" ") : "") : "";
+  return parts.length > 0 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) + (parts.length > 1 ? ", " + parts.slice(1).join("") : "") : "";
 }
 
 // ── Main entity extraction function ─────────────────────────────────────────
 export function extractClinicalEntities(txt) {
-  if (!txt) return { regions:[], laterality:"", muscles:[], painChars:[], conditionKey:"" };
-  const t = txt.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (!txt) return { regions:[], laterality:"", muscles:[], painChars:[], conditionKey:"", acronyms:[] };
+  const t = normalizeText(txt);
   return {
     regions: detectLocalDor(txt),
     laterality: detectLaterality(t),
     muscles: detectMuscles(txt),
     painChars: detectPainChars(txt),
     conditionKey: detectKB(txt),
+    acronyms: detectClinicalAcronyms(txt),
   };
 }
 
-export { DOR_KEYWORDS, MUSCLE_TO_REGION, genDCSuggestion };
+export function refineClinicalCifCodes(items = [], { maxTotal = 10, groupByDomain = false } = {}) {
+  if (groupByDomain) {
+    return groupCifByDomain(items, { maxTotal });
+  }
+  return selectBalancedCifCodes(items, { maxTotal });
+}
+
+export {
+  DOR_KEYWORDS,
+  MUSCLE_TO_REGION,
+  genDCSuggestion,
+  detectLaterality,
+  dedupeCifHierarchy,
+  dedupeCifCodeStrings,
+  selectBalancedCifCodes,
+  groupCifByDomain,
+};

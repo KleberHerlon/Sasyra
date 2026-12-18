@@ -9,19 +9,23 @@ export function useSemanticScanner(queixa, { setComorbid, setAntec } = {}) {
   useEffect(() => {
     if (!detected.comorbid.length && !detected.antec.length) return;
 
-    setComorbid(prev => {
-      const toAdd = detected.comorbid.filter(
-        item => !prev.includes(item) && !overridesRef.current.has(item)
-      );
-      return toAdd.length ? [...prev, ...toAdd] : prev;
-    });
+    if (typeof setComorbid === "function") {
+      setComorbid(prev => {
+        const toAdd = detected.comorbid.filter(
+          item => !prev.includes(item) && !overridesRef.current.has(item)
+        );
+        return toAdd.length ? [...prev, ...toAdd] : prev;
+      });
+    }
 
-    setAntec(prev => {
-      const toAdd = detected.antec.filter(
-        item => !prev.includes(item) && !overridesRef.current.has(item)
-      );
-      return toAdd.length ? [...prev, ...toAdd] : prev;
-    });
+    if (typeof setAntec === "function") {
+      setAntec(prev => {
+        const toAdd = detected.antec.filter(
+          item => !prev.includes(item) && !overridesRef.current.has(item)
+        );
+        return toAdd.length ? [...prev, ...toAdd] : prev;
+      });
+    }
   }, [detected, setComorbid, setAntec]);
 
   const trackOverride = useCallback((prev, next) => {
@@ -32,6 +36,7 @@ export function useSemanticScanner(queixa, { setComorbid, setAntec } = {}) {
   }, []);
 
   const createHandler = useCallback((setter) => {
+    if (typeof setter !== "function") return (() => {});
     return (nextOrFn) => {
       setter(prev => {
         const next = typeof nextOrFn === "function" ? nextOrFn(prev) : nextOrFn;

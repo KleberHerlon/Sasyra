@@ -23,7 +23,7 @@ const inp = (e={}) => ({ width:"100%", boxSizing:"border-box", background:C.surf
 const sel = (e={}) => ({...inp(), cursor:"pointer", ...e });
 const lbl = (e={}) => ({ display:"block", fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:C.textMuted, marginBottom:5, ...e });
 const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, ...e });
-const primaryBtn = (e={}) => ({ background:C.amber, color:"#061A0C", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
+const primaryBtn = (e={}) => ({ background:C.amber, color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.amber, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.amber, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
 
@@ -33,8 +33,7 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:16, paddingBottom:10, borderBottom:`1px solid ${C.border}` }}>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3>
-      </div>
-      {children}
+      </div> {children}
     </div>
   );
 }
@@ -46,10 +45,8 @@ function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }
       <div style={{ display:"flex", alignItems:"center", gap:8, paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3>
-        {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
-      </div>
-      {expanded && <div>{children}</div>}
+        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.amber, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+      </div> {expanded && <div>{children}</div>}
     </div>
   );
 }
@@ -62,8 +59,7 @@ function CollapsibleSub({ title, defaultOpen = true, children }) {
       <div onClick={() => setOpen(!open)} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", userSelect:"none", paddingBottom:open?8:0, borderBottom:open?`1px solid ${C.border}`:"none", marginBottom:open?10:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:open?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:11, fontWeight:800, color:C.textMuted, letterSpacing:"0.08em", textTransform:"uppercase", flex:1 }}>{title}</span>
-      </div>
-      {open && <div>{children}</div>}
+      </div> {open && <div>{children}</div>}
     </div>
   );
 }
@@ -167,9 +163,9 @@ const CF_EVIDENCE = {
 
 // ── KB DETECT ────────────────────────────────────────────────────────────────
 function detectKBList(lesoesPrevias, restricoesMovimentos, evolucao) {
-  const text = [evolucao, ...lesoesPrevias, ...restricoesMovimentos].join(" ").toLowerCase();
+  const text = [evolucao, ...lesoesPrevias, ...restricoesMovimentos].join("").toLowerCase();
   return Object.entries(CF_EVIDENCE)
-    .filter(([key]) => text.includes(key.replace(/_/g, " ").split(" ")[0]))
+    .filter(([key]) => text.includes(key.replace(/_/g, "").split("")[0]))
     .map(([key, val]) => ({ key, label: val.label, ...val }));
 }
 
@@ -440,26 +436,21 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding: isMobile ? 12 : 24 }}>
       <div style={{ maxWidth:680, margin:"0 auto" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:28 }}>
-          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}>💪 CrossFit</span>
+          <span style={{ fontSize:16, fontWeight:800, color:C.text, letterSpacing:"0.05em" }}> CrossFit</span>
           <button onClick={() => { localStorage.removeItem("sasyra_module"); window.location.reload(); }} style={ghostBtn({ fontSize:12 })}>Sair</button>
         </div>
         <div style={{ fontSize:13, color:C.textMuted, marginBottom:6 }}>Selecione um aluno para iniciar o treinamento</div>
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Alunos {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "Cancelar" : editingStudent ? "✏️ Editando" : "+ Novo Aluno"}
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Aluno"}
           </button>
         </div>
-        <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.blue} />
-
-        {showForm && (
+        <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.blue} /> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.amber}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Aluno" : "➕ Novo Aluno"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.amber, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Aluno" : "+ Novo Aluno"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do aluno"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -470,10 +461,8 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -497,21 +486,18 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => { onSelectStudent(p); setStudentListView(false); }} style={{
                 flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer",
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 transition:"all 0.12s"
               }}>
-                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
                     {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
@@ -519,22 +505,19 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
                 <span style={{ color:C.amber, fontSize:16 }}>→</span>
               </button>
               <div style={{ display:"flex", gap:4 }}>
-                <button onClick={() => setEditTarget(p)} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }} title="Editar">✏️</button>
-                <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }} title="Excluir">🗑</button>
+                <button onClick={() => setEditTarget(p)} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }} title="Editar">Editar </button>
+                <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0 }} title="Excluir">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {deleteTarget && (
+      </div> {deleteTarget && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>{deleteStep===1?"⚠️":"🔴"}</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>{deleteStep===1?"Alerta: ":""}</div>
             <div style={{ fontSize:16, fontWeight:800, color:C.red, marginBottom:8 }}>{deleteStep===1?"Excluir aluno":"Confirmação final"}</div>
-            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
-            {deleteStep===1 ? (
+            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"8px 12px", background:C.card, borderRadius:8, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div> {deleteStep===1 ? (
               <><div style={{ fontSize:13, color:C.textSub, marginBottom:18 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
               <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
                 <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:700, color:C.textSub, cursor:"pointer", fontFamily:F }}>Cancelar</button>
@@ -555,13 +538,13 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.amber}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
-            <div style={{ fontSize:40, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:40, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:16, fontWeight:800, color:C.amber, marginBottom:8 }}>Editar dados do aluno</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18 }}>Deseja editar os dados de <strong>{editTarget.nome}</strong>?</div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <button onClick={() => setEditTarget(null)} style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:700, color:C.textSub, cursor:"pointer", fontFamily:F }}>Cancelar</button>
               <button onClick={() => { setF({ nome:editTarget.nome||"", dataNasc:editTarget.dataNasc||"", sexo:editTarget.sexo||"", profissao:editTarget.profissao||"", convenio:editTarget.convenio||"", telefone:editTarget.telefone||"", peso:editTarget.peso||"", altura:editTarget.altura||"" }); setEditingStudent(editTarget); setEditTarget(null); setShowForm(true); }}
-                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"#061A0C", cursor:"pointer", fontFamily:F }}>Continuar</button>
+                style={{ background:C.amber, border:"none", borderRadius:10, padding:"10px 24px", fontSize:13, fontWeight:800, color:"var(--primaryText)", cursor:"pointer", fontFamily:F }}>Continuar</button>
             </div>
           </div>
         </div>
@@ -575,11 +558,9 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding: isMobile ? "0 8px" : "0 24px", display:"flex", alignItems:"center", justifyContent:"space-between", height: isMobile ? 50 : 60 }}>
         <div style={{ display:"flex", alignItems:"center", gap: isMobile ? 6 : 12 }}>
           <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 8px", fontSize: isMobile ? 10 : 11 })}>← {isMobile ? "" : "Alunos"}</button>
-          <HelpTips moduleId="crossfit" colors={C} />
-          <span style={{ fontSize: isMobile ? 10 : 11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}>{isMobile ? "💪" : "💪 CrossFit"}</span>
-        </div>
-        <div style={{ display:"flex", gap:4, overflowX: isMobile ? "auto" : "visible", flexShrink:1, msOverflowStyle:"none", scrollbarWidth:"none" }}>
-          {[["avaliacao","📋",isMobile?"":"Avaliação"],["evolucao","📈",isMobile?"":"Evolução"],["relatorio","📊",isMobile?"":"Relatório"],["evidencias","🔬",isMobile?"":"Evidências"]].map(([k,ic,lb]) => (
+          <span style={{ fontSize: isMobile ? 10 : 11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}>{isMobile ? "" : " CrossFit"}</span>
+          <HelpTips moduleId="crossfit" colors={C} />        </div>
+        <div style={{ display:"flex", gap:4, overflowX: isMobile ? "auto" : "visible", flexShrink:1, msOverflowStyle:"none", scrollbarWidth:"none" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.amberBg : "transparent", border: `1px solid ${tab === k ? C.amber + "50" : "transparent"}`,
               borderRadius: 8, padding: isMobile ? "6px 10px" : "7px 14px", fontSize: isMobile ? 10 : 12,
@@ -588,52 +569,43 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
             }}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {student?.nome && (
-            <><div style={{ width: isMobile ? 24 : 30, height: isMobile ? 24 : 30, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: isMobile ? 10 : 13, fontWeight:800, color:C.amber }}>{student.nome[0]?.toUpperCase()}</div>
-              {!isMobile && <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>}</>
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {student?.nome && (
+            <><div style={{ width: isMobile ? 24 : 30, height: isMobile ? 24 : 30, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: isMobile ? 10 : 13, fontWeight:800, color:C.amber }}>{student.nome[0]?.toUpperCase()}</div> {!isMobile && <span style={{ fontSize:12, color:C.textSub, maxWidth:140, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{student.nome}</span>}</>
           )}
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}>
-        {/* ════════ TAB: AVALIAÇÃO ════════ */}
+      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
         {tab === "avaliacao" && <>
-          <Section title="Histórico de Avaliações" icon="📂">
+          <Section title="Histórico de Avaliações">
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])handleLoadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
-                <option value="">Selecionar avaliação anterior...</option>
-                {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.data||""} — {(a.queixaAtleta||"").slice(0,50)}</option>)}
+                <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.data||""} — {(a.queixaAtleta||"").slice(0,50)}</option>)}
               </select>
-              <button onClick={handleSaveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}>💾 Salvar avaliação</button>
-              <button onClick={handleReset} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}>🔄 Nova avaliação</button>
-              {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
+              <button onClick={handleSaveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}> Salvar avaliação</button>
+              <button onClick={handleReset} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button> {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
             </div>
           </Section>
 
           <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
 
-          <CollapsibleSection title="Queixa Principal e Anamnese" icon="📝" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
+          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
             <div style={{background:C.redBg,border:`1.5px solid ${C.red}`,borderRadius:12,padding:"12px 14px",marginBottom:16}}>
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6,flexWrap:"wrap"}}>
                 <span style={{background:C.red,color:"#fff",fontSize:9,fontWeight:900,letterSpacing:"0.08em",padding:"2px 10px",borderRadius:4,lineHeight:"18px"}}>OBRIGATÓRIO</span>
                 <span style={{fontSize:10,fontWeight:800,color:C.red,letterSpacing:"0.08em",textTransform:"uppercase"}}>Queixa principal</span>
               </div>
               <input type="text" value={queixaAtleta} onChange={e=>setQueixaAtleta(e.target.value)} style={inp()} placeholder="Ex: Dor no ombro D no snatch, joelho no agachamento..." />
-            </div>
-
-            {kbList.length > 0 && (
+            </div> {kbList.length > 0 && (
               <div style={{background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"12px 14px",marginBottom:12}}>
-                <div style={{fontSize:11,fontWeight:700,color:C.green,marginBottom:6}}>✓ Condição(ões) identificada(s): {kbList.slice(0,2).map(k=>k.label).join(", ")}{kbList.length>2&&` +${kbList.length-2}`}</div>
-                {kbList[0]?.goldStandard&&<div style={{fontSize:11,color:C.textSub,lineHeight:1.6,marginBottom:8}}><strong style={{color:C.green}}>Padrão-ouro:</strong> {kbList[0].goldStandard}</div>}
+                <div style={{fontSize:11,fontWeight:700,color:C.green,marginBottom:6}}>Condição(ões) identificada(s): {kbList.slice(0,2).map(k=>k.label).join(", ")}{kbList.length>2&&` +${kbList.length-2}`}</div> {kbList[0]?.goldStandard&&<div style={{fontSize:11,color:C.textSub,lineHeight:1.6,marginBottom:8}}><strong style={{color:C.green}}>Padrão-ouro:</strong> {kbList[0].goldStandard}</div>}
                 {kbList[0]?.escalas?.length>0&&<div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{kbList[0].escalas.map(s=><span key={s} style={{fontSize:10,color:C.amber,background:C.amberBg,border:`1px solid ${C.amber}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
               </div>
             )}
 
             <div style={{marginBottom:12}}>
-              <span style={{...lbl({color:C.red})}}>🚩 RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR</span>
-              <TagSelect options={mergedRedFlags} value={enhancer.redFlags} onChange={enhancer.setRedFlags} activeColor={C.red} />
-              {enhancer.redFlags.length > 0 && <div style={{fontSize:11,color:C.red,marginTop:4}}>⚠ {enhancer.redFlags.length} red flag(s) selecionada(s)</div>}
+              <span style={{...lbl({color:C.red})}}>Red Flag: RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR</span>
+              <TagSelect options={mergedRedFlags} value={enhancer.redFlags} onChange={enhancer.setRedFlags} activeColor={C.red} /> {enhancer.redFlags.length > 0 && <div style={{fontSize:11,color:C.red,marginTop:4}}>Alerta: {enhancer.redFlags.length} red flag(s) selecionada(s)</div>}
             </div>
 
             <CollapsibleSub title="Perfil do Atleta">
@@ -654,20 +626,17 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
               </Row>
             </CollapsibleSub>
 
-            <CollapsibleSub title="CIF e DCT">
-              {cifKeys.length>0?<div style={{display:"flex",flexWrap:"wrap",gap:4,marginBottom:8}}>{cifEntries.slice(0,8).map(c=><span key={c.code} style={{fontSize:10,color:C.amber,background:C.amberBg,border:`1px solid ${C.amber}30`,borderRadius:6,padding:"2px 8px"}}><strong>{c.code}</strong>: {c.desc}</span>)}</div>:<span style={{fontSize:10,color:C.textMuted}}>Preencha o perfil para gerar CIF.</span>}
-              <div><span style={lbl()}>Diagnóstico Cinesioterapêutico (DCT)</span><input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Disfunção de ombro no overhead" />
-                {!diagnosticoCinesio&&dctSuggestion&&<button onClick={()=>setDiagnosticoCinesio(dctSuggestion)} style={{...ghostBtn({fontSize:10,marginTop:6}),borderStyle:"dashed"}}>💡 Sugerir DCT</button>}
+            <CollapsibleSub title="CIF e DCT"> {cifKeys.length>0?<div style={{display:"flex",flexWrap:"wrap",gap:4,marginBottom:8}}>{cifEntries.slice(0,8).map(c=><span key={c.code} style={{fontSize:10,color:C.amber,background:C.amberBg,border:`1px solid ${C.amber}30`,borderRadius:6,padding:"2px 8px"}}><strong>{c.code}</strong>: {c.desc}</span>)}</div>:<span style={{fontSize:10,color:C.textMuted}}>Preencha o perfil para gerar CIF.</span>}
+              <div><span style={lbl()}>Diagnóstico Cinesioterapêutico (DCT)</span><input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Disfunção de ombro no overhead" /> {!diagnosticoCinesio&&dctSuggestion&&<button onClick={()=>setDiagnosticoCinesio(dctSuggestion)} style={{...ghostBtn({fontSize:10,marginTop:6}),borderStyle:"dashed"}}> Sugerir DCT</button>}
               </div>
             </CollapsibleSub>
 
             <CollapsibleSub title="Yellow Flags (Fatores Psicossociais)">
-              <TagSelect options={YELLOW_FLAGS_CF.map(f=>f.label)} value={yellowFlags} onChange={setYellowFlags} activeColor={C.amber} />
-              {yellowFlags.length >= 3 && <div style={{marginTop:6,background:C.amberBg,borderRadius:8,padding:"8px 12px",fontSize:11,color:C.amber,lineHeight:1.6}}>⚠️ {yellowFlags.length} yellow flags.</div>}
+              <TagSelect options={YELLOW_FLAGS_CF.map(f=>f.label)} value={yellowFlags} onChange={setYellowFlags} activeColor={C.amber} /> {yellowFlags.length >= 3 && <div style={{marginTop:6,background:C.amberBg,borderRadius:8,padding:"8px 12px",fontSize:11,color:C.amber,lineHeight:1.6}}>Alerta: {yellowFlags.length} yellow flags.</div>}
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <CollapsibleSection title="Dor e Funcionalidade" icon="⚡" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
+          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
             <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.amber}} />
@@ -680,19 +649,16 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
             </Row>
           </CollapsibleSection>
 
-          <CollapsibleSection title="Exame Físico" icon="🔬" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
-            <CollapsibleSub title="Goniometria">
-              {gonioRows.map((row,i)=><GonioRow key={i} joint={row.joint} ref={row.ref} l={row.l} r={row.r} index={i} onChange={(idx,side,val)=>setGonioRows(p=>{const z=[...p];z[idx]={...z[idx],[side]:val};return z})} style={{marginBottom:4}} />)}
+          <CollapsibleSection title="Exame Físico" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
+            <CollapsibleSub title="Goniometria"> {gonioRows.map((row,i)=><GonioRow key={i} joint={row.joint} ref={row.ref} l={row.l} r={row.r} index={i} onChange={(idx,side,val)=>setGonioRows(p=>{const z=[...p];z[idx]={...z[idx],[side]:val};return z})} style={{marginBottom:4}} />)}
             </CollapsibleSub>
-            <CollapsibleSub title="Força Muscular (MRC 0-5)">
-              {mrcRows.map((row,i)=><MRCRow key={i} muscle={row.muscle} value={row.value} index={i} onChange={(idx,val)=>setMrcRows(p=>{const z=[...p];z[idx]={...z[idx],value:val};return z})} style={{marginBottom:4}} />)}
+            <CollapsibleSub title="Força Muscular (MRC 0-5)"> {mrcRows.map((row,i)=><MRCRow key={i} muscle={row.muscle} value={row.value} index={i} onChange={(idx,val)=>setMrcRows(p=>{const z=[...p];z[idx]={...z[idx],value:val};return z})} style={{marginBottom:4}} />)}
             </CollapsibleSub>
-            <CollapsibleSub title="Testes Especiais">
-              {CF_TESTES.map(test=>{const active=testResults.some(t=>t.id===test.id);return <TestCard key={test.id} test={test} active={active} onToggle={()=>toggleTest(test.id)} onNotes={(id,notes)=>setTestResults(prev=>prev.map(t=>t.id===id?{...t,notes}:t))} colors={{accent:C.amber,...C}} />})}
+            <CollapsibleSub title="Testes Especiais"> {CF_TESTES.map(test=>{const active=testResults.some(t=>t.id===test.id);return <TestCard key={test.id} test={test} active={active} onToggle={()=>toggleTest(test.id)} onNotes={(id,notes)=>setTestResults(prev=>prev.map(t=>t.id===id?{...t,notes}:t))} colors={{accent:C.amber,...C}} />})}
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <CollapsibleSection title="Treinos e Métricas" icon="🏋️" expanded={expandedSections.includes("treinos")} onToggle={()=>toggleSection("treinos")}>
+          <CollapsibleSection title="Treinos e Métricas" expanded={expandedSections.includes("treinos")} onToggle={()=>toggleSection("treinos")}>
             <CollapsibleSub title="Registro de Treinos">
               <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
                 <div><span style={lbl()}>Data</span><input type="date" value={treinoData} onChange={e=>setTreinoData(e.target.value)} style={inp()} /></div>
@@ -704,12 +670,10 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
                 <div><span style={lbl()}>Resultado</span><input type="text" value={treinoResultado} onChange={e=>setTreinoResultado(e.target.value)} style={inp()} placeholder="8:32, 95kg..." /></div>
                 <div><span style={lbl()}>RPE (1-10)</span><input type="number" value={treinoRPE} onChange={e=>setTreinoRPE(e.target.value)} style={inp()} min={0} max={10} step={0.5} /></div>
               </Row>
-              <button onClick={addTreino} style={primaryBtn({width:"100%",justifyContent:"center",padding:"10px",marginTop:8})}>+ Adicionar Treino</button>
-              {historicoTreinos.length>0&&<div style={{marginTop:8,maxHeight:200,overflowY:"auto"}}>{historicoTreinos.slice(0,15).map(t=><div key={t.id} style={{background:C.cardAlt,borderRadius:6,padding:"6px 10px",marginBottom:3,fontSize:11,display:"flex",justifyContent:"space-between"}}><span>{t.data} — <strong>{t.nome}</strong></span><span style={{color:C.textMuted}}>{t.resultado}</span></div>)}</div>}
+              <button onClick={addTreino} style={primaryBtn({width:"100%",justifyContent:"center",padding:"10px",marginTop:8})}>+ Adicionar Treino</button> {historicoTreinos.length>0&&<div style={{marginTop:8,maxHeight:200,overflowY:"auto"}}>{historicoTreinos.slice(0,15).map(t=><div key={t.id} style={{background:C.cardAlt,borderRadius:6,padding:"6px 10px",marginBottom:3,fontSize:11,display:"flex",justifyContent:"space-between"}}><span>{t.data} — <strong>{t.nome}</strong></span><span style={{color:C.textMuted}}>{t.resultado}</span></div>)}</div>}
             </CollapsibleSub>
             <CollapsibleSub title="Benchmark WODs">
-              <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:6}}>
-                {["Fran (21-15-9: Thruster + Pull-up)","Helen (3 rounds: 400m + 21 KB + 12 PU)","Cindy (AMRAP 20: 5 PU + 10 PP + 15 SQ)","Grace (30 C&J for time)","Isabel (30 snatch for time)","Diane (21-15-9: DL + HSPU)","Annie (50-40-30-20-10: DU + sit-up)","Karen (150 wall balls)","Kelly (5 rounds: 400m + 30 BJ + 30 WB)"].map(b=>(
+              <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:6}}> {["Fran (21-15-9: Thruster + Pull-up)","Helen (3 rounds: 400m + 21 KB + 12 PU)","Cindy (AMRAP 20: 5 PU + 10 PP + 15 SQ)","Grace (30 C&J for time)","Isabel (30 snatch for time)","Diane (21-15-9: DL + HSPU)","Annie (50-40-30-20-10: DU + sit-up)","Karen (150 wall balls)","Kelly (5 rounds: 400m + 30 BJ + 30 WB)"].map(b=>(
                   <div key={b} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:6,padding:"8px 10px",fontSize:11,cursor:"pointer"}} onClick={()=>{setTreinoNome(b.split(" (")[0]);setTreinoDescricao(b)}}>
                     <div style={{fontWeight:700,color:C.amber}}>{b.split(" (")[0]}</div>
                     <div style={{fontSize:9,color:C.textMuted,marginTop:2}}>{b.split(" (")[1]?.replace(")","")}</div>
@@ -726,47 +690,41 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
                 <NumericField label="Deadlift" value={deadliftRM} onChange={setDeadliftRM} unit="kg" min={0} max={500} step={0.5} />
                 <NumericField label="Bench Press" value={benchPressRM} onChange={setBenchPressRM} unit="kg" min={0} max={400} step={0.5} />
                 <NumericField label="Shoulder Press" value={shoulderPressRM} onChange={setShoulderPressRM} unit="kg" min={0} max={300} step={0.5} />
-              </div>
-              {snatchRM&&cleanJerkRM&&<div style={{marginTop:10,background:C.amberBg,border:`1px solid ${C.amber}40`,borderRadius:8,padding:"10px",textAlign:"center"}}><span style={{fontSize:10,fontWeight:800,color:C.amber,textTransform:"uppercase"}}>Total Olímpico </span><span style={{fontSize:24,fontWeight:900,color:C.amber}}>{parseFloat(snatchRM||0)+parseFloat(cleanJerkRM||0)} kg</span></div>}
+              </div> {snatchRM&&cleanJerkRM&&<div style={{marginTop:10,background:C.amberBg,border:`1px solid ${C.amber}40`,borderRadius:8,padding:"10px",textAlign:"center"}}><span style={{fontSize:10,fontWeight:800,color:C.amber,textTransform:"uppercase"}}>Total Olímpico </span><span style={{fontSize:24,fontWeight:900,color:C.amber}}>{parseFloat(snatchRM||0)+parseFloat(cleanJerkRM||0)} kg</span></div>}
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <CollapsibleSection title="Observações Clínicas" icon="💬" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
+          <CollapsibleSection title="Observações Clínicas" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
             <span style={lbl()}>Evolução do Atleta</span>
             <textarea value={evolucao} onChange={e=>setEvolucao(e.target.value)} rows={4} style={{...inp({resize:"vertical",lineHeight:1.6})}} placeholder="Progressão de cargas, melhora de condicionamento, ajustes técnicos..." />
           </CollapsibleSection>
 
-          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" icon="🤖" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
+          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.6}}>Preencha os campos e clique em analisar.</div>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-              <button onClick={()=>{if(aiRemaining<=0&&!canUseFeature?.("ai")){if(plan==="trial"){onUpgrade?.();return}enhancer.runAI(true);return}enhancer.runAI()}} style={primaryBtn({padding:"10px 20px"})}>🔍 Gerar análise clínica</button>
-              {canUseFeature?.("ai")&&<span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}>📊 {aiRemaining}/{aiLimit}</span>}
-              {!canUseFeature?.("ai")&&<span style={{fontSize:11,color:C.textMuted}}>{hasExpansion&&aiRemaining>0?`✅ ${aiRemaining} crédito(s)`:plan==="trial"?<><span style={{color:C.amber,fontWeight:600}}>🎯 Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></>:<span>R$ 5,90 por análise avulsa.</span>}</span>}
-            </div>
-            {enhancer.aiRes&&<div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div><pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre></div>}
+              <button onClick={()=>{if(aiRemaining<=0&&!canUseFeature?.("ai")){if(plan==="trial"){onUpgrade?.();return}enhancer.runAI(true);return}enhancer.runAI()}} style={primaryBtn({padding:"10px 20px"})}> Gerar análise clínica</button> {canUseFeature?.("ai")&&<span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}> {aiRemaining}/{aiLimit}</span>}
+              {!canUseFeature?.("ai")&&<span style={{fontSize:11,color:C.textMuted}}>{hasExpansion&&aiRemaining>0?`${aiRemaining} crédito(s)`:plan==="trial"?<><span style={{color:C.amber,fontWeight:600}}> Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></>:<span>R$ 5,90 por análise avulsa.</span>}</span>}
+            </div> {enhancer.aiRes&&<div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div><pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre></div>}
           </CollapsibleSection>
 
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={()=>{handleSave();handleSaveAssessment()}} style={primaryBtn({padding:"11px 26px",fontSize:14})}>💾 Salvar Avaliação Completa</button>
+            <button onClick={()=>{handleSave();handleSaveAssessment()}} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Avaliação Completa</button>
           </div>
         </>}
 
         {/* ════════ TAB: EVIDÊNCIAS ════════ */}
         {tab === "evidencias" && (
-          <Section title="Diretrizes e Evidências em CrossFit" icon="🔬">
-            <div style={{fontSize:13,color:C.textMuted,marginBottom:14,lineHeight:1.6}}>Diretrizes baseadas em evidências para atletas de CrossFit.</div>
-            {Object.entries(CF_EVIDENCE).map(([key,condition])=>{
-              const active=lesoesPrevias.some(l=>l.toLowerCase().includes(key.replace(/_/g," ").split(" ")[0]))||restricoesMovimentos.some(r=>r.toLowerCase().includes(key.replace(/_/g," ").split(" ")[0]));
+          <Section title="Diretrizes e Evidências em CrossFit">
+            <div style={{fontSize:13,color:C.textMuted,marginBottom:14,lineHeight:1.6}}>Diretrizes baseadas em evidências para atletas de CrossFit.</div> {Object.entries(CF_EVIDENCE).map(([key,condition])=>{
+              const active=lesoesPrevias.some(l=>l.toLowerCase().includes(key.replace(/_/g,"").split("")[0]))||restricoesMovimentos.some(r=>r.toLowerCase().includes(key.replace(/_/g,"").split("")[0]));
               return (
                 <div key={key} style={{...card(),border:active?`1px solid ${C.amber}50`:`1px solid ${C.border}`,opacity:active?1:0.6}}>
-                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-                    {active&&<span style={{fontSize:10,fontWeight:800,color:C.amber,background:C.amberBg,padding:"2px 8px",borderRadius:6}}>Condição identificada ✓</span>}
+                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}> {active&&<span style={{fontSize:10,fontWeight:800,color:C.amber,background:C.amberBg,padding:"2px 8px",borderRadius:6}}>Condição identificada </span>}
                     <span style={{fontWeight:700,fontSize:14,color:C.text}}>{condition.label}</span>
                   </div>
-                  <div style={{fontSize:12,color:C.textSub,lineHeight:1.7,marginBottom:8}}>{condition.goldStandard}</div>
-                  {condition.escalas&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{condition.escalas.map(s=><span key={s} style={{fontSize:10,color:C.amber,background:C.amberBg,border:`1px solid ${C.amber}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
+                  <div style={{fontSize:12,color:C.textSub,lineHeight:1.7,marginBottom:8}}>{condition.goldStandard}</div> {condition.escalas&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{condition.escalas.map(s=><span key={s} style={{fontSize:10,color:C.amber,background:C.amberBg,border:`1px solid ${C.amber}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
                   {condition.referencias?.map((ref,i)=><div key={i} style={{marginTop:6,fontSize:10,color:C.blue}}><a href={ref.url} target="_blank" rel="noopener noreferrer" style={{color:C.blue}}>{ref.id} — {ref.title}</a></div>)}
-                  {condition.redFlags&&<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:4}}>{condition.redFlags.map(r=><span key={r} style={{fontSize:10,color:C.red,background:C.redBg,border:`1px solid ${C.red}30`,borderRadius:6,padding:"2px 8px"}}>🚩 {r}</span>)}</div>}
+                  {condition.redFlags&&<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:4}}>{condition.redFlags.map(r=><span key={r} style={{fontSize:10,color:C.red,background:C.redBg,border:`1px solid ${C.red}30`,borderRadius:6,padding:"2px 8px"}}>Red Flag: {r}</span>)}</div>}
                 </div>
               );
             })}
@@ -775,8 +733,7 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
 
         {/* ════════ TAB: EVOLUÇÃO ════════ */}
         {tab === "evolucao" && (
-          <>
-            {enhancer.redFlags.length > 0 && (
+          <> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
                 flags={mergedRedFlags} colors={cfColors} />
             )}
@@ -785,7 +742,7 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
               summaryText={`Atleta: ${student?.nome || "—"}\nNível: ${nivelAtleta}\nQueixa: ${queixaAtleta}\nModalidades: ${modalidades.join(", ")}\nLesões: ${lesoesPrevias.join(", ")}\nRestrições: ${restricoesMovimentos.join(", ")}\nObjetivos: ${objetivos.join(", ")}\nEVA Mov: ${enhancer.pain.evaMov || evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep || evaRep}/10\nDor local: ${enhancer.pain.localDor || localDor}\nSnatch: ${snatchRM || "—"}kg\nC&J: ${cleanJerkRM || "—"}kg\nBack SQ: ${backSquatRM || "—"}kg\nTreinos: ${historicoTreinos.length}\nYellow Flags: ${yellowFlags.join(", ")}\nDCT: ${diagnosticoCinesio}\nEvolução: ${evolucao}`}
               colors={cfColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}

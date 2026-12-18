@@ -1,147 +1,208 @@
-const calcYearly = (m) => ({ yearly: Math.round(m * 12 * 0.8 * 100) / 100, yearlyMonth: Math.round(m * 12 * 0.8 / 12 * 100) / 100 });
+const calcBillingCycles = (m) => ({
+  quarterly: Math.round(m * 3 * 0.9 * 100) / 100,
+  quarterlyMonth: Math.round(m * 0.9 * 100) / 100,
+  yearly: Math.round(m * 12 * 0.8 * 100) / 100,
+  yearlyMonth: Math.round((m * 12 * 0.8) / 12 * 100) / 100,
+});
 
-const av = calcYearly(0);
-const s = calcYearly(29.90);
-const e = calcYearly(59.90);
-const c = calcYearly(149.90);
+const MAX_FREE_MODULES = 2;
+const TRIAL_LIMITS = Object.freeze({
+  days: 7,
+  maxEvaluations: 5,
+});
+
+const e1 = calcBillingCycles(69.90);
+const c2 = calcBillingCycles(119.90);
+const aa = calcBillingCycles(149.90);
+
+// Planos ocultos legados (retrocompatibilidade)
+const av = calcBillingCycles(0);
+const s = calcBillingCycles(29.90);
+const ev = calcBillingCycles(59.90);
+const cl = calcBillingCycles(149.90);
 
 const PLANS = {
   trial: {
     key: "trial",
-    name: "Teste Gratuito",
-    tagline: "10 análises completas para testar",
+    name: "Trial Gratuito",
+    tagline: "7 dias ou 5 avaliações completas com IA",
     monthly: 0,
-    ...calcYearly(0),
-    badge: "GRÁTIS",
-    highlight: true,
-    hidden: true,
+    ...calcBillingCycles(0),
+    badge: "GRÁTIS · 7 DIAS",
+    highlight: false,
+    hidden: false,
+    trialDays: TRIAL_LIMITS.days,
+    maxEvaluations: TRIAL_LIMITS.maxEvaluations,
+    canExportFullReport: false,
     features: {
-      patients:   { label: "Pacientes",         value: "Ilimitado", trial: true, avulso: true, start: true, evidencia: true, clinicas: true },
-      users:      { label: "Profissional",       value: "1 CREFITO", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
-      voice:      { label: "Transcrição por voz",value: "Ilimitado", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
-      ai:         { label: "Análise por IA",     value: "10 análises grátis", trial: true, avulso: false, start: false, evidencia: false, clinicas: false, note: "Planos pagos: a partir de R$ 29,90/mês" },
-      cif:        { label: "CIF Automatizada",   value: "Com qualificadores", trial: true, avulso: false, start: false, evidencia: true, clinicas: true },
-      report:     { label: "Relatório",          value: "Completo (PDF)", trial: true, avulso: false, start: false, evidencia: true, clinicas: true },
-      finance:    { label: "Financeiro",         value: "Controle completo", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
-      agenda:     { label: "Agenda",             value: "Disponível", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
-      evidence:   { label: "Base de evidências", value: "Disponível", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
-      tests:      { label: "Testes com vídeo",   value: "36 testes", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
-      scales:     { label: "Escalas validadas",  value: "36 instrumentos", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
-      bodyMap:    { label: "BodyMap",            value: "Disponível", trial: true, avulso: false, start: true, evidencia: true, clinicas: true },
+      modules:   { label: "Especialidades",     value: "Até 2 módulos ativos", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      ai:        { label: "Avaliações com IA",  value: "5 avaliações completas", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      patients:  { label: "Prontuário Central", value: "Multiespecialidade", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      cif:       { label: "CIF Automatizada",   value: "Com qualificadores", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      scales:    { label: "Escalas & Testes",   value: "Escalas + vídeos clínicos", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      agenda:    { label: "Agenda & Financeiro",value: "Disponível", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      report:    { label: "Exportar Relatório", value: "Bloqueado no Trial", trial: false, especialidade_1: true, combo_2: true, all_access: true, note: "Libere PDF/impressão ao assinar qualquer plano" },
+      future:    { label: "Futuras Atualizações",value: "Somente All Access", trial: false, especialidade_1: false, combo_2: false, all_access: true },
     },
-    featuredNote: "🎁 10 análises de IA gratuitas + todos os recursos liberados por tempo limitado. Ao final, escolha o plano ideal para você.",
+    featuredNote: "Teste grátis por 7 dias ou 5 avaliações completas com IA. Exportação de relatório completo e 3º módulo liberados no upgrade.",
   },
+  especialidade_1: {
+    key: "especialidade_1",
+    name: "1 Especialidade",
+    tagline: "Fisioterapia focada em 1 área clínica",
+    monthly: 69.90,
+    ...e1,
+    badge: "Essencial",
+    highlight: false,
+    hidden: false,
+    canExportFullReport: true,
+    features: {
+      modules:   { label: "Especialidades",     value: "1 módulo ativo à escolha", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      ai:        { label: "Avaliações com IA",  value: "30 análises IA/mês", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      patients:  { label: "Pacientes",          value: "Ilimitado", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      cif:       { label: "CIF Automatizada",   value: "Com qualificadores", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      scales:    { label: "Escalas & Testes",   value: "Escalas + vídeos clínicos", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      agenda:    { label: "Agenda & Financeiro",value: "Completo", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      report:    { label: "Exportar Relatório", value: "PDF + Impressão ilimitada", trial: false, especialidade_1: true, combo_2: true, all_access: true },
+      future:    { label: "Futuras Atualizações",value: "Apenas área contratada", trial: false, especialidade_1: false, combo_2: false, all_access: true },
+    },
+    featuredNote: "Escolha 1 entre Ortopedia, Neurofuncional ou Cardiorrespiratória com prontuário, 30 análises IA/mês e relatórios completos.",
+  },
+  combo_2: {
+    key: "combo_2",
+    name: "Combo 2 Especialidades",
+    tagline: "Combine 2 áreas da Fisioterapia integradas",
+    monthly: 119.90,
+    ...c2,
+    badge: "Combo 2",
+    highlight: false,
+    hidden: false,
+    canExportFullReport: true,
+    features: {
+      modules:   { label: "Especialidades",     value: "2 módulos ativos integrados", trial: true, especialidade_1: true, combo_2: true, all_access: true, note: "3º módulo requer plano All Access" },
+      ai:        { label: "Avaliações com IA",  value: "60 análises IA/mês", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      patients:  { label: "Prontuário Central", value: "Interoperável (2 áreas)", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      cif:       { label: "CIF Automatizada",   value: "Com qualificadores", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      scales:    { label: "Escalas & Testes",   value: "Escalas + vídeos clínicos", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      agenda:    { label: "Agenda & Financeiro",value: "Completo", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      report:    { label: "Exportar Relatório", value: "Integrado PDF + Impressão", trial: false, especialidade_1: true, combo_2: true, all_access: true },
+      future:    { label: "Futuras Atualizações",value: "Upgrade para 3º+ módulo", trial: false, especialidade_1: false, combo_2: false, all_access: true },
+    },
+    featuredNote: "Combine 2 especialidades com prontuário central interoperável e 60 análises IA/mês. Ao precisar do 3º módulo, migre para o All Access.",
+  },
+  all_access: {
+    key: "all_access",
+    name: "All Access",
+    tagline: "3 Módulos Ativos + Futuras atualizações",
+    monthly: 149.90,
+    ...aa,
+    badge: "Mais Completo",
+    highlight: true,
+    hidden: false,
+    canExportFullReport: true,
+    features: {
+      modules:   { label: "Especialidades",     value: "Todos os 3 módulos ativos", trial: true, especialidade_1: true, combo_2: true, all_access: true, note: "Ortopedia + Neurofuncional + Cardiorrespiratória" },
+      ai:        { label: "Avaliações com IA",  value: "120 análises IA/mês", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      patients:  { label: "Prontuário Central", value: "Multiespecialidade completo", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      cif:       { label: "CIF Automatizada",   value: "Com qualificadores", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      scales:    { label: "Escalas & Testes",   value: "Todas as escalas + vídeos", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      agenda:    { label: "Agenda & Financeiro",value: "Completo", trial: true, especialidade_1: true, combo_2: true, all_access: true },
+      report:    { label: "Exportar Relatório", value: "Multiespecialidade PDF + Impressão", trial: false, especialidade_1: true, combo_2: true, all_access: true },
+      future:    { label: "Futuras Atualizações",value: "Incluso (Pediatria, EF, Nutrição…)", trial: false, especialidade_1: false, combo_2: false, all_access: true },
+    },
+    featuredNote: "Desbloqueie Ortopedia, Neurofuncional e Cardiorrespiratória agora + todas as futuras especialidades e atualizações sem custo extra.",
+  },
+
+  // ── Planos legados preservados para contas antigas (hidden: true) ─────────
   avulso: {
     key: "avulso",
-    name: "Avulso",
-    tagline: "Pague por análise, sem compromisso",
+    name: "Avulso (Legado)",
+    tagline: "Uso avulso legado",
     monthly: 0,
     ...av,
     badge: null,
     highlight: false,
+    hidden: true,
+    canExportFullReport: false,
     features: {
-      patients:   { label: "Pacientes",         value: "Sem prontuário", avulso: true, start: true, evidencia: true, clinicas: true },
-      users:      { label: "Profissional",       value: "—", avulso: false, start: true, evidencia: true, clinicas: true },
-      ai:         { label: "Análise por IA",     value: "R$ 5,90/análise", avulso: true, start: false, evidencia: false, clinicas: false, note: "Planos pagos: análises inclusas + excedente com desconto" },
-      report:     { label: "Relatório",          value: "Apenas análise IA", avulso: true, start: false, evidencia: true, clinicas: true, note: "Avulso: sem prontuário nem agenda" },
-      cif:        { label: "CIF Automatizada",   value: "Indisponível", avulso: false, start: false, evidencia: true, clinicas: true, note: "Incluso no Evidência e Clínica" },
-      voice:      { label: "Transcrição por voz",value: "Indisponível", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
-      finance:    { label: "Financeiro",         value: "Indisponível", avulso: false, start: true, evidencia: true, clinicas: true, note: "Clínicas: consolidado multi-profissional" },
-      agenda:     { label: "Agenda",             value: "Indisponível", avulso: false, start: true, evidencia: true, clinicas: true, note: "Clínicas: agenda compartilhada" },
-      evidence:   { label: "Base de evidências", value: "Indisponível", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
-      scales:     { label: "Escalas validadas",  value: "Indisponível", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
+      modules: { label: "Especialidades", value: "Até 2 módulos", avulso: true },
+      ai:      { label: "Análise por IA", value: "R$ 5,90/análise", avulso: true },
     },
-    featuredNote: "Ideal para uso esporádico: gere análises avulsas sem precisar de assinatura.",
+    featuredNote: "Plano legado.",
   },
   start: {
     key: "start",
-    name: "Start",
-    tagline: "Para começar com tudo",
+    name: "Start (Legado)",
+    tagline: "Plano legado",
     monthly: 29.90,
     ...s,
     badge: null,
     highlight: false,
+    hidden: true,
+    canExportFullReport: true,
     features: {
-      patients:   { label: "Pacientes",         value: "Ilimitado", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
-      users:      { label: "Profissional",       value: "1 CREFITO", avulso: false, start: true, evidencia: true, clinicas: true, note: "Clínicas: até 5 profissionais" },
-      extraUser:  { label: "CREFITO extra",      value: "Indisponível", avulso: false, start: false, evidencia: false, clinicas: true, note: "Apenas Clínica" },
-      voice:      { label: "Transcrição por voz",value: "60 min/mês", avulso: false, start: true, evidencia: true, clinicas: true, note: "Evidência e Clínica: ilimitado" },
-      ai:         { label: "Análise por IA",     value: "0 análises/mês", avulso: false, start: true, evidencia: true, clinicas: true, note: "Evidência: 40/mês · Clínica: 150/mês (compartilhada)" },
-      cif:        { label: "CIF Automatizada",   value: "Indisponível", avulso: false, start: false, evidencia: true, clinicas: true, note: "Incluso no Evidência e Clínica" },
-      report:     { label: "Relatório",          value: "Básico", avulso: false, start: true, evidencia: true, clinicas: true, note: "Evidência e Clínica: relatório multidisciplinar para impressão" },
-      finance:    { label: "Financeiro",         value: "Controle básico", avulso: false, start: true, evidencia: true, clinicas: true, note: "Evidência: completo · Clínica: consolidado multi-profissional" },
-      agenda:     { label: "Agenda",             value: "Individual", avulso: false, start: true, evidencia: true, clinicas: true, note: "Clínicas: agenda compartilhada" },
-      evidence:   { label: "Base de evidências", value: "Disponível", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
-      tests:      { label: "Testes com vídeo",   value: "36 testes", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
-      scales:     { label: "Escalas validadas",  value: "36 instrumentos", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
-      bodyMap:    { label: "BodyMap",            value: "Disponível", avulso: false, start: true, evidencia: true, clinicas: true, note: null },
+      modules: { label: "Especialidades", value: "Até 2 módulos", start: true },
+      patients:{ label: "Pacientes", value: "Ilimitado", start: true },
     },
-    featuredNote: "Prontuário completo, BodyMap, escalas, agenda e financeiro — sem análises de IA inclusas. Paga R$ 5,90 por análise avulsa se precisar.",
+    featuredNote: "Plano legado.",
   },
   evidencia: {
     key: "evidencia",
-    name: "Evidência",
-    tagline: "O plano que mais cresce",
+    name: "Evidência (Legado)",
+    tagline: "Plano legado",
     monthly: 59.90,
-    ...e,
-    badge: "Mais Escolhido",
-    highlight: true,
+    ...ev,
+    badge: null,
+    highlight: false,
+    hidden: true,
+    canExportFullReport: true,
     features: {
-      patients:   { label: "Pacientes",         value: "Ilimitado", avulso: false, start: false, evidencia: true, clinicas: true, note: null },
-      users:      { label: "Profissional",       value: "1 CREFITO", avulso: false, start: false, evidencia: true, clinicas: true, note: "Clínicas: até 5 profissionais" },
-      extraUser:  { label: "CREFITO extra",      value: "Indisponível", avulso: false, start: false, evidencia: false, clinicas: true, note: "Apenas Clínica" },
-      voice:      { label: "Transcrição por voz",value: "Ilimitado", avulso: false, start: false, evidencia: true, clinicas: true, note: null },
-      ai:         { label: "Análise por IA",     value: "40 análises/mês", avulso: false, start: false, evidencia: true, clinicas: true, note: "Excedente: R$ 2,90/análise · Clínica: 150/mês compartilhada" },
-      cif:        { label: "CIF Automatizada",   value: "Com qualificadores", avulso: false, start: false, evidencia: true, clinicas: true, note: null },
-      report:     { label: "Relatório",          value: "Multidisciplinar (PDF)", avulso: false, start: false, evidencia: true, clinicas: true, note: "Pronto para impressão" },
-      finance:    { label: "Financeiro",         value: "Controle completo", avulso: false, start: false, evidencia: true, clinicas: true, note: "Clínicas: consolidado multi-profissional" },
-      agenda:     { label: "Agenda",             value: "Individual", avulso: false, start: false, evidencia: true, clinicas: true, note: "Clínicas: agenda compartilhada" },
-      evidence:   { label: "Base de evidências", value: "Disponível", avulso: false, start: false, evidencia: true, clinicas: true, note: null },
-      tests:      { label: "Testes com vídeo",   value: "36 testes", avulso: false, start: false, evidencia: true, clinicas: true, note: null },
-      scales:     { label: "Escalas validadas",  value: "36 instrumentos", avulso: false, start: false, evidencia: true, clinicas: true, note: null },
-      bodyMap:    { label: "BodyMap",            value: "Disponível", avulso: false, start: false, evidencia: true, clinicas: true, note: null },
+      modules: { label: "Especialidades", value: "Até 2 módulos", evidencia: true },
+      ai:      { label: "Análise por IA", value: "40 análises/mês", evidencia: true },
     },
-    featuredNote: "40 análises de IA/mês inclusas + CIF automatizada + relatório multidisciplinar para impressão. Excedente a R$ 2,90/análise.",
+    featuredNote: "Plano legado.",
   },
   clinicas: {
     key: "clinicas",
-    name: "Clínica",
-    tagline: "Para equipes que crescem juntas",
+    name: "Clínica (Legado)",
+    tagline: "Plano multi-profissional legado",
     monthly: 149.90,
-    ...c,
-    badge: "Para Equipes",
+    ...cl,
+    badge: null,
     highlight: false,
+    hidden: true,
+    canExportFullReport: true,
     features: {
-      patients:   { label: "Pacientes",         value: "Ilimitado", avulso: false, start: false, evidencia: false, clinicas: true, note: null },
-      users:      { label: "Profissional",       value: "Até 5 CREFITOs", avulso: false, start: false, evidencia: false, clinicas: true, note: "Inclusos. Adicionais: R$ 14,90/mês" },
-      extraUser:  { label: "CREFITO extra",      value: "R$ 14,90/mês", avulso: false, start: false, evidencia: false, clinicas: true, note: "Após o 5º profissional" },
-      voice:      { label: "Transcrição por voz",value: "Ilimitado", avulso: false, start: false, evidencia: false, clinicas: true, note: null },
-      ai:         { label: "Análise por IA",     value: "150 análises/mês", avulso: false, start: false, evidencia: false, clinicas: true, note: "Cota compartilhada entre profissionais · Excedente: R$ 2,50/análise" },
-      cif:        { label: "CIF Automatizada",   value: "Com qualificadores", avulso: false, start: false, evidencia: false, clinicas: true, note: null },
-      report:     { label: "Relatório",          value: "Multidisciplinar (PDF)", avulso: false, start: false, evidencia: false, clinicas: true, note: "Pronto para impressão" },
-      finance:    { label: "Financeiro",         value: "Consolidado multi-profissional", avulso: false, start: false, evidencia: false, clinicas: true, note: "Visão por profissional + consolidado da clínica" },
-      agenda:     { label: "Agenda",             value: "Compartilhada", avulso: false, start: false, evidencia: false, clinicas: true, note: "Visão de todos os profissionais" },
-      evidence:   { label: "Base de evidências", value: "Disponível", avulso: false, start: false, evidencia: false, clinicas: true, note: null },
-      tests:      { label: "Testes com vídeo",   value: "36 testes", avulso: false, start: false, evidencia: false, clinicas: true, note: null },
-      scales:     { label: "Escalas validadas",  value: "36 instrumentos", avulso: false, start: false, evidencia: false, clinicas: true, note: null },
-      bodyMap:    { label: "BodyMap",            value: "Disponível", avulso: false, start: false, evidencia: false, clinicas: true, note: null },
+      modules: { label: "Especialidades", value: "Todos os módulos ativos", clinicas: true },
+      ai:      { label: "Análise por IA", value: "150 análises/mês", clinicas: true },
     },
-    featuredNote: "150 análises de IA/mês compartilhadas entre até 5 profissionais. Financeiro consolidado multi-profissional. Agenda compartilhada.",
+    featuredNote: "Plano legado para clínicas.",
   },
 };
 
-const PLAN_ORDER = ["avulso", "start", "evidencia", "clinicas"];
+const PLAN_ORDER = ["trial", "especialidade_1", "combo_2", "all_access"];
 
 const PLAN_LIMITS = {
-  trial: { maxPatients: Infinity, maxUsers: 1, voiceMinutes: Infinity },
-  avulso: { maxPatients: 0, maxUsers: 0, voiceMinutes: 0 },
-  start: { maxPatients: Infinity, maxUsers: 1, voiceMinutes: 60 },
-  evidencia: { maxPatients: Infinity, maxUsers: 1, voiceMinutes: Infinity },
-  clinicas: { maxPatients: Infinity, maxUsers: 5, voiceMinutes: Infinity },
+  trial:           { maxPatients: Infinity, maxUsers: 1, voiceMinutes: Infinity, maxModules: 2, maxEvaluations: TRIAL_LIMITS.maxEvaluations, trialDays: TRIAL_LIMITS.days, canExportFullReport: false },
+  especialidade_1: { maxPatients: Infinity, maxUsers: 1, voiceMinutes: Infinity, maxModules: 1, maxEvaluations: Infinity, trialDays: null, canExportFullReport: true },
+  combo_2:         { maxPatients: Infinity, maxUsers: 1, voiceMinutes: Infinity, maxModules: 2, maxEvaluations: Infinity, trialDays: null, canExportFullReport: true },
+  all_access:      { maxPatients: Infinity, maxUsers: 1, voiceMinutes: Infinity, maxModules: Infinity, maxEvaluations: Infinity, trialDays: null, canExportFullReport: true },
+  // Legados
+  avulso:          { maxPatients: 0, maxUsers: 0, voiceMinutes: 0, maxModules: 2, maxEvaluations: Infinity, trialDays: null, canExportFullReport: false },
+  start:           { maxPatients: Infinity, maxUsers: 1, voiceMinutes: 60, maxModules: 2, maxEvaluations: Infinity, trialDays: null, canExportFullReport: true },
+  evidencia:       { maxPatients: Infinity, maxUsers: 1, voiceMinutes: Infinity, maxModules: 2, maxEvaluations: Infinity, trialDays: null, canExportFullReport: true },
+  clinicas:        { maxPatients: Infinity, maxUsers: 5, voiceMinutes: Infinity, maxModules: Infinity, maxEvaluations: Infinity, trialDays: null, canExportFullReport: true },
 };
 
+const MODULE_LIMITS = Object.fromEntries(
+  Object.entries(PLAN_LIMITS).map(([k, v]) => [k, v.maxModules])
+);
+
 const PLAN_LABELS = {
-  trial: "Teste Gratuito",
+  trial: "Trial Gratuito",
+  especialidade_1: "1 Especialidade",
+  combo_2: "Combo 2 Especialidades",
+  all_access: "All Access",
   avulso: "Avulso",
   start: "Start",
   evidencia: "Evidência",
@@ -149,7 +210,10 @@ const PLAN_LABELS = {
 };
 
 const AI_LIMITS = {
-  trial: 10,
+  trial: 5,
+  especialidade_1: 30,
+  combo_2: 60,
+  all_access: 120,
   avulso: 0,
   start: 0,
   evidencia: 40,
@@ -157,11 +221,24 @@ const AI_LIMITS = {
 };
 
 const AI_OVERAGE = {
-  trial: { pricePerAnalysis: 5.90, label: "Fim do teste: escolha um plano" },
-  avulso: { pricePerAnalysis: 5.90, label: "R$ 5,90/análise" },
-  start: { pricePerAnalysis: 5.90, label: "R$ 5,90/análise" },
-  evidencia: { pricePerAnalysis: 2.90, label: "R$ 2,90/análise" },
-  clinicas: { pricePerAnalysis: 2.50, label: "R$ 2,50/análise" },
+  trial:           { pricePerAnalysis: 5.90, label: "Fim do trial: assine um plano" },
+  especialidade_1: { pricePerAnalysis: 2.90, label: "R$ 2,90/análise" },
+  combo_2:         { pricePerAnalysis: 2.50, label: "R$ 2,50/análise" },
+  all_access:      { pricePerAnalysis: 2.00, label: "R$ 2,00/análise" },
+  avulso:          { pricePerAnalysis: 5.90, label: "R$ 5,90/análise" },
+  start:           { pricePerAnalysis: 5.90, label: "R$ 5,90/análise" },
+  evidencia:       { pricePerAnalysis: 2.90, label: "R$ 2,90/análise" },
+  clinicas:        { pricePerAnalysis: 2.50, label: "R$ 2,50/análise" },
 };
 
-export { PLANS, PLAN_ORDER, PLAN_LIMITS, PLAN_LABELS, AI_LIMITS, AI_OVERAGE };
+export {
+  PLANS,
+  PLAN_ORDER,
+  PLAN_LIMITS,
+  PLAN_LABELS,
+  AI_LIMITS,
+  AI_OVERAGE,
+  MODULE_LIMITS,
+  MAX_FREE_MODULES,
+  TRIAL_LIMITS,
+};

@@ -1,0 +1,124 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+import {
+  analyzeClinicalSnapshot,
+  readSavedAIAnalysis,
+  saveAIAnalysisResult,
+} from "./aiService";
+import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../ehr/centralRecord";
+
+/**
+ * Hook isolado para execução e persistência de análises de IA clínica.
+ * Lê o prontuário apenas via DTO read-only (`extractClinicalSnapshot`) quando
+ * nenhum `summaryText` explícito é passado, e nunca escreve no store do prontuário.
+ */
+export function useClinicalAI({
+  moduleId,
+  specialty,
+  patientId,
+  patientName,
+  legacyStorageKey = null,
+  quotaHandler = null,
+} = {}) {
+  const [aiRes, setAiResState] = useState(() => readSavedAIAnalysis(moduleId, patientId, legacyStorageKey));
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const abortRef = useRef(null);
+
+  useEffect(() => {
+    setAiResState(readSavedAIAnalysis(moduleId, patientId, legacyStorageKey));
+    setError(null);
+  }, [moduleId, patientId, legacyStorageKey]);
+
+  useEffect(() => {
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+        abortRef.current = null;
+      }
+    };
+  }, []);
+
+  const setAiRes = useCallback((updater) => {
+    setAiResState(prev => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      if (patientId && typeof next === "string" && next !== "Carregando...") {
+        saveAIAnalysisResult(moduleId, patientId, next);
+      }
+      return next;
+    });
+  }, [moduleId, patientId]);
+
+  const abort = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+  }, []);
+
+  const runAI = useCallback(async (summaryOrOpts = "") => {
+    abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const optsObj = (summaryOrOpts && typeof summaryOrOpts === "object") ? summaryOrOpts : null;
+    const forceOverage = optsObj ? Boolean(optsObj.forceOverage) : (summaryOrOpts === true);
+    let summaryText = optsObj ? String(optsObj.summaryText || "") : (typeof summaryOrOpts === "string" ? summaryOrOpts : "");
+    const appliedScales = optsObj && Array.isArray(optsObj.appliedScales) ? optsObj.appliedScales : [];
+    const queixaOverride = optsObj?.queixa || undefined;
+    let snapshot = null;
+
+    if (!summaryText.trim() && patientId) {
+      const unified = getUnifiedPatientRecord(patientId);
+      snapshot = extractClinicalSnapshot(unified, moduleId);
+      summaryText = formatSnapshotForPrompt(snapshot);
+    }
+
+    setLoading(true);
+    setError(null);
+    setAiResState("Carregando...");
+
+    try {
+      const result = await analyzeClinicalSnapshot({
+        moduleId,
+        specialty: specialty || moduleId,
+        patientId,
+        patientName,
+        queixa: queixaOverride,
+        summaryText,
+        snapshot,
+        appliedScales,
+        quotaHandler,
+        forceOverage,
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) {
+        setAiResState(result.text || "");
+      }
+      return result;
+    } catch (err) {
+      if (err.name === "AbortError") return null;
+      const rawMsg = String(err.message || "");
+      const safeMsg = /\/api\/anthropic|chave de api|proxy/i.test(rawMsg) || !rawMsg
+        ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
+        : rawMsg;
+      if (!controller.signal.aborted) {
+        setError(safeMsg);
+        setAiResState(safeMsg);
+      }
+      return null;
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
+    }
+  }, [abort, moduleId, specialty, patientId, patientName, quotaHandler]);
+
+  return {
+    aiRes,
+    setAiRes,
+    loading,
+    error,
+    runAI,
+    abort,
+  };
+}

@@ -38,9 +38,8 @@ function Section({ title, icon, children }) {
       <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16, padding:"10px 14px", margin:"-22px -24px 16px", background:`${C.blue}0C`, borderBottom:`2px solid ${C.blue}20`, borderRadius:"18px 18px 0 0" }}>
         <span style={{ fontSize:20 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:13, fontWeight:700, color:C.text, flex:1 }}>{title}</h3>
-        <span style={{ fontSize:10 }}>✨</span>
-      </div>
-      {children}
+        <span style={{ fontSize:10 }}></span>
+      </div> {children}
     </div>
   );
 }
@@ -52,10 +51,8 @@ function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }
       <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.blue, flex:1 }}>{title}</h3>
-        {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
-      </div>
-      {expanded && <div>{children}</div>}
+        <h3 style={{ margin:0, fontSize:isMobile?11:12, fontWeight:800, letterSpacing:"0.08em", textTransform:"uppercase", color:C.blue, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+      </div> {expanded && <div>{children}</div>}
     </div>
   );
 }
@@ -68,8 +65,7 @@ function CollapsibleSub({ title, defaultOpen = true, children }) {
       <div onClick={() => setOpen(!open)} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", userSelect:"none", paddingBottom:open?8:0, borderBottom:open?`1px solid ${C.border}`:"none", marginBottom:open?10:0 }}>
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:open?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:11, fontWeight:800, color:C.textMuted, letterSpacing:"0.08em", textTransform:"uppercase", flex:1 }}>{title}</span>
-      </div>
-      {open && <div>{children}</div>}
+      </div> {open && <div>{children}</div>}
     </div>
   );
 }
@@ -270,9 +266,9 @@ function autoCIFKeys({ gmfcs, aimsScore, tonus, marcosMotores, comorbidades, coo
 
 // ── KB CONDITIONS ────────────────────────────────────────────────────────────
 function detectKBList(comorbidades, diagnosticoMedico, queixaPrincipal) {
-  const text = [diagnosticoMedico, queixaPrincipal, ...comorbidades].join(" ").toLowerCase();
+  const text = [diagnosticoMedico, queixaPrincipal, ...comorbidades].join("").toLowerCase();
   return Object.entries(PEDIATRIC_EVIDENCE)
-    .filter(([key]) => text.includes(key.replace(/_/g, " ")) || comorbidades.some(c => c.toLowerCase().includes(key.replace(/_/g, " "))))
+    .filter(([key]) => text.includes(key.replace(/_/g, "")) || comorbidades.some(c => c.toLowerCase().includes(key.replace(/_/g, ""))))
     .map(([key, val]) => ({ key, label: val.label, ...val }));
 }
 
@@ -414,8 +410,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
 
   // ── Expand/Collapse ──────────────────────────────────────────────────────
   const toggleSection = (id) => {
-    setExpandedSections(prev =>
-      prev.includes(id) ? prev.filter(x=>x!==id) : [...prev, id]
+    setExpandedSections(prev => prev.includes(id) ? prev.filter(x=>x!==id) : [...prev, id]
     );
   };
 
@@ -566,23 +561,18 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
   if (studentListView) return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding: isMobile ? 12 : 24 }}>
       <div style={{ maxWidth:680, margin:"0 auto" }}>
-        <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.5 }}>🧸 Selecione uma criança para iniciar o atendimento ou cadastre um novo paciente</div>
+        <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.5 }}> Selecione uma criança para iniciar o atendimento ou cadastre um novo paciente</div>
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
-          <span style={{ fontSize:15, fontWeight:700, color:C.text }}>✨ Pacientes {(students||[]).length > 0 && <span style={{ color:C.textSub, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
-          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}>
-            {showForm ? "✕ Cancelar" : editingStudent ? "✏️ Editando" : "➕ Novo"}
+          <span style={{ fontSize:15, fontWeight:700, color:C.text }}> Pacientes {(students||[]).length > 0 && <span style={{ color:C.textSub, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
+          <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "x Cancelar" : editingStudent ? "Editar Editando" : "+ Novo"}
           </button>
         </div>
-        <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.blue} />
-
-        {showForm && (
+        <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.blue} /> {showForm && (
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.blue}50` }}>
-            <div style={{ fontSize:14, fontWeight:700, color:C.blue, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
-              {editingStudent ? "✏️ Editar Paciente" : "➕ Novo Paciente"}
+            <div style={{ fontSize:14, fontWeight:700, color:C.blue, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
-              {[
+            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -593,10 +583,8 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
               ].map(({k,l,pl,type,opts}) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span>
-                  {opts ? (
-                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}>
-                      {opts.map(o => <option key={o} value={o}>{o||"Selecionar…"}</option>)}
+                  <span style={lbl()}>{l}</span> {opts ? (
+                    <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                     </select>
                   ) : (
                     <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={inp()} />
@@ -620,8 +608,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:10 }}> {[...(students||[])].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -631,15 +618,13 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                 textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
                 boxShadow:"0 2px 8px rgba(232,160,160,0.06)", transition:"all 0.15s"
               }}>
-                <div style={{ width:42, height:42, background:`${C.blue}12`, border:`2px solid ${C.blue}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:17, fontWeight:800, color:C.blue, flexShrink:0 }}>
-                  {p.nome[0]?.toUpperCase()}
+                <div style={{ width:42, height:42, background:`${C.blue}12`, border:`2px solid ${C.blue}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:17, fontWeight:800, color:C.blue, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:3 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textSub, display:"flex", gap:10, flexWrap:"wrap" }}>
-                    {p.sexo && <span>{p.sexo === "Masculino" ? "👦" : p.sexo === "Feminino" ? "👧" : "🧒"} {p.sexo}</span>}
-                    {p.dataNasc && <span>🎂 {p.dataNasc}</span>}
-                    {p.convenio && <span>🏥 {p.convenio}</span>}
+                  <div style={{ fontSize:11, color:C.textSub, display:"flex", gap:10, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo === "Masculino" ? "" : p.sexo === "Feminino" ? "" : ""} {p.sexo}</span>}
+                    {p.dataNasc && <span> {p.dataNasc}</span>}
+                    {p.convenio && <span> {p.convenio}</span>}
                   </div>
                 </div>
                 <span style={{ color:C.blue, fontSize:18 }}>→</span>
@@ -647,25 +632,22 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
               <div style={{ display:"flex", gap:4 }}>
                 <button onClick={() => { setEditTarget(p); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">✏️</button>
+                  title="Editar paciente">Editar </button>
                 <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
                   style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">🗑</button>
+                  title="Excluir paciente">Excluir </button>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Delete/Edit modals — same as original */}
+      </div> {/* Delete/Edit modals — same as original */}
       {deleteTarget && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(62,39,35,0.5)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:"#FFFFFF", border:`2px solid ${C.red}50`, borderRadius:20, padding:"28px 32px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F, boxShadow:"0 8px 30px rgba(229,115,115,0.15)" }}>
-            <div style={{ fontSize:48, marginBottom:12 }}>{deleteStep === 1 ? "😢" : "🔴"}</div>
+            <div style={{ fontSize:48, marginBottom:12 }}>{deleteStep === 1 ? "" : ""}</div>
             <div style={{ fontSize:17, fontWeight:800, color:C.red, marginBottom:8 }}>{deleteStep === 1 ? "Excluir paciente" : "Confirmação final"}</div>
-            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"10px 14px", background:"#F8F5F0", borderRadius:12, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div>
-            {deleteStep === 1 ? (
+            <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16, padding:"10px 14px", background:"#F8F5F0", borderRadius:12, border:`1px solid ${C.border}` }}>{deleteTarget.nome}</div> {deleteStep === 1 ? (
               <>
                 <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja realmente excluir <strong>{deleteTarget.nome}</strong>?</div>
                 <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
@@ -677,8 +659,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
               </>
             ) : (
               <>
-                <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}>
-                  Todos os dados de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. <strong style={{color:C.red}}>Não pode ser desfeito</strong>.
+                <div style={{ fontSize:13, color:C.textSub, marginBottom:16, lineHeight:1.6 }}> Todos os dados de <strong>{deleteTarget.nome}</strong> serão perdidos permanentemente. <strong style={{color:C.red}}>Não pode ser desfeito</strong>.
                 </div>
                 <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
                   <button onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}
@@ -695,7 +676,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(62,39,35,0.5)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => setEditTarget(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:"#FFFFFF", border:`2px solid ${C.blue}50`, borderRadius:20, padding:"28px 32px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F, boxShadow:"0 8px 30px rgba(232,160,160,0.12)" }}>
-            <div style={{ fontSize:48, marginBottom:12 }}>✏️</div>
+            <div style={{ fontSize:48, marginBottom:12 }}>Editar </div>
             <div style={{ fontSize:17, fontWeight:800, color:C.blue, marginBottom:8 }}>Editar dados</div>
             <div style={{ fontSize:13, color:C.textSub, marginBottom:18, lineHeight:1.6 }}>Deseja editar os dados de <strong>{editTarget.nome}</strong>?</div>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
@@ -716,86 +697,67 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
 
   // ── Main Screen ──────────────────────────────────────────────────────────
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}>
-      {/* Header */}
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text }}> {/* Header */}
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:isMobile?"10px 12px":"0 24px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", minHeight:isMobile?"auto":60, gap:isMobile?8:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente">👥 Pacientes</button>
-          <HelpTips moduleId="pediatria" colors={C} />
-        </div>
-        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
-          {[["avaliacao","📋",isMobile?"":"Avaliação"],["evolucao","📈",isMobile?"":"Evolução"],["relatorio","📊",isMobile?"":"Relatório"],["evidencias","🔬",isMobile?"":"Evidências"]].map(([k,ic,lb])=>(
+          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
+          <HelpTips moduleId="pediatria" colors={C} />        </div>
+        <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb])=>(
             <button key={k} onClick={()=>setTab(k)} style={{background:tab===k?C.blueBg:"transparent",border:`1px solid ${tab===k?C.blue+"50":"transparent"}`,borderRadius:8,padding:isMobile?"5px 10px":"7px 16px",fontSize:isMobile?11:13,fontWeight:tab===k?700:400,color:tab===k?C.blue:C.textMuted,cursor:"pointer",fontFamily:F}}>{ic} {lb}</button>
           ))}
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          {onSubscription && (
+        <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
             <button onClick={onSubscription}
-              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}>
-              {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
+              style={{ background:plan==="start"?`${C.amber}15`:"transparent", border:`1px solid ${plan==="start"?C.amber+"50":C.border}`, borderRadius:8, padding:"5px 10px", fontSize:11, fontWeight:700, color:plan==="start"?C.amber:C.green, cursor:"pointer", fontFamily:F, whiteSpace:"nowrap" }}> {plan === "start" ? "⭐ Start" : `⭐ ${planLabel || ""}`}
             </button>
           )}
           {student?.nome && (
-            <><div style={{width:isMobile?24:30,height:isMobile?24:30,background:C.blueBg,border:`1px solid ${C.blue}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:isMobile?10:13,fontWeight:800,color:C.blue}}>{student.nome[0]?.toUpperCase()}</div>
-              {!isMobile && <span style={{fontSize:12,color:C.textSub,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{student.nome}</span>}</>
+            <><div style={{width:isMobile?24:30,height:isMobile?24:30,background:C.blueBg,border:`1px solid ${C.blue}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:isMobile?10:13,fontWeight:800,color:C.blue}}>{student.nome[0]?.toUpperCase()}</div> {!isMobile && <span style={{fontSize:12,color:C.textSub,maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{student.nome}</span>}</>
           )}
         </div>
       </div>
 
-      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}>
-        {/* ════════ TAB: AVALIAÇÃO ════════ */}
-        {tab === "avaliacao" && <>
           <BridgeAlerts studentId={sid} />
-          {/* 📂 Histórico de Avaliações */}
-          <Section title="Histórico de Avaliações" icon="📂">
-            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+      <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
+        {tab === "avaliacao" && <> {/*  Histórico de Avaliações */}
+          <Section title="Histórico de Avaliações">            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])handleLoadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
-                <option value="">Selecionar avaliação anterior...</option>
-                {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.data||""} — {(a.queixaPrincipal||"").slice(0,50)}</option>)}
+                <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.data||""} — {(a.queixaPrincipal||"").slice(0,50)}</option>)}
               </select>
-              <button onClick={handleSaveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}>💾 Salvar avaliação</button>
-              <button onClick={handleReset} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}>🔄 Nova avaliação</button>
-              {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
+              <button onClick={handleSaveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}> Salvar avaliação</button>
+              <button onClick={handleReset} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button> {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
             </div>
           </Section>
 
-          <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} hideAntropometria expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-
-          {/* 📝 Queixa Principal e Anamnese */}
-          <CollapsibleSection title="Queixa Principal e Anamnese" icon="📝" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
-            <div style={{background:C.redBg,border:`1.5px solid ${C.red}`,borderRadius:12,padding:"12px 14px",marginBottom:16}}>
+          <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} hideAntropometria expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} /> {/*  Queixa Principal e Anamnese */}
+          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>            <div style={{background:C.redBg,border:`1.5px solid ${C.red}`,borderRadius:12,padding:"12px 14px",marginBottom:16}}>
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6,flexWrap:"wrap"}}>
                 <span style={{background:C.red,color:"#fff",fontSize:9,fontWeight:900,letterSpacing:"0.08em",padding:"2px 10px",borderRadius:4,lineHeight:"18px"}}>OBRIGATÓRIO</span>
                 <span style={{fontSize:10,fontWeight:800,color:C.red,letterSpacing:"0.08em",textTransform:"uppercase"}}>Queixa principal</span>
               </div>
               <AudioField value={queixaPrincipal} onChange={v=>{const t=typeof v==="function"?v(queixaPrincipal):v;setQueixaPrincipal(t)}}
                 placeholder="Ex: Atraso na marcha, não sustenta cervical, dificuldade para engatinhar..." rows={2} />
-            </div>
-
-            {kbList.length > 0 && (
+            </div> {kbList.length > 0 && (
               <div style={{background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"12px 14px",marginBottom:12}}>
-                <div style={{fontSize:11,fontWeight:700,color:C.green,marginBottom:6}}>✓ Condição(ões) identificada(s): {kbList.slice(0,2).map(k=>k.label).join(", ")}{kbList.length>2&&` +${kbList.length-2}`}</div>
-                {kbList[0]?.goldStandard&&<div style={{fontSize:11,color:C.textSub,lineHeight:1.6,marginBottom:8}}><strong style={{color:C.green}}>Padrão-ouro:</strong> {kbList[0].goldStandard}</div>}
+                <div style={{fontSize:11,fontWeight:700,color:C.green,marginBottom:6}}>Condição(ões) identificada(s): {kbList.slice(0,2).map(k=>k.label).join(", ")}{kbList.length>2&&` +${kbList.length-2}`}</div> {kbList[0]?.goldStandard&&<div style={{fontSize:11,color:C.textSub,lineHeight:1.6,marginBottom:8}}><strong style={{color:C.green}}>Padrão-ouro:</strong> {kbList[0].goldStandard}</div>}
                 {kbList[0]?.escalas?.length>0&&<div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:4}}>{kbList[0].escalas.map(s=><span key={s} style={{fontSize:10,color:C.amber,background:C.amberBg,border:`1px solid ${C.amber}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
               </div>
             )}
 
             <div style={{ background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:8, padding:"8px 12px", marginTop:12, marginBottom:10 }}>
-              <div style={{ fontSize:10, fontWeight:800, color:C.red, letterSpacing:"0.1em", marginBottom:6 }}>🚩 RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR</div>
-              <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}>
-                {mergedRedFlags.map(f => {
+              <div style={{ fontSize:10, fontWeight:800, color:C.red, letterSpacing:"0.1em", marginBottom:6 }}>Red Flag: RED FLAGS — INVESTIGAR ANTES DE PROSSEGUIR</div>
+              <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}> {mergedRedFlags.map(f => {
                   const active = enhancer.redFlags.includes(f);
                   return (
                     <button key={f} onClick={() => enhancer.setRedFlags(active ? enhancer.redFlags.filter(x=>x!==f) : [...enhancer.redFlags, f])}
-                      style={{ fontSize:11, color:active?"#fff":C.red, background:active?C.red:C.redBg, border:`1px solid ${C.red}50`, borderRadius:6, padding:"3px 10px", cursor:"pointer", fontFamily:F, fontWeight:active?700:400, transition:"all 0.12s" }}>
-                      {active && "✓ "}{f}
+                      style={{ fontSize:11, color:active?"#fff":C.red, background:active?C.red:C.redBg, border:`1px solid ${C.red}50`, borderRadius:6, padding:"3px 10px", cursor:"pointer", fontFamily:F, fontWeight:active?700:400, transition:"all 0.12s" }}> {active && ""}{f}
                     </button>
                   );
                 })}
-              </div>
-              {enhancer.redFlags.length > 0 && (
-                <div style={{ marginTop:6, fontSize:10, color:C.red, fontWeight:600 }}>⚠ {enhancer.redFlags.length} red flag(s) selecionada(s)</div>
+              </div> {enhancer.redFlags.length > 0 && (
+                <div style={{ marginTop:6, fontSize:10, color:C.red, fontWeight:600 }}>Alerta: {enhancer.redFlags.length} red flag(s) selecionada(s)</div>
               )}
             </div>
 
@@ -816,15 +778,13 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
               <div style={{marginTop:8}}><span style={lbl()}>História gestacional</span><textarea value={historiaGestacional} onChange={e=>setHistoriaGestacional(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Intercorrências, medicações, infecções, sofrimento fetal..." /></div>
               <div style={{marginTop:8}}><span style={lbl()}>Diagnóstico médico</span><input type="text" value={diagnosticoMedico} onChange={e=>setDiagnosticoMedico(e.target.value)} style={inp()} placeholder="Ex: Paralisia cerebral, Síndrome de Down..." /></div>
               <div style={{marginTop:8}}>
-                <span style={lbl()}>🧠 Neurodesenvolvimento — Marcos Motores</span>
-                <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Toque no marcador para registrar idade de aquisição (meses).</div>
-                {Object.entries(AREA_LABELS).map(([areaKey, areaLabel]) => {
+                <span style={lbl()}> Neurodesenvolvimento — Marcos Motores</span>
+                <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Toque no marcador para registrar idade de aquisição (meses).</div> {Object.entries(AREA_LABELS).map(([areaKey, areaLabel]) => {
                   const areaMilestones = MOTOR_MILESTONES.filter(m => m.area === areaKey);
                   if (areaMilestones.length === 0) return null;
                   return (
                     <div key={areaKey} style={{marginBottom:12}}>
-                      <div style={{fontSize:9,fontWeight:800,color:C.textMuted,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:6}}>{areaLabel}</div>
-                      {areaMilestones.map(ms => {
+                      <div style={{fontSize:9,fontWeight:800,color:C.textMuted,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:6}}>{areaLabel}</div> {areaMilestones.map(ms => {
                         const data = motorData.find(d => d.id === ms.id);
                         const acquired = data?.acquiredAge != null && data?.acquiredAge !== "";
                         const age = acquired ? Number(data.acquiredAge) : null;
@@ -854,14 +814,12 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                                 }
                               }
                             }}>
-                            <span style={{fontSize:16}}>{acquired ? (cls === "delay" ? "⚠️" : cls === "mild_delay" ? "⚡" : "✅") : "⬜"}</span>
+                            <span style={{fontSize:16}}>{acquired ? (cls === "delay" ? "Alerta: " : cls === "mild_delay" ? "" : "") : "⬜"}</span>
                             <div style={{flex:1}}>
                               <span style={{fontSize:12,fontWeight:600,color:acquired?clsColor:C.textSub}}>{ms.label}</span>
-                              <div style={{fontSize:9,color:C.textMuted,marginTop:1}}>
-                                {acquired ? `Adquirido: ${age}meses (esperado: ${ms.expMin}-${ms.expMax}m) — ${cls === "on_time" ? "Dentro do esperado" : cls === "mild_delay" ? "Atraso leve" : "Atraso significativo"}` : `Esperado: ${ms.expMin}-${ms.expMax}m`}
+                              <div style={{fontSize:9,color:C.textMuted,marginTop:1}}> {acquired ? `Adquirido: ${age}meses (esperado: ${ms.expMin}-${ms.expMax}m) — ${cls === "on_time" ? "Dentro do esperado" : cls === "mild_delay" ? "Atraso leve" : "Atraso significativo"}` : `Esperado: ${ms.expMin}-${ms.expMax}m`}
                               </div>
-                            </div>
-                            {acquired && <span style={{fontSize:10,fontWeight:800,color:clsColor,background:`${clsColor}18`,padding:"2px 8px",borderRadius:10}}>{age}m</span>}
+                            </div> {acquired && <span style={{fontSize:10,fontWeight:800,color:clsColor,background:`${clsColor}18`,padding:"2px 8px",borderRadius:10}}>{age}m</span>}
                           </div>
                         );
                       })}
@@ -873,25 +831,19 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
               <div style={{marginTop:8}}><span style={lbl()}>Comorbidades</span><TagSelect options={["Paralisia cerebral","Mielomeningocele","Síndrome de Down","TEA","Distrofia muscular Duchenne","Atraso motor","Torcicolo congênito","Displasia de quadril"]} value={comorbidades} onChange={setComorbidades} activeColor={C.blue} /></div>
             </CollapsibleSub>
 
-            <CollapsibleSub title="CIF — Classificação Internacional de Funcionalidade">
-              {cifKeys.length === 0 && <div style={{fontSize:11,color:C.textMuted}}>Preencha GMFCS, tônus e escalas para gerar sugestões.</div>}
+            <CollapsibleSub title="CIF — Classificação Internacional de Funcionalidade"> {cifKeys.length === 0 && <div style={{fontSize:11,color:C.textMuted}}>Preencha GMFCS, tônus e escalas para gerar sugestões.</div>}
               {cifKeys.length > 0 && <div style={{display:"flex",flexWrap:"wrap",gap:4}}>{cifEntries.slice(0,8).map(c=><span key={c.code} style={{fontSize:10,color:C.blue,background:C.blueBg,border:`1px solid ${C.blue}30`,borderRadius:6,padding:"2px 8px",lineHeight:1.6}}><strong>{c.code}</strong>: {c.desc}</span>)}</div>}
-              <div style={{marginTop:8}}><span style={lbl()}>Diagnóstico Cinesioterapêutico (DCT)</span><input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Hemiparesia D com espasticidade e limitação funcional na marcha" />
-                {!diagnosticoCinesio && dctSuggestion && <button onClick={()=>setDiagnosticoCinesio(dctSuggestion)} style={{...ghostBtn({fontSize:11,marginTop:6}),borderStyle:"dashed"}}>💡 Sugerir DCT: {dctSuggestion.slice(0,90)}…</button>}
+              <div style={{marginTop:8}}><span style={lbl()}>Diagnóstico Cinesioterapêutico (DCT)</span><input type="text" value={diagnosticoCinesio} onChange={e=>setDiagnosticoCinesio(e.target.value)} style={inp()} placeholder="Ex: Hemiparesia D com espasticidade e limitação funcional na marcha" /> {!diagnosticoCinesio && dctSuggestion && <button onClick={()=>setDiagnosticoCinesio(dctSuggestion)} style={{...ghostBtn({fontSize:11,marginTop:6}),borderStyle:"dashed"}}> Sugerir DCT: {dctSuggestion.slice(0,90)}…</button>}
               </div>
             </CollapsibleSub>
 
             <CollapsibleSub title="Yellow Flags (Fatores Psicossociais)">
-              <TagSelect options={YELLOW_FLAGS_PED.map(f=>f.label)} value={yellowFlags} onChange={setYellowFlags} activeColor={C.amber} />
-              {yellowFlags.length >= 3 && <div style={{marginTop:6,background:C.amberBg,borderRadius:8,padding:"8px 12px",fontSize:11,color:C.amber,lineHeight:1.6}}>⚠️ {yellowFlags.length} yellow flags.</div>}
+              <TagSelect options={YELLOW_FLAGS_PED.map(f=>f.label)} value={yellowFlags} onChange={setYellowFlags} activeColor={C.amber} /> {yellowFlags.length >= 3 && <div style={{marginTop:6,background:C.amberBg,borderRadius:8,padding:"8px 12px",fontSize:11,color:C.amber,lineHeight:1.6}}>Alerta: {yellowFlags.length} yellow flags.</div>}
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <GeneralAssessment storageKey="pediatria" studentId={sid} colors={{ ...C, accent: C.blue }} initialBodyPain={localDor} sex={student?.sexo} pediatric />
-
-          {/* ⚡ Dor e Funcionalidade */}
-          <CollapsibleSection title="Dor e Funcionalidade" icon="⚡" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
-            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
+          <GeneralAssessment storageKey="pediatria" studentId={sid} colors={{ ...C, accent: C.blue }} initialBodyPain={localDor} sex={student?.sexo} pediatric /> {/*  Dor e Funcionalidade */}
+          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} color={C.blue} />
                 <div style={{marginTop:8}}><EvaSlider label="EVA — Repouso" value={evaRep} onChange={setEvaRep} color={C.blue} /></div>
@@ -901,27 +853,23 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                 <div style={{marginTop:10}}><span style={lbl()}>AVDs comprometidas</span><TagSelect options={["Andar","Engatinhar","Sentar","Rolar","Alcançar objetos","Agarrar","Brincar","Alimentar-se","Vestir-se","Higiene","Dormir","Falar/comunicar-se","Sem limitações"]} value={avdsPed} onChange={setAvdsPed} activeColor={C.blue} /></div>
               </CollapsibleSub>
             </Row>
-          </CollapsibleSection>
-
-          {/* 🔬 Exame Físico */}
-          <CollapsibleSection title="Exame Físico" icon="🔬" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
+          </CollapsibleSection> {/*  Exame Físico */}
+          <CollapsibleSection title="Exame Físico" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
             <CollapsibleSub title="Inspeção, Tônus e Coordenação">
               <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
                 <div><span style={lbl()}>Tônus muscular</span><SingleSelect options={["Hipotônico","Normal","Espástico","Hipertônico"]} value={tonus} onChange={setTonus} activeColor={C.blue} /></div>
                 <div><span style={lbl()}>Coordenação</span><TagSelect options={["Adequada","Dismetria","Ataxia","Disdiadococinesia","Tremor intencional"]} value={coordenacao} onChange={setCoordenacao} activeColor={C.blue} /></div>
               </Row>
               <div style={{marginTop:8}}>
-                <span style={lbl()}>🔄 Reflexos Primitivos</span>
-                <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Status: status de cada reflexo e idade esperada de integração (meses).</div>
-                {Object.entries({
+                <span style={lbl()}> Reflexos Primitivos</span>
+                <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Status: status de cada reflexo e idade esperada de integração (meses).</div> {Object.entries({
                   oral:"Orais",primitivo:"Primitivos",mao:"Mão",pe:"Pé",postural:"Posturais",tronco:"Tronco",marcha:"Marcha"
                 }).map(([areaKey, areaLabel]) => {
                   const areaReflexes = PRIMITIVE_REFLEXES.filter(r => r.area === areaKey);
                   if (areaReflexes.length === 0) return null;
                   return (
                     <div key={areaKey} style={{marginBottom:10}}>
-                      <div style={{fontSize:9,fontWeight:800,color:C.textMuted,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:4}}>{areaLabel}</div>
-                      {areaReflexes.map(rf => {
+                      <div style={{fontSize:9,fontWeight:800,color:C.textMuted,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:4}}>{areaLabel}</div> {areaReflexes.map(rf => {
                         const st = reflexStatus[rf.id] || "nao_avaliado";
                         const stLabel = st === "presente" ? "Presente" : st === "integrado" ? "Integrado" : st === "ausente" ? "Ausente" : "—";
                         const stColor = st === "presente" ? C.amber : st === "integrado" || st === "ausente" ? C.green : C.textMuted;
@@ -931,8 +879,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                             <div style={{flex:1,fontSize:11,color:C.text}}>{rf.label}</div>
                             <div style={{fontSize:9,color:C.textMuted,marginRight:6}}>Integra: {integradoApos}</div>
                             <select value={st} onChange={e=>setReflexStatus(p=>({...p,[rf.id]:e.target.value}))}
-                              style={{...sel({padding:"3px 6px",fontSize:10,borderRadius:6,color:stColor,fontWeight:600,background:`${stColor}10`,border:`1px solid ${stColor}30`})}}>
-                              {REFLEX_STATUS.map(s=><option key={s} value={s}>{s==="presente"?"Presente":s==="integrado"?"Integrado":s==="ausente"?"Ausente":"Não avaliado"}</option>)}
+                              style={{...sel({padding:"3px 6px",fontSize:10,borderRadius:6,color:stColor,fontWeight:600,background:`${stColor}10`,border:`1px solid ${stColor}30`})}}> {REFLEX_STATUS.map(s=><option key={s} value={s}>{s==="presente"?"Presente":s==="integrado"?"Integrado":s==="ausente"?"Ausente":"Não avaliado"}</option>)}
                             </select>
                           </div>
                         );
@@ -945,18 +892,14 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
 
             <CollapsibleSub title="Escalas — GMFCS / AIMS / M-CHAT">
               <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
-                <div><span style={lbl()}>GMFCS</span><SingleSelect options={[{value:"I",label:"I — Deambula sem limitações"},{value:"II",label:"II — Deambula com limitações"},{value:"III",label:"III — Deambula com auxílio"},{value:"IV",label:"IV — Mobilidade limitada"},{value:"V",label:"V — Transportado em cadeira de rodas"}]} value={gmfcs} onChange={setGmfcs} activeColor={C.blue} />
-                  {gmfcs && <div style={{marginTop:4,fontSize:10,color:calcGMFCS(gmfcs).color,fontWeight:700}}>{calcGMFCS(gmfcs).desc}</div>}</div>
+                <div><span style={lbl()}>GMFCS</span><SingleSelect options={[{value:"I",label:"I — Deambula sem limitações"},{value:"II",label:"II — Deambula com limitações"},{value:"III",label:"III — Deambula com auxílio"},{value:"IV",label:"IV — Mobilidade limitada"},{value:"V",label:"V — Transportado em cadeira de rodas"}]} value={gmfcs} onChange={setGmfcs} activeColor={C.blue} /> {gmfcs && <div style={{marginTop:4,fontSize:10,color:calcGMFCS(gmfcs).color,fontWeight:700}}>{calcGMFCS(gmfcs).desc}</div>}</div>
                 <div><span style={lbl()}>AIMS (Alberta Infant Motor Scale)</span><input type="number" value={aimsScore} onChange={e=>setAimsScore(e.target.value)} style={inp()} min={0} max={58} placeholder="Ex: 24" /></div>
-              </Row>
-              {aimsScore&&(()=>{const a=calcAIMS(aimsScore);return <div style={{marginBottom:10,background:`${a.color}15`,border:`1px solid ${a.color}40`,borderRadius:8,padding:"8px 12px"}}><span style={{fontSize:11,fontWeight:700,color:a.color}}>{a.level}: {a.total}/{a.max}</span></div>})()}
-              <div><span style={lbl()}>M-CHAT — Itens de alerta para TEA</span><TagSelect options={["Não responde ao próprio nome","Evita contato visual","Não aponta para pedir/mostrar","Atraso na fala","Movimentos repetitivos","Interesse restrito","Não imita","Não brinca de faz de conta","Hipersensibilidade sensorial","Hipo-sensibilidade sensorial","Não segue olhar","Não mostra objetos de interesse"]} value={mchat} onChange={setMchat} activeColor={C.blue} /></div>
-              {mchat.length>0&&(()=>{const m=calcMCHAT(mchat);return <div style={{marginTop:8,background:`${m.color}15`,border:`1px solid ${m.color}40`,borderRadius:8,padding:"8px 12px",fontSize:11,color:C.textSub}}>{m.count} itens: <strong style={{color:m.color}}>{m.level}</strong></div>})()}
+              </Row> {aimsScore&&(()=>{const a=calcAIMS(aimsScore);return <div style={{marginBottom:10,background:`${a.color}15`,border:`1px solid ${a.color}40`,borderRadius:8,padding:"8px 12px"}}><span style={{fontSize:11,fontWeight:700,color:a.color}}>{a.level}: {a.total}/{a.max}</span></div>})()}
+              <div><span style={lbl()}>M-CHAT — Itens de alerta para TEA</span><TagSelect options={["Não responde ao próprio nome","Evita contato visual","Não aponta para pedir/mostrar","Atraso na fala","Movimentos repetitivos","Interesse restrito","Não imita","Não brinca de faz de conta","Hipersensibilidade sensorial","Hipo-sensibilidade sensorial","Não segue olhar","Não mostra objetos de interesse"]} value={mchat} onChange={setMchat} activeColor={C.blue} /></div> {mchat.length>0&&(()=>{const m=calcMCHAT(mchat);return <div style={{marginTop:8,background:`${m.color}15`,border:`1px solid ${m.color}40`,borderRadius:8,padding:"8px 12px",fontSize:11,color:C.textSub}}>{m.count} itens: <strong style={{color:m.color}}>{m.level}</strong></div>})()}
             </CollapsibleSub>
 
             <CollapsibleSub title="GMFM-66 — Medida da Função Motora Grossa" defaultOpen={false}>
-              <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Pontue cada item: 0=Não inicia, 1=Inicia, 2=Completa parcialmente, 3=Completa</div>
-              {[
+              <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Pontue cada item: 0=Não inicia, 1=Inicia, 2=Completa parcialmente, 3=Completa</div> {[
                 { dim:"A", label:"Deitar e Rolar", max:51, items:[
                   "1. Supino, mantém cabeça na linha média (4s)","2. Supino, leva mãos ao peito","3. Supino, levanta cabeça 45°","4. Supino, flexão de quadril e joelho D","5. Supino, flexão de quadril e joelho E","6. Supino, alcança brinquedo com braço D","7. Supino, alcança brinquedo com braço E","8. Supino, rola para prono sobre lado D","9. Supino, rola para prono sobre lado E","10. Prono, levanta cabeça na vertical","11. Prono sobre antebraços, levanta cabeça na vertical","12. Prono sobre antebraços, apoio D e extensão E","13. Prono, rola para supino sobre lado D","14. Prono, rola para supino sobre lado E","15. Prono, gira 90° para a D usando membros","16. Prono, gira 90° para a E usando membros","17. Supino, gira 180° (supino→prono→supino)",
                 ]},
@@ -981,8 +924,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"4px 0",borderBottom:`1px solid ${C.border}`}}>
                       <span style={{fontSize:11,fontWeight:700,color:C.text}}>Dimensão {dim.dim}: {dim.label}</span>
                       <span style={{fontSize:10,color:C.textMuted}}>{dimSum}/{dim.max} ({dimPct}%)</span>
-                    </div>
-                    {dim.items.map((item,idx) => {
+                    </div> {dim.items.map((item,idx) => {
                       const itemId = `${dim.dim}${idx+1}`;
                       const score = dimScores[itemId] ?? "";
                       return (
@@ -991,8 +933,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                           <select value={score} onChange={e=>{
                             setGmfmScores(p=>({...p,[dim.dim]:{...p[dim.dim],[itemId]:Number(e.target.value)||""}}));
                           }} style={sel({padding:"2px 6px",fontSize:9,width:36,textAlign:"center",borderRadius:6})}>
-                            <option value="">—</option>
-                            {[0,1,2,3].map(v=><option key={v} value={v}>{v}</option>)}
+                            <option value="">—</option> {[0,1,2,3].map(v=><option key={v} value={v}>{v}</option>)}
                           </select>
                         </div>
                       );
@@ -1017,26 +958,23 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
             </CollapsibleSub>
 
             <CollapsibleSub title="Força Muscular — MRC (0-5)">
-              <div style={{fontSize:11,color:C.textMuted,marginBottom:8}}>Graduação simplificada pediátrica (12 grupos musculares).</div>
-              {mrcRows.map((row,i)=>(
+              <div style={{fontSize:11,color:C.textMuted,marginBottom:8}}>Graduação simplificada pediátrica (12 grupos musculares).</div> {mrcRows.map((row,i)=>(
                 <div key={i} style={{display:"grid",gridTemplateColumns:isMobile?"1fr 60px":"2fr 70px",gap:8,alignItems:"center",padding:"6px 0",borderBottom:`1px solid ${C.border}`}}>
                   <span style={{fontSize:11,color:C.text}}>{row.muscle}</span>
-                  <select value={row.value} onChange={e=>setMrcRows(p=>{const z=[...p];z[i]={...z[i],value:Number(e.target.value)};return z})} style={{...sel(),textAlign:"center",fontWeight:700,fontSize:12}}>
-                    {[0,1,2,3,4,5].map(g=><option key={g} value={g}>{g}</option>)}
+                  <select value={row.value} onChange={e=>setMrcRows(p=>{const z=[...p];z[i]={...z[i],value:Number(e.target.value)};return z})} style={{...sel(),textAlign:"center",fontWeight:700,fontSize:12}}> {[0,1,2,3,4,5].map(g=><option key={g} value={g}>{g}</option>)}
                   </select>
                 </div>
               ))}
             </CollapsibleSub>
 
-            <CollapsibleSub title="📏 Antropometria — Perímetro Cefálico / Peso / Altura">
+            <CollapsibleSub title=" Antropometria — Perímetro Cefálico / Peso / Altura">
               <div style={{fontSize:10,color:C.textMuted,marginBottom:10}}>Registre medidas atuais. A referência OMS (p3/p50/p97) é calculada automaticamente.</div>
               <Row cols={isMobile?"1fr 1fr 1fr":"1fr 1fr 1fr 1fr"} gap="8px">
                 <NumericField label="Idade (meses)" value={growthForm.idadeMeses} onChange={v=>setGrowthForm(p=>({...p,idadeMeses:v}))} min={0} max={72} />
                 <NumericField label="Peso (kg)" value={growthForm.peso} onChange={v=>setGrowthForm(p=>({...p,peso:v}))} min={0} max={50} step={0.1} />
                 <NumericField label="Altura (cm)" value={growthForm.altura} onChange={v=>setGrowthForm(p=>({...p,altura:v}))} min={20} max={200} step={0.5} />
                 <NumericField label="PC (cm)" value={growthForm.pc} onChange={v=>setGrowthForm(p=>({...p,pc:v}))} min={20} max={60} step={0.5} />
-              </Row>
-              {growthForm.pc && growthForm.idadeMeses && (() => {
+              </Row> {growthForm.pc && growthForm.idadeMeses && (() => {
                 const pcCm = Number(growthForm.pc);
                 const idade = Number(growthForm.idadeMeses);
                 const sexo = f.sexo || student?.sexo || "Masculino";
@@ -1058,14 +996,11 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                     ...growthForm,
                   }]);
                   setGrowthForm({data:"",peso:"",altura:"",pc:"",idadeMeses:""});
-                }} style={ghostBtn({fontSize:11})}>➕ Registrar Medição</button>
-                {growthHistory.length > 0 && <button onClick={()=>setGrowthHistory([])} style={{...ghostBtn({fontSize:11}),color:C.red,borderColor:`${C.red}50`}}>🗑️ Limpar Histórico</button>}
-              </div>
-              {growthHistory.length > 0 && (
+                }} style={ghostBtn({fontSize:11})}>+ Registrar Medição</button> {growthHistory.length > 0 && <button onClick={()=>setGrowthHistory([])} style={{...ghostBtn({fontSize:11}),color:C.red,borderColor:`${C.red}50`}}>Excluir Limpar Histórico</button>}
+              </div> {growthHistory.length > 0 && (
                 <div style={{marginTop:10}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.green,letterSpacing:"0.08em",textTransform:"uppercase"}}>📋 Histórico de Medições ({growthHistory.length})</span>
-                  <div style={{display:"flex",flexDirection:"column",gap:3,marginTop:4}}>
-                    {growthHistory.slice().reverse().map((g,i) => {
+                  <span style={{fontSize:9,fontWeight:700,color:C.green,letterSpacing:"0.08em",textTransform:"uppercase"}}> Histórico de Medições ({growthHistory.length})</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:3,marginTop:4}}> {growthHistory.slice().reverse().map((g,i) => {
                       const pcLabel = g.pc && g.idadeMeses ? (()=>{
                         const ref = (f.sexo||student?.sexo||"Masculino")==="Feminino"?PC_REF_GIRLS:PC_REF_BOYS;
                         const keys=Object.keys(ref).map(Number).sort((a,b)=>a-b);
@@ -1078,8 +1013,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                       return (
                         <div key={g.id||i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:C.cardAlt,borderRadius:6,padding:"5px 8px",fontSize:10,color:C.text}}>
                           <span>{g.data || "—"} | {g.idadeMeses}m</span>
-                          <span>{g.peso ? `${g.peso}kg` : ""} {g.altura ? `${g.altura}cm` : ""} {g.pc ? `PC:${g.pc}cm` : ""}</span>
-                          {pcLabel && <span style={{fontSize:9,fontWeight:700,color:pcLabel==="Normal"?C.green:C.red}}>{pcLabel}</span>}
+                          <span>{g.peso ? `${g.peso}kg` : ""} {g.altura ? `${g.altura}cm` : ""} {g.pc ? `PC:${g.pc}cm` : ""}</span> {pcLabel && <span style={{fontSize:9,fontWeight:700,color:pcLabel==="Normal"?C.green:C.red}}>{pcLabel}</span>}
                         </div>
                       );
                     })}
@@ -1087,32 +1021,23 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
                 </div>
               )}
             </CollapsibleSub>
-          </CollapsibleSection>
-
-          {/* 📐 Goniometria */}
-          <CollapsibleSection title="Goniometria" icon="📐" badge={`${gonioRows.filter(g=>g.l||g.r).length} med.`} expanded={expandedSections.includes("gonio")} onToggle={()=>toggleSection("gonio")}>
-            <div style={{fontSize:11,color:C.textMuted,marginBottom:10}}>Valores de referência pediátricos entre parênteses.</div>
-            {gonioRows.map((row,i)=>(
-              <div key={i} style={{display:"grid",gridTemplateColumns:isMobile?"1fr 60px 60px":"2fr 80px 70px 70px",gap:8,alignItems:"center",padding:"9px 0",borderBottom:`1px solid ${C.border}`}}>
-                {!isMobile && <span style={{fontSize:11,fontWeight:600,color:C.text}}>{row.joint} <span style={{fontWeight:400,color:C.textMuted}}>({row.ref})</span></span>}
+          </CollapsibleSection> {/*  Goniometria */}
+          <CollapsibleSection title="Goniometria" badge={`${gonioRows.filter(g=>g.l||g.r).length} med.`} expanded={expandedSections.includes("gonio")} onToggle={()=>toggleSection("gonio")}>
+            <div style={{fontSize:11,color:C.textMuted,marginBottom:10}}>Valores de referência pediátricos entre parênteses.</div> {gonioRows.map((row,i)=>(
+              <div key={i} style={{display:"grid",gridTemplateColumns:isMobile?"1fr 60px 60px":"2fr 80px 70px 70px",gap:8,alignItems:"center",padding:"9px 0",borderBottom:`1px solid ${C.border}`}}> {!isMobile && <span style={{fontSize:11,fontWeight:600,color:C.text}}>{row.joint} <span style={{fontWeight:400,color:C.textMuted}}>({row.ref})</span></span>}
                 {isMobile && <div style={{fontSize:10,color:C.text}}>{row.joint}<br/><span style={{color:C.textMuted}}>{row.ref}</span></div>}
                 <input type="number" value={row.l} onChange={e=>setGonioRows(p=>{const z=[...p];z[i]={...z[i],l:e.target.value};return z})} style={{...inp({textAlign:"center"}),width:"100%"}} placeholder="L" />
                 <input type="number" value={row.r} onChange={e=>setGonioRows(p=>{const z=[...p];z[i]={...z[i],r:e.target.value};return z})} style={{...inp({textAlign:"center"}),width:"100%"}} placeholder="R" />
               </div>
             ))}
-          </CollapsibleSection>
-
-          {/* 🧪 Testes Especiais */}
-          <CollapsibleSection title="Testes Especiais Pediátricos" icon="🧪" expanded={expandedSections.includes("testes")} onToggle={()=>toggleSection("testes")}>
-            <div style={{fontSize:11,color:C.textMuted,marginBottom:10}}>Toque em um teste para registrar como presente.</div>
-            {PED_TESTES.map(test=>{
+          </CollapsibleSection> {/*  Testes Especiais */}
+          <CollapsibleSection title="Testes Especiais Pediátricos" expanded={expandedSections.includes("testes")} onToggle={()=>toggleSection("testes")}>
+            <div style={{fontSize:11,color:C.textMuted,marginBottom:10}}>Toque em um teste para registrar como presente.</div> {PED_TESTES.map(test=>{
               const active=testResults.some(t=>t.id===test.id);
               return <TestCard key={test.id} test={test} active={active} onToggle={()=>toggleTest(test.id)} onNotes={(id,notes)=>{setTestResults(prev=>prev.map(t=>t.id===id?{...t,notes}:t))}} colors={{accent:C.blue,...C}} />
             })}
-          </CollapsibleSection>
-
-          {/* 💬 Observações Clínicas */}
-          <CollapsibleSection title="Observações Clínicas" icon="💬" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
+          </CollapsibleSection> {/*  Observações Clínicas */}
+          <CollapsibleSection title="Observações Clínicas" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
             <CollapsibleSub title="Plano Terapêutico">
               <div style={{marginBottom:10}}><span style={lbl()}>Objetivos funcionais</span><textarea value={objetivosFuncionais} onChange={e=>setObjetivosFuncionais(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Alcançar marcha independente, melhorar equilíbrio de tronco..." /></div>
               <div style={{marginBottom:10}}><span style={lbl()}>Atividades terapêuticas</span><TagSelect options={["Estimulação motora grossa","Estimulação motora fina","Treino de marcha","Alongamento","Fortalecimento","Equilíbrio","Coordenação","Integração sensorial","Exercícios lúdicos","Órtese/posicionamento","Treino de AVDs"]} value={atividadesTerapeuticas} onChange={setAtividadesTerapeuticas} activeColor={C.blue} /></div>
@@ -1122,31 +1047,25 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
               <div style={{marginTop:10}}><span style={lbl()}>Orientações para cuidadores</span><textarea value={orientacoesCuidador} onChange={e=>setOrientacoesCuidador(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Alongamentos diários, posicionamento, adaptações domiciliares..." /></div>
             </CollapsibleSub>
             <CollapsibleSub title="Evolução Clínica">
-              <textarea value={evolucao} onChange={e=>setEvolucao(e.target.value)} rows={3} style={{...inp({resize:"vertical",lineHeight:1.6})}} placeholder="Evolução desde a última sessão, progressos, dificuldades..." />
-              {kbList.length>0&&<div style={{marginTop:8,display:"flex",flexWrap:"wrap",gap:4}}>{kbList.map(k=><span key={k.key} style={{fontSize:10,color:C.blue,background:C.blueBg,border:`1px solid ${C.blue}30`,borderRadius:6,padding:"2px 8px"}}>{k.label}</span>)}</div>}
+              <textarea value={evolucao} onChange={e=>setEvolucao(e.target.value)} rows={3} style={{...inp({resize:"vertical",lineHeight:1.6})}} placeholder="Evolução desde a última sessão, progressos, dificuldades..." /> {kbList.length>0&&<div style={{marginTop:8,display:"flex",flexWrap:"wrap",gap:4}}>{kbList.map(k=><span key={k.key} style={{fontSize:10,color:C.blue,background:C.blueBg,border:`1px solid ${C.blue}30`,borderRadius:6,padding:"2px 8px"}}>{k.label}</span>)}</div>}
               {atividadesTerapeuticas.length>0&&<div style={{marginTop:8,display:"flex",flexWrap:"wrap",gap:4}}>{atividadesTerapeuticas.map(a=><span key={a} style={{fontSize:10,color:C.green,background:C.greenBg,border:`1px solid ${C.green}30`,borderRadius:6,padding:"2px 8px"}}>{a}</span>)}</div>}
             </CollapsibleSub>
             <CollapsibleSub title="BodyMap — Mapa Corporal de Dor">
               <BodyMap value={bodyPain} onChange={setBodyPain} colors={{mark:C.blue,...C}} pediatric sex={student?.sexo} />
             </CollapsibleSub>
-          </CollapsibleSection>
-
-          {/* 🤖 Análise por IA */}
-          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" icon="🤖" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
+          </CollapsibleSection> {/*  Análise por IA */}
+          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.6}}>Preencha os campos da avaliação e clique em analisar. A IA cruzará os dados com evidências científicas atualizadas para sugerir intervenções e gerar relatório.</div>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <button onClick={()=>{
                 if (aiRemaining <= 0 && !canUseFeature?.("ai")) { if (plan==="trial") { onUpgrade?.(); return; } enhancer.runAI(true); return; }
                 enhancer.runAI();
-              }} style={primaryBtn({padding:"10px 20px"})}>🔍 Gerar análise clínica</button>
-              {canUseFeature?.("ai") && <span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}>📊 {aiRemaining}/{aiLimit} análises restantes</span>}
-              {!canUseFeature?.("ai") && <span style={{fontSize:11,color:C.textMuted}}>
-                {hasExpansion && aiRemaining > 0 ? `✅ ${aiRemaining} crédito(s) restante(s)` :
-                  plan==="trial" ? <><span style={{color:C.amber,fontWeight:600}}>🎯 Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></> :
+              }} style={primaryBtn({padding:"10px 20px"})}> Gerar análise clínica</button> {canUseFeature?.("ai") && <span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}> {aiRemaining}/{aiLimit} análises restantes</span>}
+              {!canUseFeature?.("ai") && <span style={{fontSize:11,color:C.textMuted}}> {hasExpansion && aiRemaining > 0 ? `${aiRemaining} crédito(s) restante(s)` :
+                  plan==="trial" ? <><span style={{color:C.amber,fontWeight:600}}> Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></> :
                   <span>Ao clicar, será cobrado <strong>R$ 5,90</strong> por esta análise avulsa.</span>}
               </span>}
-            </div>
-            {enhancer.aiRes && (
+            </div> {enhancer.aiRes && (
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
                 <div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div>
                 <pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre>
@@ -1155,17 +1074,14 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
           </CollapsibleSection>
 
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={()=>{handleSave(); handleSaveAssessment()}} style={primaryBtn({padding:"11px 26px",fontSize:14})}>💾 Salvar Avaliação Completa</button>
-          </div>
-          {/* 📊 Escalas Padronizadas */}
-          <CollapsibleSection title="Escalas Padronizadas" icon="📊" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+            <button onClick={()=>{handleSave(); handleSaveAssessment()}} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Avaliação Completa</button>
+          </div> {/*  Escalas Padronizadas */}
+          <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                         <ScaleSelector scaleNames={["PEDI","MACS","MABC-2","FAC","Vignos Scale","MIF","Barthel Index","DENVER II","Timed Up and Go Pediátrico"]} onSave={handleScaleSave} savedResults={savedScales} />
-            {savedScales.length > 0 && (
+                         <ScaleSelector scaleNames={["PEDI","MACS","MABC-2","FAC","Vignos Scale","MIF","Barthel Index","DENVER II","Timed Up and Go Pediátrico"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
               <div style={{marginTop:12}}>
-                <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>✓ Resultados Salvos: {savedScales.length}</span>
-                <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
-                  {savedScales.slice().reverse().map((r,i) => (
+                <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
+                <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                     <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                       <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
                       <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
@@ -1179,19 +1095,16 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
 
         {/* ════════ TAB: EVIDÊNCIAS ════════ */}
         {tab === "evidencias" && (
-          <Section title="Diretrizes e Evidências em Pediatria" icon="🔬">
-            <div style={{fontSize:13,color:C.textMuted,marginBottom:14,lineHeight:1.6}}>Diretrizes baseadas em evidências para reabilitação pediátrica, organizadas por condição.</div>
-            {Object.entries(PEDIATRIC_EVIDENCE).map(([key,condition])=>{
-              const active = comorbidades.some(c=>c.toLowerCase().includes(key.replace(/_/g," ")))||diagnosticoMedico.toLowerCase().includes(key.replace(/_/g," "))||queixaPrincipal.toLowerCase().includes(key.replace(/_/g," "));
+          <Section title="Diretrizes e Evidências em Pediatria">
+            <div style={{fontSize:13,color:C.textMuted,marginBottom:14,lineHeight:1.6}}>Diretrizes baseadas em evidências para reabilitação pediátrica, organizadas por condição.</div> {Object.entries(PEDIATRIC_EVIDENCE).map(([key,condition])=>{
+              const active = comorbidades.some(c=>c.toLowerCase().includes(key.replace(/_/g,"")))||diagnosticoMedico.toLowerCase().includes(key.replace(/_/g,""))||queixaPrincipal.toLowerCase().includes(key.replace(/_/g,""));
               return (
                 <div key={key} style={{...card(),border:active?`1px solid ${C.blue}50`:`1px solid ${C.border}`,opacity:active?1:0.6}}>
-                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-                    {active&&<span style={{fontSize:10,fontWeight:800,color:C.blue,background:C.blueBg,padding:"2px 8px",borderRadius:6}}>Condição identificada ✓</span>}
+                  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}> {active&&<span style={{fontSize:10,fontWeight:800,color:C.blue,background:C.blueBg,padding:"2px 8px",borderRadius:6}}>Condição identificada </span>}
                     <span style={{fontWeight:700,fontSize:14,color:C.text}}>{condition.label}</span>
                   </div>
-                  <div style={{fontSize:12,color:C.textSub,lineHeight:1.7,marginBottom:8}}>{condition.goldStandard}</div>
-                  {condition.escalas&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{condition.escalas.map(s=><span key={s} style={{fontSize:10,color:C.blue,background:C.blueBg,border:`1px solid ${C.blue}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
-                  {condition.redFlags&&<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:4}}>{condition.redFlags.map(r=><span key={r} style={{fontSize:10,color:C.red,background:C.redBg,border:`1px solid ${C.red}30`,borderRadius:6,padding:"2px 8px"}}>🚩 {r}</span>)}</div>}
+                  <div style={{fontSize:12,color:C.textSub,lineHeight:1.7,marginBottom:8}}>{condition.goldStandard}</div> {condition.escalas&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{condition.escalas.map(s=><span key={s} style={{fontSize:10,color:C.blue,background:C.blueBg,border:`1px solid ${C.blue}30`,borderRadius:6,padding:"2px 8px"}}>{s}</span>)}</div>}
+                  {condition.redFlags&&<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:4}}>{condition.redFlags.map(r=><span key={r} style={{fontSize:10,color:C.red,background:C.redBg,border:`1px solid ${C.red}30`,borderRadius:6,padding:"2px 8px"}}>Red Flag: {r}</span>)}</div>}
                 </div>
               );
             })}
@@ -1200,8 +1113,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
 
         {/* ════════ TAB: EVOLUÇÃO ════════ */}
         {tab === "evolucao" && (
-          <>
-            {enhancer.redFlags.length > 0 && (
+          <> {enhancer.redFlags.length > 0 && (
               <RedFlagsSection redFlags={enhancer.redFlags} setRedFlags={enhancer.setRedFlags}
                 flags={mergedRedFlags} colors={pedColors} />
             )}
@@ -1210,7 +1122,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
               summaryText={`Paciente pediátrico: ${student?.nome || "—"}\nQueixa: ${queixaPrincipal}\nDiagnóstico: ${diagnosticoMedico}\nComorbidades: ${comorbidades.join(", ")}\nGMFCS: ${gmfcs || "—"}\nAIMS: ${aimsScore || "—"}\nM-CHAT: ${mchat.length} itens\nTônus: ${tonus}\nEVA Mov: ${enhancer.pain.evaMov || evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep || evaRep}/10\nDor local: ${enhancer.pain.localDor || localDor}\nMarcos motores: ${allMarcos.join(", ")}\nAtividades: ${atividadesTerapeuticas.join(", ")}\nYellow Flags: ${yellowFlags.join(", ")}\nDCT: ${diagnosticoCinesio}\nEvolução: ${evolucao}`}
               patientName={student?.nome} moduleLabel="Pediatria" colors={pedColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}>💾 Salvar Tudo</button>
+              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
             </div>
           </>
         )}

@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { computeClinicalRecordHash } from "../utils/integrityHash";
 
 // ── Config ────────────────────────────────────────────────
 const IS_CONFIGURED = () => {
@@ -8,6 +9,42 @@ const IS_CONFIGURED = () => {
 };
 const PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
+
+const MISSING_COLUMN_RE = /does not exist|schema cache|42703|PGRST204|Could not find the/i;
+function isMissingColumnError(error) {
+  if (!error) return false;
+  const msg = `${error.code || ""} ${error.message || ""} ${error.details || ""}`;
+  return MISSING_COLUMN_RE.test(msg);
+}
+
+function isTempRecordId(id, record) {
+  if (!id || record?._tempId) return true;
+  if (typeof id === "number" && id > 1_000_000_000_000) return true;
+  if (typeof id === "string" && !/^\d+$/.test(id)) return true;
+  return false;
+}
+
+// ── Registro de sincronização de pacientes (tempId → INSERT em andamento) ──
+// Evita a condição de corrida em que avaliações/evoluções são gravadas antes de
+// o paciente recém-criado terminar de ser inserido na nuvem (id ainda Date.now()).
+const patientSyncRegistry = new Map();
+
+async function resolvePatientIdForWrite(patientId) {
+  if (patientId == null) return null;
+  const n = Number(patientId);
+  if (Number.isFinite(n) && n > 0 && n <= 1_000_000_000_000) return n;
+  const entry = patientSyncRegistry.get(String(patientId));
+  if (!entry) return null;
+  try {
+    const resolved = await entry;
+    const id = (resolved && typeof resolved === "object") ? resolved.id : resolved;
+    const real = Number(id);
+    if (Number.isFinite(real) && real > 0 && real <= 1_000_000_000_000) return real;
+  } catch {
+    /* resolução indisponível — cai no erro "paciente não sincronizado" */
+  }
+  return null;
+}
 
 // ── In-memory cache (request-level, cleared on each refresh) ─
 const cache = new Map();
@@ -39,19 +76,29 @@ function buildPaginatedResponse(data, count, page, perPage) {
 // PATIENTS
 // ════════════════════════════════════════════════════════════
 
-const PATIENT_FIELDS = "id, user_id, nome, data_nasc, sexo, lateralidade, estado_civil, profissao, convenio, sessoes_auth, telefone, peso, altura, data_cadastro, has_express, express_date";
+const PATIENT_BASE_FIELDS = "id, user_id, nome, data_nasc, sexo, lateralidade, estado_civil, profissao, convenio, sessoes_auth, telefone, peso, altura, data_cadastro, has_express, express_date, assigned_modules";
+const PATIENT_FIELDS = `${PATIENT_BASE_FIELDS}, archived_at`;
 
-async function _fetchPatients(userId, { page = 1, search = "" } = {}) {
+async function _fetchPatients(userId, { page = 1, search = "", includeArchived = false } = {}) {
   const { limit, offset } = paginate(page);
   let query = supabase.from("patients").select(PATIENT_FIELDS, { count: "exact" }).eq("user_id", userId);
+  if (!includeArchived) query = query.is("archived_at", null);
   if (search) query = query.textSearch("search_vector", search, { config: "portuguese" });
-  const { data, count, error } = await query.order("nome", { ascending: true }).range(offset, offset + limit - 1);
+  let { data, count, error } = await query.order("nome", { ascending: true }).range(offset, offset + limit - 1);
+  if (error && isMissingColumnError(error)) {
+    let fallbackQuery = supabase.from("patients").select(PATIENT_BASE_FIELDS, { count: "exact" }).eq("user_id", userId);
+    if (search) fallbackQuery = fallbackQuery.textSearch("search_vector", search, { config: "portuguese" });
+    ({ data, count, error } = await fallbackQuery.order("nome", { ascending: true }).range(offset, offset + limit - 1));
+  }
   if (error) throw error;
-  return buildPaginatedResponse(data.map(mapPatientFromDB), count, page, limit);
+  return buildPaginatedResponse((data || []).map(mapPatientFromDB), count || 0, page, limit);
 }
 
 export async function fetchPatients(userId, opts = {}) {
-  if (!IS_CONFIGURED()) return buildPaginatedResponse(lsGet("sasyra_patients") || [], 0, 1, 1000);
+  if (!IS_CONFIGURED()) {
+    const all = (lsGet("sasyra_patients") || []).filter((p) => opts.includeArchived || !p.archivedAt);
+    return buildPaginatedResponse(all, all.length, 1, 1000);
+  }
   return _fetchPatients(userId, opts);
 }
 
@@ -60,40 +107,103 @@ export async function findPatient(userId, patientId) {
     const list = lsGet("sasyra_patients") || [];
     return list.find(p => (p.id || p.nome) === patientId) || null;
   }
-  const { data, error } = await supabase.from("patients").select(PATIENT_FIELDS).eq("user_id", userId).eq("id", patientId).single();
+  const numericPid = Number(patientId);
+  if (!Number.isFinite(numericPid)) return null;
+  let { data, error } = await supabase.from("patients").select(PATIENT_FIELDS).eq("user_id", userId).eq("id", numericPid).maybeSingle();
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await supabase.from("patients").select(PATIENT_BASE_FIELDS).eq("user_id", userId).eq("id", numericPid).maybeSingle());
+  }
   if (error && error.code === "PGRST116") return null;
   if (error) throw error;
   return data ? mapPatientFromDB(data) : null;
 }
 
-export async function savePatient(userId, patient) {
-  if (!IS_CONFIGURED()) {
+export async function savePatient(userId, patient, { client = supabase } = {}) {
+  const useLocal = !IS_CONFIGURED() && client === supabase;
+  if (useLocal) {
     const list = lsGet("sasyra_patients") || [];
-    const idx = list.findIndex(p => (p.id || p.nome) === (patient.id || patient.nome));
-    if (idx >= 0) list[idx] = { ...list[idx], ...patient };
-    else list.push(patient);
+    const clean = { ...patient };
+    delete clean._tempId;
+    const idx = list.findIndex(p => (p.id || p.nome) === (clean.id || clean.nome));
+    if (idx >= 0) list[idx] = { ...list[idx], ...clean };
+    else list.push(clean);
     lsSet("sasyra_patients", list);
-    return patient;
+    return clean;
   }
+
   const db = mapPatientToDB(patient, userId);
-  if (patient.id && !patient._tempId && typeof patient.id === "number") {
-    const { error } = await supabase.from("patients").update(db).eq("id", patient.id).eq("user_id", userId);
+  const insertOrRetry = async () => {
+    let { data, error } = await client.from("patients").insert(db).select(PATIENT_BASE_FIELDS).single();
+    if (error && isMissingColumnError(error)) {
+      const baseDb = { ...db };
+      delete baseDb.assigned_modules;
+      ({ data, error } = await client.from("patients").insert(baseDb).select().single());
+    }
     if (error) throw error;
-    return patient;
+    return mapPatientFromDB(data);
+  };
+
+  if (!isTempRecordId(patient?.id, patient)) {
+    let { data, error } = await client
+      .from("patients")
+      .update(db)
+      .eq("id", Number(patient.id))
+      .eq("user_id", userId)
+      .select(PATIENT_BASE_FIELDS)
+      .maybeSingle();
+    if (error && isMissingColumnError(error)) {
+      const baseDb = { ...db };
+      delete baseDb.assigned_modules;
+      ({ data, error } = await client
+        .from("patients")
+        .update(baseDb)
+        .eq("id", Number(patient.id))
+        .eq("user_id", userId)
+        .select()
+        .maybeSingle());
+    }
+    if (error) throw error;
+    if (data) return mapPatientFromDB(data);
   }
-  const { data, error } = await supabase.from("patients").insert(db).select().single();
-  if (error) throw error;
-  return mapPatientFromDB(data);
+
+  const tempKey = patient?.id != null ? String(patient.id) : null;
+  const pending = tempKey ? patientSyncRegistry.get(tempKey) : null;
+  if (pending) return pending;
+
+  const insertPromise = insertOrRetry();
+  if (tempKey) {
+    patientSyncRegistry.set(tempKey, insertPromise);
+    insertPromise.catch(() => patientSyncRegistry.delete(tempKey));
+  }
+  return insertPromise;
 }
 
-export async function deletePatient(userId, patientId) {
-  if (!IS_CONFIGURED()) {
+export async function archivePatient(userId, patientId, { client = supabase } = {}) {
+  const archivedAt = new Date().toISOString();
+  const useLocal = !IS_CONFIGURED() && client === supabase;
+  if (useLocal) {
     const list = lsGet("sasyra_patients") || [];
-    lsSet("sasyra_patients", list.filter(p => (p.id || p.nome) !== patientId));
-    return;
+    lsSet("sasyra_patients", list.map(p => ((p.id || p.nome) === patientId ? { ...p, archivedAt } : p)));
+    return { ok: true, archivedAt };
   }
-  const { error } = await supabase.from("patients").delete().eq("id", patientId).eq("user_id", userId);
+  const numericPid = Number(patientId);
+  if (!Number.isFinite(numericPid)) return { ok: false };
+  const { error } = await client
+    .from("patients")
+    .update({ archived_at: archivedAt })
+    .eq("id", numericPid)
+    .eq("user_id", userId);
+  if (error && isMissingColumnError(error)) {
+    console.warn("[archivePatient] Coluna archived_at pendente de migração; registros preservados sem DELETE.");
+    return { ok: true, archivedAt, pendingMigration: true };
+  }
   if (error) throw error;
+  return { ok: true, archivedAt };
+}
+
+export async function deletePatient(userId, patientId, opts = {}) {
+  // Guarda COFFITO 5 anos: nunca executa DELETE físico de prontuários no banco; realiza soft-archive.
+  return archivePatient(userId, patientId, opts);
 }
 
 function mapPatientFromDB(row) {
@@ -113,6 +223,8 @@ function mapPatientFromDB(row) {
     data: row.data_cadastro?.slice(0, 10),
     hasExpress: row.has_express,
     expressDate: row.express_date,
+    assignedModules: Array.isArray(row.assigned_modules) ? row.assigned_modules : ["ortopedica"],
+    archivedAt: row.archived_at || null,
   };
 }
 
@@ -132,6 +244,7 @@ function mapPatientToDB(p, userId) {
     altura: p.altura || null,
     has_express: p.hasExpress || false,
     express_date: p.expressDate || null,
+    assigned_modules: Array.isArray(p.assignedModules) && p.assignedModules.length > 0 ? p.assignedModules : ["ortopedica"],
   };
 }
 
@@ -139,50 +252,48 @@ function mapPatientToDB(p, userId) {
 // ASSESSMENTS (com normalized sub-tables)
 // ════════════════════════════════════════════════════════════
 
-const ASSESSMENT_FIELDS = `
-  id, user_id, patient_id, data, queixa, queixa_key, local_dor, carater_dor,
+const ASSESSMENT_BASE_FIELDS = ` id, user_id, patient_id, data, queixa, queixa_key, local_dor, carater_dor,
   tempo_dor, melhora, piora, hda, comorbid, antec, meds,
   yellow_flags, selected_red_flags, eva_mov, eva_rep, avds, obj_trat,
   nivel_ati, postura, marcha, edema, palpacao, sensib, reflexos,
+  forca, gonio, tests,
   obs, regiao, diagnostico_cinesio, vital_signs, impressao_clinica,
   auto_cif, recommended_scales, honorario, is_express, status, created_at
 `;
+const ASSESSMENT_FIELDS = `${ASSESSMENT_BASE_FIELDS}, ai_res, audit_trail, recorded_by, content_hash, is_locked, supersedes_id`;
 
 async function _fetchFullAssessment(userId, assessmentId) {
   const cacheKey = `full_assessment_${assessmentId}`;
   const cached = cacheGet(cacheKey);
   if (cached) return cached;
 
-  const [main, muscle, gonio, tests] = await Promise.all([
-    supabase.from("assessments").select(ASSESSMENT_FIELDS).eq("user_id", userId).eq("id", assessmentId).single(),
-    supabase.from("assessment_muscle_tests").select("muscle, value").eq("assessment_id", assessmentId).eq("user_id", userId),
-    supabase.from("assessment_goniometry").select("joint, movement, value").eq("assessment_id", assessmentId).eq("user_id", userId),
-    supabase.from("assessment_special_tests").select("test_name, result, notes").eq("assessment_id", assessmentId).eq("user_id", userId),
-  ]);
+  let { data, error } = await supabase.from("assessments").select(ASSESSMENT_FIELDS).eq("user_id", userId).eq("id", assessmentId).single();
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await supabase.from("assessments").select(ASSESSMENT_BASE_FIELDS).eq("user_id", userId).eq("id", assessmentId).single());
+  }
+  if (error) throw error;
+  if (!data) return null;
 
-  if (main.error) throw main.error;
-  if (!main.data) return null;
-
-  const result = {
-    ...mapAssessmentFromDB(main.data),
-    forca: (muscle.data || []).map(m => ({ id: m.muscle, muscle: m.muscle, value: m.value })),
-    gonio: (gonio.data || []).map(g => ({ id: `${g.joint}_${g.movement}`, joint: g.joint, movement: g.movement, value: g.value })),
-    tests: (tests.data || []).reduce((acc, t) => { acc[t.test_name] = [t.result || ""]; return acc; }, {}),
-  };
-
+  const result = mapAssessmentFromDB(data);
   cacheSet(cacheKey, result, 10000);
   return result;
 }
 
 async function _fetchAssessments(userId, patientId, { page = 1, fromDate, toDate } = {}) {
   const { limit, offset } = paginate(page);
-  let query = supabase.from("assessments").select(ASSESSMENT_FIELDS, { count: "exact" }).eq("user_id", userId);
-  if (patientId) query = query.eq("patient_id", patientId);
-  if (fromDate) query = query.gte("data", fromDate);
-  if (toDate) query = query.lte("data", toDate);
-  const { data, count, error } = await query.order("data", { ascending: false }).range(offset, offset + limit - 1);
+  const runQuery = (fields) => {
+    let q = supabase.from("assessments").select(fields, { count: "exact" }).eq("user_id", userId);
+    if (patientId) q = q.eq("patient_id", patientId);
+    if (fromDate) q = q.gte("data", fromDate);
+    if (toDate) q = q.lte("data", toDate);
+    return q.order("data", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limit - 1);
+  };
+  let { data, count, error } = await runQuery(ASSESSMENT_FIELDS);
+  if (error && isMissingColumnError(error)) {
+    ({ data, count, error } = await runQuery(ASSESSMENT_BASE_FIELDS));
+  }
   if (error) throw error;
-  return buildPaginatedResponse(data.map(mapAssessmentFromDB), count, page, limit);
+  return buildPaginatedResponse((data || []).map(mapAssessmentFromDB), count || 0, page, limit);
 }
 
 export async function fetchAssessments(userId, opts = {}) {
@@ -206,41 +317,117 @@ export async function getFullAssessment(userId, assessmentId) {
   return _fetchFullAssessment(userId, assessmentId);
 }
 
-export async function saveAssessment(userId, assessment) {
-  if (!IS_CONFIGURED()) {
-    const list = lsGet("sasyra_assessments") || [];
-    const idx = list.findIndex(a => a.id === assessment.id);
-    if (idx >= 0) list[idx] = { ...list[idx], ...assessment };
-    else list.push(assessment);
-    lsSet("sasyra_assessments", list);
-    return assessment;
-  }
-  // Extract normalized data
-  const muscleTests = (assessment.forca || []).map(m => ({ muscle: m.muscle || m.id, value: m.value }));
-  const gonio = (assessment.gonio || []).map(g => ({ joint: g.joint, movement: g.movement, value: g.value }));
-  const specialTests = (assessment.tests || {});
-
-  // Use the SECURITY DEFINER function for batch insert
-  const { data, error } = await supabase.rpc("sasyra_batch_insert_assessment", {
-    p_user_id: userId,
-    p_patient_id: assessment.patientId,
-    p_assessment: JSON.parse(JSON.stringify(assessment)),
-    p_muscle_tests: JSON.parse(JSON.stringify(muscleTests)),
-    p_goniometry: JSON.parse(JSON.stringify(gonio)),
-    p_special_tests: JSON.parse(JSON.stringify(specialTests)),
+function buildAssessmentDBPayloads(userId, assessment) {
+  const nowIso = new Date().toISOString();
+  const contentHash = assessment.contentHash || computeClinicalRecordHash({
+    userId,
+    patientId: assessment.patientId,
+    data: assessment.data || assessment.date || nowIso.slice(0, 10),
+    queixa: assessment.queixa || "",
+    hda: assessment.hda || "",
+    evaMov: assessment.evaMov ?? null,
+    evaRep: assessment.evaRep ?? null,
+    diagnosticoCinesio: assessment.diagnosticoCinesio || "",
+    forca: assessment.forca || [],
+    gonio: assessment.gonio || [],
+    tests: assessment.tests || {},
+    aiRes: assessment.aiRes || assessment.impressaoClinica || "",
   });
-  if (error) throw error;
-  return { ...assessment, id: data };
+
+  const basePayload = {
+    user_id: userId,
+    patient_id: Number(assessment.patientId),
+    data: assessment.data || assessment.date || nowIso.slice(0, 10),
+    queixa: assessment.queixa || null,
+    queixa_key: assessment.queixaKey || null,
+    local_dor: assessment.localDor || [],
+    carater_dor: assessment.caraterDor || [],
+    tempo_dor: assessment.tempoDor || null,
+    melhora: assessment.melhora || [],
+    piora: assessment.piora || [],
+    hda: assessment.hda || null,
+    comorbid: assessment.comorbid || [],
+    antec: assessment.antec || [],
+    meds: assessment.meds || null,
+    yellow_flags: assessment.yellowFlagsState || [],
+    selected_red_flags: assessment.selectedRedFlags || [],
+    eva_mov: assessment.evaMov ?? null,
+    eva_rep: assessment.evaRep ?? null,
+    avds: assessment.avds || [],
+    obj_trat: assessment.objTrat || [],
+    nivel_ati: assessment.nivelAti || null,
+    postura: assessment.postura || [],
+    marcha: assessment.marcha || null,
+    edema: assessment.edema || null,
+    palpacao: assessment.palpacao || null,
+    sensib: assessment.sensib || null,
+    reflexos: assessment.reflexos || null,
+    forca: assessment.forca || [],
+    gonio: assessment.gonio || [],
+    tests: assessment.tests || {},
+    obs: assessment.obs || null,
+    regiao: assessment.regiao || null,
+    diagnostico_cinesio: assessment.diagnosticoCinesio || null,
+    vital_signs: assessment.vitalSigns || {},
+    impressao_clinica: assessment.impressaoClinica || null,
+    auto_cif: assessment.autoCIF || [],
+    recommended_scales: assessment.recommendedScales || [],
+    honorario: assessment.honorario ?? null,
+    is_express: Boolean(assessment.isExpress),
+    status: assessment.status || "complete",
+  };
+
+  const extPayload = {
+    ...basePayload,
+    ai_res: assessment.aiRes || null,
+    audit_trail: Array.isArray(assessment.auditTrail) ? assessment.auditTrail : [],
+    recorded_by: assessment.recordedBy || {},
+    content_hash: contentHash,
+    is_locked: true,
+    supersedes_id: Number.isFinite(Number(assessment.supersedesId)) && Number(assessment.supersedesId) < 1_000_000_000_000
+      ? Number(assessment.supersedesId)
+      : null,
+  };
+
+  return { basePayload, extPayload, contentHash };
 }
 
-export async function deleteAssessment(userId, assessmentId) {
-  if (!IS_CONFIGURED()) {
-    const list = lsGet("sasyra_assessments") || [];
-    lsSet("sasyra_assessments", list.filter(a => a.id !== assessmentId));
-    return;
+export async function saveAssessment(userId, assessment, { client = supabase } = {}) {
+  const useLocal = !IS_CONFIGURED() && client === supabase;
+  if (!useLocal) {
+    const resolvedPid = await resolvePatientIdForWrite(assessment.patientId);
+    if (resolvedPid == null) {
+      throw new Error("Paciente ainda não sincronizado com o banco de dados.");
+    }
+    assessment = { ...assessment, patientId: resolvedPid };
   }
-  // Cascade deletes via FK
-  await supabase.from("assessments").delete().eq("id", assessmentId).eq("user_id", userId);
+
+  const { basePayload, extPayload, contentHash } = buildAssessmentDBPayloads(userId, assessment);
+  if (useLocal) {
+    const list = lsGet("sasyra_assessments") || [];
+    const entry = { ...assessment, contentHash, isLocked: true };
+    list.push(entry);
+    lsSet("sasyra_assessments", list);
+    return entry;
+  }
+
+  let { data, error } = await client.from("assessments").insert(extPayload).select().single();
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await client.from("assessments").insert(basePayload).select().single());
+  }
+  if (error) throw error;
+  return {
+    ...assessment,
+    ...(data ? mapAssessmentFromDB(data) : {}),
+    contentHash,
+    isLocked: true,
+  };
+}
+
+export async function deleteAssessment() {
+  // Registros clínicos são imutáveis (Resolução COFFITO nº 414/2012).
+  console.warn("[deleteAssessment] Operação bloqueada: avaliações clínicas são imutáveis conforme COFFITO 414/2012.");
+  return { ok: false, immutable: true };
 }
 
 function mapAssessmentFromDB(row) {
@@ -273,16 +460,26 @@ function mapAssessmentFromDB(row) {
     palpacao: row.palpacao,
     sensib: row.sensib,
     reflexos: row.reflexos,
+    forca: Array.isArray(row.forca) ? row.forca : [],
+    gonio: Array.isArray(row.gonio) ? row.gonio : [],
+    tests: row.tests && typeof row.tests === "object" ? row.tests : {},
     obs: row.obs,
     regiao: row.regiao,
     diagnosticoCinesio: row.diagnostico_cinesio,
     vitalSigns: row.vital_signs || {},
     impressaoClinica: row.impressao_clinica,
+    aiRes: row.ai_res || "",
     autoCIF: row.auto_cif || [],
     recommendedScales: row.recommended_scales || [],
     honorario: row.honorario,
     isExpress: row.is_express || false,
     status: row.status || "complete",
+    auditTrail: Array.isArray(row.audit_trail) ? row.audit_trail : [],
+    recordedBy: row.recorded_by || {},
+    contentHash: row.content_hash || null,
+    isLocked: row.is_locked ?? true,
+    supersedesId: row.supersedes_id || null,
+    createdAt: row.created_at || null,
   };
 }
 
@@ -290,17 +487,24 @@ function mapAssessmentFromDB(row) {
 // LOGS (paginated)
 // ════════════════════════════════════════════════════════════
 
-const LOG_FIELDS = `id, user_id, patient_id, data, eva, procedimentos, resposta, evolucao, metas, escalas, escala_data, pa, adms, mrcs, sessao_num, spo2, glucose, heart_rate, is_express_vital`;
+const LOG_BASE_FIELDS = `id, user_id, patient_id, data, eva, procedimentos, resposta, evolucao, metas, escalas, escala_data, pa, adms, mrcs, sessao_num, spo2, glucose, heart_rate, is_express_vital, created_at`;
+const LOG_FIELDS = `${LOG_BASE_FIELDS}, module_id, recorded_at, recorded_by, content_hash, extra_data, is_locked`;
 
 async function _fetchLogs(userId, patientId, { page = 1, fromDate, toDate } = {}) {
   const { limit, offset } = paginate(page);
-  let query = supabase.from("logs").select(LOG_FIELDS, { count: "exact" }).eq("user_id", userId);
-  if (patientId) query = query.eq("patient_id", patientId);
-  if (fromDate) query = query.gte("data", fromDate);
-  if (toDate) query = query.lte("data", toDate);
-  const { data, count, error } = await query.order("data", { ascending: false }).range(offset, offset + limit - 1);
+  const runQuery = (fields) => {
+    let q = supabase.from("logs").select(fields, { count: "exact" }).eq("user_id", userId);
+    if (patientId) q = q.eq("patient_id", patientId);
+    if (fromDate) q = q.gte("data", fromDate);
+    if (toDate) q = q.lte("data", toDate);
+    return q.order("data", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limit - 1);
+  };
+  let { data, count, error } = await runQuery(LOG_FIELDS);
+  if (error && isMissingColumnError(error)) {
+    ({ data, count, error } = await runQuery(LOG_BASE_FIELDS));
+  }
   if (error) throw error;
-  return buildPaginatedResponse(data.map(mapLogFromDB), count, page, limit);
+  return buildPaginatedResponse((data || []).map(mapLogFromDB), count || 0, page, limit);
 }
 
 export async function fetchLogs(userId, opts = {}) {
@@ -316,33 +520,74 @@ export async function fetchLogsByPatient(userId, patientId, opts = {}) {
   return _fetchLogs(userId, patientId, opts);
 }
 
-export async function saveLog(userId, log) {
-  if (!IS_CONFIGURED()) {
+export async function saveLog(userId, log, { client = supabase } = {}) {
+  const recordedAt = log.recordedAt || new Date().toISOString();
+  const moduleId = log.moduleId || "ortopedica";
+  const useLocal = !IS_CONFIGURED() && client === supabase;
+
+  let patientId = log.patientId;
+  if (!useLocal) {
+    const resolvedPid = await resolvePatientIdForWrite(log.patientId);
+    if (resolvedPid == null) {
+      throw new Error("Paciente ainda não sincronizado com o banco de dados.");
+    }
+    patientId = resolvedPid;
+  }
+
+  const contentHash = log.contentHash || computeClinicalRecordHash({
+    userId,
+    patientId,
+    moduleId,
+    data: log.data || recordedAt.slice(0, 10),
+    eva: log.eva ?? null,
+    procedimentos: log.procedimentos || [],
+    resposta: log.resposta || "",
+    evolucao: log.evolucao || "",
+    metas: log.metas || "",
+    recordedAt,
+    recordedBy: log.recordedBy || {},
+  });
+
+  if (useLocal) {
     const list = lsGet("sasyra_logs") || [];
-    const idx = list.findIndex(l => l.id === log.id);
-    if (idx >= 0) list[idx] = { ...list[idx], ...log };
-    else list.push(log);
+    const entry = { ...log, moduleId, recordedAt, contentHash, isLocked: true };
+    list.unshift(entry);
     lsSet("sasyra_logs", list);
-    return log;
+    return entry;
   }
-  const db = mapLogToDB(log, userId);
-  if (log.id && !log._tempId) {
-    const { error } = await supabase.from("logs").update(db).eq("id", log.id).eq("user_id", userId);
-    if (error) throw error;
-    return log;
+
+  const baseDb = mapLogToDB({ ...log, patientId }, userId);
+
+  const extDb = {
+    ...baseDb,
+    module_id: moduleId,
+    recorded_at: recordedAt,
+    recorded_by: log.recordedBy || {},
+    content_hash: contentHash,
+    extra_data: log.extraData || {},
+    is_locked: true,
+  };
+
+  // Append-only: evoluções clínicas NUNCA sofrem UPDATE após gravadas (COFFITO nº 414/2012)
+  let { data, error } = await client.from("logs").insert(extDb).select().single();
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await client.from("logs").insert(baseDb).select().single());
   }
-  const { data, error } = await supabase.from("logs").insert(db).select().single();
   if (error) throw error;
-  return mapLogFromDB(data);
+  return {
+    ...log,
+    ...(data ? mapLogFromDB(data) : {}),
+    moduleId,
+    recordedAt,
+    contentHash,
+    isLocked: true,
+  };
 }
 
-export async function deleteLog(userId, logId) {
-  if (!IS_CONFIGURED()) {
-    const list = lsGet("sasyra_logs") || [];
-    lsSet("sasyra_logs", list.filter(l => l.id !== logId));
-    return;
-  }
-  await supabase.from("logs").delete().eq("id", logId).eq("user_id", userId);
+export async function deleteLog() {
+  // Registros clínicos são imutáveis (Resolução COFFITO nº 414/2012).
+  console.warn("[deleteLog] Operação bloqueada: evoluções registradas são imutáveis conforme COFFITO 414/2012.");
+  return { ok: false, immutable: true };
 }
 
 function mapLogFromDB(row) {
@@ -365,14 +610,20 @@ function mapLogFromDB(row) {
     glucose: row.glucose,
     heartRate: row.heart_rate,
     isExpressVital: row.is_express_vital || false,
+    moduleId: row.module_id || "ortopedica",
+    recordedAt: row.recorded_at || row.created_at || null,
+    recordedBy: row.recorded_by || null,
+    contentHash: row.content_hash || null,
+    extraData: row.extra_data || null,
+    isLocked: row.is_locked ?? true,
   };
 }
 
 function mapLogToDB(l, userId) {
   return {
     user_id: userId,
-    patient_id: l.patientId,
-    data: l.data,
+    patient_id: Number(l.patientId),
+    data: l.data || new Date().toISOString().slice(0, 10),
     eva: l.eva ?? null,
     procedimentos: l.procedimentos || [],
     resposta: l.resposta || null,
@@ -516,6 +767,89 @@ export async function saveModuleData(userId, patientId, module, data) {
     ...data,
   }, { onConflict: "user_id,patient_id" });
   if (error) throw error;
+}
+
+function mergeModulePayloads(localData, remoteData) {
+  const localObj = localData && typeof localData === "object" ? localData : {};
+  const remoteObj = remoteData && typeof remoteData === "object" ? remoteData : {};
+  const localHasKeys = Object.keys(localObj).length > 0;
+  const remoteHasKeys = Object.keys(remoteObj).length > 0;
+  if (!remoteHasKeys) return localObj;
+  if (!localHasKeys) return remoteObj;
+
+  const localTs = Date.parse(localObj.updatedAt || "") || 0;
+  const remoteTs = Date.parse(remoteObj.updatedAt || "") || 0;
+  const primary = remoteTs >= localTs ? remoteObj : localObj;
+  const secondary = remoteTs >= localTs ? localObj : remoteObj;
+
+  const merged = { ...secondary, ...primary };
+  if ((!Array.isArray(merged.savedScales) || merged.savedScales.length === 0) && Array.isArray(secondary.savedScales) && secondary.savedScales.length > 0) {
+    merged.savedScales = secondary.savedScales;
+  }
+  if ((!Array.isArray(merged.assessmentHistory) || merged.assessmentHistory.length === 0) && Array.isArray(secondary.assessmentHistory) && secondary.assessmentHistory.length > 0) {
+    merged.assessmentHistory = secondary.assessmentHistory;
+  }
+  return merged;
+}
+
+export async function fetchModuleJsonData(userId, patientId, module) {
+  if (!patientId) return {};
+  const lsKey = `${module}_data_${patientId}`;
+  const localData = lsGet(lsKey) || {};
+  const numericPid = Number(patientId);
+  if (!IS_CONFIGURED() || !userId || !Number.isFinite(numericPid)) {
+    return localData;
+  }
+  try {
+    const { data, error } = await supabase
+      .from("module_data")
+      .select("data, updated_at")
+      .eq("user_id", userId)
+      .eq("patient_id", numericPid)
+      .eq("module", module)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data?.data) return localData;
+    const remotePayload = {
+      ...data.data,
+      updatedAt: data.data.updatedAt || data.updated_at || null,
+    };
+    const merged = mergeModulePayloads(localData, remotePayload);
+    lsSet(lsKey, merged);
+    return merged;
+  } catch (err) {
+    console.warn(`[fetchModuleJsonData:${module}] Fallback localStorage:`, err?.message || err);
+    return localData;
+  }
+}
+
+export async function saveModuleJsonData(userId, patientId, module, payload) {
+  if (!patientId) return payload;
+  const lsKey = `${module}_data_${patientId}`;
+  const enriched = {
+    ...(payload && typeof payload === "object" ? payload : {}),
+    updatedAt: new Date().toISOString(),
+  };
+  lsSet(lsKey, enriched);
+  const numericPid = Number(patientId);
+  if (!IS_CONFIGURED() || !userId || !Number.isFinite(numericPid)) {
+    return enriched;
+  }
+  try {
+    const { error } = await supabase.from("module_data").upsert(
+      {
+        user_id: userId,
+        patient_id: numericPid,
+        module,
+        data: enriched,
+      },
+      { onConflict: "user_id,patient_id,module" }
+    );
+    if (error) throw error;
+  } catch (err) {
+    console.warn(`[saveModuleJsonData:${module}] Erro ao persistir no Supabase:`, err?.message || err);
+  }
+  return enriched;
 }
 
 // ════════════════════════════════════════════════════════════
@@ -663,7 +997,128 @@ export async function syncLocalToSupabase(userId) {
 }
 
 // ════════════════════════════════════════════════════════════
-// IN-MEMORY CACHE CLEAR
+// IN-MEMORY CACHE CLEAR & RESGATE INTEGRAL (LGPD / COFFITO)
 // ════════════════════════════════════════════════════════════
 
 export function clearCache() { cache.clear(); }
+
+async function fetchAllPages(buildRangeQuery, pageSize = MAX_PAGE_SIZE) {
+  const allRows = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await buildRangeQuery(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const batch = Array.isArray(data) ? data : [];
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += pageSize;
+  }
+  return allRows;
+}
+
+async function fetchAllWithFieldFallback(client, table, extFields, baseFields, userId, orderCol = "id") {
+  try {
+    return await fetchAllPages((from, to) =>
+      client
+        .from(table)
+        .select(extFields)
+        .eq("user_id", userId)
+        .order(orderCol, { ascending: false })
+        .range(from, to)
+    );
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err;
+    return await fetchAllPages((from, to) =>
+      client
+        .from(table)
+        .select(baseFields)
+        .eq("user_id", userId)
+        .order(orderCol, { ascending: false })
+        .range(from, to)
+    );
+  }
+}
+
+/**
+ * Resgata 100% dos registros clínicos do titular diretamente do Supabase (sem paginação de 50 e sem paywall),
+ * garantindo portabilidade LGPD Art. 18 e guarda COFFITO de 5 anos mesmo em navegador limpo / pós-cancelamento.
+ */
+export async function fetchAllCloudClinicalData(userId, { client = supabase } = {}) {
+  const empty = {
+    source: "localStorage",
+    fetchedAt: new Date().toISOString(),
+    profile: null,
+    patients: [],
+    assessments: [],
+    logs: [],
+    moduleData: [],
+    aiAnalyses: [],
+    addenda: [],
+  };
+
+  if (!userId || (!IS_CONFIGURED() && client === supabase)) {
+    return empty;
+  }
+
+  const [
+    profileRes,
+    rawPatients,
+    rawAssessments,
+    rawLogs,
+    rawModuleData,
+    rawAiAnalyses,
+    rawAddenda,
+  ] = await Promise.all([
+    client.from("profiles").select("nome, email, prof, crefito").eq("id", userId).maybeSingle().catch(() => ({ data: null })),
+    fetchAllWithFieldFallback(client, "patients", PATIENT_FIELDS, PATIENT_BASE_FIELDS, userId, "nome").catch(() => []),
+    fetchAllWithFieldFallback(client, "assessments", ASSESSMENT_FIELDS, ASSESSMENT_BASE_FIELDS, userId, "id").catch(() => []),
+    fetchAllWithFieldFallback(client, "logs", LOG_FIELDS, LOG_BASE_FIELDS, userId, "id").catch(() => []),
+    fetchAllPages((from, to) =>
+      client.from("module_data").select("patient_id, module, data, updated_at").eq("user_id", userId).range(from, to)
+    ).catch(() => []),
+    fetchAllPages((from, to) =>
+      client.from("ai_analyses").select("id, patient_id, module_id, specialty_id, model, input_tokens, output_tokens, response_text, created_at").eq("user_id", userId).order("created_at", { ascending: false }).range(from, to)
+    ).catch(() => []),
+    fetchAllPages((from, to) =>
+      client.from("clinical_addenda").select("id, patient_id, target_type, target_id, module_id, reason, content, recorded_by, content_hash, created_at").eq("user_id", userId).order("created_at", { ascending: false }).range(from, to)
+    ).catch(() => []),
+  ]);
+
+  return {
+    source: "supabase",
+    fetchedAt: new Date().toISOString(),
+    profile: profileRes?.data || null,
+    patients: rawPatients.map(mapPatientFromDB),
+    assessments: rawAssessments.map(mapAssessmentFromDB),
+    logs: rawLogs.map(mapLogFromDB),
+    moduleData: rawModuleData.map((row) => ({
+      patientId: row.patient_id,
+      module: row.module,
+      data: row.data || {},
+      updatedAt: row.updated_at || null,
+    })),
+    aiAnalyses: rawAiAnalyses.map((row) => ({
+      id: row.id,
+      patientId: row.patient_id,
+      moduleId: row.module_id,
+      specialtyId: row.specialty_id,
+      model: row.model,
+      inputTokens: row.input_tokens || 0,
+      outputTokens: row.output_tokens || 0,
+      responseText: row.response_text || "",
+      createdAt: row.created_at || null,
+    })),
+    addenda: rawAddenda.map((row) => ({
+      id: row.id,
+      patientId: row.patient_id,
+      targetType: row.target_type,
+      targetId: row.target_id,
+      moduleId: row.module_id,
+      reason: row.reason || "",
+      content: row.content || "",
+      recordedBy: row.recorded_by || {},
+      contentHash: row.content_hash || null,
+      createdAt: row.created_at || null,
+    })),
+  };
+}

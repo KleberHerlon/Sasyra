@@ -1168,7 +1168,7 @@ const SCALES = {
   },
 
   "Fugl-Meyer Assessment": {
-    id:"fugl", shortName:"Fugl-Meyer", aliases:["Fugl-Meyer","FMA","Fugl-Meyer Assessment"],
+    id:"fugl", shortName:"Fugl-Meyer", name:"Escala de Fugl-Meyer (Versão Abreviada — 15 itens / 0–30 pts)", aliases:["Fugl-Meyer","FMA","Fugl-Meyer Assessment"],
     sections:15, maxPerSection:2, mcid:10, mdc:6,
     interpret(pct){
       if(pct>=80) return {level:"Função motora preservada", desc:"Boa recuperação motora.", color:"#16A34A"};

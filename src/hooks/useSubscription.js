@@ -1,8 +1,29 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { PLANS, PLAN_LIMITS, PLAN_LABELS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
+import {
+  evaluateModuleAccess,
+  evaluateModuleSwapEligibility,
+  evaluateAllModulesSwapStatus,
+  evaluateTrialStatus,
+  getMaxModulesForPlan,
+  isAllAccessPlan,
+} from "../core/licensing/moduleEntitlements";
+import { getModule } from "../core/modules/moduleRegistry";
+import { supabase } from "../lib/supabase";
 
 const STORAGE_KEY = "sasyra_subscription";
 const SUB_EVENT = "sasyra-sub-changed";
+
+function isSupabaseEnabled() {
+  const url = import.meta.env?.VITE_SUPABASE_URL;
+  const key = import.meta.env?.VITE_SUPABASE_ANON_KEY;
+  return Boolean(
+    url &&
+    url !== "https://sua-url-supabase.supabase.co" &&
+    key &&
+    key !== "sua-anon-key-aqui"
+  );
+}
 
 function today() { return new Date(); }
 
@@ -19,7 +40,7 @@ function loadSub() {
       if (parsed.plan === "trial" || parsed.plan === "avulso") return parsed;
       return parsed;
     }
-  } catch {}
+  } catch { /* ignore */ }
   return {
     plan: "trial",
     startDate: today().toISOString(),
@@ -28,21 +49,27 @@ function loadSub() {
     invoices: [],
     extraUsers: [],
     aiAnalysesUsed: 0,
+    trialEvaluationsUsed: 0,
     aiPeriodStart: monthKey(),
     aiExpansion: null,
     clinicId: null,
+    unlockedModules: [],
+    moduleActivations: {},
+    moduleActivatedAt: null,
+    moduleSwapAnchors: [],
   };
 }
 
 export function useSubscription() {
   const [sub, setSubState] = useState(loadSub);
+  const [hydrated, setHydrated] = useState(() => !isSupabaseEnabled());
 
   useEffect(() => {
     const handler = () => {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) setSubState(JSON.parse(raw));
-      } catch {}
+      } catch { /* ignore */ }
     };
     window.addEventListener(SUB_EVENT, handler);
     return () => window.removeEventListener(SUB_EVENT, handler);
@@ -50,9 +77,114 @@ export function useSubscription() {
 
   const saveSub = useCallback((next) => {
     setSubState(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
     window.dispatchEvent(new CustomEvent(SUB_EVENT));
   }, []);
+
+  const subRef = useRef(sub);
+  subRef.current = sub;
+
+  const refreshFromServer = useCallback(async () => {
+    if (!isSupabaseEnabled()) {
+      setHydrated(true);
+      return null;
+    }
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData?.session?.user?.id;
+      const accessToken = sessionData?.session?.access_token;
+      if (!userId) return null;
+
+      const [subRes, invRes] = await Promise.all([
+        supabase
+          .from("subscriptions")
+          .select("plan, billing, start_date, next_billing, ai_analyses_used, trial_evaluations_used, ai_period_start, ai_expansion, extra_users, unlocked_modules, billing_status")
+          .eq("user_id", userId)
+          .single(),
+        supabase
+          .from("invoices")
+          .select("amount, status, description, invoice_date")
+          .eq("user_id", userId)
+          .order("invoice_date", { ascending: false })
+          .limit(24),
+      ]);
+
+      if (subRes.error || !subRes.data) return null;
+      const row = subRes.data;
+      const mappedInvoices = Array.isArray(invRes.data)
+        ? invRes.data.map((inv) => ({
+            amount: Number(inv.amount || 0),
+            status: inv.status || "Pago",
+            desc: inv.description || "Assinatura SASYRA",
+            date: inv.invoice_date,
+          }))
+        : (subRef.current.invoices || []);
+
+      const moduleMeta = row.ai_expansion && typeof row.ai_expansion === "object"
+        ? (row.ai_expansion._moduleMeta || {})
+        : {};
+
+      let serverStatus = null;
+      if (accessToken) {
+        try {
+          const apiBase = import.meta.env?.VITE_PROXY_URL || "";
+          const modRes = await fetch(`${apiBase}/api/modules/status`, {
+            method: "GET",
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          if (modRes.ok) {
+            serverStatus = await modRes.json().catch(() => null);
+          }
+        } catch {
+          serverStatus = null;
+        }
+      }
+
+      const merged = {
+        ...subRef.current,
+        plan: row.plan || subRef.current.plan || "trial",
+        billing: row.billing || subRef.current.billing || "monthly",
+        startDate: row.start_date || subRef.current.startDate,
+        nextBilling: serverStatus?.nextBilling ?? row.next_billing ?? subRef.current.nextBilling,
+        aiAnalysesUsed: row.ai_analyses_used ?? subRef.current.aiAnalysesUsed ?? 0,
+        trialEvaluationsUsed: row.trial_evaluations_used ?? subRef.current.trialEvaluationsUsed ?? 0,
+        aiPeriodStart: row.ai_period_start || subRef.current.aiPeriodStart,
+        aiExpansion: row.ai_expansion || null,
+        extraUsers: Array.isArray(row.extra_users) ? row.extra_users : [],
+        unlockedModules: Array.isArray(serverStatus?.unlockedModules)
+          ? serverStatus.unlockedModules
+          : (Array.isArray(row.unlocked_modules) ? row.unlocked_modules : []),
+        moduleActivations: serverStatus?.moduleActivations || moduleMeta.activations || subRef.current.moduleActivations || {},
+        moduleActivatedAt: serverStatus?.moduleActivatedAt ?? moduleMeta.activatedAt ?? subRef.current.moduleActivatedAt ?? null,
+        moduleSwapAnchors: Array.isArray(serverStatus?.pendingAnchors)
+          ? serverStatus.pendingAnchors
+          : (Array.isArray(moduleMeta.pendingAnchors) ? moduleMeta.pendingAnchors : (subRef.current.moduleSwapAnchors || [])),
+        billingStatus: row.billing_status || "trialing",
+        invoices: mappedInvoices,
+      };
+      saveSub(merged);
+      return merged;
+    } catch {
+      return null;
+    } finally {
+      setHydrated(true);
+    }
+  }, [saveSub]);
+
+  useEffect(() => {
+    if (!isSupabaseEnabled()) return undefined;
+    refreshFromServer();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+        refreshFromServer();
+      }
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe?.();
+    };
+  }, [refreshFromServer]);
 
   const plan = sub.plan;
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.avulso;
@@ -84,6 +216,293 @@ export function useSubscription() {
 
   const pctUsed = aiLimit > 0 ? Math.round((aiAnalysesUsed / aiLimit) * 100) : 0;
 
+  const isAllAccess = isAllAccessPlan(plan);
+  const maxModules = getMaxModulesForPlan(plan);
+  const trialStatus = useMemo(() => evaluateTrialStatus(sub), [sub]);
+  const canExportFullReport = trialStatus.canExportFullReport;
+  const unlockedModules = useMemo(
+    () => (Array.isArray(sub.unlockedModules) ? sub.unlockedModules : []),
+    [sub.unlockedModules]
+  );
+  const moduleActivations = useMemo(
+    () => (sub.moduleActivations && typeof sub.moduleActivations === "object" ? sub.moduleActivations : {}),
+    [sub.moduleActivations]
+  );
+  const moduleSwapAnchors = useMemo(
+    () => (Array.isArray(sub.moduleSwapAnchors) ? sub.moduleSwapAnchors : []),
+    [sub.moduleSwapAnchors]
+  );
+  const moduleSwapStatus = useMemo(
+    () =>
+      evaluateAllModulesSwapStatus({
+        plan,
+        unlockedModules,
+        moduleActivations,
+        nextBilling: sub.nextBilling,
+        fallbackActivatedAt: sub.moduleActivatedAt || sub.startDate,
+      }),
+    [plan, unlockedModules, moduleActivations, sub.nextBilling, sub.moduleActivatedAt, sub.startDate]
+  );
+
+  const canAccessModule = useCallback((targetModuleId) => {
+    const mod = getModule(targetModuleId);
+    const moduleStatus = mod?.status || "active";
+    return evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus }).allowed;
+  }, [plan, unlockedModules]);
+
+  const isModuleLocked = useCallback((targetModuleId) => {
+    const mod = getModule(targetModuleId);
+    const moduleStatus = mod?.status || "active";
+    const res = evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus });
+    return !res.allowed && res.reason === "MODULE_LIMIT_REACHED";
+  }, [plan, unlockedModules]);
+
+  const activateModule = useCallback((targetModuleId) => {
+    const mod = getModule(targetModuleId);
+    const moduleStatus = mod?.status || "active";
+    const decision = evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus });
+    if (decision.allowed && !decision.isAlreadyUnlocked) {
+      const anchors = [...(subRef.current.moduleSwapAnchors || [])];
+      const activatedAt = anchors.length > 0 ? anchors.shift() : new Date().toISOString();
+      const nextActivations = {
+        ...(subRef.current.moduleActivations || {}),
+        [targetModuleId]: activatedAt,
+      };
+      saveSub({
+        ...sub,
+        unlockedModules: decision.nextUnlockedModules,
+        moduleActivations: nextActivations,
+        moduleActivatedAt: activatedAt,
+        moduleSwapAnchors: anchors,
+      });
+      if (isSupabaseEnabled()) {
+        supabase.auth.getSession().then(async ({ data }) => {
+          try {
+            const accessToken = data?.session?.access_token;
+            const userId = data?.session?.user?.id;
+            if (!userId) return;
+            if (accessToken) {
+              const apiBase = import.meta.env?.VITE_PROXY_URL || "";
+              const res = await fetch(`${apiBase}/api/modules/activate`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({ moduleId: targetModuleId }),
+              });
+              const payload = await res.json().catch(() => null);
+              if (res.ok && payload && Array.isArray(payload.unlockedModules)) {
+                saveSub({
+                  ...subRef.current,
+                  unlockedModules: payload.unlockedModules,
+                  moduleActivations: payload.moduleActivations || nextActivations,
+                  moduleActivatedAt: payload.activatedAt || activatedAt,
+                  moduleSwapAnchors: Array.isArray(payload.pendingAnchors) ? payload.pendingAnchors : anchors,
+                });
+                return;
+              }
+            }
+            const { data: rpcData } = await supabase.rpc("sasyra_activate_module", {
+              p_user_id: userId,
+              p_module_id: targetModuleId,
+            });
+            if (rpcData && Array.isArray(rpcData.unlocked_modules)) {
+              saveSub({
+                ...subRef.current,
+                unlockedModules: rpcData.unlocked_modules,
+                moduleActivations: rpcData.module_activations || nextActivations,
+                moduleActivatedAt: rpcData.activated_at || activatedAt,
+              });
+            }
+          } catch {
+            // Falha na sincronização remota não impede uso local otimista.
+          }
+        }).catch(() => {});
+      }
+    }
+    return decision;
+  }, [plan, unlockedModules, sub, saveSub]);
+
+  const confirmActivateModule = useCallback(async (targetModuleId) => {
+    const mod = getModule(targetModuleId);
+    const moduleStatus = mod?.status || "active";
+    const localDecision = evaluateModuleAccess({ plan, unlockedModules, targetModuleId, moduleStatus });
+    if (!localDecision.allowed) {
+      return { ok: false, ...localDecision };
+    }
+    if (localDecision.isAlreadyUnlocked) {
+      return { ok: true, ...localDecision };
+    }
+
+    if (isSupabaseEnabled()) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data?.session?.access_token;
+        if (accessToken) {
+          const apiBase = import.meta.env?.VITE_PROXY_URL || "";
+          const res = await fetch(`${apiBase}/api/modules/activate`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ moduleId: targetModuleId }),
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok || !payload.allowed) {
+            return {
+              ok: false,
+              allowed: false,
+              reason: payload.reason || "ACTIVATION_FAILED",
+              requiredPlan: payload.requiredPlan,
+              message: payload.error || localDecision.message,
+            };
+          }
+          saveSub({
+            ...subRef.current,
+            unlockedModules: payload.unlockedModules || localDecision.nextUnlockedModules,
+            moduleActivations: payload.moduleActivations || {
+              ...(subRef.current.moduleActivations || {}),
+              [targetModuleId]: payload.activatedAt || new Date().toISOString(),
+            },
+            moduleActivatedAt: payload.activatedAt || new Date().toISOString(),
+            moduleSwapAnchors: Array.isArray(payload.pendingAnchors) ? payload.pendingAnchors : [],
+            nextBilling: payload.nextBilling ?? subRef.current.nextBilling,
+          });
+          return { ok: true, ...payload };
+        }
+      } catch {
+        // Segue para fallback local/RPC se o endpoint remoto estiver indisponível offline.
+      }
+    }
+
+    const anchors = [...(subRef.current.moduleSwapAnchors || [])];
+    const activatedAt = anchors.length > 0 ? anchors.shift() : new Date().toISOString();
+    const nextActivations = {
+      ...(subRef.current.moduleActivations || {}),
+      [targetModuleId]: activatedAt,
+    };
+    saveSub({
+      ...subRef.current,
+      unlockedModules: localDecision.nextUnlockedModules,
+      moduleActivations: nextActivations,
+      moduleActivatedAt: activatedAt,
+      moduleSwapAnchors: anchors,
+    });
+    return {
+      ok: true,
+      allowed: true,
+      reason: "SLOT_AVAILABLE",
+      unlockedModules: localDecision.nextUnlockedModules,
+      moduleActivations: nextActivations,
+      activatedAt,
+    };
+  }, [plan, unlockedModules, saveSub]);
+
+  const deactivateModule = useCallback(async (targetModuleId) => {
+    if (!targetModuleId) {
+      return { ok: false, allowed: false, reason: "INVALID_MODULE" };
+    }
+
+    if (isSupabaseEnabled()) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const accessToken = data?.session?.access_token;
+        if (accessToken) {
+          const apiBase = import.meta.env?.VITE_PROXY_URL || "";
+          const res = await fetch(`${apiBase}/api/modules/deactivate`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ moduleId: targetModuleId }),
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok || !payload.allowed) {
+            return {
+              ok: false,
+              allowed: false,
+              reason: payload.reason || "WINDOW_EXPIRED",
+              requiredPlan: payload.requiredPlan,
+              nextBilling: payload.nextBilling ?? subRef.current.nextBilling,
+              remainingMs: payload.remainingMs || 0,
+              error: payload.error,
+            };
+          }
+          saveSub({
+            ...subRef.current,
+            unlockedModules: payload.unlockedModules || [],
+            moduleActivations: payload.moduleActivations || {},
+            moduleSwapAnchors: Array.isArray(payload.pendingAnchors) ? payload.pendingAnchors : [],
+            nextBilling: payload.nextBilling ?? subRef.current.nextBilling,
+          });
+          return { ok: true, ...payload };
+        }
+      } catch {
+        // Fallback local abaixo caso esteja offline sem sessão.
+      }
+    }
+
+    const eligibility = evaluateModuleSwapEligibility({
+      plan,
+      unlockedModules,
+      moduleActivations,
+      moduleId: targetModuleId,
+      nextBilling: subRef.current.nextBilling,
+      fallbackActivatedAt: subRef.current.moduleActivatedAt || subRef.current.startDate,
+    });
+
+    if (!eligibility.canSwap) {
+      return {
+        ok: false,
+        allowed: false,
+        reason: eligibility.reason,
+        requiredPlan: eligibility.requiredPlan,
+        nextBilling: eligibility.nextBilling,
+        remainingMs: 0,
+      };
+    }
+
+    const nextUnlocked = unlockedModules.filter((id) => id !== targetModuleId);
+    const nextActivations = { ...moduleActivations };
+    delete nextActivations[targetModuleId];
+    const nextAnchors = [...(subRef.current.moduleSwapAnchors || [])];
+    if (eligibility.activatedAt) nextAnchors.push(eligibility.activatedAt);
+
+    saveSub({
+      ...subRef.current,
+      unlockedModules: nextUnlocked,
+      moduleActivations: nextActivations,
+      moduleSwapAnchors: nextAnchors,
+    });
+
+    return {
+      ok: true,
+      allowed: true,
+      reason: "DEACTIVATED_WITHIN_WINDOW",
+      deactivatedModuleId: targetModuleId,
+      unlockedModules: nextUnlocked,
+      moduleActivations: nextActivations,
+      pendingAnchors: nextAnchors,
+      remainingMs: eligibility.remainingMs,
+    };
+  }, [plan, unlockedModules, moduleActivations, saveSub]);
+
+  const consumeTrialEvaluation = useCallback(() => {
+    if (!isTrial) return true;
+    const status = evaluateTrialStatus(sub);
+    if (!status.canRunEvaluation) return false;
+    saveSub({
+      ...sub,
+      trialEvaluationsUsed: (sub.trialEvaluationsUsed || 0) + 1,
+      aiAnalysesUsed: aiAnalysesUsed + 1,
+      aiPeriodStart: currentMonth,
+    });
+    return true;
+  }, [isTrial, sub, saveSub, aiAnalysesUsed, currentMonth]);
+
   const canAddPatient = useCallback((currentCount) => {
     if (plan === "avulso") return false;
     return currentCount < limits.maxPatients;
@@ -91,26 +510,43 @@ export function useSubscription() {
 
   const canUseFeature = useCallback((feature) => {
     if (plan === "avulso") return false;
-    if (isTrial) return true;
+    if (isTrial) {
+      if (feature === "exportReport" || feature === "reportPremium") return false;
+      if (feature === "ai") return trialStatus.canRunEvaluation;
+      return true;
+    }
     if (feature === "ai") {
       if (hasQuota && aiRemaining > 0) return true;
       return false;
     }
     if (feature === "cif") {
-      return plan === "evidencia" || plan === "clinicas";
+      return plan === "especialidade_1" || plan === "combo_2" || plan === "all_access" || plan === "evidencia" || plan === "clinicas";
     }
     if (feature === "voiceUnlimited") return limits.voiceMinutes === Infinity;
     if (feature === "extraUsers") return plan === "clinicas";
     if (feature === "consolidatedFinance") return plan === "clinicas";
     if (feature === "financialTables") return plan !== "start" && plan !== "avulso";
-    if (feature === "reportPremium") return plan === "evidencia" || plan === "clinicas";
+    if (feature === "exportReport" || feature === "reportPremium") {
+      return plan === "especialidade_1" || plan === "combo_2" || plan === "all_access" || plan === "evidencia" || plan === "clinicas";
+    }
+    if (feature === "allModules") return isAllAccess;
     if (feature === "agenda") return plan !== "avulso";
     if (feature === "finance") return plan !== "avulso";
     return true;
   }, [plan, limits, hasQuota, aiRemaining, isTrial]);
 
-  const useAI = useCallback((force = false) => {
+  const consumeAI = useCallback((force = false) => {
     if (plan === "avulso") return false;
+    if (isTrial) {
+      if (!trialStatus.canRunEvaluation && !force) return false;
+      saveSub({
+        ...sub,
+        aiAnalysesUsed: aiAnalysesUsed + 1,
+        trialEvaluationsUsed: (sub.trialEvaluationsUsed || 0) + 1,
+        aiPeriodStart: currentMonth,
+      });
+      return true;
+    }
     if (force) {
       saveSub({ ...sub, aiAnalysesUsed: aiAnalysesUsed + 1, aiPeriodStart: currentMonth });
       return true;
@@ -122,19 +558,23 @@ export function useSubscription() {
 
   const setPlan = useCallback((newPlan, billing = "monthly") => {
     const planPrice = PLANS[newPlan]?.monthly || 0;
-    const finalPrice = billing === "yearly" ? (PLANS[newPlan]?.yearly || 0) : planPrice;
+    const finalPrice = billing === "yearly"
+      ? (PLANS[newPlan]?.yearly || 0)
+      : (billing === "quarterly" ? (PLANS[newPlan]?.quarterly || 0) : planPrice);
+    const cycleLabel = billing === "yearly" ? "Anual" : (billing === "quarterly" ? "Trimestral" : "Mensal");
+    const cycleDays = billing === "yearly" ? 365 : (billing === "quarterly" ? 90 : 30);
     const invoice = finalPrice > 0 ? {
       amount: finalPrice,
       date: today().toISOString(),
       status: "Pago",
-      desc: `Plano ${PLANS[newPlan]?.name || newPlan} — ${billing === "yearly" ? "Anual" : "Mensal"}${newPlan === "avulso" ? "" : ` — R$ ${planPrice.toFixed(2)}/mês`}`,
+      desc: `Plano ${PLANS[newPlan]?.name || newPlan} — ${cycleLabel}${newPlan === "avulso" ? "" : ` — R$ ${planPrice.toFixed(2)}/mês`}`,
     } : null;
     const newSub = {
       ...sub,
       plan: newPlan,
       billing,
       startDate: today().toISOString(),
-      nextBilling: newPlan === "avulso" ? null : new Date(today().getTime() + (billing === "yearly" ? 365 : 30) * 86400000).toISOString(),
+      nextBilling: newPlan === "avulso" ? null : new Date(today().getTime() + cycleDays * 86400000).toISOString(),
       aiAnalysesUsed: 0,
       aiPeriodStart: currentMonth,
       aiExpansion: null,
@@ -188,7 +628,7 @@ export function useSubscription() {
     }
     if (isTrial && aiRemaining <= 0) return false;
     if (hasQuota && aiRemaining > 0) {
-      return useAI(false);
+      return consumeAI(false);
     }
     const amount = overage.pricePerAnalysis;
     const next = {
@@ -203,7 +643,7 @@ export function useSubscription() {
     };
     saveSub(next);
     return true;
-  }, [sub, saveSub, plan, hasQuota, aiRemaining, useAI, aiAnalysesUsed, overage, isTrial]);
+  }, [sub, saveSub, plan, hasQuota, aiRemaining, consumeAI, aiAnalysesUsed, overage, isTrial]);
 
   const addExtraUser = useCallback((user) => {
     if (plan !== "clinicas") return;
@@ -224,6 +664,50 @@ export function useSubscription() {
     saveSub({ ...sub, clinicId: id });
   }, [sub, saveSub]);
 
+  const cancelSubscription = useCallback(async (reason = "") => {
+    if (isSupabaseEnabled()) {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (accessToken) {
+        const apiBase = import.meta.env?.VITE_PROXY_URL || "";
+        const res = await fetch(`${apiBase}/api/billing/cancel`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ reason }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(payload.error || "Não foi possível cancelar a assinatura.");
+        }
+        saveSub({
+          ...subRef.current,
+          billingStatus: "canceled",
+          nextBilling: null,
+          canceledAt: payload.canceledAt || new Date().toISOString(),
+        });
+        return payload;
+      }
+    }
+
+    const canceledAt = new Date().toISOString();
+    saveSub({
+      ...subRef.current,
+      billingStatus: "canceled",
+      nextBilling: null,
+      canceledAt,
+    });
+    return {
+      ok: true,
+      status: "canceled",
+      canceledAt,
+      portabilityGuaranteed: true,
+      message: "Assinatura cancelada sem burocracia. Seus prontuários continuam disponíveis para download.",
+    };
+  }, [saveSub]);
+
   return {
     sub, plan, label, limits, canAddPatient, canUseFeature, setPlan,
     addExtraUser, removeExtraUser, extraUsers: sub.extraUsers || [],
@@ -232,8 +716,28 @@ export function useSubscription() {
     aiRemaining, aiLimit, baseLimit, expansionLimit,
     aiAnalysesUsed, hasQuota, isAvulso,
     pctUsed, daysUntilReset,
-    useAI, purchaseAIExpansion, buyAndUseAI, hasExpansion: !!sub.aiExpansion,
+    consumeAI, purchaseAIExpansion, buyAndUseAI, hasExpansion: !!sub.aiExpansion,
     overage,
     setClinicId,
+    unlockedModules,
+    moduleActivations,
+    moduleSwapAnchors,
+    moduleSwapStatus,
+    maxModules,
+    isAllAccess,
+    trialStatus,
+    canExportFullReport,
+    billingStatus: sub.billingStatus || (isTrial ? "trialing" : "active"),
+    nextBilling: sub.nextBilling || null,
+    hydrated,
+    isSupabaseConfigured: isSupabaseEnabled(),
+    refreshFromServer,
+    cancelSubscription,
+    consumeTrialEvaluation,
+    canAccessModule,
+    isModuleLocked,
+    activateModule,
+    confirmActivateModule,
+    deactivateModule,
   };
 }

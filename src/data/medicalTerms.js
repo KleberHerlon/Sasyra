@@ -25,21 +25,21 @@ const MEDICAL_TERMS = [
   { match: /ansiedade|ansioso|ansiosa|transtorno\s*(de\s*)?ansiedade|p[aâ]nico|síndrome\s*do\s*p[aâ]nico/i,
                                                label: "Ansiedade",     category: "comorbid" },
 
-  { match: /card[ií]aco|card[ií]aca|cardiopatia|insuficiência\s*card[ií]aca|cardiopata|infarto|\bIAM\b|AVC|acidente\s*vascular|doença\s*card[ií]aca/i,
+  { match: /card[ií]aco|card[ií]aca|cardiopatia|insuficiência\s*card[ií]aca|cardiopata|infarto|\bIAM\b|\bAVC\b|\bAVE\b|acidente\s*vascular|doença\s*card[ií]aca/i,
                                                label: "Doença cardíaca", category: "comorbid" },
 
   { match: /\bDPOC\b|doença\s*pulmonar\s*obstrutiva|bronquite\s*cr[oô]nica|enfisema/i,
                                                label: "DPOC",          category: "comorbid" },
 
-  { match: /neoplasia|c[aâ]ncer|c[aá]ncer|tumor\s*maligno|oncol[oó]gico|quimioterapia|radioterapia|met[aá]stase|melanoma|carcinoma|sarcoma|linfoma|leucemia/i,
+  { match: /neoplasia|c[aâ]ncer|tumor\s*maligno|oncol[oó]gico|quimioterapia|radioterapia|met[aá]stase|melanoma|carcinoma|sarcoma|linfoma|leucemia/i,
                                                label: "Neoplasia",     category: "comorbid" },
 
   { match: /imunossupress[aã]o|imunossuprimido|imunodeficiência|\bHIV\b|AIDS|transplante/i,
                                                label: "Imunossupressão", category: "comorbid" },
 
   // ── Antecedentes ───────────────────────────────────────────────────────
-  { match: /cirurgia\s*prévia|p[oó]s-operatorio|artroplastia|meniscectomia|reconstruç[aã]o\s*LCA|artrodese|submetido\s*[aà]\s*cirurgia|procedimento\s*cir[uú]rgico\s*prévio/i,
-                                               label: "Cirurgia prévia (área)", category: "antec" },
+  { match: /\bPO\b|p[oó]s-?\s*operat[oó]ri[oa]|cirurgia\s*prévia|artroplastia|meniscectomia|reconstruç[aã]o\s*(de\s*)?(LCA|LCP)|artrodese|submetido\s*[aà]\s*cirurgia|procedimento\s*cir[uú]rgico\s*prévio/i,
+                                               label: "Cirurgia prévia / PO", category: "antec" },
 
   { match: /trauma\s*anterior|acidente|qued[ao]|pancada|contus[ãa]o|entorse\s*prévia|politrauma|traumatismo/i,
                                                label: "Trauma anterior", category: "antec" },

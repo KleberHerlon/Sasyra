@@ -46,8 +46,7 @@ export default function BrainMap({ value = [], onChange, colors }) {
   return (
     <div style={{ background: surface, border: `1px solid ${border}`, borderRadius: 10, padding: "14px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted }}>
-          Mapeamento Cerebral
+        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: textMuted }}> Mapeamento Cerebral
         </span>
         <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
           <button onClick={() => setZoomed(!zoomed)}
@@ -62,46 +61,35 @@ export default function BrainMap({ value = [], onChange, colors }) {
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 14, flexDirection: zoomed ? "column" : "row", alignItems: "flex-start" }}>
-        {/* Modelo 3D BrainFacts */}
+      <div style={{ display: "flex", gap: 14, flexDirection: zoomed ? "column" : "row", alignItems: "flex-start" }}> {/* Modelo 3D BrainFacts */}
         <div style={{ position: "relative", flexShrink: 0, width: zoomed ? "100%" : 400 }}>
           <div style={{
             width: "100%", height: iframeH,
             borderRadius: 10, border: `1px solid ${border}40`,
             overflow: "hidden", background: "#0A1018",
             position: "relative",
-          }}>
-            {!iframeReady && (
+          }}> {!iframeReady && (
               <div style={{
                 position: "absolute", inset: 0,
                 display: "flex", alignItems: "center", justifyContent: "center",
                 color: textMuted, fontSize: 12, fontFamily: font, zIndex: 1,
-              }}>
-                Carregando modelo 3D...
+              }}> Carregando modelo 3D...
               </div>
             )}
             <iframe
-              src="https://www.z-anatomy.com/"
-              title="Modelo 3D do Cérebro — Z-Anatomy"
-              style={{
+              src="https://www.z-anatomy.com/" title="Modelo 3D do Cérebro — Z-Anatomy" style={{
                 width: "100%", height: "100%", border: "none",
                 opacity: iframeReady ? 1 : 0, transition: "opacity 0.3s",
               }}
-              loading="lazy"
-              onLoad={() => setIframeReady(true)}
+              loading="lazy" onLoad={() => setIframeReady(true)}
             />
           </div>
-          <div style={{ fontSize: 9, color: textDim, marginTop: 4, textAlign: "center", fontFamily: font }}>
-            Modelo 3D interativo — Z-Anatomy (CC BY-SA 4.0)
+          <div style={{ fontSize: 9, color: textDim, marginTop: 4, textAlign: "center", fontFamily: font }}> Modelo 3D interativo — Z-Anatomy (CC BY-SA 4.0)
           </div>
-        </div>
-
-        {/* Menu lateral de zonas */}
+        </div> {/* Menu lateral de zonas */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 190 }}>
-          <div style={{ fontSize: 10, fontWeight: 600, color: textMuted, marginBottom: 4 }}>
-            Zonas Cerebrais — clique para marcar
-          </div>
-          {BRAIN_ZONES.map(z => {
+          <div style={{ fontSize: 10, fontWeight: 600, color: textMuted, marginBottom: 4 }}> Zonas Cerebrais — clique para marcar
+          </div> {BRAIN_ZONES.map(z => {
             const s = getZoneState(z.id);
             const col = zoneColor(z.id);
             return (
@@ -118,8 +106,7 @@ export default function BrainMap({ value = [], onChange, colors }) {
                   cursor: "pointer", fontFamily: font, transition: "all 0.12s",
                   textAlign: "left", lineHeight: 1.4,
                 }}>
-                <span style={{ minWidth: 16, fontWeight: 800, fontSize: 12, color: s ? col : textDim }}>
-                  {s ? (s.afetado === false ? "✓" : "✗") : "○"}
+                <span style={{ minWidth: 16, fontWeight: 800, fontSize: 12, color: s ? col : textDim }}> {s ? (s.afetado === false ? "" : "x ") : "○"}
                 </span>
                 <span style={{ fontWeight: 600 }}>{z.label}</span>
                 <span style={{ color: textDim, fontSize: 10, marginLeft: "auto", opacity: 0.7 }}>{z.desc}</span>
@@ -127,8 +114,7 @@ export default function BrainMap({ value = [], onChange, colors }) {
             );
           })}
           {value.length > 0 && (
-            <div style={{ marginTop: 6, fontSize: 10, color: textMuted, fontFamily: font }}>
-              {value.filter(v => v.afetado !== false).length} afetada(s) · {value.filter(v => v.afetado === false).length} preservada(s)
+            <div style={{ marginTop: 6, fontSize: 10, color: textMuted, fontFamily: font }}> {value.filter(v => v.afetado !== false).length} afetada(s) · {value.filter(v => v.afetado === false).length} preservada(s)
             </div>
           )}
           <div style={{ marginTop: 4, display: "flex", gap: 8, fontSize: 9, color: textDim, fontFamily: font }}>

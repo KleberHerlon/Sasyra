@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useIntegrations } from "../hooks/useIntegrations";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", cardAlt: "var(--cardAlt)",
@@ -18,7 +19,7 @@ const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const inp = (extra = {}) => ({ width: "100%", boxSizing: "border-box", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, fontSize: 13, padding: "9px 12px", outline: "none", fontFamily: F, ...extra });
 const sel = (extra = {}) => ({ ...inp(), cursor: "pointer", ...extra });
 const lbl = (extra = {}) => ({ display: "block", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: C.textMuted, marginBottom: 5, ...extra });
-const primaryBtn = (extra = {}) => ({ background: C.green, color: "#061A0C", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
+const primaryBtn = (extra = {}) => ({ background: C.green, color: "var(--primaryText)", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
 const ghostBtn = (extra = {}) => ({ background: "transparent", color: C.green, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 16px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6, ...extra });
 
 const HOUR_HEIGHT = 52;
@@ -103,24 +104,18 @@ function ApptCard({ appt, compact, onContextMenu }) {
         minHeight: compact ? 16 : 20,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-        {appt.hasRedFlag && <span style={{ color: C.red, fontSize: 10, flexShrink: 0 }}>🚩</span>}
-        <span style={{ fontWeight: 700, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {compact ? appt.patientName?.split(" ")[0] : appt.patientName}
-        </span>
-        {!compact && appt.type && (
+      <div style={{ display: "flex", alignItems: "center", gap: 4 }}> {appt.hasRedFlag && <span style={{ color: C.red, fontSize: 10, flexShrink: 0 }}>Red Flag: </span>}
+        <span style={{ fontWeight: 700, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}> {compact ? appt.patientName?.split("")[0] : appt.patientName}
+        </span> {!compact && appt.type && (
           <span style={{
             fontSize: 8, fontWeight: 700, padding: "1px 5px", borderRadius: 4,
             background: appt.type === "avaliacao" ? C.purpleBg : C.greenBg,
             color: appt.type === "avaliacao" ? C.purple : C.green, flexShrink: 0,
-          }}>
-            {appt.type === "avaliacao" ? "AV" : "S"}
+          }}> {appt.type === "avaliacao" ? "AV" : "S"}
           </span>
         )}
-      </div>
-      {!compact && (
-        <div style={{ fontSize: 9, color: C.textMuted, marginTop: 1 }}>
-          {appt.start}–{appt.end}
+      </div> {!compact && (
+        <div style={{ fontSize: 9, color: C.textMuted, marginTop: 1 }}> {appt.start}–{appt.end}
         </div>
       )}
     </div>
@@ -136,8 +131,7 @@ function StatusLegend() {
     { s: "bloqueado", label: "Bloqueado" },
   ];
   return (
-    <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-      {items.map(({ s, label }) => {
+    <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}> {items.map(({ s, label }) => {
         const st = STATUS_MAP[s];
         return (
           <div key={s} style={{ display: "flex", alignItems: "center", gap: 5 }}>
@@ -162,8 +156,7 @@ function DeleteConfirmModal({ open, onClose, onConfirm, appt }) {
         padding: 24, maxWidth: 400, width: "100%", fontFamily: F,
       }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontSize: 18, fontWeight: 800, color: C.red, marginBottom: 8 }}>Excluir agendamento?</div>
-        <div style={{ fontSize: 13, color: C.textSub, lineHeight: 1.6, marginBottom: 16 }}>
-          Esta ação removerá permanentemente o agendamento de <strong>{appt?.patientName}</strong> em {appt?.date} às {appt?.start}.
+        <div style={{ fontSize: 13, color: C.textSub, lineHeight: 1.6, marginBottom: 16 }}> Esta ação removerá permanentemente o agendamento de <strong>{appt?.patientName}</strong> em {formatDateBR(appt?.date)} às {appt?.start}.
           <br /><br />Deseja <strong>Cancelar</strong> (mantém registro) ou <strong>Excluir</strong> permanentemente?
         </div>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -204,15 +197,13 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
           background: C.card, border: `1px solid ${C.border}`, borderRadius: 16,
           padding: 24, maxWidth: 400, width: "100%", fontFamily: F, maxHeight: "90vh", overflow: "auto",
         }} onClick={(e) => e.stopPropagation()}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: C.text, marginBottom: 16 }}>
-            Editar Agendamento
+          <div style={{ fontSize: 16, fontWeight: 800, color: C.text, marginBottom: 16 }}> Editar Agendamento
           </div>
           <div style={{ marginBottom: 12 }}>
             <span style={lbl()}>Paciente</span>
             <select value={editData.patientId} onChange={(e) => setEditData({ ...editData, patientId: e.target.value, patientName: patients.find(p => p.id === Number(e.target.value))?.nome || "" })}
               style={sel()}>
-              <option value="">Selecionar paciente…</option>
-              {patients.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              <option value="">Selecionar paciente…</option> {patients.map(p =><option key={p.id} value={p.id}>{p.nome}</option>)}
             </select>
           </div>
           <div style={{ marginBottom: 12 }}>
@@ -225,8 +216,7 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
           </div>
           <div style={{ marginBottom: 12 }}>
             <span style={lbl()}>Status</span>
-            <select value={editData.status} onChange={(e) => setEditData({ ...editData, status: e.target.value })} style={sel()}>
-              {Object.entries(STATUS_MAP).map(([k, v]) => (
+            <select value={editData.status} onChange={(e) => setEditData({ ...editData, status: e.target.value })} style={sel()}> {Object.entries(STATUS_MAP).map(([k, v]) => (
                 <option key={k} value={k}>{v.label}</option>
               ))}
             </select>
@@ -265,14 +255,11 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
           background: s.bg, padding: "18px 22px",
           borderBottom: `1px solid ${C.border}`,
           display: "flex", alignItems: "flex-start", gap: 12,
-        }}>
-          {!isBlock && appt.hasRedFlag && <span style={{ fontSize: 20 }}>🚩</span>}
+        }}> {!isBlock && appt.hasRedFlag && <span style={{ fontSize: 20 }}>Red Flag: </span>}
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: C.text, marginBottom: 2 }}>
-              {isBlock ? "Horário Bloqueado" : appt.patientName}
+            <div style={{ fontSize: 16, fontWeight: 800, color: C.text, marginBottom: 2 }}> {isBlock ? "Horário Bloqueado" : appt.patientName}
             </div>
-            <div style={{ fontSize: 12, color: C.textSub }}>
-              {appt.date} • {appt.start}–{appt.end}
+            <div style={{ fontSize: 12, color: C.textSub }}> {formatDateBR(appt.date)} • {appt.start}–{appt.end}
             </div>
           </div>
           <span style={{
@@ -282,24 +269,18 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
           }}>{s.label}</span>
         </div>
 
-        <div style={{ padding: "16px 22px" }}>
-          {!isBlock && (
+        <div style={{ padding: "16px 22px" }}> {!isBlock && (
             <>
-              <div style={{ fontSize: 12, color: C.textSub, marginBottom: 4 }}>
-                Tipo: <strong style={{ color: C.text }}>{appt.type === "avaliacao" ? "Avaliação" : "Sessão"}</strong>
+              <div style={{ fontSize: 12, color: C.textSub, marginBottom: 4 }}> Tipo: <strong style={{ color: C.text }}>{appt.type === "avaliacao" ? "Avaliação" : "Sessão"}</strong>
               </div>
               <div style={{ fontSize: 12, color: C.textSub, marginBottom: 4, display: "flex", alignItems: "center", gap: 8 }}>
-                <span>Telefone: <strong style={{ color: C.text }}>{appt.phone || "—"}</strong></span>
-                {appt.phone && (
+                <span>Telefone: <strong style={{ color: C.text }}>{appt.phone || "—"}</strong></span> {appt.phone && (
                   <button onClick={() => onWhatsAppReminder?.(appt)}
-                    style={{ ...ghostBtn({ fontSize: 10, padding: "2px 8px" }), color: "#25D366", border: "1px solid #25D36650" }}>
-                    📲 Lembrete
+                    style={{ ...ghostBtn({ fontSize: 10, padding: "2px 8px" }), color: "#25D366", border: "1px solid #25D36650" }}> Lembrete
                   </button>
                 )}
-              </div>
-              {appt.convenio && (
-                <div style={{ fontSize: 12, color: C.textSub, marginBottom: 14 }}>
-                  Convênio: <strong style={{ color: C.text }}>{appt.convenio}</strong>
+              </div> {appt.convenio && (
+                <div style={{ fontSize: 12, color: C.textSub, marginBottom: 14 }}> Convênio: <strong style={{ color: C.text }}>{appt.convenio}</strong>
                 </div>
               )}
 
@@ -308,14 +289,12 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
                   background: C.greenBg, border: `1px solid ${C.green}40`, borderRadius: 10,
                   padding: "12px 14px", marginBottom: 16,
                 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: C.green, marginBottom: 8 }}>
-                    {appt.type === "avaliacao" ? "Iniciar Avaliação" : "Registrar Sessão"}
+                  <div style={{ fontSize: 11, fontWeight: 700, color: C.green, marginBottom: 8 }}> {appt.type === "avaliacao" ? "Iniciar Avaliação" : "Registrar Sessão"}
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button onClick={() => onStartSession?.(appt)} style={{
                       ...primaryBtn(), fontSize: 11, padding: "7px 14px", flex: 1, justifyContent: "center",
-                    }}>
-                      {appt.type === "avaliacao" ? "📋 Abrir Anamnese" : "📝 Nova Evolução"}
+                    }}> {appt.type === "avaliacao" ? " Abrir Anamnese" : " Nova Evolução"}
                     </button>
                   </div>
                 </div>
@@ -325,23 +304,19 @@ function ApptDetailModal({ open, onClose, appt, patients, onStartSession, onEdit
 
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button onClick={() => { if (appt.type !== "bloqueio") setTab("edit"); else { onEdit?.(appt); onClose?.(); } }}
-              style={ghostBtn({ fontSize: 11, padding: "6px 12px" })}>✏️ Reagendar</button>
-            {appt.status === "agendado" && !isBlock && (
+              style={ghostBtn({ fontSize: 11, padding: "6px 12px" })}>Editar Reagendar</button> {appt.status === "agendado" && !isBlock && (
               <button onClick={() => { onCancel?.(appt, "cancelado_paciente"); onClose?.(); }}
-                style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.amber, border: `1px solid ${C.amber}50` }}>
-                ❌ Cancelar Atendimento
+                style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.amber, border: `1px solid ${C.amber}50` }}> Cancelar Atendimento
               </button>
             )}
             {appt.type === "bloqueio" && (
-              <button onClick={() => { onDelete?.(appt.id); onClose?.(); }}
-                style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.red, border: `1px solid ${C.red}50` }}>
-                🗑️ Remover Bloqueio
+              <button onClick={() => { onDelete?.(appt); onClose?.(); }}
+                style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.red, border: `1px solid ${C.red}50` }}> Excluir Remover Bloqueio
               </button>
             )}
             {(appt.status === "concluido" || appt.status === "cancelado_paciente" || appt.status === "falta_injustificada") && (
-              <button onClick={() => { onDelete?.(appt.id); onClose?.(); }}
-                style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.red, border: `1px solid ${C.red}50` }}>
-                🗑️ Excluir
+              <button onClick={() => { onDelete?.(appt); onClose?.(); }}
+                style={{ ...ghostBtn({ fontSize: 11, padding: "6px 12px" }), color: C.red, border: `1px solid ${C.red}50` }}> Excluir
               </button>
             )}
           </div>
@@ -402,17 +377,13 @@ function MiniForm({ patients, date, startTime, onSave, onClose, existingAppt }) 
         background: C.card, border: `1px solid ${C.border}`, borderRadius: 16,
         padding: 22, maxWidth: 380, width: "100%", fontFamily: F,
       }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: C.text, marginBottom: 16 }}>
-          {existingAppt ? "Reagendamento" : isBlock ? "Bloquear Horário" : "Novo Agendamento"}
-        </div>
-
-        {!isBlock && (
+        <div style={{ fontSize: 16, fontWeight: 800, color: C.text, marginBottom: 16 }}> {existingAppt ? "Reagendamento" : isBlock ? "Bloquear Horário" : "Novo Agendamento"}
+        </div> {!isBlock && (
           <div style={{ marginBottom: 12 }}>
             <span style={lbl()}>Paciente</span>
             <select value={f.patientId} onChange={(e) => setF({ ...f, patientId: e.target.value })}
               style={sel()}>
-              <option value="">Selecionar paciente…</option>
-              {patients.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              <option value="">Selecionar paciente…</option> {patients.map(p =><option key={p.id} value={p.id}>{p.nome}</option>)}
             </select>
           </div>
         )}
@@ -443,20 +414,18 @@ function MiniForm({ patients, date, startTime, onSave, onClose, existingAppt }) 
             <input type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} style={inp()} />
           </div>
           <div>
-            <span style={lbl()}> </span>
+            <span style={lbl()}></span>
             <button onClick={handleSave}
               disabled={!isBlock && !f.patientId}
               style={{
                 ...primaryBtn({ width: "100%", justifyContent: "center", padding: "10px", fontSize: 13 }),
                 opacity: (!isBlock && !f.patientId) ? 0.4 : 1,
-              }}>
-              {existingAppt ? "Confirmar Alteração" : "Agendar"}
+              }}> {existingAppt ? "Confirmar Alteração" : "Agendar"}
             </button>
           </div>
         </div>
 
-        <button onClick={onClose} style={{ ...ghostBtn({ width: "100%", justifyContent: "center", fontSize: 12 }) }}>
-          Cancelar
+        <button onClick={onClose} style={{ ...ghostBtn({ width: "100%", justifyContent: "center", fontSize: 12 }) }}> Cancelar
         </button>
       </div>
     </div>
@@ -465,12 +434,10 @@ function MiniForm({ patients, date, startTime, onSave, onClose, existingAppt }) 
 
 function DayColumn({ date, appointments, onDrop, onApptClick, compact, weekend }) {
   const hours = Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i);
-  const dayAppts = useMemo(() =>
-    appointments.filter(a => a.date === dateStr(date) && a.status !== "bloqueado"),
+  const dayAppts = useMemo(() => appointments.filter(a => a.date === dateStr(date) && a.status !== "bloqueado"),
     [appointments, date]
   );
-  const blocks = useMemo(() =>
-    appointments.filter(a => a.date === dateStr(date) && a.status === "bloqueado"),
+  const blocks = useMemo(() => appointments.filter(a => a.date === dateStr(date) && a.status === "bloqueado"),
     [appointments, date]
   );
 
@@ -515,15 +482,12 @@ function DayColumn({ date, appointments, onDrop, onApptClick, compact, weekend }
         background: today ? C.greenBg : "transparent",
         fontWeight: today ? 800 : 400,
       }}>
-        <div style={{ fontSize: compact ? 9 : 10, color: C.textMuted, textTransform: "uppercase" }}>
-          {date.toLocaleDateString("pt-BR", { weekday: compact ? "narrow" : "short" })}
+        <div style={{ fontSize: compact ? 9 : 10, color: C.textMuted, textTransform: "uppercase" }}> {date.toLocaleDateString("pt-BR", { weekday: compact ? "narrow" : "short" })}
         </div>
-        <div style={{ fontSize: compact ? 12 : 16, fontWeight: 700, color: today ? C.green : C.text }}>
-          {date.getDate()}
+        <div style={{ fontSize: compact ? 12 : 16, fontWeight: 700, color: today ? C.green : C.text }}> {date.getDate()}
         </div>
       </div>
-      <div style={{ position: "relative" }}>
-        {hours.map(h => {
+      <div style={{ position: "relative" }}> {hours.map(h => {
           const apptsInSlot = getApptsForHour(h);
           const blocksInSlot = getBlocksForHour(h);
           const hasBlock = blocksInSlot.length > 0;
@@ -540,15 +504,13 @@ function DayColumn({ date, appointments, onDrop, onApptClick, compact, weekend }
                 background: hasBlock ? `${C.cardAlt}70` : "transparent",
                 transition: "background 0.15s",
               }}
-            >
-              {hasBlock && (
+            > {hasBlock && (
                 <div style={{
                   position: "absolute", inset: 0, display: "flex", alignItems: "center",
                   justifyContent: "center", fontSize: 9, color: C.textMuted,
                   fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase",
                   pointerEvents: "none",
-                }}>
-                  {blocksInSlot.map(b => b.patientName).join(", ")}
+                }}> {blocksInSlot.map(b => b.patientName).join(", ")}
                 </div>
               )}
               {apptsInSlot.map(a => (
@@ -564,8 +526,7 @@ function DayColumn({ date, appointments, onDrop, onApptClick, compact, weekend }
 
 function MonthCell({ date, appointments, onApptClick, onDrop }) {
   const today = isSameDay(new Date(), date);
-  const dayAppts = useMemo(() =>
-    appointments.filter(a => a.date === dateStr(date)),
+  const dayAppts = useMemo(() => appointments.filter(a => a.date === dateStr(date)),
     [appointments, date]
   );
 
@@ -590,15 +551,12 @@ function MonthCell({ date, appointments, onApptClick, onDrop }) {
       <div style={{
         fontSize: 11, fontWeight: today ? 800 : 400, color: today ? C.green : C.text,
         marginBottom: 2,
-      }}>
-        {date.getDate()}
-      </div>
-      {dayAppts.slice(0, 3).map(a => (
+      }}> {date.getDate()}
+      </div> {dayAppts.slice(0, 3).map(a => (
         <ApptCard key={a.id} appt={a} compact onContextMenu={onApptClick} />
       ))}
       {dayAppts.length > 3 && (
-        <div style={{ fontSize: 9, color: C.textMuted, marginTop: 1 }}>
-          +{dayAppts.length - 3} mais
+        <div style={{ fontSize: 9, color: C.textMuted, marginTop: 1 }}> +{dayAppts.length - 3} mais
         </div>
       )}
     </div>
@@ -702,8 +660,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
     });
     googleCalendar.syncAppointment(appt).then(eventId => {
       if (eventId && eventId !== appt.googleEventId) {
-        setAppointments(prev => prev.map(a =>
-          a.id === appt.id ? { ...a, googleEventId: eventId } : a
+        setAppointments(prev => prev.map(a => a.id === appt.id ? { ...a, googleEventId: eventId } : a
         ));
       }
     }).catch(() => {});
@@ -757,8 +714,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
       .catch(() => {});
   }, [whatsApp]);
 
-  const blockedAppts = useMemo(() =>
-    appointments.filter(a => a.status === "bloqueado"),
+  const blockedAppts = useMemo(() => appointments.filter(a => a.status === "bloqueado"),
     [appointments]
   );
 
@@ -786,12 +742,11 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button onClick={() => onNavigate?.("patients")} style={{ ...ghostBtn({ padding: "5px 10px", fontSize: 11 }), color: C.textSub }}>← Pacientes</button>
-            <button onClick={() => onNavigate?.("financeiro")} style={ghostBtn({ padding: "5px 10px", fontSize: 11 })}>💰 Financeiro</button>
+            <button onClick={() => onNavigate?.("financeiro")} style={ghostBtn({ padding: "5px 10px", fontSize: 11 })}> Financeiro</button>
           </div>
-          <span style={{ fontWeight: 800, fontSize: 16, color: C.text }}>📅 Agenda</span>
+          <span style={{ fontWeight: 800, fontSize: 16, color: C.text }}> Agenda</span>
           <button onClick={() => { setMiniFormData(null); setShowMiniForm(true); }}
-            style={primaryBtn({ padding: "5px 14px", fontSize: 12 })}>
-            + Novo
+            style={primaryBtn({ padding: "5px 14px", fontSize: 12 })}> + Novo
           </button>
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -801,8 +756,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
             <button onClick={handleNext} style={ghostBtn({ padding: "4px 8px", fontSize: 13 })}>▶</button>
             <span style={{ fontWeight: 700, fontSize: 14, color: C.text }}>{navTitle}</span>
           </div>
-          <div style={{ display: "flex", gap: 3 }}>
-            {[
+          <div style={{ display: "flex", gap: 3 }}> {[
               { k: "day", l: "Dia" },
               { k: "week", l: "Semana" },
               { k: "month", l: "Mês" },
@@ -825,27 +779,22 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
       <div style={{ padding: "6px 16px", display: "flex", gap: 8, borderBottom: `1px solid ${C.borderLight}`, background: C.cardAlt }}>
         <div style={{ flex: 1, position: "relative" }}>
           <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="🔍 Buscar paciente na agenda…"
-            style={{ ...inp({ paddingLeft: 28, fontSize: 12 }), background: C.surface }} />
+            placeholder=" Buscar paciente na agenda…" style={{ ...inp({ paddingLeft: 28, fontSize: 12 }), background: C.surface }} />
         </div>
         <select value={filterProfessional} onChange={(e) => setFilterProfessional(e.target.value)}
           style={{ ...sel({ width: "auto", minWidth: 120, fontSize: 12 }) }}>
           <option value="all">Todos profissionais</option>
           <option value="me">Meus agendamentos</option>
         </select>
-      </div>
-
-      {view === "day" && (
+      </div> {view === "day" && (
         <div style={{ flex: 1, display: "flex", overflow: "auto" }}>
           <div style={{ minWidth: 60, borderRight: `1px solid ${C.border}` }}>
-            <div style={{ height: 40 }} />
-            {Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i).map(h => (
+            <div style={{ height: 40 }} /> {Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i).map(h => (
               <div key={h} style={{
                 height: HOUR_HEIGHT, borderBottom: `1px solid ${C.borderLight}`,
                 display: "flex", alignItems: "flex-start", justifyContent: "center",
                 paddingTop: 2, fontSize: 10, color: C.textMuted,
-              }}>
-                {formatTime(h, 0)}
+              }}> {formatTime(h, 0)}
               </div>
             ))}
           </div>
@@ -863,18 +812,15 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
       {view === "week" && (
         <div style={{ flex: 1, display: "flex", overflow: "auto" }}>
           <div style={{ minWidth: 48, borderRight: `1px solid ${C.border}` }}>
-            <div style={{ height: 40 }} />
-            {Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i).map(h => (
+            <div style={{ height: 40 }} /> {Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i).map(h => (
               <div key={h} style={{
                 height: HOUR_HEIGHT, borderBottom: `1px solid ${C.borderLight}`,
                 display: "flex", alignItems: "flex-start", justifyContent: "center",
                 paddingTop: 2, fontSize: 9, color: C.textMuted,
-              }}>
-                {formatTime(h, 0)}
+              }}> {formatTime(h, 0)}
               </div>
             ))}
-          </div>
-          {weekDays.map((d, i) => (
+          </div> {weekDays.map((d, i) => (
             <DayColumn
               key={i}
               date={d}
@@ -890,8 +836,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
 
       {view === "month" && (
         <div style={{ flex: 1, overflow: "auto", padding: 8 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 1 }}>
-            {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(d => (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 1 }}> {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(d => (
               <div key={d} style={{
                 fontSize: 10, fontWeight: 700, color: C.textMuted,
                 textTransform: "uppercase", textAlign: "center",
