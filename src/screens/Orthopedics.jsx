@@ -394,19 +394,19 @@ export default function Orthopedics({
     if (!queixa) return;
     const regions = detectLocalDor(queixa);
     if (regions.length === 0) return;
+    const suggested = [...new Set(regions.map(r => REGION_TO_JOINT[r]).filter(Boolean))];
+    if (suggested.length === 0) return;
     setGonio(g => {
-      const currentJoints = g.map(row => row.joint);
-      const jointsToAdd = [...new Set(regions.map(r => REGION_TO_JOINT[r]).filter(Boolean))].filter(j => !currentJoints.includes(j));
-      if (jointsToAdd.length === 0) return g;
-      const existing = [...g];
-      const onlyEmpty = existing.length === 1 && !existing[0].joint && !existing[0].movement && !existing[0].value;
-      if (onlyEmpty) {
-        existing[0] = { ...existing[0], joint: jointsToAdd[0] };
-        jointsToAdd.slice(1).forEach(j => existing.push({ id: _gId++, joint: j, movement: "", value: "" }));
-      } else {
-        jointsToAdd.forEach(j => existing.push({ id: _gId++, joint: j, movement: "", value: "" }));
-      }
-      return existing;
+      // Substitui as linhas auto-sugeridas pela condição atual e preserva as
+      // preenchidas manualmente — evita segmento obsoleto (ex.: joelho/tornozelo
+      // de uma queixa anterior) contaminando a CIF de lombalgia.
+      const manual = g.filter(r => (r.movement && r.movement !== "") || (r.value && r.value !== ""));
+      const next = [...manual];
+      suggested.forEach(j => {
+        if (!next.some(r => r.joint === j)) next.push({ id: _gId++, joint: j, movement: "", value: "" });
+      });
+      if (next.length === 0) next.push({ id: _gId++, joint: "", movement: "", value: "" });
+      return next;
     });
   }, [queixa]);
 

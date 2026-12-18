@@ -139,13 +139,13 @@ export default function Assessment({
       .filter(a => a.patientId === patientId)
       .sort((a, b) => (b.id || 0) - (a.id || 0));
     // Deduplicação apenas de exibição (legado): mantém o registro original no store.
+    // Usa conteúdo clínico (ignora data/id) para exibir uma única versão de cada avaliação.
     const seen = new Set();
     return list.filter(a => {
-      const key = a.contentHash
-        || [a.queixa, a.evaMov ?? "", Array.isArray(a.localDor) ? a.localDor.join(",") : "", a.hda]
-          .map(v => String(v ?? "").trim().toLowerCase())
-          .filter(Boolean)
-          .join("|");
+      const key = [a.queixa, a.evaMov ?? "", Array.isArray(a.localDor) ? a.localDor.join(",") : "", a.hda, a.diagnosticoCinesio]
+        .map(v => String(v ?? "").trim().toLowerCase())
+        .filter(Boolean)
+        .join("|");
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
