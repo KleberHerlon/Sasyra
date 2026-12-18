@@ -84,11 +84,17 @@ export function useSubscription() {
   const subRef = useRef(sub);
   subRef.current = sub;
 
+  const lastRefreshRef = useRef(0);
+
   const refreshFromServer = useCallback(async () => {
     if (!isSupabaseEnabled()) {
       setHydrated(true);
       return null;
     }
+    // Evita disparos duplicados (mount + onAuthStateChange) no carregamento inicial.
+    const now = Date.now();
+    if (now - lastRefreshRef.current < 3000) return null;
+    lastRefreshRef.current = now;
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const userId = sessionData?.session?.user?.id;

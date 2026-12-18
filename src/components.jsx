@@ -1286,8 +1286,9 @@ export function OnboardingDica({ dicas, storageKey }) {
   );
 }
 
-export function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }) {
+export function CollapsibleSection({ title, icon, badge, status, statusLabels, expanded, onToggle, children }) {
   const isMobile = useMediaQuery("(max-width:767px)");
+  const isDone = status === "completed";
   return (
     <div style={{ ...cardStyle(), padding: isMobile ? "14px 12px" : "20px 22px" }}>
       <div onClick={onToggle}
@@ -1295,6 +1296,17 @@ export function CollapsibleSection({ title, icon, badge, expanded, onToggle, chi
         <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+        {status && (
+          <span style={{
+            fontSize: 10, fontWeight: 700, letterSpacing: "0.04em", borderRadius: 999, padding: "3px 9px",
+            background: isDone ? "var(--emeraldBg)" : "var(--cardAlt)",
+            color: isDone ? "var(--emerald)" : "var(--textMuted)",
+            border: `1px solid ${isDone ? "rgba(5, 150, 105, 0.25)" : "var(--border)"}`,
+            whiteSpace: "nowrap",
+          }}>
+            {isDone ? (statusLabels?.completed || "Preenchido") : (statusLabels?.pending || "Pendente")}
+          </span>
+        )}
       </div> {expanded && <div>{children}</div>}
     </div>
   );

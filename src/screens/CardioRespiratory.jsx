@@ -712,7 +712,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
           <>
             <BridgeAlerts studentId={sid} />
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <Section title="Anamnese Cardiorrespiratória">
+            <CollapsibleSection title="Anamnese Cardiorrespiratória" status={queixaCardio ? "completed" : "pending"} expanded={expandedSections.includes("anamnese")} onToggle={()=>toggleSection("anamnese")}>
               <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação cardiorrespiratória, queixa principal, histórico e fatores de risco do paciente.
               </div>
               <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
@@ -782,13 +782,15 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <TagSelect options={["Deambular","Subir escadas","AVDs domésticas","Trabalho","Atividade sexual","Exercício físico","Carregar peso","Deitar-se","Dirigir"]}
                   value={limitacoesCardio} onChange={setLimitacoesCardio} activeColor={C.red} />
               </div>
-            </Section>
+            </CollapsibleSection>
 
-            <GeneralAssessment storageKey="cardio" studentId={sid} colors={{ ...C, accent: C.red }} initialBodyPain={localDor} sex={student?.sexo} />
+            <CollapsibleSection title="Avaliação Geral" status={(localDor && localDor.length > 0) ? "completed" : "pending"} expanded={expandedSections.includes("geral")} onToggle={()=>toggleSection("geral")}>
+              <GeneralAssessment storageKey="cardio" studentId={sid} colors={{ ...C, accent: C.red }} initialBodyPain={localDor} sex={student?.sexo} />
+            </CollapsibleSection>
 
             <CifSection cifSuggestions={cifSuggestionsCardio} autoCif={autoCifCardio} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 
-            <Section title="Exame Físico">
+            <CollapsibleSection title="Exame Físico" status={(fc || fr || spo2 || paSist || paDiast) ? "completed" : "pending"} expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
                 <NumericField label="Frequência Cardíaca (FC)" value={fc} onChange={setFc} unit="bpm" min={20} max={220} />
                 <NumericField label="Frequência Respiratória (FR)" value={fr} onChange={setFr} unit="irpm" min={4} max={60} />
@@ -833,9 +835,9 @@ export default function CardioRespiratory({ user, student, students, allPatients
                   <SingleSelect options={["Ausente","Turgência jugular leve ( < 5 cm)","Turgência jugular moderada (5-10 cm)","Turgência jugular grave ( > 10 cm)"]} value={jugular} onChange={setJugular} activeColor={C.red} />
                 </div>
               </div>
-            </Section>
+            </CollapsibleSection>
 
-            <Section title="Classificação Funcional">
+            <CollapsibleSection title="Classificação Funcional" status={(nyha || borg || mrcDispneia) ? "completed" : "pending"} expanded={expandedSections.includes("funcional")} onToggle={()=>toggleSection("funcional")}>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>NYHA — Classificação Funcional (Insuficiência Cardíaca)</span>
                 <SingleSelect options={[
@@ -859,7 +861,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                   { value:"4", label:"4 — Falta de ar ao vestir-se/sair de casa" },
                 ]} value={mrcDispneia} onChange={setMrcDispneia} activeColor={C.red} />
               </div>
-            </Section>
+            </CollapsibleSection>
 
             <CollapsibleSub title="Prescrição de Exercício" defaultOpen={false}>
               <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Parâmetros para prescrição segura do programa de reabilitação cardiorrespiratória.</div>
@@ -878,7 +880,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               <div style={{marginTop:8}}><span style={lbl()}>Observações / Precauções</span><textarea value={obsExercicio} onChange={e=>setObsExercicio(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Precauções específicas, progressão planejada, critérios de interrupção..." /></div>
             </CollapsibleSub>
 
-            <Section title="Teste de Caminhada 6 Minutos">
+            <CollapsibleSection title="Teste de Caminhada 6 Minutos" status={tc6mDistancia ? "completed" : "pending"} expanded={expandedSections.includes("tc6m")} onToggle={()=>toggleSection("tc6m")}>
               <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação funcional submáxima. Registre a distância percorrida em 6 minutos e SpO₂ final.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
@@ -890,9 +892,9 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 if (!tc6m) return null;
                 return <div style={{marginTop:10,fontSize:11,color:tc6m.color,fontWeight:600}}>% Predito: {tc6m.pctPredito}% ({tc6mDistancia}m / {tc6m.predito}m previsto — Enright &amp; Sherrill · {tc6m.interpretation})</div>;
               })()}
-            </Section>
+            </CollapsibleSection>
 
-            <Section title="Espirometria">
+            <CollapsibleSection title="Espirometria" status={(cvf || vef1) ? "completed" : "pending"} expanded={expandedSections.includes("espirometria")} onToggle={()=>toggleSection("espirometria")}>
               <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Valores espirométricos para avaliação de função pulmonar.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px" }}>
@@ -904,13 +906,13 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 if (!spiro) return null;
                 return <div style={{marginTop:10,fontSize:11,color:spiro.color,fontWeight:600}}>VEF1/CVF calculada: {spiro.ratio}% — {spiro.pattern}</div>;
               })()}
-            </Section>
+            </CollapsibleSection>
 
-            <Section title="Gasometria e Ventilação Mecânica">
+            <CollapsibleSection title="Gasometria e Ventilação Mecânica" status={(gasometryVentilation && (gasometryVentilation.gasometria || gasometryVentilation.ventilacao)) ? "completed" : "pending"} expanded={expandedSections.includes("gasometria")} onToggle={()=>toggleSection("gasometria")}>
               <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Seções opcionais para pacientes críticos ou em suporte ventilatório. Preencha apenas quando aplicável.
               </div>
               <GasometryVentilation C={C} value={gasometryVentilation} onChange={setGasometryVentilation} alturaCm={student?.altura} sexo={student?.sexo} />
-            </Section>
+            </CollapsibleSection>
 
             <div style={card()}>
               <div onClick={() => toggleSection("minnesota")} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", flexWrap:"wrap" }}>
