@@ -8,7 +8,7 @@ const YELLOW_FLAGS = [
   "Isolamento social", "Fadiga crônica", "Sobrecarga do cuidador",
 ];
 
-export default function GeneralAssessment({ storageKey, studentId, colors, onSave, initialBodyPain, pediatric, sex, resetSignal = 0 }) {
+export default function GeneralAssessment({ storageKey, studentId, colors, onSave, initialBodyPain, pediatric, sex, resetSignal = 0, bare = false }) {
   const [bodyPain, setBodyPain] = useState([]);
   const [caraterDor, setCaraterDor] = useState([]);
   const [tempoDor, setTempoDor] = useState("");
@@ -65,16 +65,19 @@ export default function GeneralAssessment({ storageKey, studentId, colors, onSav
     onSave?.();
   };
 
+  // Modo "bare" (embutido em outra seção): salva automaticamente ao mudar os campos.
+  useEffect(() => {
+    if (!bare || !loaded) return;
+    const data = { bodyPain, caraterDor, tempoDor, melhora, piora, yellowFlags };
+    try { localStorage.setItem(storageKeyFull, JSON.stringify(data)); } catch {}
+  }, [bare, loaded, bodyPain, caraterDor, tempoDor, melhora, piora, yellowFlags]);
+
   const renderLabel = (text) => (
     <span style={{ display:"block", fontSize:10, fontWeight:700, letterSpacing:"0.08em", textTransform:"uppercase", color:colors.textMuted, marginBottom:5 }}>{text}</span>
   );
 
-  return (
-    <div style={{ background:colors.card, border:`1px solid ${colors.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14 }}>
-      <h3 style={{ margin:"0 0 16px", fontSize:14, fontWeight:700, color:colors.text, display:"flex", alignItems:"center", gap:8 }}>
-        <span></span> Avaliação Geral
-      </h3>
-
+  const fields = (
+    <>
       <div style={{ marginBottom:14 }}> {renderLabel("Localização da dor")}
         <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:accent, ...colors }} pediatric={pediatric} sex={sex} />
       </div>
@@ -113,6 +116,24 @@ export default function GeneralAssessment({ storageKey, studentId, colors, onSav
           </div>
         )}
       </div>
+    </>
+  );
+
+  if (bare) {
+    return (
+      <div style={{ borderTop: `1px solid ${colors.border}`, marginTop: 18, paddingTop: 18 }}>
+        {fields}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ background:colors.card, border:`1px solid ${colors.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14 }}>
+      <h3 style={{ margin:"0 0 16px", fontSize:14, fontWeight:700, color:colors.text, display:"flex", alignItems:"center", gap:8 }}>
+        <span></span> Avaliação Geral
+      </h3>
+
+      {fields}
 
       <button type="button" onClick={persist}
         style={{ background:accent, color:"#fff", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:"'Inter',sans-serif" }}> Salvar Avaliação Geral

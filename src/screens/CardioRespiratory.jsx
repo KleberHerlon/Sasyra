@@ -724,7 +724,9 @@ export default function CardioRespiratory({ user, student, students, allPatients
                   <span style={{ fontSize:10, color:C.red, opacity:0.7 }}>— digite ou use o microfone</span>
                 </div>
                 <AudioField value={queixaCardio} onChange={v => setQueixaCardio(typeof v === "function" ? v(queixaCardio) : v)} placeholder="Ex: ICC descompensada, DPOC exacerbação, Pós-IAM..." rows={2} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-              </div> {queixaCardio && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+              </div>
+              <GeneralAssessment storageKey="cardio" studentId={sid} colors={{ ...C, accent: C.red }} initialBodyPain={localDor} sex={student?.sexo} bare />
+              {queixaCardio && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px", margin:"0 0 12px 0" }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
                   <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
@@ -782,7 +784,6 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <TagSelect options={["Deambular","Subir escadas","AVDs domésticas","Trabalho","Atividade sexual","Exercício físico","Carregar peso","Deitar-se","Dirigir"]}
                   value={limitacoesCardio} onChange={setLimitacoesCardio} activeColor={C.red} />
               </div>
-              <GeneralAssessment storageKey="cardio" studentId={sid} colors={{ ...C, accent: C.red }} initialBodyPain={localDor} sex={student?.sexo} />
             </CollapsibleSection>
 
             <CollapsibleSection title="Classificação CIF (OMS)" status={(autoCifCardio && autoCifCardio.length > 0) ? "completed" : "pending"} expanded={expandedSections.includes("cif")} onToggle={()=>toggleSection("cif")}>

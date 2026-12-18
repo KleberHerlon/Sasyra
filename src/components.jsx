@@ -191,11 +191,12 @@ export function EvaSlider({ label: lbl2, value, onChange }) {
       {/* Trilha com gradiente suave por faixa de dor (neutra quando não avaliado) */}
       <div style={{ position: "relative", height: 12, borderRadius: 99, background: trackBg, opacity: 0.35, marginBottom: 4, overflow: "hidden" }} />
       <input
+        key={isDefined ? "eva-defined" : "eva-empty"}
         type="range"
         min="0"
         max="10"
         step="1"
-        value={safeVal}
+        value={isDefined ? safeVal : 0}
         onChange={(e) => onChange(Number(e.target.value))}
         aria-label={lbl2}
         style={{
