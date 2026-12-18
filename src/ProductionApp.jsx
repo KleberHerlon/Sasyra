@@ -49,6 +49,7 @@ import SasyraLogo from "./components/SasyraLogo";
 import InstagramLink from "./components/InstagramLink";
 import AppMenu from "./components/AppMenu";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
+import { formatDateBR } from "./core/reports/reportSanitizer";
 import { ModuleIconBadge, formatDisplayName } from "./components/ClinicalIcon";
 import { applyTheme, getInitialTheme } from "./utils/theme";
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "./utils/numericInput";
@@ -386,7 +387,7 @@ function PatientList({
                       )}
                     </div>
                     <div style={{ fontSize: 12, color: C.textMuted, display: "flex", gap: 10, flexWrap: "wrap" }}> {p.sexo && <span>{p.sexo}</span>}
-                      {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
+                      {p.dataNasc && <span>Nasc: {formatDateBR(p.dataNasc)}</span>}
                       {p.profissao && <span>{p.profissao}</span>}
                       {p.convenio && <span>{p.convenio}</span>}
                     </div>
