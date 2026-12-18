@@ -72,14 +72,13 @@ export function useSupabasePatients(userId) {
     setLoading(false);
   }, [userId]);
 
-  useEffect(() => {
-    if (!userId) { setLoading(false); return; }
-    load(1, "");
-  }, [userId, load]);
+  const initialLoadRef = useRef(true);
 
   useEffect(() => {
-    if (!userId) return;
-    const t = setTimeout(() => load(page, search), 300);
+    if (!userId) { setLoading(false); initialLoadRef.current = true; return; }
+    const isFirst = initialLoadRef.current;
+    initialLoadRef.current = false;
+    const t = setTimeout(() => load(page, search), isFirst ? 0 : 300);
     return () => clearTimeout(t);
   }, [page, search, userId, load]);
 

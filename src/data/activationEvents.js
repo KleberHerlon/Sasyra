@@ -9,6 +9,17 @@ import { supabase } from "../lib/supabase";
 
 const LS_KEY = "sasyra_activation_events";
 
+function isSupabaseConfigured() {
+  const url = import.meta.env?.VITE_SUPABASE_URL;
+  const key = import.meta.env?.VITE_SUPABASE_ANON_KEY;
+  return Boolean(
+    url &&
+    url !== "https://sua-url-supabase.supabase.co" &&
+    key &&
+    key !== "sua-anon-key-aqui"
+  );
+}
+
 function hasStorage() {
   return typeof localStorage !== "undefined";
 }
@@ -61,7 +72,7 @@ export function trackActivationEvent(eventType, meta = {}) {
   appendLocal(entry);
 
   const userId = readStoredUserId();
-  if (supabase && userId) {
+  if (isSupabaseConfigured() && supabase && userId) {
     supabase
       .from("activation_events")
       .insert({ user_id: userId, event_type: eventType, meta: entry.meta })

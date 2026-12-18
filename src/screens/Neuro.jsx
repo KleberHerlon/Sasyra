@@ -1271,7 +1271,9 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} resetSignal={generalResetSignal} /> {/*  Dor e Funcionalidade */}
+          <CollapsibleSection title="Avaliação Geral" status={(localDor && localDor.length > 0) ? "completed" : "pending"} expanded={expandedSections.includes("geral")} onToggle={()=>toggleSection("geral")}>
+            <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} resetSignal={generalResetSignal} />
+          </CollapsibleSection>
           <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={v => { setEvaMov(v); enhancer.setPain(p => ({ ...p, evaMov: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} />
