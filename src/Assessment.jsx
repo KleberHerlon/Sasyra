@@ -141,7 +141,11 @@ export default function Assessment({
     // Deduplicação apenas de exibição (legado): mantém o registro original no store.
     const seen = new Set();
     return list.filter(a => {
-      const key = a.contentHash || `${a.date || ""}|${a.queixa || ""}|${a.evaMov ?? ""}`;
+      const key = a.contentHash
+        || [a.queixa, a.evaMov ?? "", Array.isArray(a.localDor) ? a.localDor.join(",") : "", a.hda]
+          .map(v => String(v ?? "").trim().toLowerCase())
+          .filter(Boolean)
+          .join("|");
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
