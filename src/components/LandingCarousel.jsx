@@ -10,25 +10,25 @@ const SLIDES = [
     id: "testes",
     title: "Testes clínicos por segmento",
     subtitle: "Sugestão automática pela queixa e lateralidade",
-    image: null,
+    image: "/screens/01-testes.jpg",
   },
   {
     id: "evolucao",
     title: "Evolução com gráfico de EVA",
     subtitle: "EVA comparável sessão a sessão",
-    image: null,
+    image: "/screens/02-evolucao.jpg",
   },
   {
     id: "relatorio",
     title: "Relatório completo justificado",
     subtitle: "Mapa de dor, CIF, Red Flags e escalas",
-    image: null,
+    image: "/screens/03-relatorio.jpg",
   },
   {
     id: "ia",
     title: "Análise por IA com plano de tratamento",
     subtitle: "Conduta em fases com critérios de avanço",
-    image: null,
+    image: "/screens/04-analise-ia.jpg",
   },
 ];
 
@@ -134,20 +134,24 @@ export default function LandingCarousel({ height = 460 }) {
       onPointerCancel={onPointerUp}
       onPointerLeave={(e) => { if (drag.current.active && touchId.current !== e.pointerId) onPointerUp(); }}
     >
-      <div style={{ aspectRatio: "9 / 16", width: "100%", maxWidth: 300, margin: "0 auto", background: "linear-gradient(165deg,#07130f,#0f6e56)", borderRadius: 22, overflow: "hidden", position: "relative", boxShadow: "0 18px 50px rgba(0,0,0,0.35)" }}>
+      <div style={{ aspectRatio: "4 / 5", width: "100%", maxWidth: 320, margin: "0 auto", background: "linear-gradient(165deg,#07130f,#0f6e56)", borderRadius: 22, overflow: "hidden", position: "relative", boxShadow: "0 18px 50px rgba(0,0,0,0.35)" }}>
         <div style={{ position: "absolute", top: 12, left: 12, right: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "0.08em", color: "#6ee7b7", textTransform: "uppercase" }}>SASYRA</span>
           <span style={{ fontSize: 9, color: "#94a3b8" }}>{String(idx + 1).padStart(2, "0")}/{String(SLIDES.length).padStart(2, "0")}</span>
         </div>
-        <div style={{ padding: "46px 18px 18px", height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
-          <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#fff", letterSpacing: "-0.3px" }}>{SLIDES[idx].title}</h4>
-          <p style={{ margin: "4px 0 14px", fontSize: 11, color: "#94a3b8", lineHeight: 1.4 }}>{SLIDES[idx].subtitle}</p>
-          <div style={{ flex: 1, overflow: "hidden" }}>
-            {SLIDES[idx].image
-              ? <img src={SLIDES[idx].image} alt={SLIDES[idx].title} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 12 }} loading="lazy" />
-              : <MockScreen id={SLIDES[idx].id} />}
+        {SLIDES[idx].image ? (
+          <>
+            <img src={SLIDES[idx].image} alt={SLIDES[idx].title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" />
+            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "48px 16px 16px", background: "linear-gradient(180deg, transparent, rgba(0,0,0,0.82))" }}>
+              <h4 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: "#fff", letterSpacing: "-0.3px" }}>{SLIDES[idx].title}</h4>
+              <p style={{ margin: "4px 0 0", fontSize: 11, color: "#cbd5e1", lineHeight: 1.4 }}>{SLIDES[idx].subtitle}</p>
+            </div>
+          </>
+        ) : (
+          <div style={{ padding: "46px 18px 18px", height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
+            <MockScreen id={SLIDES[idx].id} />
           </div>
-        </div>
+        )}
       </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 14 }}>

@@ -48,6 +48,7 @@ import { getModule, getActiveModules, getLazyModuleComponent } from "./core/modu
 import SasyraLogo from "./components/SasyraLogo";
 import InstagramLink from "./components/InstagramLink";
 import AppMenu from "./components/AppMenu";
+import HelpTips from "./components/HelpTips";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 import { formatDateBR } from "./core/reports/reportSanitizer";
 import { trackActivationEvent, trackLastAccess } from "./data/activationEvents";
@@ -255,15 +256,18 @@ function PatientList({
       <div style={{ maxWidth: 760, margin: "0 auto" }}> {!noHeader && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 28, gap: 12, flexWrap: "wrap" }}>
             <SasyraLogo size="sm" />
-            <AppMenu
-              hasPatient={false}
-              theme={theme}
-              onNavigate={(v) => { if (v === "patients") { /* já está na lista */ } else if (v === "agenda") { onAgenda?.(); } else if (v === "financeiro") { onViewChange?.("financeiro"); } else if (v === "subscription") { onViewChange?.("subscription"); } }}
-              onToggleTheme={onToggleTheme}
-              onLogout={onLogout}
-              onSupport={onSupport}
-              triggerLabel="Menu"
-            />
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <HelpTips moduleId="default" />
+              <AppMenu
+                hasPatient={false}
+                theme={theme}
+                onNavigate={(v) => { if (v === "patients") { /* já está na lista */ } else if (v === "agenda") { onAgenda?.(); } else if (v === "financeiro") { onViewChange?.("financeiro"); } else if (v === "subscription") { onViewChange?.("subscription"); } }}
+                onToggleTheme={onToggleTheme}
+                onLogout={onLogout}
+                onSupport={onSupport}
+                triggerLabel="Menu"
+              />
+            </div>
           </div>
         )}
 
@@ -1042,6 +1046,21 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+function mergeCloudWithLocal(localList, cloudList) {
+  const map = new Map();
+  for (const item of (localList || [])) {
+    if (!item) continue;
+    const key = String(item.id ?? item.nome ?? item.patientId ?? item.date);
+    if (!map.has(key)) map.set(key, item);
+  }
+  for (const item of (cloudList || [])) {
+    if (!item) continue;
+    const key = String(item.id ?? item.nome ?? item.patientId ?? item.date);
+    map.set(key, item);
+  }
+  return Array.from(map.values());
+}
+
 export default function Sasyra() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -1095,13 +1114,19 @@ export default function Sasyra() {
   }, []);
 
   useEffect(() => {
-    if (supabasePatients.length > 0) setPatients(supabasePatients);
+    if (supabasePatients.length > 0) {
+      setPatients(prev => mergeCloudWithLocal(prev.filter(p => !p.archivedAt), supabasePatients));
+    }
   }, [supabasePatients]);
   useEffect(() => {
-    if (supabaseAssessments.length > 0) setAssessmentHistory(supabaseAssessments);
+    if (supabaseAssessments.length > 0) {
+      setAssessmentHistory(prev => mergeCloudWithLocal(prev, supabaseAssessments));
+    }
   }, [supabaseAssessments]);
   useEffect(() => {
-    if (supabaseLogs.length > 0) setLogs(supabaseLogs);
+    if (supabaseLogs.length > 0) {
+      setLogs(prev => mergeCloudWithLocal(prev, supabaseLogs));
+    }
   }, [supabaseLogs]);
 
   const [pt, setPt] = useState({ nome: "", dataNasc: "", sexo: "", lateralidade: "", estadoCivil: "", profissao: "", convenio: "", sessoesAuth: "", telefone: "", peso: "", altura: "", data: new Date().toISOString().slice(0, 10) });

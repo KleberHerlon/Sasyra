@@ -87,42 +87,47 @@ export function useSupabasePatients(userId) {
     const tempId = p.id || Date.now();
     const newP = { ...p, id: tempId, _tempId: true, data: p.data || new Date().toISOString().slice(0, 10) };
     setPatients(prev => [newP, ...prev]);
-    if (!import.meta.env.VITE_SUPABASE_URL) {
-      const clean = { ...newP };
-      delete clean._tempId;
-      const list = lsGet(LOCAL_PATIENTS);
-      list.push(clean);
-      lsSet(LOCAL_PATIENTS, list);
-      return Promise.resolve(clean);
-    }
-    if (!userId) return Promise.resolve(newP);
+
+    // Sempre grava no localStorage (fonte durável local, idempotente).
+    const clean = { ...newP };
+    delete clean._tempId;
+    const list = lsGet(LOCAL_PATIENTS);
+    const i = list.findIndex(x => String(x.id) === String(tempId));
+    if (i >= 0) list[i] = { ...list[i], ...clean };
+    else list.push(clean);
+    lsSet(LOCAL_PATIENTS, list);
+
+    if (!userId || !import.meta.env.VITE_SUPABASE_URL) return Promise.resolve(clean);
     return savePatient(userId, newP)
       .then((saved) => {
         if (saved && saved.id) {
           setPatients((prev) => {
             const next = prev.map((item) => ((item.id || item.nome) === tempId ? { ...item, ...saved, _tempId: false } : item));
-            lsSet(LOCAL_PATIENTS, next);
             return next;
           });
+          const lst = lsGet(LOCAL_PATIENTS);
+          const j = lst.findIndex(x => String(x.id) === String(tempId));
+          if (j >= 0) lst[j] = { ...lst[j], ...saved };
+          lsSet(LOCAL_PATIENTS, lst);
         }
         return saved;
       })
       .catch((err) => {
-        console.error("[useSupabasePatients.addPatient]", err);
-        return newP;
+        console.error("[useSupabasePatients.addPatient] Falha ao sincronizar (mantido local):", err?.message || err);
+        return clean;
       });
   }, [userId]);
 
   const updatePatient = useCallback((id, updates) => {
     setPatients(prev => prev.map(p => (p.id || p.nome) === id ? { ...p, ...updates } : p));
-    if (!import.meta.env.VITE_SUPABASE_URL) {
-      const list = lsGet(LOCAL_PATIENTS);
-      const idx = list.findIndex(p => (p.id || p.nome) === id);
-      if (idx >= 0) { list[idx] = { ...list[idx], ...updates }; lsSet(LOCAL_PATIENTS, list); }
-    } else {
+    // Sempre grava no localStorage primeiro.
+    const list = lsGet(LOCAL_PATIENTS);
+    const idx = list.findIndex(p => (p.id || p.nome) === id);
+    if (idx >= 0) { list[idx] = { ...list[idx], ...updates }; lsSet(LOCAL_PATIENTS, list); }
+    if (import.meta.env.VITE_SUPABASE_URL) {
       debouncerRef.current.schedule(id, async () => {
         const p = await findPatient(userId, id);
-        if (p) savePatient(userId, { ...p, ...updates }).catch(console.error);
+        if (p) savePatient(userId, { ...p, ...updates }).catch((err) => console.error("[useSupabasePatients.updatePatient]", err?.message || err));
       });
     }
   }, [userId]);
@@ -169,29 +174,34 @@ export function useSupabaseAssessments(userId) {
     const clientTempId = a.id || Date.now();
     const optimistic = { ...a, id: clientTempId, _tempId: true };
     setAssessments(prev => [optimistic, ...prev]);
-    if (!import.meta.env.VITE_SUPABASE_URL) {
-      const clean = { ...optimistic };
-      delete clean._tempId;
-      const list = lsGet(LOCAL_ASSESSMENTS);
-      list.unshift(clean);
-      lsSet(LOCAL_ASSESSMENTS, list);
-      return Promise.resolve(clean);
-    }
-    if (!userId) return Promise.resolve(optimistic);
+
+    // Sempre grava no localStorage (fonte durável local, idempotente).
+    const clean = { ...optimistic };
+    delete clean._tempId;
+    const list = lsGet(LOCAL_ASSESSMENTS);
+    const i = list.findIndex(x => String(x.id) === String(clientTempId));
+    if (i >= 0) list[i] = clean;
+    else list.unshift(clean);
+    lsSet(LOCAL_ASSESSMENTS, list);
+
+    if (!userId || !import.meta.env.VITE_SUPABASE_URL) return Promise.resolve(clean);
     return saveAssessment(userId, optimistic)
       .then((saved) => {
         if (saved) {
           setAssessments((prev) => {
             const next = prev.map((item) => (item.id === clientTempId ? { ...saved, _tempId: false } : item));
-            lsSet(LOCAL_ASSESSMENTS, next);
             return next;
           });
+          const lst = lsGet(LOCAL_ASSESSMENTS);
+          const j = lst.findIndex(x => String(x.id) === String(clientTempId));
+          if (j >= 0) lst[j] = saved;
+          lsSet(LOCAL_ASSESSMENTS, lst);
         }
         return saved;
       })
       .catch((err) => {
-        console.error("[useSupabaseAssessments.addAssessment]", err);
-        return optimistic;
+        console.error("[useSupabaseAssessments.addAssessment] Falha ao sincronizar (mantido local):", err?.message || err);
+        return clean;
       });
   }, [userId]);
 
@@ -232,29 +242,34 @@ export function useSupabaseLogs(userId) {
     const clientTempId = l.id || Date.now();
     const optimistic = { ...l, id: clientTempId, _tempId: true };
     setLogs(prev => [optimistic, ...prev]);
-    if (!import.meta.env.VITE_SUPABASE_URL) {
-      const clean = { ...optimistic };
-      delete clean._tempId;
-      const list = lsGet(LOCAL_LOGS);
-      list.unshift(clean);
-      lsSet(LOCAL_LOGS, list);
-      return Promise.resolve(clean);
-    }
-    if (!userId) return Promise.resolve(optimistic);
+
+    // Sempre grava no localStorage (fonte durável local, idempotente).
+    const clean = { ...optimistic };
+    delete clean._tempId;
+    const list = lsGet(LOCAL_LOGS);
+    const i = list.findIndex(x => String(x.id) === String(clientTempId));
+    if (i >= 0) list[i] = clean;
+    else list.unshift(clean);
+    lsSet(LOCAL_LOGS, list);
+
+    if (!userId || !import.meta.env.VITE_SUPABASE_URL) return Promise.resolve(clean);
     return saveLog(userId, optimistic)
       .then((saved) => {
         if (saved) {
           setLogs((prev) => {
             const next = prev.map((item) => (item.id === clientTempId ? { ...saved, _tempId: false } : item));
-            lsSet(LOCAL_LOGS, next);
             return next;
           });
+          const lst = lsGet(LOCAL_LOGS);
+          const j = lst.findIndex(x => String(x.id) === String(clientTempId));
+          if (j >= 0) lst[j] = saved;
+          lsSet(LOCAL_LOGS, lst);
         }
         return saved;
       })
       .catch((err) => {
-        console.error("[useSupabaseLogs.addLog]", err);
-        return optimistic;
+        console.error("[useSupabaseLogs.addLog] Falha ao sincronizar (mantido local):", err?.message || err);
+        return clean;
       });
   }, [userId]);
 

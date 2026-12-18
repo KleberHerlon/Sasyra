@@ -14,10 +14,27 @@ const TRIAL_STEPS = [
   { id: "relatorio", label: "Exporte o relatório em PDF" },
 ];
 
+function currentUserKey() {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("sasyra_auth_user");
+    if (!raw) return null;
+    const u = JSON.parse(raw);
+    return u?.id || u?.email || null;
+  } catch {
+    return null;
+  }
+}
+
+function checklistStorageKey() {
+  const uid = currentUserKey();
+  return uid ? `${TRIAL_CHECKLIST_KEY}:${uid}` : TRIAL_CHECKLIST_KEY;
+}
+
 function loadChecklist() {
   if (typeof localStorage === "undefined") return {};
   try {
-    const raw = localStorage.getItem(TRIAL_CHECKLIST_KEY);
+    const raw = localStorage.getItem(checklistStorageKey());
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
@@ -27,7 +44,7 @@ function loadChecklist() {
 function persistChecklist(state) {
   if (typeof localStorage === "undefined") return;
   try {
-    localStorage.setItem(TRIAL_CHECKLIST_KEY, JSON.stringify(state));
+    localStorage.setItem(checklistStorageKey(), JSON.stringify(state));
   } catch {
     /* ignore */
   }
