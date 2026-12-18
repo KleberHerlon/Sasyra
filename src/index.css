@@ -150,6 +150,23 @@ input[type=number] { -moz-appearance: textfield; }
   opacity: 1;
 }
 
+@keyframes sasyraPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Relatórios: texto corrido justificado; títulos, tabelas, listas e identificação seguem à esquerda */
+.report-sheet p,
+.report-sheet .ai-editorial p,
+.report-sheet .report-block p {
+  text-align: justify;
+  hyphens: auto;
+}
+.report-sheet h1, .report-sheet h2, .report-sheet h3, .report-sheet h4,
+.report-sheet h5, .report-sheet th, .report-sheet td,
+.report-sheet .tag, .report-sheet .chip, .report-sheet .cif-domain,
+.report-sheet .meta-grid { text-align: left; hyphens: none; }
+
 @media (max-width: 767px) {
   .dashboard-summary-grid { grid-template-columns: repeat(2, 1fr) !important; }
 }

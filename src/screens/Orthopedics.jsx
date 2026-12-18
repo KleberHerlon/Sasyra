@@ -11,6 +11,7 @@ import {
   FlaskConical,
   LayoutGrid,
   Lock,
+  LogOut,
   Menu,
   MessageCircle,
   Moon,
@@ -242,6 +243,7 @@ export default function Orthopedics({
   theme = "light",
   onToggleTheme,
   onBackToModules,
+  onLogout,
   paywallModal,
   expressModal,
 }) {
@@ -451,7 +453,8 @@ export default function Orthopedics({
 
   const isEvaValid = evaMov !== null && evaMov !== undefined && evaMov !== "";
   const hasFilledTests = kbList.length > 0 && Object.values(tests || {}).some(v => v !== "" && v !== undefined && v !== null && v !== "Não realizado");
-  const { steps: progSteps, pct: progPct } = useProgress(pt, queixa, isEvaValid ? evaMov : null, gonio, hasFilledTests ? tests : {}, kb);
+  const fisicoDone = Boolean(marcha || edema || palpacao || (postura?.length > 0) || (forca?.some(f => f?.value)));
+  const { steps: progSteps, pct: progPct } = useProgress(pt, queixa, isEvaValid ? evaMov : null, gonio, hasFilledTests ? tests : {}, kb, fisicoDone);
 
   const saveAssessment = () => {
     if (!pid) return;
@@ -1113,6 +1116,16 @@ export default function Orthopedics({
                     {theme === "dark" ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
                   </button>
                 </div>
+
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={() => { setMobileMenuOpen(false); onLogout(); }}
+                    style={{ width: "100%", minHeight: 46, background: C.redBg, border: `1px solid ${C.red}50`, borderRadius: 10, padding: "12px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 14, fontWeight: 700, color: C.red, marginTop: 12, textAlign: "left" }}
+                  >
+                    <LogOut size={17} strokeWidth={1.75} /> Sair
+                  </button>
+                )}
               </div>
 
               <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}` }}>

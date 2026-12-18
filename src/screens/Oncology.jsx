@@ -694,7 +694,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                   <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
                         <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
-                        <span style={{fontSize:9,color:C.textMuted}}>{r.savedAt?.slice(0,10) || r.date}</span>
+                        <span style={{fontSize:9,color:C.textMuted}}>{formatDateBR(r.savedAt || r.date)}</span>
                       </div>
                     ))}
                   </div>

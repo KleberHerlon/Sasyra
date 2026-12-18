@@ -411,8 +411,8 @@ export function buildModuleReportHTML({
 body{font-family:Inter,'Segoe UI',sans-serif;padding:32px;color:#0f172a;line-height:1.65;font-size:13px;max-width:860px;margin:0 auto;background:#fff}
 pre{white-space:pre-wrap;margin:0;font-family:inherit}hr{margin:16px 0;border:none;border-top:1px solid #e2e8f0}
 h1{color:#0e141b;font-size:20px;margin:0}h2{color:#0f6e56;font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
-p{margin:4px 0}
-.tag{display:inline-block;background:#f0fdf4;color:#166534;padding:2px 10px;border-radius:6px;font-size:12px}
+p{margin:4px 0;text-align:justify;hyphens:auto}
+.tag{display:inline-block;background:#f0fdf4;color:#166534;padding:2px 10px;border-radius:6px;font-size:12px;hyphens:none;text-align:left}
 .meta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;font-size:12px}
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
 th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #e2e8f0;vertical-align:top}
