@@ -564,15 +564,18 @@ export function useProgress(patient, queixa, evaMov, gonio, testResults, kb, fis
     return Boolean(g?.joint && g?.movement) && Number.isFinite(num) && num > 0;
   };
 
+  // "ident" é exibido mas NÃO entra no percentual clínico (identificação ≠ clínica).
   const steps = [
-    { key:"ident",  label: t("moduleData.ortopedica.progress.ident"),  done: !!(patient.nome && patient.dataNasc && patient.sexo) },
-    { key:"queixa", label: t("moduleData.ortopedica.progress.queixa"), done: queixa.length > 5 },
-    { key:"dor",    label: t("moduleData.ortopedica.progress.dor"),    done: evaMov !== null && evaMov !== "" },
-    { key:"fisico", label: t("moduleData.ortopedica.progress.fisico"), done: Boolean(fisicoDone) },
-    { key:"gonio",  label: t("moduleData.ortopedica.progress.gonio"),  done: gonio?.some(isMeaningfulGonioRow) },
-    { key:"testes", label: t("moduleData.ortopedica.progress.testes"), done: kb ? Object.values(testResults||{}).some(v=>v && v!=="Não realizado") : false },
+    { key:"ident",  label: t("moduleData.ortopedica.progress.ident"),  done: !!(patient.nome && patient.dataNasc && patient.sexo), counted: false },
+    { key:"queixa", label: t("moduleData.ortopedica.progress.queixa"), done: queixa.length > 5, counted: true },
+    { key:"dor",    label: t("moduleData.ortopedica.progress.dor"),    done: evaMov !== null && evaMov !== "", counted: true },
+    { key:"fisico", label: t("moduleData.ortopedica.progress.fisico"), done: Boolean(fisicoDone), counted: true },
+    { key:"gonio",  label: t("moduleData.ortopedica.progress.gonio"),  done: gonio?.some(isMeaningfulGonioRow), counted: true },
+    { key:"testes", label: t("moduleData.ortopedica.progress.testes"), done: kb ? Object.values(testResults||{}).some(v=>v && v!=="Não realizado") : false, counted: true },
   ];
-  const pct = Math.round((steps.filter(s=>s.done).length / steps.length)*100);
+  const clinicalSteps = steps.filter(s => s.counted !== false);
+  const doneClinical = clinicalSteps.filter(s => s.done).length;
+  const pct = clinicalSteps.length > 0 ? Math.round((doneClinical / clinicalSteps.length) * 100) : 0;
   return { steps, pct };
 }
 

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 import Accordion from "../components/Accordion";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import { AudioField, BodyMap, EvaSlider, TagSelect, SingleSelect, Row, HonorariosCard, NumericField } from "../components";
@@ -527,7 +528,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
                 <div style={{ width:40, height:40, background:C.amberBg, border:`1px solid ${C.amber}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.amber, flexShrink:0 }}>{p.nome[0]?.toUpperCase()}</div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}{p.dataNasc && <span>Nasc: {p.dataNasc}</span>}{p.convenio && <span>{p.convenio}</span>}
+                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}{p.dataNasc && <span>Nasc: {formatDateBR(p.dataNasc)}</span>}{p.convenio && <span>{p.convenio}</span>}
                   </div>
                 </div>
                 <span style={{ color:C.amber, fontSize:16 }}>→</span>
