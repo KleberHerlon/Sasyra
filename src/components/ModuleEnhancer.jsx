@@ -281,11 +281,11 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
   const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
   const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
-  const [f, setF] = useState({ data: new Date().toISOString().slice(0, 10), eva: 0, procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+  const [f, setF] = useState({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
 
   const handleSave = () => {
     addLog({ ...f });
-    setF({ data: new Date().toISOString().slice(0, 10), eva: 0, procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+    setF({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
     setShowForm(false);
   };
 
