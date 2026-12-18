@@ -213,16 +213,17 @@ function PatientList({
   const filteredPatients = useMemo(() => {
       const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const q = norm(search).trim();
-      const result = patients.filter(p => {
+      const qDigits = q.replace(/\D/g, "");
+      return patients.filter(p => {
         const am = p.assignedModules;
         if (am && am.length > 0 && !am.includes("ortopedica")) return false;
         if (!q) return true;
         const nome = norm(p.nome);
         const tel = String(p.telefone || "").replace(/\D/g, "");
-        return nome.includes(q) || tel.includes(q.replace(/\D/g, ""));
+        const nomeMatch = nome.includes(q);
+        const telMatch = qDigits.length > 0 && tel.includes(qDigits);
+        return nomeMatch || telMatch;
       });
-      console.log("[SASYRA-busca] memo: search=", JSON.stringify(search), "| q=", JSON.stringify(q), "| filtrados=", result.length, "| total=", patients.length);
-      return result;
     },
     [patients, search]
   );
