@@ -171,6 +171,8 @@ const ghostBtn = (extra = {}) => ({
 const PROF_LABELS = { fisio: "Fisioterapeuta" };
 
 // ── Patient List (Ortopedia) ──────────────────────────────────────────────────
+let patientSearchCache = "";
+
 function PatientList({
   patients, onSelect, onAdd, onLogout, onAgenda, onViewChange, onSupport,
   user, assessmentHistory, onDelete, onDashboard, plan, theme,
@@ -182,7 +184,8 @@ function PatientList({
   const [f, setF] = useState({ nome: "", dataNasc: "", sexo: "", profissao: "", convenio: "", telefone: "", peso: "", altura: "" });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [assignTarget, setAssignTarget] = useState(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(patientSearchCache);
+  const handleSearchChange = (v) => { patientSearchCache = v; setSearch(v); };
   const [aiTarget, setAiTarget] = useState(null);
   const [aiViewing, setAiViewing] = useState("");
   const isMobile = useMediaQuery("(max-width:767px)");
@@ -307,7 +310,7 @@ function PatientList({
           <div style={{ position: "relative", marginBottom: 16 }}>
             <input
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={e => handleSearchChange(e.target.value)}
               placeholder="Buscar por nome ou telefone…"
               aria-label="Buscar paciente por nome ou telefone"
               style={{ ...inp(), paddingLeft: 36 }}
@@ -1537,12 +1540,12 @@ export default function Sasyra() {
   }
 
   if (appView === "agenda") return (
-    <ErrorBoundary><Suspense fallback={<LazyFallback />}>
+    <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}><Suspense fallback={<LazyFallback />}>
       <Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} />
     </Suspense></ErrorBoundary>
   );
   if (appView === "financeiro") return (
-    <ErrorBoundary><Suspense fallback={<LazyFallback />}>
+    <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}><Suspense fallback={<LazyFallback />}>
       <Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} />
     </Suspense></ErrorBoundary>
   );
