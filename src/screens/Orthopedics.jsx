@@ -715,7 +715,7 @@ export default function Orthopedics({
       id: Date.now(),
       patientId: pid,
       moduleId: "ortopedica",
-      sessaoNum: logs.filter(x => x.patientId === pid).length + 1,
+      sessaoNum: currentLogs.length + 1,
       recordedAt: nowIso,
       recordedBy,
       immutableNotice: true,

@@ -1123,7 +1123,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           <BridgeAlerts studentId={sid} />
       <div style={{ maxWidth:960, margin:"0 auto", padding:isMobile?"12px 8px":"20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
         {tab === "avaliacao" && <> {/*  Histórico de Avaliações */}
-          <Section title="Histórico de Avaliações">            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <CollapsibleSection title="Histórico de Avaliações" badge={assessmentHistory.length > 0 ? `${assessmentHistory.length} salva(s)` : null} expanded={expandedSections.includes("historico")} onToggle={()=>toggleSection("historico")}>            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])loadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
                 <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{formatDateBR(a.date)} — {(a.queixa||"").slice(0,50)}</option>)}
               </select>
@@ -1132,7 +1132,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               <button type="button" onClick={()=>setVideoLibraryOpen(true)} style={{...ghostBtn({padding:"7px 14px",fontSize:12}),color:C.purple,borderColor:`${C.purple}50`}}>Biblioteca de Manobras</button>
               {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
             </div>
-          </Section>
+          </CollapsibleSection>
 
           <PatientIdentification
             student={student}
