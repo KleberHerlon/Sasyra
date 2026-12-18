@@ -13,6 +13,9 @@ import { extractClinicalEntities } from "../utils/clinicalDetection.js";
 import LogoSVG from "../components/LogoSVG";
 import { calcDAS28, calcBASDAI, calcHAQ, calcWOMAC, calcWPI } from "../data/rheumatologyScales";
 import PatientIdentification from "../components/PatientIdentification";
+import BridgeAlerts from "../components/BridgeAlerts";
+import HelpTips from "../components/HelpTips";
+import { NumericField } from "../components";
 
 
 const C = {
@@ -32,17 +35,6 @@ const primaryBtn = (e={}) => ({ background:C.purple, color:"#fff", border:"none"
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.purple, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.purple, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
 
-function NumericField({ label, value, onChange, unit, min, max, step, readOnly }) {
-  return (
-    <div>
-      <span style={lbl()}>{label}</span>
-      <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
-        <input type="number" value={value} min={min} max={max} step={step || 1} onChange={onChange ? (e => onChange(e.target.value)) : undefined} readOnly={readOnly || false}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1, ...(readOnly ? { opacity:0.7, cursor:"not-allowed" } : {}) }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
-      </div>
-    </div>
-  );
-}
 
 function SingleSelect({ options, value, onChange, activeColor }) {
   return (
@@ -495,7 +487,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
           <LogoSVG C={C} F={F}/>
           <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
           {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
-        </div>
+          <HelpTips moduleId="reumatologia" colors={C} />        </div>
         <div style={{ display:"flex", gap:4 }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.purpleBg : "transparent",
@@ -520,10 +512,10 @@ export default function Rheumatology({ student, students, allPatients, currentMo
 
       <div style={{ maxWidth:960, margin:"0 auto", padding:"20px 16px" }}> {tab === "avaliacao" && (
           <>
+            <BridgeAlerts studentId={sid} />
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
             <Section title="Anamnese Reumatológica">
-              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação reumatológica, diagnóstico, tempo de doença, rigidez matinal e articulações envolvidas.
-              </div>
+              <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação reumatológica, diagnóstico, tempo de doença, rigidez matinal e articulações envolvidas.              </div>
               <div style={{ background:"C.redBg", border:"1.5px solid C.red", borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -742,8 +734,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
             </div> {/*  Escalas Padronizadas */}
             <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["FIQ (Fibromyalgia Impact Questionnaire)","BASFI","SDAI","CDAI"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
-                <div style={{marginTop:12}}>
+                             <ScaleSelector scaleNames={["FIQ (Fibromyalgia Impact Questionnaire)","SLEDAI","BASFI","SDAI","CDAI"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (                <div style={{marginTop:12}}>
                   <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
                   <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>

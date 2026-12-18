@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import Accordion from "../components/Accordion";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
-import { AudioField, BodyMap, EvaSlider, TagSelect, SingleSelect, Row, HonorariosCard } from "../components";
+import { AudioField, BodyMap, EvaSlider, TagSelect, SingleSelect, Row, HonorariosCard, NumericField } from "../components";
 import { useMediaQuery } from "../components";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
@@ -10,7 +10,7 @@ import { detectLocalDor, extractClinicalEntities } from "../utils/clinicalDetect
 import { CIF } from "../data/cif.js";
 import { calcPollock7Dobras, calcPollock3Dobras } from "../data/physicalAssessment";
 import { calcBioimpedancia, calcIMC, calcRCQ } from "../core/protocols/anthropometry";
-
+import HelpTips from "../components/HelpTips";
 const C = {
   bg:"#0E141B",surface:"#111822",card:"#19243A",cardAlt:"#162030",
   border:"#1F2E45",borderLight:"#2A3F5C",green:"#4ADE80",greenDim:"#22C55E",
@@ -27,18 +27,6 @@ const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, bor
 const primaryBtn = (e={}) => ({ background:C.amber, color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 20px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.amber, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.amber, e={}) => ({ background:active ? `${activeColor}18` : C.surface, border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textMuted, borderRadius:8, padding:"6px 14px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.12s", ...e });
-
-function NumericField({ label, value, onChange, unit, min, max, step }) {
-  return (
-    <div>
-      <span style={lbl()}>{label}</span>
-      <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
-        <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
-      </div>
-    </div>
-  );
-}
 
 function Section({ title, icon, children }) {
   return (
@@ -598,7 +586,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
         <div style={{ display:"flex", alignItems:"center", gap: isMobile ? 6 : 12 }}>
           <button onClick={() => setStudentListView(true)} style={ghostBtn({ padding:"5px 8px", fontSize: isMobile ? 10 : 11 })}>← {isMobile ? "" : "Pacientes"}</button>
           <span style={{ fontSize: isMobile ? 10 : 11, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase" }}>{isMobile ? "" : " Nutrição"}</span>
-        </div>
+          <HelpTips moduleId="nutrition" colors={C} />        </div>
         <div style={{ display:"flex", gap:4, overflowX: isMobile ? "auto" : "visible", flexShrink:1, msOverflowStyle:"none", scrollbarWidth:"none" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: tab === k ? C.amberBg : "transparent", border: `1px solid ${tab === k ? C.amber + "50" : "transparent"}`,
@@ -721,8 +709,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
               </div>}
             </Section>
 
-            <CollapsibleSection title="BodyMap — Mapa Corporal de Dor" expanded={expandedSections.includes("bodymap")} onToggle={() => toggleSection("bodymap")}>
-              <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:C.amber, ...C }} sex={student?.sexo} />
+            <CollapsibleSection title="BodyMap — Mapa Corporal de Dor" expanded={expandedSections.includes("bodymap")} onToggle={() => toggleSection("bodymap")}>              <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:C.amber, ...C }} sex={student?.sexo} />
             </CollapsibleSection>
 
             <CollapsibleSection title="Histórico de Avaliações" expanded={expandedSections.includes("history")} onToggle={() => toggleSection("history")}> {assessmentHistory.length === 0 && <div style={{ fontSize:13, color:C.textMuted }}>Nenhuma avaliação salva ainda.</div>}

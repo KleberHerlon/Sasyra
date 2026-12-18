@@ -3,7 +3,7 @@ import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import ScaleSelector from "../components/ScaleSelector";
 import GeneralAssessment from "../components/GeneralAssessment";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
-import { AudioField, BodyMap, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard } from "../components";
+import { AudioField, BodyMap, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, NumericField } from "../components";
 import { useMediaQuery } from "../components";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
@@ -12,6 +12,8 @@ import { CIF } from "../data/cif.js";
 import { calcGMFCS, calcAIMS, calcMCHAT, calcPEDI } from "../data/pediatriaScales";
 import LogoSVG from "../components/LogoSVG";
 import PatientIdentification from "../components/PatientIdentification";
+import BridgeAlerts from "../components/BridgeAlerts";
+import HelpTips from "../components/HelpTips";
 
 const C = {
   bg:"#F5F0EB",surface:"#FCFAF7",card:"#FCFAF7",cardAlt:"#F0EBE5",
@@ -29,18 +31,6 @@ const card = (e={}) => ({ background:C.card, border:`1px solid ${C.border}`, bor
 const primaryBtn = (e={}) => ({ background:C.blue, color:"#fff", border:"none", borderRadius:14, padding:"12px 22px", fontSize:13, fontWeight:800, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, boxShadow:"0 3px 10px rgba(232,160,160,0.25)", ...e });
 const ghostBtn = (e={}) => ({ background:"transparent", color:C.blue, border:`1px solid ${C.border}`, borderRadius:14, padding:"8px 16px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...e });
 const iconBtn = (active=false, activeColor=C.blue, e={}) => ({ background:active ? `${activeColor}18` : "#F8F5F0", border:`1px solid ${active ? activeColor+"50" : C.border}`, color:active ? activeColor : C.textSub, borderRadius:12, padding:"7px 16px", fontSize:12, fontWeight:active ? 700 : 400, cursor:"pointer", fontFamily:F, transition:"all 0.15s", ...e });
-
-function NumericField({ label, value, onChange, unit, min, max, step }) {
-  return (
-    <div>
-      <span style={lbl()}>{label}</span>
-      <div style={{ display:"flex", alignItems:"center", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
-        <input type="number" value={value} min={min} max={max} step={step || 1} onChange={e => onChange(e.target.value)}
-          style={{ ...inp(), border:"none", background:"transparent", textAlign:"center", fontSize:16, fontWeight:700, color:C.text, padding:"10px 4px", flex:1 }} /> {unit && <span style={{ fontSize:11, color:C.textMuted, paddingRight:12, flexShrink:0 }}>{unit}</span>}
-      </div>
-    </div>
-  );
-}
 
 function Section({ title, icon, children }) {
   return (
@@ -713,7 +703,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
           <LogoSVG C={C} F={F}/>
           <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
           {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
-        </div>
+          <HelpTips moduleId="pediatria" colors={C} />        </div>
         <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","",isMobile?"":"Avaliação"],["evolucao","",isMobile?"":"Evolução"],["relatorio","",isMobile?"":"Relatório"],["evidencias","",isMobile?"":"Evidências"]].map(([k,ic,lb])=>(
             <button key={k} onClick={()=>setTab(k)} style={{background:tab===k?C.blueBg:"transparent",border:`1px solid ${tab===k?C.blue+"50":"transparent"}`,borderRadius:8,padding:isMobile?"5px 10px":"7px 16px",fontSize:isMobile?11:13,fontWeight:tab===k?700:400,color:tab===k?C.blue:C.textMuted,cursor:"pointer",fontFamily:F}}>{ic} {lb}</button>
           ))}
@@ -729,10 +719,10 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
         </div>
       </div>
 
+          <BridgeAlerts studentId={sid} />
       <div style={{ maxWidth:960, margin:"0 auto", padding: isMobile ? "12px 10px" : "20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
         {tab === "avaliacao" && <> {/*  Histórico de Avaliações */}
-          <Section title="Histórico de Avaliações">
-            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <Section title="Histórico de Avaliações">            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])handleLoadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
                 <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{a.data||""} — {(a.queixaPrincipal||"").slice(0,50)}</option>)}
               </select>
@@ -742,8 +732,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
           </Section>
 
           <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} hideAntropometria expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} /> {/*  Queixa Principal e Anamnese */}
-          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
-            <div style={{background:C.redBg,border:`1.5px solid ${C.red}`,borderRadius:12,padding:"12px 14px",marginBottom:16}}>
+          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>            <div style={{background:C.redBg,border:`1.5px solid ${C.red}`,borderRadius:12,padding:"12px 14px",marginBottom:16}}>
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6,flexWrap:"wrap"}}>
                 <span style={{background:C.red,color:"#fff",fontSize:9,fontWeight:900,letterSpacing:"0.08em",padding:"2px 10px",borderRadius:4,lineHeight:"18px"}}>OBRIGATÓRIO</span>
                 <span style={{fontSize:10,fontWeight:800,color:C.red,letterSpacing:"0.08em",textTransform:"uppercase"}}>Queixa principal</span>
@@ -854,8 +843,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
           </CollapsibleSection>
 
           <GeneralAssessment storageKey="pediatria" studentId={sid} colors={{ ...C, accent: C.blue }} initialBodyPain={localDor} sex={student?.sexo} pediatric /> {/*  Dor e Funcionalidade */}
-          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
-            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
+          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} color={C.blue} />
                 <div style={{marginTop:8}}><EvaSlider label="EVA — Repouso" value={evaRep} onChange={setEvaRep} color={C.blue} /></div>

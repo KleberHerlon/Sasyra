@@ -827,9 +827,21 @@ const SCALES = {
     ],
   },
 
-  "Fibromyalgia Impact Questionnaire (FIQ)": {
-    id:"fiq", shortName:"FIQ", aliases:["FIQ","Fibromyalgia Impact Questionnaire"], sections:10, maxPerSection:4, mcid:14, mdc:9,
+  "Fibromyalgia Impact Questionnaire Revised (FIQ-R)": {
+    id:"fiq", shortName:"FIQ-R",     aliases:["FIQ","FIQ-R","Fibromyalgia Impact Questionnaire","Fibromyalgia Impact Questionnaire Revised","FIQ (Fibromyalgia Impact Questionnaire)"], sections:21, maxPerSection:10, mcid:14, mdc:9,
     goodDirection:"highIsBad",
+    calculate(answers){
+      const funcItems = [0,1,2,3,4,5,6,7,8];
+      const overallItems = [9,10];
+      const symptomItems = [11,12,13,14,15,16,17,18,19,20];
+      const keys = Object.keys(answers);
+      const vals = keys.map(k => Number(answers[k]) || 0);
+      const func = funcItems.reduce((s,i) => s + (vals[i]||0), 0) / 3;
+      const overall = overallItems.reduce((s,i) => s + (vals[i]||0), 0);
+      const symptoms = symptomItems.reduce((s,i) => s + (vals[i]||0), 0) / 2;
+      const total = Math.round((func + overall + symptoms) * 10) / 10;
+      return {raw:total, max:100, pct:Math.round(total)};
+    },
     interpret(pct){
       if(pct<=30) return {level:"Impacto leve", desc:"Bom controle da fibromialgia.", color:"#16A34A"};
       if(pct<=55) return {level:"Impacto moderado", desc:"Fibromialgia com limitação parcial.", color:"#D97706"};
@@ -837,16 +849,30 @@ const SCALES = {
       return {level:"Impacto muito severo", desc:"Fibromialgia grave. Abordagem multidisciplinar.", color:"#BE185D"};
     },
     questions:[
-      {id:"fiq_andar",label:"Caminhar",o:["Sem dificuldade","Leve dificuldade","Moderada dificuldade","Muita dificuldade","Incapaz"]},
-      {id:"fiq_compras",label:"Fazer compras",o:["Sem dificuldade","Leve dificuldade","Moderada dificuldade","Muita dificuldade","Incapaz"]},
-      {id:"fiq_tarefas",label:"Tarefas domésticas",o:["Sem dificuldade","Leve dificuldade","Moderada dificuldade","Muita dificuldade","Incapaz"]},
-      {id:"fiq_carro",label:"Dirigir / andar de carro",o:["Sem dificuldade","Leve dificuldade","Moderada dificuldade","Muita dificuldade","Incapaz"]},
-      {id:"fiq_subir",label:"Subir escadas",o:["Sem dificuldade","Leve dificuldade","Moderada dificuldade","Muita dificuldade","Incapaz"]},
-      {id:"fiq_trabalho",label:"Trabalho / Atividades laborais",o:["Sem dificuldade","Leve dificuldade","Moderada dificuldade","Muita dificuldade","Incapaz"]},
-      {id:"fiq_sono",label:"Qualidade do sono",o:["Excelente","Boa","Regular","Ruim","Muito ruim"]},
-      {id:"fiq_cansaço",label:"Nível de cansaço / fadiga",o:["Nenhum","Leve","Moderado","Forte","Muito forte"]},
-      {id:"fiq_dor",label:"Nível de dor generalizada",o:["Nenhuma","Leve","Moderada","Forte","Muito forte"]},
-      {id:"fiq_rigidez",label:"Rigidez matinal",o:["Nenhuma","Leve","Moderada","Forte","Muito forte"]},
+      // ── Função (9 itens) ──
+      {id:"fiqr_f1",label:"Pentear o cabelo (0–10)",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f2",label:"Caminhar por 20 minutos",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f3",label:"Preparar uma refeição caseira",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f4",label:"Aspirar, varrer ou esfregar o chão",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f5",label:"Levantar e carregar sacola de compras",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f6",label:"Subir um lance de escadas",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f7",label:"Trocar roupa de cama (lençóis/cobertores)",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f8",label:"Ficar sentado(a) por 45 minutos",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      {id:"fiqr_f9",label:"Fazer compras no supermercado",o:["0 — Sem dificuldade","1","2","3","4","5","6","7","8","9","10 — Muito difícil"]},
+      // ── Impacto geral (2 itens) ──
+      {id:"fiqr_o1",label:"A fibromialgia me impediu de realizar meus objetivos",o:["0 — Nunca","1","2","3","4","5","6","7","8","9","10 — Sempre"]},
+      {id:"fiqr_o2",label:"Senti-me completamente sobrecarregado(a)",o:["0 — Nunca","1","2","3","4","5","6","7","8","9","10 — Sempre"]},
+      // ── Sintomas (10 itens) ──
+      {id:"fiqr_s1",label:"Nível de dor",o:["0 — Nenhuma","1","2","3","4","5","6","7","8","9","10 — Insuportável"]},
+      {id:"fiqr_s2",label:"Nível de energia",o:["0 — Muita energia","1","2","3","4","5","6","7","8","9","10 — Nenhuma energia"]},
+      {id:"fiqr_s3",label:"Nível de rigidez",o:["0 — Nenhuma","1","2","3","4","5","6","7","8","9","10 — Rigidez intensa"]},
+      {id:"fiqr_s4",label:"Qualidade do sono",o:["0 — Dormi muito bem","1","2","3","4","5","6","7","8","9","10 — Dormi muito mal"]},
+      {id:"fiqr_s5",label:"Nível de depressão",o:["0 — Nenhuma","1","2","3","4","5","6","7","8","9","10 — Depressão profunda"]},
+      {id:"fiqr_s6",label:"Problemas de memória",o:["0 — Memória boa","1","2","3","4","5","6","7","8","9","10 — Memória muito ruim"]},
+      {id:"fiqr_s7",label:"Nível de ansiedade",o:["0 — Nenhuma","1","2","3","4","5","6","7","8","9","10 — Muito ansioso(a)"]},
+      {id:"fiqr_s8",label:"Sensibilidade ao toque",o:["0 — Nenhuma","1","2","3","4","5","6","7","8","9","10 — Extremamente sensível"]},
+      {id:"fiqr_s9",label:"Problemas de equilíbrio",o:["0 — Nenhum","1","2","3","4","5","6","7","8","9","10 — Desequilíbrio grave"]},
+      {id:"fiqr_s10",label:"Sensibilidade a ruídos, luz, odores ou frio",o:["0 — Nenhuma","1","2","3","4","5","6","7","8","9","10 — Extremamente sensível"]},
     ],
   },
 
@@ -1078,18 +1104,68 @@ const SCALES = {
     ],
   },
 
-  "Berg Balance Scale (BBS)": simpleScale("bbs","BBS",["Berg Balance Scale","BBS","Berg"], [0,56], "highIsGood", s=>{
-    if(s>=45) return pct({level:"Baixo risco de queda", desc:"Equilíbrio funcional preservado.", color:"#16A34A"});
-    if(s>=21) return pct({level:"Médio risco de queda", desc:"Equilíbrio moderadamente comprometido.", color:"#D97706"});
-    return pct({level:"Alto risco de queda", desc:"Equilíbrio severamente comprometido.", color:"#DC2626"});
-  }),
+  "Berg Balance Scale (BBS)": {
+    id:"bbs", shortName:"BBS", aliases:["Berg Balance Scale","BBS","Berg"], sections:14, maxPerSection:4, mcid:5, mdc:3,
+    goodDirection:"highIsGood",
+    interpret(pct){
+      if(pct>=80) return {level:"Baixo risco de queda", desc:"Equilíbrio funcional preservado.", color:"#16A34A"};
+      if(pct>=38) return {level:"Médio risco de queda", desc:"Equilíbrio moderadamente comprometido.", color:"#D97706"};
+      return {level:"Alto risco de queda", desc:"Equilíbrio severamente comprometido.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"bbs_1",label:"1 — Sentado para em pé",o:["0 — Precisa de ajuda moderada/máxima","1 — Precisa de ajuda mínima ou supervisão","2 — Levanta-se com ajuda das mãos após várias tentativas","3 — Levanta-se sozinho com as mãos","4 — Levanta-se sozinho sem as mãos e estabiliza"]},
+      {id:"bbs_2",label:"2 — Em pé sem apoio",o:["0 — Incapaz de ficar em pé >30s sem ajuda","1 — Necessita várias tentativas para ficar 30s","2 — Fica em pé 30s sem ajuda (observar)","3 — Fica em pé 2min sob supervisão","4 — Fica em pé 2min com segurança"]},
+      {id:"bbs_3",label:"3 — Sentado sem apoio, pés no chão",o:["0 — Incapaz de sentar >10s sem apoio","1 — Senta 10s com apoio","2 — Senta 10s sem apoio, mas precisa compensar","3 — Senta 2min sob supervisão","4 — Senta 2min com segurança"]},
+      {id:"bbs_4",label:"4 — Em pé para sentado",o:["0 — Precisa de ajuda para sentar","1 — Senta sem controle do movimento","2 — Usa as mãos para controlar a descida","3 — Controla a descida com leve uso das mãos","4 — Senta com segurança e mínimo uso das mãos"]},
+      {id:"bbs_5",label:"5 — Transferências (cadeira↔cadeira / cama↔cadeira)",o:["0 — Precisa de 2 pessoas para transferir","1 — Precisa de 1 pessoa para ajudar","2 — Transfere com supervisão verbal ou física","3 — Transfere sozinho com leve auxílio das mãos","4 — Transfere sozinho com segurança"]},
+      {id:"bbs_6",label:"6 — Em pé sem apoio, olhos fechados",o:["0 — Precisa de ajuda para não cair","1 — Não consegue fechar os olhos e ficar 3s","2 — Mantém 3s com olhos fechados","3 — Mantém 10s sob supervisão","4 — Mantém 10s com segurança"]},
+      {id:"bbs_7",label:"7 — Em pé sem apoio, pés juntos",o:["0 — Precisa de ajuda para juntar os pés","1 — Junta os pés mas não mantém 15s","2 — Mantém 15s com supervisão","3 — Mantém 15s sozinho","4 — Junta os pés sozinho e mantém 1min"]},
+      {id:"bbs_8",label:"8 — Alcançar à frente com braço estendido",o:["0 — Perde equilíbrio ao tentar","1 — Alcança mas precisa de supervisão","2 — Alcança <5cm","3 — Alcança 5-12cm","4 — Alcança >12cm com segurança"]},
+      {id:"bbs_9",label:"9 — Pegar objeto do chão",o:["0 — Incapaz de tentar / precisa de ajuda","1 — Tenta mas não pega","2 — Pega o objeto com supervisão","3 — Pega o objeto sozinho, com dificuldade","4 — Pega o objeto com facilidade e segurança"]},
+      {id:"bbs_10",label:"10 — Virar-se e olhar sobre os ombros",o:["0 — Precisa de ajuda para não cair","1 — Gira com desequilíbrio","2 — Gira apenas lateralmente mantendo equilíbrio","3 — Olha apenas para um lado com desequilíbrio","4 — Olha sobre ambos os ombros com segurança"]},
+      {id:"bbs_11",label:"11 — Girar 360°",o:["0 — Precisa de ajuda para girar","1 — Gira com muitos passos (>8)","2 — Gira em 4-8 passos, devagar","3 — Gira em <4 passos em uma direção","4 — Gira 360° em ≤4s em ambas as direções"]},
+      {id:"bbs_12",label:"12 — Apoiar pés alternadamente sobre banco",o:["0 — Incapaz de tentar / precisa de ajuda","1 — Apoia 2-4 pés mas não completa","2 — Completa 8 apoios em >20s","3 — Completa 8 apoios em 20s","4 — Completa 8 apoios em <20s"]},
+      {id:"bbs_13",label:"13 — Em pé, um pé à frente do outro",o:["0 — Perde equilíbrio ao colocar os pés","1 — Dá o passo, não mantém","2 — Dá passo pequeno, mantém com ajuda","3 — Coloca um pé à frente e mantém 30s","4 — Coloca pé à frente e mantém 30s com segurança"]},
+      {id:"bbs_14",label:"14 — Em pé sobre uma perna só",o:["0 — Incapaz de tentar / precisa de ajuda","1 — Tenta levantar a perna, não mantém","2 — Mantém 3s com supervisão","3 — Mantém 5-10s","4 — Mantém >10s com segurança"]},
+    ],
+  },
 
-  "Functional Independence Measure (MIF)": simpleScale("mif","MIF",["MIF","Functional Independence Measure","FIM"], [18,126], "highIsGood", s=>{
-    if(s>=108) return pct({level:"Independência completa/modificada", desc:"Funcionalidade preservada.", color:"#16A34A"});
-    if(s>=72) return pct({level:"Dependência moderada", desc:"Necessita de assistência parcial.", color:"#D97706"});
-    if(s>=36) return pct({level:"Dependência grave", desc:"Necessita de assistência significativa.", color:"#DC2626"});
-    return pct({level:"Dependência total", desc:"Assistência total nas AVDs.", color:"#BE185D"});
-  }),
+  "Functional Independence Measure (MIF)": {
+    id:"mif", shortName:"MIF", aliases:["MIF","Functional Independence Measure","FIM"], sections:18, maxPerSection:7, mcid:12, mdc:8,
+    goodDirection:"highIsGood",
+    interpret(pct){
+      if(pct>=86) return {level:"Independência completa/modificada", desc:"Funcionalidade preservada.", color:"#16A34A"};
+      if(pct>=57) return {level:"Dependência moderada", desc:"Necessita de assistência parcial.", color:"#D97706"};
+      if(pct>=29) return {level:"Dependência grave", desc:"Necessita de assistência significativa.", color:"#DC2626"};
+      return {level:"Dependência total", desc:"Assistência total nas AVDs.", color:"#BE185D"};
+    },
+    questions:[
+      // ── Autocuidado ──
+      {id:"mif_1",label:"Alimentação",o:["1 — Assistência total","2 — Assistência máxima (25-50%)","3 — Assistência moderada (50-75%)","4 — Assistência mínima (>75%)","5 — Supervisão / preparo","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_2",label:"Higiene pessoal (rosto, dentes, barba, cabelo)",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_3",label:"Banho (lavar e secar o corpo)",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_4",label:"Vestir — Tronco superior",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_5",label:"Vestir — Tronco inferior",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_6",label:"Uso do vaso sanitário (higiene íntima, ajustar roupa)",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      // ── Controle esfincteriano ──
+      {id:"mif_7",label:"Controle vesical (bexiga)",o:["1 — Incontinência total","2 — Incontinência >1x/dia","3 — Incontinência <1x/dia","4 — Continente com uso de sonda/fralda","5 — Continente com medicação/dispositivo","6 — Continente, independência modificada","7 — Continência completa"]},
+      {id:"mif_8",label:"Controle intestinal",o:["1 — Incontinência total","2 — Incontinência >1x/semana","3 — Incontinência <1x/semana","4 — Continente com uso de fralda","5 — Continente com laxante/supositório","6 — Continente, independência modificada","7 — Continência completa"]},
+      // ── Transferências ──
+      {id:"mif_9",label:"Transferência — Cama / cadeira / cadeira de rodas",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_10",label:"Transferência — Vaso sanitário",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_11",label:"Transferência — Banheira / Chuveiro",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      // ── Locomoção ──
+      {id:"mif_12",label:"Locomoção — Marcha / cadeira de rodas",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      {id:"mif_13",label:"Escadas (subir e descer 12-14 degraus)",o:["1 — Assistência total","2 — Assistência máxima","3 — Assistência moderada","4 — Assistência mínima","5 — Supervisão","6 — Independência modificada","7 — Independência completa"]},
+      // ── Comunicação ──
+      {id:"mif_14",label:"Compreensão (auditiva / visual)",o:["1 — Compreensão ausente","2 — Compreende <25%","3 — Compreende 25-49%","4 — Compreende 50-74%","5 — Compreende 75-90%","6 — Compreende 90-99%","7 — Compreensão completa"]},
+      {id:"mif_15",label:"Expressão (verbal / não verbal)",o:["1 — Expressão ausente","2 — Expressa <25%","3 — Expressa 25-49%","4 — Expressa 50-74%","5 — Expressa 75-90%","6 — Expressa 90-99%","7 — Expressão completa"]},
+      // ── Cognição social ──
+      {id:"mif_16",label:"Interação social (cooperação, comportamento)",o:["1 — Interação totalmente inadequada","2 — Interação inadequada >75% do tempo","3 — Interação inadequada 50-74%","4 — Interação inadequada 25-49%","5 — Interação inadequada <25%","6 — Interação adequada quase sempre","7 — Interação totalmente adequada"]},
+      {id:"mif_17",label:"Resolução de problemas",o:["1 — Nenhuma capacidade de resolver","2 — Resolve <25%","3 — Resolve 25-49%","4 — Resolve 50-74%","5 — Resolve 75-90%","6 — Resolve 90-99%","7 — Resolução completa"]},
+      {id:"mif_18",label:"Memória",o:["1 — Nenhuma capacidade de lembrar","2 — Lembra <25%","3 — Lembra 25-49%","4 — Lembra 50-74%","5 — Lembra 75-90%","6 — Lembra 90-99%","7 — Memória completa"]},
+    ],
+  },
 
   "Fugl-Meyer Assessment": {
     id:"fugl", shortName:"Fugl-Meyer", name:"Escala de Fugl-Meyer (Versão Abreviada — 15 itens / 0–30 pts)", aliases:["Fugl-Meyer","FMA","Fugl-Meyer Assessment"],
@@ -1150,6 +1226,46 @@ const SCALES = {
       {id:"n9",label:"9 — Linguagem (compreensão/expressão)",o:["0 — Normal","1 — Afasia leve-moderada","2 — Afasia grave","3 — Mudo/global"]},
       {id:"n10",label:"10 — Disartria",o:["0 — Normal","1 — Disartria leve-moderada","2 — Disartria grave ou mudo"]},
       {id:"n11",label:"11 — Extinção / Inatenção",o:["0 — Ausente","1 — Parcial (1 modalidade)","2 — Grave (>1 modalidade)"]},
+    ],
+  },
+
+  "Glasgow Coma Scale (GCS)": {
+    id:"gcs", shortName:"GCS", aliases:["Glasgow Coma Scale","GCS","Escala de Coma de Glasgow"], sections:3, maxPerSection:null, mcid:2, mdc:1.3,
+    goodDirection:"highIsGood",
+    calculate(answers){
+      const sum = Object.values(answers).reduce((t,v)=>t+(Number(v)||0),0);
+      return {raw:sum, max:15, pct:Math.round(sum/15*100)};
+    },
+    interpret(pct){
+      if(pct>=87) return {level:"Trauma leve", desc:"Comprometimento neurológico leve.", color:"#16A34A"};
+      if(pct>=60) return {level:"Trauma moderado", desc:"Comprometimento neurológico moderado.", color:"#D97706"};
+      if(pct>=27) return {level:"Trauma grave", desc:"Comprometimento neurológico grave.", color:"#DC2626"};
+      return {level:"Coma", desc:"Estado comatoso. Intervenção imediata.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"gcs_ocular",label:"Abertura Ocular",o:["1 — Não abre","2 — Abre à pressão (estímulo doloroso)","3 — Abre ao comando verbal","4 — Abertura espontânea"]},
+      {id:"gcs_verbal",label:"Resposta Verbal",o:["1 — Sem resposta","2 — Sons incompreensíveis (gemidos)","3 — Palavras inadequadas","4 — Confuso / conversação confusa","5 — Orientado / conversação normal"]},
+      {id:"gcs_motora",label:"Resposta Motora",o:["1 — Sem resposta","2 — Extensão ao estímulo (descerebração)","3 — Flexão anormal (decorticação)","4 — Flexão normal / retirada inespecífica","5 — Localiza estímulo doloroso","6 — Obedece comandos"]},
+    ],
+  },
+
+  "Trunk Impairment Scale (TIS)": {
+    id:"tis", shortName:"TIS", aliases:["TIS","Trunk Impairment Scale","Escala de Comprometimento de Tronco"], sections:3, maxPerSection:null, mcid:3, mdc:2,
+    goodDirection:"highIsGood",
+    calculate(answers){
+      const sum = Object.values(answers).reduce((t,v)=>t+(Number(v)||0),0);
+      return {raw:sum, max:23, pct:Math.round(sum/23*100)};
+    },
+    interpret(pct){
+      if(pct>=87) return {level:"Controle preservado", desc:"Bom controle de tronco.", color:"#16A34A"};
+      if(pct>=61) return {level:"Déficit leve", desc:"Comprometimento leve de tronco.", color:"#D97706"};
+      if(pct>=30) return {level:"Déficit moderado", desc:"Comprometimento moderado de tronco.", color:"#A78BFA"};
+      return {level:"Déficit grave", desc:"Comprometimento grave de tronco.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"tis_estatico",label:"Sentado estático",o:["0 — Incapaz","1","2","3","4","5","6","7 — Controle total"]},
+      {id:"tis_dinamico",label:"Sentado dinâmico (alcances / flexão)",o:["0 — Incapaz","1","2","3","4","5","6","7","8","9","10 — Controle total"]},
+      {id:"tis_transf",label:"Transferências / coordenação",o:["0 — Incapaz","1","2","3","4","5","6 — Independente"]},
     ],
   },
 
@@ -1318,6 +1434,73 @@ const SCALES = {
 
   // ════════════════════ CARDIO-RESPIRATÓRIA ════════════════════
 
+  "London Chest Activity of Daily Living (LCADL)": {
+    id:"lcadl", shortName:"LCADL", aliases:["LCADL","London Chest Activity of Daily Living","London Chest Activity of Daily Living (LCADL)"], sections:15, maxPerSection:5, mcid:10, mdc:6,
+    goodDirection: "highIsBad",
+    interpret(pct){
+      if(pct<20) return {level:"Leve", desc:"Pouco impacto nas AVDs.", color:"#16A34A"};
+      if(pct<50) return {level:"Moderada", desc:"Impacto moderado nas AVDs.", color:"#D97706"};
+      if(pct<80) return {level:"Grave", desc:"Grande impacto nas AVDs.", color:"#DC2626"};
+      return {level:"Muito grave", desc:"Impacto muito grave nas AVDs.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"lcadl_1",label:"Cuidados pessoais (lavar/secar/cabelo/vestir)",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_2",label:"Secar a parte superior do corpo",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_3",label:"Calçar sapatos/meias",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_4",label:"Tomar banho/duche",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_5",label:"Curvar-se (abaixar para pegar objetos)",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_6",label:"Subir escadas",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_7",label:"Andar em plano",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_8",label:"Fazer a cama",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_9",label:"Arrumar a casa",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_10",label:"Fazer compras",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_11",label:"Lavar roupa",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_12",label:"Aspirar/varrer",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_13",label:"Jardinagem",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_14",label:"Passear",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+      {id:"lcadl_15",label:"Sair para socializar",o:["0 - Eu nunca fiz","1 - Não me dá falta de ar","2 - Falta de ar moderada","3 - Falta de ar forte","4 - Deixei de fazer por causa da falta de ar","5 - Não faço por outras razões"]},
+    ],
+  },
+
+  "Duke Activity Status Index (DASI)": {
+    id:"dasi", shortName:"DASI", aliases:["DASI","Duke Activity Status Index","Duke Activity Status Index (DASI)"], sections:12, maxPerSection:1, mcid:10, mdc:6,
+    goodDirection: "highIsGood",
+    calculate(answers){
+      const weights = {
+        dasi_1: 2.75, dasi_2: 1.75, dasi_3: 2.75, dasi_4: 5.50,
+        dasi_5: 8.00, dasi_6: 8.00, dasi_7: 8.00, dasi_8: 2.70,
+        dasi_9: 3.50, dasi_10: 8.00, dasi_11: 4.50, dasi_12: 5.25,
+      };
+      const max = 58.2;
+      let total = 0;
+      for (const [key, val] of Object.entries(answers)) {
+        total += val ? (weights[key] || 0) : 0;
+      }
+      const pct = Math.round((total / max) * 100);
+      return { raw: total, pct, max };
+    },
+    interpret(pct){
+      if(pct>=80) return {level:"Excelente", desc:"Capacidade funcional preservada.", color:"#16A34A"};
+      if(pct>=60) return {level:"Moderado", desc:"Capacidade funcional reduzida.", color:"#D97706"};
+      if(pct>=40) return {level:"Reduzido", desc:"Comprometimento funcional significativo.", color:"#DC2626"};
+      return {level:"Muito reduzido", desc:"Comprometimento funcional grave.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"dasi_1",label:"Autocuidado (comer, vestir, banho)",o:["Não","Sim"]},
+      {id:"dasi_2",label:"Caminhar em casa",o:["Não","Sim"]},
+      {id:"dasi_3",label:"Caminhar 1-2 quarteirões em terreno plano",o:["Não","Sim"]},
+      {id:"dasi_4",label:"Subir um lance de escadas",o:["Não","Sim"]},
+      {id:"dasi_5",label:"Subir alguns lances de escadas",o:["Não","Sim"]},
+      {id:"dasi_6",label:"Andar em morro/ladeira",o:["Não","Sim"]},
+      {id:"dasi_7",label:"Correr curta distância",o:["Não","Sim"]},
+      {id:"dasi_8",label:"Tarefas domésticas leves (tirar pó, lavar louça)",o:["Não","Sim"]},
+      {id:"dasi_9",label:"Tarefas domésticas moderadas (aspirar, varrer)",o:["Não","Sim"]},
+      {id:"dasi_10",label:"Tarefas domésticas pesadas (mover móveis)",o:["Não","Sim"]},
+      {id:"dasi_11",label:"Jardinagem (cavar, plantar)",o:["Não","Sim"]},
+      {id:"dasi_12",label:"Relação sexual",o:["Não","Sim"]},
+    ],
+  },
+
   "NYHA Functional Classification": simpleScale("nyha","NYHA",["NYHA","NYHA Functional Classification","New York Heart Association"], [1,4], "highIsBad", s=>{
     if(s<=1) return pct({level:"Classe I", desc:"Sem limitação. Atividade física habitual não causa sintomas.", color:"#16A34A"});
     if(s<=2) return pct({level:"Classe II", desc:"Limitação leve. Atividade física habitual causa sintomas.", color:"#D97706"});
@@ -1381,49 +1564,314 @@ const SCALES = {
     return pct({level:"Impacto grave", desc:"Grande impacto funcional e social.", color:"#DC2626"});
   }),
 
+  "PISQ-12 (Pelvic Organ Prolapse/Incontinence Sexual Questionnaire)": {
+    id:"pisq12", shortName:"PISQ-12", aliases:["PISQ-12","Pelvic Organ Prolapse/Incontinence Sexual Questionnaire"], sections:12, maxPerSection:4, goodDirection:"highIsGood", mcid:10, mdc:6,
+    interpret(pct){
+      if(pct>=80) return {level:"Função sexual preservada", desc:"Função sexual preservada com mínimo impacto dos sintomas pélvicos.", color:"#16A34A"};
+      if(pct>=50) return {level:"Disfunção moderada", desc:"Disfunção sexual moderada. Intervenção indicada.", color:"#D97706"};
+      return {level:"Disfunção importante", desc:"Disfunção sexual importante com grande impacto na qualidade de vida.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"pisq1",label:"Com que frequência seu problema pélvico afeta seu desejo sexual?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq2",label:"Com que frequência seu problema pélvico dificulta atingir o orgasmo?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq3",label:"Com que frequência você evita relações sexuais por causa do seu problema?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq4",label:"Com que frequência se sente ansiosa ou deprimida quanto à sua vida sexual?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq5",label:"Você sente dor durante a relação sexual?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq6",label:"Você perde urina durante a atividade sexual?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq7",label:"Evita relações sexuais por medo de perda urinária ou fecal?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq8",label:"Sente desconforto vaginal (peso, pressão) durante a relação?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq9",label:"Seu problema pélvico limita as posições sexuais?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq10",label:"Seu parceiro evita contato sexual devido ao seu problema pélvico?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq11",label:"Você evita discutir o problema com seu parceiro?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+      {id:"pisq12",label:"Sente-se menos feminina ou com baixa autoestima sexual?",o:["Sempre","Frequentemente","Às vezes","Raramente","Nunca"]},
+    ],
+  },
+
+  "UDI-6 (Urogenital Distress Inventory-6)": {
+    id:"udi6", shortName:"UDI-6", aliases:["UDI-6","Urogenital Distress Inventory-6"], sections:6, maxPerSection:3, goodDirection:"highIsBad", mcid:15, mdc:10,
+    interpret(pct){
+      if(pct<=25) return {level:"Leve", desc:"Sintomas urinários leves.", color:"#16A34A"};
+      if(pct<=50) return {level:"Moderado", desc:"Sintomas urinários moderados.", color:"#D97706"};
+      if(pct<=75) return {level:"Grave", desc:"Sintomas urinários graves.", color:"#DC2626"};
+      return {level:"Muito grave", desc:"Sintomas urinários muito graves. Encaminhamento especializado.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"udi1",label:"Frequência urinária (urinar muitas vezes ao dia)",o:["Não incomoda","Incomoda um pouco","Incomoda moderadamente","Incomoda muito"]},
+      {id:"udi2",label:"Urgência para urinar (vontade forte e súbita)",o:["Não incomoda","Incomoda um pouco","Incomoda moderadamente","Incomoda muito"]},
+      {id:"udi3",label:"Perda de urina ao tossir, espirrar ou fazer esforço",o:["Não incomoda","Incomoda um pouco","Incomoda moderadamente","Incomoda muito"]},
+      {id:"udi4",label:"Perda de urina em pequenas quantidades (gotas)",o:["Não incomoda","Incomoda um pouco","Incomoda moderadamente","Incomoda muito"]},
+      {id:"udi5",label:"Dificuldade para esvaziar a bexiga",o:["Não incomoda","Incomoda um pouco","Incomoda moderadamente","Incomoda muito"]},
+      {id:"udi6",label:"Dor ou desconforto na região da bexiga ou pélvis",o:["Não incomoda","Incomoda um pouco","Incomoda moderadamente","Incomoda muito"]},
+    ],
+  },
+
+  "OAB-q (Overactive Bladder Questionnaire)": simpleScale("oabq","OAB-q",["OAB-q","Overactive Bladder Questionnaire"], [0,100], "highIsBad", s=>{
+    if(s<=25) return pct({level:"Leve", desc:"Sintomas leves de bexiga hiperativa.", color:"#16A34A"});
+    if(s<=50) return pct({level:"Moderado", desc:"Sintomas moderados de bexiga hiperativa.", color:"#D97706"});
+    if(s<=75) return pct({level:"Grave", desc:"Sintomas graves. Tratamento intensivo indicado.", color:"#DC2626"});
+    return pct({level:"Muito grave", desc:"Sintomas muito graves. Grande impacto na qualidade de vida.", color:"#BE185D"});
+  }),
+
   // ════════════════════ GERIATRIA ════════════════════
 
-  "MEEM (Mini-Exame do Estado Mental)": simpleScale("meem","MEEM",["MEEM (MMSE)","MEEM","MMSE","Mini-Exame do Estado Mental","Mini Mental State Examination"], [0,30], "highIsGood", s=>{
-    if(s>=27) return pct({level:"Normal", desc:"Função cognitiva preservada.", color:"#16A34A"});
-    if(s>=21) return pct({level:"Declínio cognitivo leve", desc:"Comprometimento cognitivo leve (CCL).", color:"#D97706"});
-    if(s>=11) return pct({level:"Declínio cognitivo moderado", desc:"Demência moderada.", color:"#DC2626"});
-    return pct({level:"Declínio cognitivo grave", desc:"Demência avançada.", color:"#BE185D"});
-  }),
+  "MEEM (Mini-Exame do Estado Mental)": {
+    id:"meem", shortName:"MEEM", aliases:["MEEM (MMSE)","MEEM","MMSE","Mini-Exame do Estado Mental","Mini Mental State Examination"], sections:30, maxPerSection:1, mcid:3, mdc:2,
+    goodDirection:"highIsGood",
+    interpret(pct){
+      if(pct>=90) return {level:"Normal", desc:"Função cognitiva preservada.", color:"#16A34A"};
+      if(pct>=70) return {level:"Declínio cognitivo leve", desc:"Comprometimento cognitivo leve (CCL).", color:"#D97706"};
+      if(pct>=37) return {level:"Declínio cognitivo moderado", desc:"Demência moderada.", color:"#DC2626"};
+      return {level:"Declínio cognitivo grave", desc:"Demência avançada.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"meem_t1",label:"Orientação temporal — Que ano é?",o:["Errado","Certo"]},
+      {id:"meem_t2",label:"Orientação temporal — Em que estação do ano estamos?",o:["Errado","Certo"]},
+      {id:"meem_t3",label:"Orientação temporal — Que dia do mês é hoje?",o:["Errado","Certo"]},
+      {id:"meem_t4",label:"Orientação temporal — Em que dia da semana estamos?",o:["Errado","Certo"]},
+      {id:"meem_t5",label:"Orientação temporal — Em que mês estamos?",o:["Errado","Certo"]},
+      {id:"meem_e1",label:"Orientação espacial — Em que estado estamos?",o:["Errado","Certo"]},
+      {id:"meem_e2",label:"Orientação espacial — Em que cidade estamos?",o:["Errado","Certo"]},
+      {id:"meem_e3",label:"Orientação espacial — Em que bairro/região estamos?",o:["Errado","Certo"]},
+      {id:"meem_e4",label:"Orientação espacial — Em que local específico (hospital/clínica/casa)?",o:["Errado","Certo"]},
+      {id:"meem_e5",label:"Orientação espacial — Em que andar/sala estamos?",o:["Errado","Certo"]},
+      {id:"meem_r1",label:"Registro — Repetir: CARRO",o:["Errado","Certo"]},
+      {id:"meem_r2",label:"Registro — Repetir: VASO",o:["Errado","Certo"]},
+      {id:"meem_r3",label:"Registro — Repetir: TIJOLO",o:["Errado","Certo"]},
+      {id:"meem_a1",label:"Atenção/Cálculo — 100−7 (93)",o:["Errado","Certo"]},
+      {id:"meem_a2",label:"Atenção/Cálculo — 93−7 (86)",o:["Errado","Certo"]},
+      {id:"meem_a3",label:"Atenção/Cálculo — 86−7 (79)",o:["Errado","Certo"]},
+      {id:"meem_a4",label:"Atenção/Cálculo — 79−7 (72)",o:["Errado","Certo"]},
+      {id:"meem_a5",label:"Atenção/Cálculo — 72−7 (65)",o:["Errado","Certo"]},
+      {id:"meem_ev1",label:"Evocação — Recordar: CARRO",o:["Errado","Certo"]},
+      {id:"meem_ev2",label:"Evocação — Recordar: VASO",o:["Errado","Certo"]},
+      {id:"meem_ev3",label:"Evocação — Recordar: TIJOLO",o:["Errado","Certo"]},
+      {id:"meem_ln1",label:"Nomeação — Mostrar relógio e perguntar: 'O que é isto?'",o:["Errado","Certo"]},
+      {id:"meem_ln2",label:"Nomeação — Mostrar caneta e perguntar: 'O que é isto?'",o:["Errado","Certo"]},
+      {id:"meem_lr",label:"Repetição — Repetir: 'NEM AQUI, NEM ALI, NEM LÁ'",o:["Errado","Certo"]},
+      {id:"meem_lc1",label:"Comando 3 etapas — Pegar o papel com a mão direita",o:["Errado","Certo"]},
+      {id:"meem_lc2",label:"Comando 3 etapas — Dobrar o papel ao meio",o:["Errado","Certo"]},
+      {id:"meem_lc3",label:"Comando 3 etapas — Colocar o papel no chão",o:["Errado","Certo"]},
+      {id:"meem_ll",label:"Leitura — Ler e executar: 'FECHE OS OLHOS'",o:["Errado","Certo"]},
+      {id:"meem_le",label:"Escrita — Escrever uma frase completa (sujeito+verbo+objeto)",o:["Errado","Certo"]},
+      {id:"meem_ld",label:"Cópia — Copiar o desenho de dois pentágonos interseccionados",o:["Errado","Certo"]},
+    ],
+  },
 
-  "GDS-15 (Geriatric Depression Scale)": simpleScale("gds15","GDS-15",["GDS-15","Geriatric Depression Scale","GDS"], [0,15], "highIsBad", s=>{
-    if(s<=5) return pct({level:"Normal", desc:"Sintomas depressivos ausentes.", color:"#16A34A"});
-    if(s<=10) return pct({level:"Depressão leve", desc:"Sintomas depressivos leves.", color:"#D97706"});
-    return pct({level:"Depressão grave", desc:"Sintomas depressivos graves. Encaminhamento psiquiátrico.", color:"#DC2626"});
-  }),
+  "GDS-15 (Geriatric Depression Scale)": {
+    id:"gds15", shortName:"GDS-15", aliases:["GDS-15","Geriatric Depression Scale","GDS"], sections:15, maxPerSection:1, mcid:3, mdc:2,
+    goodDirection:"highIsBad",
+    interpret(pct){
+      if(pct<=33) return {level:"Normal", desc:"Sintomas depressivos ausentes.", color:"#16A34A"};
+      if(pct<=67) return {level:"Depressão leve", desc:"Sintomas depressivos leves.", color:"#D97706"};
+      return {level:"Depressão grave", desc:"Sintomas depressivos graves. Encaminhamento psiquiátrico.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"gds_1",label:"Está satisfeito(a) com sua vida?",o:["Sim","Não"]},
+      {id:"gds_2",label:"Deixou muitos de seus interesses e atividades?",o:["Não","Sim"]},
+      {id:"gds_3",label:"Sente que sua vida está vazia?",o:["Não","Sim"]},
+      {id:"gds_4",label:"Fica entediado(a)/aborrecido(a) com frequência?",o:["Não","Sim"]},
+      {id:"gds_5",label:"Está de bom humor a maior parte do tempo?",o:["Sim","Não"]},
+      {id:"gds_6",label:"Tem medo de que algo ruim lhe aconteça?",o:["Não","Sim"]},
+      {id:"gds_7",label:"Sente-se feliz a maior parte do tempo?",o:["Sim","Não"]},
+      {id:"gds_8",label:"Sente-se desamparado(a) / sem saída?",o:["Não","Sim"]},
+      {id:"gds_9",label:"Prefere ficar em casa a sair e fazer coisas novas?",o:["Não","Sim"]},
+      {id:"gds_10",label:"Sente que tem mais problemas de memória que os outros?",o:["Não","Sim"]},
+      {id:"gds_11",label:"Acha maravilhoso estar vivo(a)?",o:["Sim","Não"]},
+      {id:"gds_12",label:"Sente-se inútil / sem valor do jeito que está agora?",o:["Não","Sim"]},
+      {id:"gds_13",label:"Sente-se cheio(a) de energia?",o:["Sim","Não"]},
+      {id:"gds_14",label:"Sente que sua situação é sem esperança?",o:["Não","Sim"]},
+      {id:"gds_15",label:"Acha que os outros estão melhores que você?",o:["Não","Sim"]},
+    ],
+  },
 
-  "Katz Index of Independence in ADLs": simpleScale("katz","Katz",["Katz Index","Katz","Katz Index of Independence in ADLs"], [0,6], "highIsGood", s=>{
-    if(s>=5) return pct({level:"Independência funcional", desc:"Função preservada nas AVDs básicas.", color:"#16A34A"});
-    if(s>=2) return pct({level:"Dependência parcial", desc:"Dependência em 1-4 atividades.", color:"#D97706"});
-    return pct({level:"Dependência grave", desc:"Dependente em 5-6 atividades.", color:"#DC2626"});
-  }),
+  "Katz Index of Independence in ADLs": {
+    id:"katz", shortName:"Katz", aliases:["Katz Index","Katz","Katz Index of Independence in ADLs"], sections:6, maxPerSection:1, mcid:1, mdc:0.5,
+    goodDirection:"highIsGood",
+    calculate(answers){
+      const indep = Object.values(answers).filter(v => v === 1).length;
+      return {raw:indep, max:6, pct:Math.round(indep/6*100)};
+    },
+    interpret(pct){
+      if(pct>=83) return {level:"Independência funcional", desc:"Função preservada nas AVDs básicas.", color:"#16A34A"};
+      if(pct>=33) return {level:"Dependência parcial", desc:"Dependência em 1-4 atividades.", color:"#D97706"};
+      return {level:"Dependência grave", desc:"Dependente em 5-6 atividades.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"katz_1",label:"Banho (esponja, chuveiro ou banheira)",o:["Dependente / precisa de ajuda","Independente"]},
+      {id:"katz_2",label:"Vestir-se (inclui calçados e amarrar sapatos)",o:["Dependente / precisa de ajuda","Independente"]},
+      {id:"katz_3",label:"Higiene pessoal (ir ao banheiro, higiene íntima)",o:["Dependente / precisa de ajuda","Independente"]},
+      {id:"katz_4",label:"Transferência (deitar e levantar da cama, sentar e levantar)",o:["Dependente / precisa de ajuda","Independente"]},
+      {id:"katz_5",label:"Continência (controle de esfíncteres)",o:["Dependente / precisa de ajuda","Independente"]},
+      {id:"katz_6",label:"Alimentação (levar comida do prato à boca)",o:["Dependente / precisa de ajuda","Independente"]},
+    ],
+  },
 
-  "Lawton Instrumental ADL Scale": simpleScale("lawton","Lawton",["Lawton Scale","Lawton","Lawton Instrumental ADL Scale"], [0,27], "highIsGood", s=>{
-    if(s>=21) return pct({level:"Independência funcional", desc:"Função preservada nas AVDs instrumentais.", color:"#16A34A"});
-    if(s>=10) return pct({level:"Dependência parcial", desc:"Necessita de assistência em atividades instrumentais.", color:"#D97706"});
-    return pct({level:"Dependência grave", desc:"Dependente para atividades instrumentais.", color:"#DC2626"});
-  }),
+  "Lawton Instrumental ADL Scale": {
+    id:"lawton", shortName:"Lawton", aliases:["Lawton Scale","Lawton","Lawton Instrumental ADL Scale"], sections:8, maxPerSection:3, mcid:3, mdc:2,
+    goodDirection:"highIsGood",
+    interpret(pct){
+      if(pct>=83) return {level:"Independência funcional", desc:"Função preservada nas AVDs instrumentais.", color:"#16A34A"};
+      if(pct>=42) return {level:"Dependência parcial", desc:"Necessita de assistência em atividades instrumentais.", color:"#D97706"};
+      return {level:"Dependência grave", desc:"Dependente para atividades instrumentais.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"lawton_1",label:"Uso do telefone",o:["1 — Não usa","2 — Atende, mas não disca / Disca alguns números","3 — Usa por iniciativa própria"]},
+      {id:"lawton_2",label:"Fazer compras",o:["1 — Não faz compras","2 — Precisa de acompanhamento","3 — Faz compras sozinho(a)"]},
+      {id:"lawton_3",label:"Preparo de alimentos",o:["1 — Não prepara","2 — Aquece e serve refeições","3 — Planeja e prepara refeições completas"]},
+      {id:"lawton_4",label:"Tarefas domésticas",o:["1 — Não realiza","2 — Tarefas leves com ajuda","3 — Mantém a casa sozinho(a)"]},
+      {id:"lawton_5",label:"Lavanderia / Cuidar da própria roupa",o:["1 — Não lava a própria roupa","2 — Lava pequenas peças","3 — Lava todas as roupas sozinho(a)"]},
+      {id:"lawton_6",label:"Uso de transporte",o:["1 — Não utiliza transporte","2 — Utiliza com acompanhamento","3 — Utiliza transporte de forma independente"]},
+      {id:"lawton_7",label:"Uso de medicações",o:["1 — Não administra","2 — Toma se preparadas com antecedência","3 — Toma sozinho(a) na dose e horário corretos"]},
+      {id:"lawton_8",label:"Manejo de finanças",o:["1 — Não cuida das finanças","2 — Apenas pequenas compras diárias","3 — Gerencia todas as finanças sozinho(a)"]},
+    ],
+  },
 
-  "Tinetti Performance Oriented Mobility Assessment": simpleScale("tinetti","Tinetti",["Tinetti","POMA","Tinetti Performance Oriented Mobility Assessment"], [0,28], "highIsGood", s=>{
-    if(s>=25) return pct({level:"Baixo risco de queda", desc:"Mobilidade e equilíbrio preservados.", color:"#16A34A"});
-    if(s>=19) return pct({level:"Risco moderado de queda", desc:"Alterações de equilíbrio/marcha.", color:"#D97706"});
-    return pct({level:"Alto risco de queda", desc:"Equilíbrio e marcha severamente comprometidos.", color:"#DC2626"});
-  }),
+  "Tinetti Performance Oriented Mobility Assessment": {
+    id:"tinetti", shortName:"Tinetti", aliases:["Tinetti","POMA","Tinetti Performance Oriented Mobility Assessment"], sections:18, maxPerSection:null, mcid:4, mdc:3,
+    goodDirection:"highIsGood",
+    calculate(answers){
+      const w = {
+        t_1:[0,1], t_2:[0,1,2], t_3:[0,1,2], t_4:[0,1,2], t_5:[0,1,2], t_6:[0,1,2], t_7:[0,1],
+        t_8a:[0,1], t_8b:[0,1], t_9:[0,1,2],
+        t_10:[0,1], t_11a:[0,1,2], t_11b:[0,1,2], t_12:[0,1], t_13:[0,1,2], t_14:[0,1,2], t_15:[0,1,2], t_16:[0,1],
+      };
+      const maxw = {t_1:1,t_2:2,t_3:2,t_4:2,t_5:2,t_6:2,t_7:1,t_8a:1,t_8b:1,t_9:2,t_10:1,t_11a:2,t_11b:2,t_12:1,t_13:2,t_14:2,t_15:2,t_16:1};
+      let sum=0, max=0;
+      for(const [k,arr] of Object.entries(w)){
+        const idx = Number(answers[k]);
+        if(!isNaN(idx) && arr[idx]!==undefined) sum+=arr[idx];
+        max+=maxw[k]||1;
+      }
+      return {raw:sum, max:28, pct:Math.round(sum/28*100)};
+    },
+    interpret(pct){
+      if(pct>=89) return {level:"Baixo risco de queda", desc:"Mobilidade e equilíbrio preservados.", color:"#16A34A"};
+      if(pct>=68) return {level:"Risco moderado de queda", desc:"Alterações de equilíbrio/marcha.", color:"#D97706"};
+      return {level:"Alto risco de queda", desc:"Equilíbrio e marcha severamente comprometidos.", color:"#DC2626"};
+    },
+    questions:[
+      // ── Equilíbrio (9 itens, máx 16) ──
+      {id:"t_1",label:"1 — Equilíbrio sentado",o:["0 — Inclina-se / desliza da cadeira","1 — Estável, seguro"]},
+      {id:"t_2",label:"2 — Levantar da cadeira",o:["0 — Incapaz sem ajuda","1 — Capaz, mas usa os braços","2 — Capaz sem usar os braços"]},
+      {id:"t_3",label:"3 — Tentativas de levantar",o:["0 — Incapaz sem ajuda","1 — >1 tentativa","2 — 1 tentativa"]},
+      {id:"t_4",label:"4 — Equilíbrio imediato (primeiros 5 segundos)",o:["0 — Instável (cambaleia, move os pés)","1 — Estável, mas usa suporte","2 — Estável sem suporte"]},
+      {id:"t_5",label:"5 — Equilíbrio em pé (pés juntos)",o:["0 — Instável","1 — Estável, mas base alargada (>10cm)","2 — Pés juntos, estável"]},
+      {id:"t_6",label:"6 — Teste do empurrão (3× no esterno, pés juntos)",o:["0 — Cai ou precisa de apoio","1 — Cambaleia, agarra, mas mantém","2 — Estável, não se desequilibra"]},
+      {id:"t_7",label:"7 — Olhos fechados (pés juntos)",o:["0 — Instável / cai","1 — Estável"]},
+      {id:"t_8a",label:"8a — Giro 360° — Passos contínuos",o:["0 — Passos descontínuos / interrompidos","1 — Passos contínuos e fluidos"]},
+      {id:"t_8b",label:"8b — Giro 360° — Estabilidade",o:["0 — Instável (cambaleia, agarra)","1 — Estável durante todo o giro"]},
+      {id:"t_9",label:"9 — Sentar-se",o:["0 — Inseguro (erra distância, cai)","1 — Usa os braços ou movimento brusco","2 — Movimento suave e controlado"]},
+      // ── Marcha (7 itens, máx 12) ──
+      {id:"t_10",label:"10 — Início da marcha",o:["0 — Hesitação, múltiplas tentativas","1 — Inicia sem hesitação"]},
+      {id:"t_11a",label:"11a — Altura do passo — Pé direito",o:["0 — Não eleva o pé do chão","1 — Passa o pé D pelo tornozelo E","2 — Eleva completamente o pé do chão"]},
+      {id:"t_11b",label:"11b — Altura do passo — Pé esquerdo",o:["0 — Não eleva o pé do chão","1 — Passa o pé E pelo tornozelo D","2 — Eleva completamente o pé do chão"]},
+      {id:"t_12",label:"12 — Simetria dos passos",o:["0 — Comprimento dos passos desigual","1 — Comprimento dos passos simétrico"]},
+      {id:"t_13",label:"13 — Continuidade dos passos",o:["0 — Passos interrompidos / paradas frequentes","1 — Passos hesitantes, mas sem parar","2 — Passos contínuos, sem interrupção"]},
+      {id:"t_14",label:"14 — Trajetória (caminha 3m em linha reta)",o:["0 — Desvio marcado da linha","1 — Desvio leve com uso de apoio","2 — Linha reta sem auxílio"]},
+      {id:"t_15",label:"15 — Tronco",o:["0 — Balanço acentuado ou uso de apoio","1 — Flexão de joelhos/dorso ou abertura de braços","2 — Ereta, sem balanço ou flexão"]},
+      {id:"t_16",label:"16 — Base de apoio durante a marcha",o:["0 — Calcanhares afastados ao caminhar","1 — Calcanhares quase se tocando ao caminhar"]},
+    ],
+  },
 
-  "FES-I (Falls Efficacy Scale)": simpleScale("fesi","FES-I",["FES-I","Falls Efficacy Scale"], [16,64], "highIsBad", s=>{
-    if(s<=19) return pct({level:"Baixa preocupação", desc:"Pouco medo de cair.", color:"#16A34A"});
-    if(s<=27) return pct({level:"Preocupação moderada", desc:"Medo moderado de cair.", color:"#D97706"});
-    if(s>=28) return pct({level:"Alta preocupação", desc:"Medo intenso de cair. Risco de restrição de atividades.", color:"#DC2626"});
-  }),
+  "FES-I (Falls Efficacy Scale)": {
+    id:"fesi", shortName:"FES-I", aliases:["FES-I","Falls Efficacy Scale"], sections:16, maxPerSection:4, mcid:5, mdc:3,
+    goodDirection:"highIsBad",
+    interpret(pct){
+      if(pct<=30) return {level:"Baixa preocupação", desc:"Pouco medo de cair.", color:"#16A34A"};
+      if(pct<=43) return {level:"Preocupação moderada", desc:"Medo moderado de cair.", color:"#D97706"};
+      return {level:"Alta preocupação", desc:"Medo intenso de cair. Risco de restrição de atividades.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"fesi_1",label:"Limpar a casa (varrer, aspirar)",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_2",label:"Vestir-se ou despir-se",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_3",label:"Preparar refeições simples",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_4",label:"Tomar banho",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_5",label:"Ir às compras",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_6",label:"Sentar-se ou levantar-se da cadeira",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_7",label:"Subir ou descer escadas",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_8",label:"Caminhar pela vizinhança / fora de casa",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_9",label:"Alcançar algo acima da cabeça ou no chão",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_10",label:"Atender o telefone antes que pare de tocar",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_11",label:"Andar em superfície escorregadia (molhada, encerada)",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_12",label:"Visitar um amigo ou parente",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_13",label:"Andar em local com aglomeração de pessoas",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_14",label:"Caminhar em superfície irregular (calçada, grama)",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_15",label:"Subir ou descer uma rampa/ladeira",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+      {id:"fesi_16",label:"Sair para evento social (igreja, reunião)",o:["Nem um pouco preocupado","Um pouco preocupado","Moderadamente preocupado","Muito preocupado"]},
+    ],
+  },
 
-  "MNA (Mini Nutritional Assessment)": simpleScale("mna","MNA",["MNA","Mini Nutritional Assessment"], [0,30], "highIsGood", s=>{
-    if(s>=24) return pct({level:"Estado nutricional normal", desc:"Boa nutrição.", color:"#16A34A"});
-    if(s>=17) return pct({level:"Risco de desnutrição", desc:"Risco nutricional. Monitoramento e intervenção.", color:"#D97706"});
-    return pct({level:"Desnutrido", desc:"Desnutrição estabelecida. Intervenção nutricional urgente.", color:"#DC2626"});
+  "MNA (Mini Nutritional Assessment)": {
+    id:"mna", shortName:"MNA", aliases:["MNA","Mini Nutritional Assessment"], sections:18, maxPerSection:null, mcid:4, mdc:3,
+    goodDirection:"highIsGood",
+    calculate(answers){
+      const weights = {
+        mna_a:[0,1,2], mna_b:[0,1,2,3], mna_c:[0,1,2], mna_d:[0,2], mna_e:[0,1,2], mna_f:[0,1,2,3],
+        mna_g:[0,1], mna_h:[0,1], mna_i:[0,1], mna_j:[0,1,2], mna_k:[0,0.5,1], mna_l:[0,1],
+        mna_m:[0,0.5,1], mna_n:[0,1,2], mna_o:[0,1,2], mna_p:[0,0.5,1,2], mna_q:[0,0.5,1], mna_r:[0,1],
+      };
+      let sum = 0;
+      for(const [k, w] of Object.entries(weights)) {
+        const idx = Number(answers[k]);
+        if(!isNaN(idx) && w[idx] !== undefined) sum += w[idx];
+      }
+      return {raw:sum, max:30, pct:Math.round(sum/30*100)};
+    },
+    interpret(pct){
+      if(pct>=80) return {level:"Estado nutricional normal", desc:"Boa nutrição.", color:"#16A34A"};
+      if(pct>=57) return {level:"Risco de desnutrição", desc:"Risco nutricional. Monitoramento e intervenção.", color:"#D97706"};
+      return {level:"Desnutrido", desc:"Desnutrição estabelecida. Intervenção nutricional urgente.", color:"#DC2626"};
+    },
+    questions:[
+      // ── Triagem (6 itens, máx 14 pontos) ──
+      {id:"mna_a",label:"A — Ingestão alimentar nos últimos 3 meses",o:["0 — Diminuição grave","1 — Diminuição moderada","2 — Sem diminuição"]},
+      {id:"mna_b",label:"B — Perda de peso nos últimos 3 meses",o:["0 — >3 kg","1 — Não sabe","2 — 1-3 kg","3 — Sem perda"]},
+      {id:"mna_c",label:"C — Mobilidade",o:["0 — Restrito ao leito/cadeira","1 — Deambula no domicílio","2 — Sai do domicílio"]},
+      {id:"mna_d",label:"D — Doença aguda / estresse psicológico nos últimos 3 meses?",o:["0 — Sim","2 — Não"]},
+      {id:"mna_e",label:"E — Problemas neuropsicológicos (demência/depressão)",o:["0 — Demência/depressão grave","1 — Demência/depressão leve","2 — Sem problemas"]},
+      {id:"mna_f",label:"F — IMC (kg/m²)",o:["0 — <19","1 — 19 a <21","2 — 21 a <23","3 — ≥23"]},
+      // ── Avaliação (12 itens, máx 16 pontos) ──
+      {id:"mna_g",label:"G — Vive em domicílio próprio (não institucionalizado)?",o:["0 — Não","1 — Sim"]},
+      {id:"mna_h",label:"H — Utiliza >3 medicamentos/dia?",o:["0 — Sim","1 — Não"]},
+      {id:"mna_i",label:"I — Úlceras/lesões de pele por pressão?",o:["0 — Sim","1 — Não"]},
+      {id:"mna_j",label:"J — Quantas refeições completas faz por dia?",o:["0 — 1 refeição","1 — 2 refeições","2 — 3 refeições"]},
+      {id:"mna_k",label:"K — Consome proteínas? (≥1: laticínios/ovos/legumes/carne/peixe/aves)",o:["0 — Nenhuma","0.5 — Sim (1-2 fontes)","1 — Sim (≥3 fontes)"]},
+      {id:"mna_l",label:"L — Consome ≥2 porções de frutas/vegetais/dia?",o:["0 — Não","1 — Sim"]},
+      {id:"mna_m",label:"M — Ingestão hídrica/dia (água, suco, café, leite...)",o:["0 — <3 copos","0.5 — 3-5 copos","1 — >5 copos"]},
+      {id:"mna_n",label:"N — Modo de alimentação",o:["0 — Necessita de ajuda","1 — Alimenta-se sozinho, com dificuldade","2 — Alimenta-se sozinho sem dificuldade"]},
+      {id:"mna_o",label:"O — O paciente acredita ter problema nutricional?",o:["0 — Acredita estar desnutrido","1 — Incerteza","2 — Acredita não ter problema"]},
+      {id:"mna_p",label:"P — Estado de saúde comparado a outros da mesma idade?",o:["0 — Pior","0.5 — Não sabe","1 — Igual","2 — Melhor"]},
+      {id:"mna_q",label:"Q — Circunferência do braço (cm)",o:["0 — <21 cm","1 — ≥21 cm"]},
+      {id:"mna_r",label:"R — Circunferência da panturrilha (cm)",o:["0 — <31 cm","1 — ≥31 cm"]},
+    ],
+  },
+
+  "SPPB (Short Physical Performance Battery)": {
+    id:"sppb", shortName:"SPPB", aliases:["SPPB","Short Physical Performance Battery","Short Physical Performance Battery (SPPB)"], sections:3, maxPerSection:4, mcid:2, mdc:1.3,
+    goodDirection:"highIsGood",
+    calculate(answers){
+      const sum = Object.values(answers).reduce((t,v)=>t+(Number(v)||0),0);
+      return {raw:sum, max:12, pct:Math.round(sum/12*100)};
+    },
+    interpret(pct){
+      if(pct>=83) return {level:"Bom desempenho", desc:"Desempenho físico preservado.", color:"#16A34A"};
+      if(pct>=58) return {level:"Desempenho moderado", desc:"Limitação física leve.", color:"#D97706"};
+      if(pct>=33) return {level:"Desempenho baixo", desc:"Limitação física importante.", color:"#F87171"};
+      return {level:"Desempenho muito baixo", desc:"Limitação física severa. Risco de fragilidade.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"sppb_balance",label:"Equilíbrio (side-by-side + semi-tandem + tandem)",o:["0 — Incapaz","1 — Mantém <10s","2 — Mantém parcialmente","3 — Mantém com dificuldade","4 — Mantém 10s em cada"]},
+      {id:"sppb_gait",label:"Velocidade de marcha (4m)",o:["0 — Incapaz","1 — >8,7s","2 — 6,21-8,70s","3 — 4,82-6,20s","4 — <4,82s"]},
+      {id:"sppb_chair",label:"Levantar da cadeira (5x)",o:["0 — Incapaz","1 — >16,7s","2 — 13,70-16,69s","3 — 11,20-13,69s","4 — <11,19s"]},
+    ],
+  },
+
+  "Clinical Frailty Scale (CFS)": simpleScale("cfs","CFS",["Clinical Frailty Scale","CFS"], [1,9], "highIsBad", s=>{
+    if(s<=3) return pct({level:"Em forma", desc:"Boa condição física.", color:"#16A34A"});
+    if(s===4) return pct({level:"Vulnerável", desc:"Sinais iniciais de vulnerabilidade.", color:"#D97706"});
+    if(s===5) return pct({level:"Levemente frágil", desc:"Dependência parcial em AVD instrumentais.", color:"#F59E0B"});
+    if(s<=7) return pct({level:"Moderadamente frágil", desc:"Dependência em AVDs.", color:"#DC2626"});
+    return pct({level:"Severamente frágil", desc:"Dependência total. Risco de desfechos adversos.", color:"#BE185D"});
   }),
 
   // ════════════════════ DERMATOFUNCIONAL ════════════════════
@@ -1447,7 +1895,84 @@ const SCALES = {
     return pct({level:"Limitação severa", desc:"Função de MMII severamente comprometida.", color:"#BE185D"});
   }),
 
+  "DLQI (Dermatology Life Quality Index)": {
+    id:"dlqi", shortName:"DLQI", aliases:["DLQI","Dermatology Life Quality Index"],
+    sections:10, maxPerSection:3, mcid:5, mdc:3,
+    interpret(pct){
+      if(pct<=16) return {level:"Pequeno efeito", desc:"Impacto mínimo na qualidade de vida.", color:"#16A34A"};
+      if(pct<=33) return {level:"Efeito moderado", desc:"Impacto moderado na qualidade de vida.", color:"#D97706"};
+      if(pct<=50) return {level:"Efeito importante", desc:"Impacto importante na qualidade de vida.", color:"#DC2626"};
+      return {level:"Efeito muito importante", desc:"Impacto muito importante na qualidade de vida.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"dlqi_1",label:"Sintomas e sensações (coceira, dor, ardência)",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_2",label:"Vergonha ou constrangimento",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_3",label:"Compras e cuidados com a casa",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_4",label:"Vestuário e escolha de roupas",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_5",label:"Vida social e lazer",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_6",label:"Esporte e atividades físicas",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_7",label:"Trabalho e estudo",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_8",label:"Relacionamentos (parceiro, amigos, parentes)",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_9",label:"Dificuldades sexuais",o:["Nada","Um pouco","Muito","Extremamente"]},
+      {id:"dlqi_10",label:"Tratamento e cuidados com a pele",o:["Nada","Um pouco","Muito","Extremamente"]},
+    ],
+  },
+
+  "Patient-Specific Functional Scale (PSFS)": simpleScale("psfs","PSFS",["PSFS","Patient-Specific Functional Scale"], [0,10], "highIsGood", s=>{
+    if(s>=8) return pct({level:"Função excelente", desc:"Capaz de realizar atividades sem limitações.", color:"#16A34A"});
+    if(s>=6) return pct({level:"Boa função", desc:"Capaz de realizar a maioria das atividades.", color:"#22C55E"});
+    if(s>=4) return pct({level:"Limitação moderada", desc:"Dificuldade em algumas atividades.", color:"#D97706"});
+    return pct({level:"Limitação grave", desc:"Dificuldade significativa nas atividades.", color:"#DC2626"});
+  }),
+
   // ════════════════════ REUMATOLÓGICA ════════════════════
+
+  "SLEDAI (Systemic Lupus Erythematosus Disease Activity Index)": {
+    id:"sledai", shortName:"SLEDAI", aliases:["SLEDAI","Systemic Lupus Erythematosus Disease Activity Index","Lúpus SLEDAI"], sections:24, maxPerSection:1, mcid:3, mdc:2,
+    goodDirection:"highIsBad",
+    calculate(answers){
+      const weights = {
+        sl_seiz:8, sl_psych:8, sl_organic:8, sl_visual:8, sl_cranial:8, sl_luphead:8, sl_cva:8, sl_vasc:8,
+        sl_arth:4, sl_myos:4, sl_urcast:4, sl_hematur:4, sl_protein:4, sl_pyuria:4,
+        sl_rash:2, sl_alopec:2, sl_mucosa:2, sl_pleur:2, sl_peric:2, sl_compl:2, sl_dsdna:2, sl_fever:1, sl_thromb:1, sl_leuko:1,
+      };
+      let sum=0;
+      for(const [k, w] of Object.entries(weights)) { if(answers[k] === 1 || answers[k] === true) sum+=w; }
+      return {raw:sum, max:105, pct:Math.round(sum/105*100)};
+    },
+    interpret(pct){
+      if(pct<=4) return {level:"Remissão / Baixa atividade", desc:"Doença inativa ou atividade leve.", color:"#16A34A"};
+      if(pct<=15) return {level:"Atividade moderada", desc:"Atividade moderada. Ajustar tratamento.", color:"#D97706"};
+      if(pct<=30) return {level:"Atividade alta", desc:"Atividade importante. Intensificar terapia.", color:"#DC2626"};
+      return {level:"Atividade muito alta", desc:"Risco de dano orgânico. Intervenção urgente.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"sl_seiz",label:"Convulsão (início recente)",o:["Ausente","Presente"]},
+      {id:"sl_psych",label:"Psicose",o:["Ausente","Presente"]},
+      {id:"sl_organic",label:"Síndrome orgânico-cerebral",o:["Ausente","Presente"]},
+      {id:"sl_visual",label:"Distúrbio visual (retinopatia lúpica)",o:["Ausente","Presente"]},
+      {id:"sl_cranial",label:"Neuropatia craniana (início recente)",o:["Ausente","Presente"]},
+      {id:"sl_luphead",label:"Cefaleia lúpica (grave, persistente)",o:["Ausente","Presente"]},
+      {id:"sl_cva",label:"AVC (início recente, excluir aterosclerose)",o:["Ausente","Presente"]},
+      {id:"sl_vasc",label:"Vasculite (ulceração, gangrena, nódulos)",o:["Ausente","Presente"]},
+      {id:"sl_arth",label:"Artrite (≥2 articulações com dor + edema)",o:["Ausente","Presente"]},
+      {id:"sl_myos",label:"Miosite (dor muscular + CPK/aldolase elevados)",o:["Ausente","Presente"]},
+      {id:"sl_urcast",label:"Cilindros urinários (hemáticos ou granulosos)",o:["Ausente","Presente"]},
+      {id:"sl_hematur",label:"Hematúria (>5 hemácias/campo)",o:["Ausente","Presente"]},
+      {id:"sl_protein",label:"Proteinúria (>0,5g/24h, início recente)",o:["Ausente","Presente"]},
+      {id:"sl_pyuria",label:"Piúria (>5 leucócitos/campo)",o:["Ausente","Presente"]},
+      {id:"sl_rash",label:"Rash cutâneo novo (malar, discóide, fotossensibilidade)",o:["Ausente","Presente"]},
+      {id:"sl_alopec",label:"Alopécia (difusa ou em placas, início recente)",o:["Ausente","Presente"]},
+      {id:"sl_mucosa",label:"Úlceras mucosas (oral ou nasal)",o:["Ausente","Presente"]},
+      {id:"sl_pleur",label:"Pleurisia (dor pleurítica + atrito ou derrame)",o:["Ausente","Presente"]},
+      {id:"sl_peric",label:"Pericardite (dor + atrito ou ECG/ECO)",o:["Ausente","Presente"]},
+      {id:"sl_compl",label:"Complemento baixo (C3 ou C4 abaixo do normal)",o:["Ausente","Presente"]},
+      {id:"sl_dsdna",label:"Anti-dsDNA elevado (>25% ou acima do normal)",o:["Ausente","Presente"]},
+      {id:"sl_fever",label:"Febre (>38°C, excluir infecção)",o:["Ausente","Presente"]},
+      {id:"sl_thromb",label:"Trombocitopenia (<100.000 plaquetas/mm³)",o:["Ausente","Presente"]},
+      {id:"sl_leuko",label:"Leucopenia (<3.000 leucócitos/mm³)",o:["Ausente","Presente"]},
+    ],
+  },
 
   "BASDAI (Bath Ankylosing Spondylitis Disease Activity Index)": simpleScale("basdai","BASDAI",["BASDAI","Bath Ankylosing Spondylitis Disease Activity Index"], [0,10], "highIsBad", s=>{
     if(s<=3) return pct({level:"Baixa atividade", desc:"Doença controlada.", color:"#16A34A"});
@@ -1513,6 +2038,83 @@ const SCALES = {
     return pct({level:"CP altamente complexos", desc:"Alta complexidade. Cuidados paliativos exclusivos.", color:"#DC2626"});
   }),
 
+  "Brief Pain Inventory (BPI)": {
+    id:"bpi", shortName:"BPI", aliases:["BPI","Brief Pain Inventory","Brief Pain Inventory (BPI)"],
+    sections:11, maxPerSection:10, goodDirection:"highIsBad", mcid:2, mdc:1.3,
+    calculate(answers){
+      const sev = ["pain_worst","pain_least","pain_avg","pain_now"];
+      const interf = ["pain_interf_general","pain_interf_mood","pain_interf_walk","pain_interf_work","pain_interf_relations","pain_interf_sleep","pain_interf_enjoy"];
+      const all = [...sev, ...interf];
+      const s = ks => ks.reduce((t,k) => t + (Number(answers[k])||0), 0);
+      const total = s(all);
+      const max = all.length * 10;
+      return {raw:total, pct:Math.round((total/max)*100), max, severityAvg:Number((s(sev)/sev.length).toFixed(1)), interferenceAvg:Number((s(interf)/interf.length).toFixed(1))};
+    },
+    interpret(pct){
+      if(pct<=30) return {level:"Leve", desc:"Intensidade e interferência leves. Intervenção analgésica básica.", color:"#16A34A"};
+      if(pct<=60) return {level:"Moderada", desc:"Intensidade moderada. Abordagem multimodal.", color:"#D97706"};
+      return {level:"Grave", desc:"Intensidade elevada. Controle álgico intensivo.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"pain_worst",label:"Pior dor nas últimas 24h",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_least",label:"Dor mais fraca nas últimas 24h",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_avg",label:"Dor em média",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_now",label:"Dor neste momento",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_interf_general",label:"Interferência: Atividade geral",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_interf_mood",label:"Interferência: Humor",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_interf_walk",label:"Interferência: Caminhar",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_interf_work",label:"Interferência: Trabalho",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_interf_relations",label:"Interferência: Relacionamentos",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_interf_sleep",label:"Interferência: Sono",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+      {id:"pain_interf_enjoy",label:"Interferência: Prazer de viver",o:["0","1","2","3","4","5","6","7","8","9","10"]},
+    ],
+  },
+
+  "Distress Thermometer": simpleScale("distress","Distress",["Distress Thermometer"], [0,10], "highIsBad", s=>{
+    if(s<=3) return pct({level:"Baixo", desc:"Sofrimento emocional baixo. Suporte básico.", color:"#16A34A"});
+    if(s<=6) return pct({level:"Moderado", desc:"Sofrimento moderado. Avaliação psicossocial.", color:"#D97706"});
+    if(s<=8) return pct({level:"Alto", desc:"Sofrimento elevado. Encaminhamento para psico-oncologia.", color:"#DC2626"});
+    return pct({level:"Muito alto", desc:"Sofrimento muito elevado. Intervenção urgente.", color:"#BE185D"});
+  }),
+
+  // ════════════════════ REUMATOLÓGICA (cont.) ════════════════════
+
+  "BASFI (Bath Ankylosing Spondylitis Functional Index)": {
+    id:"basfi", shortName:"BASFI", aliases:["BASFI","Bath Ankylosing Spondylitis Functional Index"], sections:10, maxPerSection:10, mcid:7, mdc:5,
+    goodDirection:"highIsBad",
+    interpret(pct){
+      if(pct<=30) return {level:"Boa função", desc:"Função preservada. Independência nas AVDs.", color:"#16A34A"};
+      if(pct<=60) return {level:"Limitação moderada", desc:"Comprometimento funcional parcial.", color:"#D97706"};
+      return {level:"Limitação grave", desc:"Comprometimento funcional importante.", color:"#DC2626"};
+    },
+    questions:[
+      {id:"basfi_meias",label:"Vestir meias ou meia-calça sem ajuda",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_caneta",label:"Curvar-se para pegar caneta do chão",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_prateleira",label:"Alcançar prateleira alta sem ajuda",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_cadeira",label:"Levantar de cadeira sem usar os braços",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_chao",label:"Levantar-se do chão (decúbito dorsal)",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_pe",label:"Ficar em pé sem apoio por 10 minutos",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_escada",label:"Subir 12-15 degraus sem corrimão",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_ombro",label:"Olhar sobre o ombro sem girar o corpo",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_atividade",label:"Realizar atividade física (exercícios, jardinagem)",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+      {id:"basfi_tarefas",label:"Realizar tarefas domésticas dia inteiro",o:["0 - Fácil","1","2","3","4","5","6","7","8","9","10 - Impossível"]},
+    ],
+  },
+
+  "SDAI (Simplified Disease Activity Index)": simpleScale("sdai","SDAI",["SDAI","Simplified Disease Activity Index"], [0,126], "highIsBad", s=>{
+    if(s<=3.3) return pct({level:"Remissão", desc:"Doença em remissão clínica.", color:"#16A34A"});
+    if(s<=11) return pct({level:"Baixa atividade", desc:"Baixa atividade de doença.", color:"#D97706"});
+    if(s<=26) return pct({level:"Atividade moderada", desc:"Atividade moderada de doença.", color:"#F59E0B"});
+    return pct({level:"Alta atividade", desc:"Alta atividade de doença. Ajuste terapêutico.", color:"#DC2626"});
+  }),
+
+  "CDAI (Clinical Disease Activity Index)": simpleScale("cdai","CDAI",["CDAI","Clinical Disease Activity Index"], [0,76], "highIsBad", s=>{
+    if(s<=2.8) return pct({level:"Remissão", desc:"Doença em remissão clínica.", color:"#16A34A"});
+    if(s<=10) return pct({level:"Baixa atividade", desc:"Baixa atividade de doença.", color:"#D97706"});
+    if(s<=22) return pct({level:"Atividade moderada", desc:"Atividade moderada de doença.", color:"#F59E0B"});
+    return pct({level:"Alta atividade", desc:"Alta atividade de doença. Ajuste terapêutico.", color:"#DC2626"});
+  }),
+
   // ════════════════════ ESPORTIVA ════════════════════
 
   "Return to Sport Criteria (RTS)": simpleScale("rts","RTS",["Return to Sport Criteria","RTS","Return to Sport"], [0,100], "highIsGood", s=>{
@@ -1562,6 +2164,26 @@ const SCALES = {
     if(s<=8) return pct({level:"Cadeira de rodas parcial", desc:"Cadeira de rodas para a maioria das atividades.", color:"#DC2626"});
     return pct({level:"Restrito ao leito / cadeira de rodas total", desc:"Dependente para transferências.", color:"#BE185D"});
   }),
+
+  "TUG Pediátrico": {
+    id:"tugped", shortName:"TUG Ped", aliases:["TUG Pediátrico","Timed Up and Go Pediátrico","TUG Ped"], simple:true, range:[0,120], goodDirection:"highIsBad", mcid:3, mdc:2,
+    interpret(s){
+      if(s<=8) return pct({level:"Normal", desc:"Mobilidade funcional preservada.", color:"#16A34A"});
+      if(s<=15) return pct({level:"Limítrofe", desc:"Mobilidade reduzida. Monitorar.", color:"#D97706"});
+      if(s<=25) return pct({level:"Alto risco", desc:"Mobilidade significativamente comprometida.", color:"#DC2626"});
+      return pct({level:"Muito alto risco", desc:"Mobilidade severamente comprometida.", color:"#BE185D"});
+    },
+  },
+
+  "DENVER II": {
+    id:"denver", shortName:"DENVER II", aliases:["DENVER II"], simple:true, range:[0,100], goodDirection:"highIsGood", mcid:10, mdc:6,
+    interpret(s){
+      if(s>=90) return pct({level:"Normal/Avançado", desc:"Desenvolvimento acima ou dentro do esperado.", color:"#16A34A"});
+      if(s>=75) return pct({level:"Dentro do normal", desc:"Desenvolvimento na faixa esperada.", color:"#D97706"});
+      if(s>=50) return pct({level:"Risco/Questionável", desc:"Atenção ao desenvolvimento. Reavaliar.", color:"#DC2626"});
+      return pct({level:"Atraso", desc:"Atraso significativo. Encaminhamento para avaliação.", color:"#BE185D"});
+    },
+  },
 };
 
 export default SCALES;

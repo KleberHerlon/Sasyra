@@ -25,7 +25,8 @@ import ReflexMatrix from "../components/ReflexMatrix";
 import ClinicalVideoModal from "../components/ClinicalVideoModal";
 import ClinicalVideoLibraryModal from "../components/ClinicalVideoLibraryModal";
 import { NEURO_TESTES, NEURO_SCALE_VIDEOS } from "../data/clinicalVideos";
-
+import BridgeAlerts from "../components/BridgeAlerts";
+import HelpTips from "../components/HelpTips";
 const C = {
   bg: "var(--bg)",
   surface: "var(--surface)",
@@ -1079,7 +1080,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               </button>
             </div>
           )}
-        </div>
+          <HelpTips moduleId="neuro" colors={C} />        </div>
 
         {isMobile && mobileNavOpen && (
           <div style={{ display:"flex", flexWrap:"wrap", gap:6, paddingTop:6, borderTop:`1px solid ${C.border}` }}>
@@ -1112,10 +1113,10 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
         )}
       </div>
 
+          <BridgeAlerts studentId={sid} />
       <div style={{ maxWidth:960, margin:"0 auto", padding:isMobile?"12px 8px":"20px 16px" }}> {/* ════════ TAB: AVALIAÇÃO ════════ */}
         {tab === "avaliacao" && <> {/*  Histórico de Avaliações */}
-          <Section title="Histórico de Avaliações">
-            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <Section title="Histórico de Avaliações">            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <select value="" onChange={e=>{const idx=Number(e.target.value);if(idx>=0&&assessmentHistory[idx])loadAssessment(assessmentHistory[idx])}} style={{...sel({maxWidth:260,fontSize:12})}}>
                 <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{formatDateBR(a.date)} — {(a.queixa||"").slice(0,50)}</option>)}
               </select>
@@ -1138,8 +1139,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             expanded={expandedSections.includes("identificacao")}
             onToggle={()=>toggleSection("identificacao")}
           /> {/*  Queixa Principal e Anamnese */}
-          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>
-            <div style={{fontSize:12,color:C.textMuted,marginBottom:10,lineHeight:1.5}}>Registre a queixa principal, histórico e comorbidades do paciente neurológico. A IA cruzará os dados com evidências científicas.</div>
+          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>            <div style={{fontSize:12,color:C.textMuted,marginBottom:10,lineHeight:1.5}}>Registre a queixa principal, histórico e comorbidades do paciente neurológico. A IA cruzará os dados com evidências científicas.</div>
             <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -1265,8 +1265,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           </CollapsibleSection>
 
           <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} /> {/*  Dor e Funcionalidade */}
-          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>
-            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
+          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={v => { setEvaMov(v); enhancer.setPain(p => ({ ...p, evaMov: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} />
                 <div style={{marginTop:8}}><EvaSlider label="EVA — Repouso" value={evaRep} onChange={v => { setEvaRep(v); enhancer.setPain(p => ({ ...p, evaRep: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} /></div>

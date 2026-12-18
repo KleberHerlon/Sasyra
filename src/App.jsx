@@ -40,7 +40,7 @@ function AuthRecoveryInterceptor() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/Sasyra">
       <AuthRecoveryInterceptor />
       <Routes>
         <Route path="/login" element={<Login />} />
