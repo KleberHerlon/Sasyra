@@ -175,6 +175,9 @@ export function EvaSlider({ label: lbl2, value, onChange }) {
   const color = !isDefined ? C.textDim : safeVal <= 2 ? C.green : safeVal <= 4 ? "#a3b18a" : safeVal <= 7 ? C.amber : C.red;
   const desc = !isDefined ? "Não avaliado" : safeVal === 0 ? "Sem dor" : safeVal <= 2 ? "Leve" : safeVal <= 4 ? "Leve a moderada" : safeVal <= 7 ? "Moderada" : safeVal <= 8 ? "Intensa" : "Máxima";
   const segmentColor = (n) => (n <= 2 ? C.green : n <= 7 ? C.amber : C.red);
+  const trackBg = isDefined
+    ? `linear-gradient(90deg, ${C.green} 0%, ${C.green} 20%, ${C.amber} 50%, ${C.red} 80%, ${C.red} 100%)`
+    : (C.borderLight || "#e2e8f0");
   return (
     <div style={{ opacity: isDefined ? 1 : 0.7, transition: "opacity 0.2s" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 }}>
@@ -185,8 +188,8 @@ export function EvaSlider({ label: lbl2, value, onChange }) {
           <span style={{ fontSize: 11, color: C.textMuted, whiteSpace: "nowrap" }}>{isDefined ? `/10 · ${desc}` : desc}</span>
         </div>
       </div>
-      {/* Trilha com gradiente suave por faixa de dor */}
-      <div style={{ position: "relative", height: 12, borderRadius: 99, background: `linear-gradient(90deg, ${C.green} 0%, ${C.green} 20%, ${C.amber} 50%, ${C.red} 80%, ${C.red} 100%)`, opacity: 0.35, marginBottom: 4, overflow: "hidden" }} />
+      {/* Trilha com gradiente suave por faixa de dor (neutra quando não avaliado) */}
+      <div style={{ position: "relative", height: 12, borderRadius: 99, background: trackBg, opacity: 0.35, marginBottom: 4, overflow: "hidden" }} />
       <input
         type="range"
         min="0"

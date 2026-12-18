@@ -171,7 +171,6 @@ const ghostBtn = (extra = {}) => ({
 const PROF_LABELS = { fisio: "Fisioterapeuta" };
 
 // ── Patient List (Ortopedia) ──────────────────────────────────────────────────
-let patientSearchCache = "";
 
 function PatientList({
   patients, onSelect, onAdd, onLogout, onAgenda, onViewChange, onSupport,
@@ -184,8 +183,7 @@ function PatientList({
   const [f, setF] = useState({ nome: "", dataNasc: "", sexo: "", profissao: "", convenio: "", telefone: "", peso: "", altura: "" });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [assignTarget, setAssignTarget] = useState(null);
-  const [search, setSearch] = useState(patientSearchCache);
-  const handleSearchChange = (v) => { patientSearchCache = v; setSearch(v); console.log("[SASYRA-busca] digitado:", JSON.stringify(v)); };
+  const [search, setSearch] = useState("");
   const [aiTarget, setAiTarget] = useState(null);
   const [aiViewing, setAiViewing] = useState("");
   const isMobile = useMediaQuery("(max-width:767px)");
@@ -215,7 +213,7 @@ function PatientList({
   const filteredPatients = useMemo(() => {
       const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const q = norm(search).trim();
-      return patients.filter(p => {
+      const result = patients.filter(p => {
         const am = p.assignedModules;
         if (am && am.length > 0 && !am.includes("ortopedica")) return false;
         if (!q) return true;
@@ -223,6 +221,8 @@ function PatientList({
         const tel = String(p.telefone || "").replace(/\D/g, "");
         return nome.includes(q) || tel.includes(q.replace(/\D/g, ""));
       });
+      console.log("[SASYRA-busca] memo: search=", JSON.stringify(search), "| q=", JSON.stringify(q), "| filtrados=", result.length, "| total=", patients.length);
+      return result;
     },
     [patients, search]
   );
@@ -310,7 +310,7 @@ function PatientList({
           <div style={{ position: "relative", marginBottom: 16 }}>
             <input
               value={search}
-              onChange={e => handleSearchChange(e.target.value)}
+              onChange={e => setSearch(e.target.value)}
               placeholder="Buscar por nome ou telefone…"
               aria-label="Buscar paciente por nome ou telefone"
               style={{ ...inp(), paddingLeft: 36 }}
