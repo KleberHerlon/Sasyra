@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import ScaleSelector from "../components/ScaleSelector";
 import GeneralAssessment from "../components/GeneralAssessment";

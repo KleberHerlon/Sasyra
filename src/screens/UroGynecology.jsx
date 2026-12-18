@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import PatientIdentification from "../components/PatientIdentification";
