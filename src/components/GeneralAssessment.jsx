@@ -8,7 +8,7 @@ const YELLOW_FLAGS = [
   "Isolamento social", "Fadiga crônica", "Sobrecarga do cuidador",
 ];
 
-export default function GeneralAssessment({ storageKey, studentId, colors, onSave, initialBodyPain, pediatric, sex }) {
+export default function GeneralAssessment({ storageKey, studentId, colors, onSave, initialBodyPain, pediatric, sex, resetSignal = 0 }) {
   const [bodyPain, setBodyPain] = useState([]);
   const [caraterDor, setCaraterDor] = useState([]);
   const [tempoDor, setTempoDor] = useState("");
@@ -37,6 +37,18 @@ export default function GeneralAssessment({ storageKey, studentId, colors, onSav
     } catch {}
     setLoaded(true);
   }, [sid]);
+
+  // Nova avaliação (resetSignal muda) => mapa vazio, sem herdar áreas anteriores.
+  useEffect(() => {
+    if (resetSignal === 0) return;
+    setBodyPain([]);
+    setCaraterDor([]);
+    setTempoDor("");
+    setMelhora([]);
+    setPiora([]);
+    setYellowFlags([]);
+    try { localStorage.removeItem(storageKeyFull); } catch {}
+  }, [resetSignal]);
 
   useEffect(() => {
     if (!loaded || !initialBodyPain?.length) return;

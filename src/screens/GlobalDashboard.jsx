@@ -21,7 +21,7 @@ import {
 import { useMediaQuery } from "../components";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
-import { buildIntegratedMultispecialtyReportHTML, buildReferralSummary } from "../core/reports/reportSanitizer";
+import { buildIntegratedMultispecialtyReportHTML, buildReferralSummary, formatDateBR } from "../core/reports/reportSanitizer";
 import SasyraLogo from "../components/SasyraLogo";
 import { ModuleIconBadge } from "../components/ClinicalIcon";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
@@ -191,7 +191,7 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
                 <ModuleIconBadge moduleId={mod.moduleId} size={36} />
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{mod.title}</div> {mod.lastUpdated && <div style={{ fontSize: 11, color: C.textMuted, marginTop: 1 }}>Atualizado: {String(mod.lastUpdated).slice(0, 10)}</div>}
+                  <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{mod.title}</div> {mod.lastUpdated &&                   <div style={{ fontSize: 11, color: C.textMuted, marginTop: 1 }}>Atualizado: {formatDateBR(mod.lastUpdated)}</div>}
                 </div>
                 <div style={{ fontSize: 11, color: C.textSub, background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 6, padding: "3px 8px", fontWeight: 600 }}> {mod.logs.length} sessão(ões)
                 </div>
@@ -279,7 +279,7 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
                     <span style={{ fontWeight: 600, color: C.green }}>{ev.moduleTitle || ev.moduleId}</span>
                     <span style={{ color: C.textSub, marginLeft: 8 }}>{ev.summary}</span>
                   </div>
-                  <div style={{ fontSize: 11, color: C.textMuted, whiteSpace: "nowrap" }}> {ev.date || "—"}{ev.eva != null ? ` · EVA ${ev.eva}` : ""}
+                  <div style={{ fontSize: 11, color: C.textMuted, whiteSpace: "nowrap" }}> {formatDateBR(ev.date)}{ev.eva != null ? ` · EVA ${ev.eva}` : ""}
                   </div>
                 </div>
               ))}

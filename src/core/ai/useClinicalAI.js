@@ -92,18 +92,20 @@ export function useClinicalAI({
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
-        setAiResState(result.text || "");
+        const text = result && typeof result.text === "string" ? result.text : "";
+        setAiResState(text);
       }
       return result;
     } catch (err) {
-      if (err.name === "AbortError") return null;
-      const rawMsg = String(err.message || "");
-      const safeMsg = /\/api\/anthropic|chave de api|proxy/i.test(rawMsg) || !rawMsg
+      if (err && err.name === "AbortError") return null;
+      const rawMsg = String((err && err.message) || "");
+      const safeMsg = /\/api\/anthropic|chave de api|proxy|quota|limite/i.test(rawMsg) || !rawMsg
         ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
         : rawMsg;
       if (!controller.signal.aborted) {
         setError(safeMsg);
-        setAiResState(safeMsg);
+        // Nunca marcar a análise como concluída em caso de erro: mantém status "Pendente".
+        setAiResState("");
       }
       return null;
     } finally {

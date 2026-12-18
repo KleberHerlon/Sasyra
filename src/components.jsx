@@ -129,28 +129,107 @@ export function NumericDrum({ value, onChange, min, max, step=1, unit, label: lb
   );
 }
 
-export function EvaSlider({ label: lbl2, value, onChange }) {
-  const isDefined = value !== null && value !== "";
-  const currentVal = isDefined ? value : 0;
-  const pct = (currentVal / 10) * 100;
-  const color = !isDefined ? C.textDim : currentVal <= 3 ? C.green : currentVal <= 6 ? C.amber : C.red;
-  const desc = !isDefined ? "Não avaliado" : currentVal === 0 ? "Sem dor" : currentVal <= 3 ? "Leve" : currentVal <= 6 ? "Moderada" : currentVal <= 8 ? "Intensa" : "Máxima";
+function EvaFace({ value, size = 20 }) {
+  // Expressão em traço fino que muda conforme a nota: 0-2 sorriso leve, 3-4 neutro,
+  // 5-7 desconforto, 8-10 dor intensa.
+  const v = Number(value);
+  const isDefined = value !== null && value !== "" && !Number.isNaN(v);
+  const color = !isDefined ? C.textDim : v <= 2 ? C.green : v <= 4 ? "#a3b18a" : v <= 7 ? C.amber : C.red;
+  let mouth;
+  if (!isDefined) {
+    mouth = <line x1="7" y1="13" x2="13" y2="13" />;
+  } else if (v <= 2) {
+    mouth = <path d="M7 12.5 Q10 16 13 12.5" />;
+  } else if (v <= 4) {
+    mouth = <line x1="7" y1="13" x2="13" y2="13" />;
+  } else if (v <= 7) {
+    mouth = <path d="M7 12 Q10 10.5 13 12" />;
+  } else {
+    mouth = <path d="M7 10.5 Q10 13 13 10.5" />;
+  }
+  const eyeOpen = !isDefined || v <= 7;
   return (
-    <div style={{ opacity: isDefined ? 1 : 0.65, transition:"opacity 0.2s" }}>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke={color} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
+      <circle cx="10" cy="10" r="8.2" opacity="0.5" />
+      {eyeOpen ? (
+        <>
+          <circle cx="7.1" cy="8.6" r="1.05" fill={color} stroke="none" />
+          <circle cx="12.9" cy="8.6" r="1.05" fill={color} stroke="none" />
+        </>
+      ) : (
+        <>
+          <line x1="6" y1="8.6" x2="8.2" y2="8.6" />
+          <line x1="11.8" y1="8.6" x2="14" y2="8.6" />
+        </>
+      )}
+      {mouth}
+    </svg>
+  );
+}
+
+export function EvaSlider({ label: lbl2, value, onChange }) {
+  const isDefined = value !== null && value !== "" && value !== undefined;
+  const currentVal = isDefined ? Number(value) : null;
+  const safeVal = isDefined && !Number.isNaN(currentVal) ? currentVal : 0;
+  const pct = (safeVal / 10) * 100;
+  const color = !isDefined ? C.textDim : safeVal <= 2 ? C.green : safeVal <= 4 ? "#a3b18a" : safeVal <= 7 ? C.amber : C.red;
+  const desc = !isDefined ? "Não avaliado" : safeVal === 0 ? "Sem dor" : safeVal <= 2 ? "Leve" : safeVal <= 4 ? "Leve a moderada" : safeVal <= 7 ? "Moderada" : safeVal <= 8 ? "Intensa" : "Máxima";
+  const segmentColor = (n) => (n <= 2 ? C.green : n <= 7 ? C.amber : C.red);
+  return (
+    <div style={{ opacity: isDefined ? 1 : 0.7, transition: "opacity 0.2s" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 }}>
         <span style={lbl()}>{lbl2}</span>
-        <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-          <span style={{ width:10, height:10, borderRadius:999, background:color, display:"inline-block" }} />
-          <span style={{ fontSize:24, fontWeight:800, color, lineHeight:1 }}>{isDefined ? currentVal : "—"}</span>
-          <span style={{ fontSize:11, color:C.textMuted }}>{isDefined ? `/10 · ${desc}` : desc}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <EvaFace value={isDefined ? safeVal : null} size={22} />
+          <span style={{ fontSize: 22, fontWeight: 800, color, lineHeight: 1 }}>{isDefined ? safeVal : "—"}</span>
+          <span style={{ fontSize: 11, color: C.textMuted, whiteSpace: "nowrap" }}>{isDefined ? `/10 · ${desc}` : desc}</span>
         </div>
       </div>
-      <div style={{ position:"relative", height:8, background:C.surface, borderRadius:99, border:`1px solid ${C.border}`, marginBottom:4 }}> {isDefined && <div style={{ position:"absolute", left:0, top:0, height:"100%", width:`${pct}%`, background:`linear-gradient(90deg, ${C.green}, ${color})`, borderRadius:99, transition:"width 0.1s" }}/>}
+      {/* Trilha com gradiente suave por faixa de dor */}
+      <div style={{ position: "relative", height: 12, borderRadius: 99, background: `linear-gradient(90deg, ${C.green} 0%, ${C.green} 20%, ${C.amber} 50%, ${C.red} 80%, ${C.red} 100%)`, opacity: 0.35, marginBottom: 4, overflow: "hidden" }} />
+      <input
+        type="range"
+        min="0"
+        max="10"
+        step="1"
+        value={safeVal}
+        onChange={(e) => onChange(Number(e.target.value))}
+        aria-label={lbl2}
+        style={{
+          width: "100%",
+          accentColor: isDefined ? color : C.border,
+          cursor: "pointer",
+          height: 34,
+          margin: "-26px 0 0 0",
+          background: "transparent",
+        }}
+      />
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: C.textDim, marginTop: -4, padding: "0 1px" }}>
+        {Array.from({ length: 11 }, (_, n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(n)}
+            aria-label={`Nota ${n}`}
+            style={{
+              background: "none",
+              border: "none",
+              padding: 0,
+              fontSize: 10,
+              lineHeight: 1,
+              fontWeight: safeVal === n ? 800 : 500,
+              color: safeVal === n ? segmentColor(n) : C.textDim,
+              cursor: "pointer",
+              fontFamily: F,
+              width: "auto",
+            }}
+          >
+            {n}
+          </button>
+        ))}
       </div>
-      <input type="range" min="0" max="10" step="1" value={currentVal} onChange={e=>onChange(Number(e.target.value))}
-        style={{ width:"100%", accentColor: isDefined ? color : C.border, cursor:"pointer", marginBottom:2 }}/>
-      <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:C.textDim }}>
-        <span>0</span><span>5</span><span>10</span>
+      <div style={{ fontSize: 10, color: C.textMuted, marginTop: 5, opacity: 0.85 }}>
+        Deslize ou toque na barra para indicar a dor
       </div>
     </div>
   );
@@ -274,8 +353,31 @@ export function GonioRow({ row, onUpdate, onRemove }) {
   const ref = getRef(row.movement, row.joint);
   const oor = isOutOfRange(row.value, ref);
   const isMobile = useMediaQuery("(max-width:767px)");
+  if (isMobile) {
+    return (
+      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px", marginBottom: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          <select value={row.joint} onChange={e=>onUpdate({...row,joint:e.target.value,movement:""})} style={{ ...sel(), flex: 1, minWidth: 0 }}>
+            <option value="">Articulação…</option> {JOINTS.map(j=><option key={j} value={j}>{j}</option>)}
+          </select>
+          <button onClick={onRemove} aria-label="Remover medição" style={{ background: C.surface, border: `1px solid ${C.border}`, color: C.textDim, fontSize: 18, cursor: "pointer", borderRadius: 8, width: 32, height: 32, flexShrink: 0, lineHeight: 1, padding: 0 }}>×</button>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <select value={row.movement} onChange={e=>onUpdate({...row,movement:e.target.value})} style={{ ...sel(), flex: 1.4, minWidth: 0 }} disabled={!row.joint}>
+            <option value="">Movimento…</option> {mvts.map(m=><option key={m} value={m}>{m}</option>)}
+          </select>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 0 }}>
+            <input type="number" min="0" max="360" inputMode="numeric" value={row.value} onChange={e=>onUpdate({...row,value:e.target.value})}
+              style={{ ...inp({ textAlign: "center", border: `1.5px solid ${oor ? C.red : C.border}`, fontWeight: 700 }), width: "100%", minWidth: 0 }} placeholder="°"/>
+            <span style={{ fontSize: 13, color: C.textMuted, flexShrink: 0 }}>°</span>
+          </div>
+          <div style={{ fontSize: 11, color: oor ? C.red : C.textMuted, textAlign: "center", fontWeight: oor ? 700 : 400, flexShrink: 0, minWidth: 46 }}>{ref ? `${ref}°` : "—"}</div>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div style={{ display:"grid", gridTemplateColumns:isMobile ? "1fr 1fr 100px 28px" : "1.8fr 1.8fr 76px 72px 28px", gap:8, alignItems:"center", padding:"9px 0", borderBottom:`1px solid ${C.border}` }}>
+    <div style={{ display:"grid", gridTemplateColumns:"1.8fr 1.8fr 76px 72px 28px", gap:8, alignItems:"center", padding:"9px 0", borderBottom:`1px solid ${C.border}` }}>
       <select value={row.joint} onChange={e=>onUpdate({...row,joint:e.target.value,movement:""})} style={sel()}>
         <option value="">Articulação…</option> {JOINTS.map(j=><option key={j} value={j}>{j}</option>)}
       </select>

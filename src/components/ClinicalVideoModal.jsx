@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, BookOpen, CheckCircle2, Play, RotateCcw, Send, Video, X } from "lucide-react";
+import { AlertCircle, BookOpen, CheckCircle2, ExternalLink, Play, RotateCcw, Send, Video, X } from "lucide-react";
 import {
   buildNoCookieEmbedUrl,
   extractYouTubeVideoId,
@@ -295,17 +295,22 @@ export default function ClinicalVideoModal({
               style={{
                 position: "relative",
                 width: "100%",
+                maxWidth: "100%",
                 aspectRatio: "16 / 9",
+                margin: "0 auto",
                 borderRadius: 12,
                 overflow: "hidden",
                 background: "#0B1120",
                 border: "1px solid var(--border)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
               <iframe
                 src={embedUrl}
                 title={`Demonstração clínica — ${title}`}
-                style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+                style={{ width: "100%", height: "100%", border: 0, display: "block", objectFit: "contain" }}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                 allowFullScreen
                 referrerPolicy="strict-origin-when-cross-origin"
@@ -325,26 +330,47 @@ export default function ClinicalVideoModal({
               <span style={{ fontSize: 11, color: "var(--textMuted)" }}>
                 Reprodução embutida segura sem sair da plataforma SASYRA.
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setVideoError(true);
-                  setMode("fallback");
-                }}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  padding: 0,
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: "var(--blue)",
-                  cursor: "pointer",
-                  fontFamily: F,
-                  textDecoration: "underline",
-                }}
-              >
-                Vídeo indisponível? Ver passo a passo
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                {videoId && (
+                  <a
+                    href={`https://www.youtube.com/watch?v=${videoId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: "var(--blue)",
+                      fontFamily: F,
+                      textDecoration: "none",
+                    }}
+                  >
+                    <ExternalLink size={12} strokeWidth={2} /> Abrir no YouTube
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoError(true);
+                    setMode("fallback");
+                  }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: "var(--blue)",
+                    cursor: "pointer",
+                    fontFamily: F,
+                    textDecoration: "underline",
+                  }}
+                >
+                  Vídeo indisponível? Ver passo a passo
+                </button>
+              </div>
             </div>
 
             {renderExecutionGuide(false)}

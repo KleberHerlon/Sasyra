@@ -8,6 +8,7 @@ import { generateCardioCIF } from "../data/cifEngine";
 import { calcMinnesota, calcAgeFromBirthDate, calcTC6MPredito, calcSpirometry, calcLCADL, calcDASI } from "../data/cardioScales";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { CollapsibleSection, CollapsibleSub, Row, useMediaQuery, AudioField, NumericField } from "../components";
+import GasometryVentilation from "../components/GasometryVentilation";
 import ScaleSelector from "../components/ScaleSelector";
 import ClinicalScalesSection from "../components/ClinicalScalesSection";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
@@ -239,6 +240,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
   const [cvf, setCvf] = useState("");
   const [vef1, setVef1] = useState("");
   const [relacaoVEF1CVF, setRelacaoVEF1CVF] = useState("");
+  const [gasometryVentilation, setGasometryVentilation] = useState({});
 
   const [minnesotaScores, setMinnesotaScores] = useState({});
   const [minnesotaResult, setMinnesotaResult] = useState(null);
@@ -266,6 +268,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
     fc, fr, paSist, paDiast, spo2, auscultaPulmonar, auscultaCardiaca,
     padraoRespiratorio, tosse, secrecao, edema, jugular,
     nyha, borg, mrcDispneia, tc6mDistancia, tc6mSpO2, cvf, vef1, relacaoVEF1CVF,
+    gasometryVentilation,
     minnesotaScores, minnesotaResult,
     evolucaoCardio, localDor, savedScales,
     fcAlvo, pctFcReserva, borgAlvo, tipoExercicio, duracaoExercicio, freqExercicio, spo2Alvo, obsExercicio,
@@ -359,6 +362,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
     setCvf("");
     setVef1("");
     setRelacaoVEF1CVF("");
+    setGasometryVentilation({});
     setMinnesotaScores({});
     setMinnesotaResult(null);
     setEvolucaoCardio("");
@@ -408,6 +412,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
     setCvf(saved.cvf || "");
     setVef1(saved.vef1 || "");
     setRelacaoVEF1CVF(saved.relacaoVEF1CVF || "");
+    setGasometryVentilation(saved.gasometryVentilation || {});
     setMinnesotaScores(saved.minnesotaScores || {});
     setMinnesotaResult(saved.minnesotaResult || null);
     setEvolucaoCardio(saved.evolucaoCardio || "");
@@ -828,6 +833,12 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 if (!spiro) return null;
                 return <div style={{marginTop:10,fontSize:11,color:spiro.color,fontWeight:600}}>VEF1/CVF calculada: {spiro.ratio}% — {spiro.pattern}</div>;
               })()}
+            </Section>
+
+            <Section title="Gasometria e Ventilação Mecânica">
+              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Seções opcionais para pacientes críticos ou em suporte ventilatório. Preencha apenas quando aplicável.
+              </div>
+              <GasometryVentilation C={C} value={gasometryVentilation} onChange={setGasometryVentilation} alturaCm={student?.altura} sexo={student?.sexo} />
             </Section>
 
             <Section title="Minnesota Living with Heart Failure (MLHFQ)">
