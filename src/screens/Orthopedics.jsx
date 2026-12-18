@@ -38,6 +38,7 @@ import ScalePickerDropdown from "../components/ScalePickerDropdown";
 import InstagramLink from "../components/InstagramLink";
 import SasyraLogo, { getSasyraLogoPrintSvg } from "../components/SasyraLogo";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import HelpTips from "../components/HelpTips";
 import { formatDisplayName } from "../components/ClinicalIcon";
 import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "../utils/clinicalDetection";
 import { computeClinicalRecordHash, formatShortHash } from "../utils/integrityHash";
@@ -308,7 +309,7 @@ export default function Orthopedics({
     try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch { /* ignore */ }
   };
 
-  const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   const [expandedCats, setExpandedCats] = useState([]);
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -360,7 +361,7 @@ export default function Orthopedics({
     setTests({}); setObs(""); setRegiao("Centro-Oeste");
     setDiagnosticoCinesio(""); setAiRes(""); setImpressaoClinica("");
     setAssessmentScales([]); setSelectedCif([]);
-    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setDf({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const lastPidRef = useRef(null);
@@ -436,7 +437,7 @@ export default function Orthopedics({
         ...g,
         ref: g?.joint && g?.movement ? getRef(g.movement, g.joint) : null,
       }));
-      return generateCIF({
+      const dataCif = generateCIF({
         evaMov,
         evaRep,
         avds,
@@ -448,18 +449,41 @@ export default function Orthopedics({
         tempoDor,
         queixaKeys,
       });
+      // Mescla os CIF sugeridos pela condição (4 domínios b/s/d/e) com os qualificadores
+      // calculados pelos dados, para que funções (b) e atividades (d) também apareçam
+      // clicáveis mesmo quando nem todos os campos foram preenchidos.
+      const dataMap = new Map();
+      for (const item of dataCif) {
+        if (item?.code) dataMap.set(item.code, item);
+      }
+      const merged = [];
+      const seen = new Set();
+      for (const code of cifSuggestions) {
+        const enriched = dataMap.get(code);
+        if (enriched) {
+          merged.push(enriched);
+          seen.add(code);
+        } else {
+          merged.push(code);
+        }
+      }
+      for (const item of dataCif) {
+        if (item?.code && !seen.has(item.code)) merged.push(item);
+      }
+      return merged;
     },
-    [evaMov, evaRep, avds, localDor, gonio, forca, tests, yellowFlagsState, tempoDor, queixaKeys]
+    [evaMov, evaRep, avds, localDor, gonio, forca, tests, yellowFlagsState, tempoDor, queixaKeys, cifSuggestions]
   );
   const imc = useMemo(() => calcIMC(pt.peso, pt.altura), [pt.peso, pt.altura]);
 
   const cifForReport = useMemo(() => {
     if (!Array.isArray(autoCIF) || autoCIF.length === 0) return [];
-    if (!Array.isArray(selectedCif) || selectedCif.length === 0) return autoCIF;
-    return autoCIF.filter(item => {
-      const code = item?.formatted || `${item?.code}.${item?.qualifier}` || item?.code;
-      return selectedCif.includes(code);
+    const normalized = autoCIF.map(item => {
+      if (typeof item === "string") return { code: item, formatted: item };
+      return { ...item, formatted: item?.formatted || `${item?.code}.${item?.qualifier}` || item?.code };
     });
+    if (!Array.isArray(selectedCif) || selectedCif.length === 0) return normalized;
+    return normalized.filter(item => selectedCif.includes(item.formatted) || selectedCif.includes(item.code));
   }, [autoCIF, selectedCif]);
 
   const isEvaValid = evaMov !== null && evaMov !== undefined && evaMov !== "";
@@ -680,7 +704,7 @@ export default function Orthopedics({
       onPersistLog?.(updated);
       setEditLogId(null);
       setEditingLog(null);
-      setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+      setDf({ data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
       return;
     }
     const nextLogBase = {
@@ -698,7 +722,7 @@ export default function Orthopedics({
     const newLog = { ...nextLogBase, contentHash };
     setLogs(l => [newLog, ...l]);
     onPersistLog?.(newLog);
-    setDf({ data: nowIso.slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setDf({ data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const logAgeMinutes = (log) => {
@@ -733,7 +757,7 @@ export default function Orthopedics({
     setEditLogId(log.id);
     setDf({
       data: log.data || log.date || new Date().toISOString().slice(0, 10),
-      eva: log.eva ?? 5,
+      eva: log.eva ?? "",
       procedimentos: Array.isArray(log.procedimentos) ? log.procedimentos : [],
       resposta: log.resposta || "",
       evolucao: log.evolucao || "",
@@ -750,7 +774,7 @@ export default function Orthopedics({
   const cancelEditLog = () => {
     setEditLogId(null);
     setEditingLog(null);
-    setDf({ data: new Date().toISOString().slice(0, 10), eva: 5, procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setDf({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const handleScaleSave = (result) => {
@@ -919,6 +943,7 @@ export default function Orthopedics({
                   <Star size={11} strokeWidth={1.75} /> {planLabel}
                 </button>
                 <LanguageSwitcher compact />
+                <HelpTips moduleId="ortopedica" colors={C} />
                 {onToggleTheme && (
                   <button
                     type="button"
