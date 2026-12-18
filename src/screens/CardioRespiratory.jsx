@@ -7,6 +7,7 @@ import CifSection from "../components/CifSection";
 import { CIF } from "../data/cif";
 import { generateCardioCIF } from "../data/cifEngine";
 import { calcMinnesota, calcAgeFromBirthDate, calcTC6MPredito, calcSpirometry, calcLCADL, calcDASI } from "../data/cardioScales";
+import { calcPaO2FiO2, calcAaGradient, calcAnionGap, interpretAcidBase, calcPredictedBodyWeight, calcVtPerKg, calcDrivingPressure, calcComplacency, calcTobinIndex } from "../data/gasometriaScales";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { CollapsibleSection, CollapsibleSub, Row, useMediaQuery, AudioField, NumericField } from "../components";
 import GasometryVentilation from "../components/GasometryVentilation";
@@ -333,6 +334,59 @@ export default function CardioRespiratory({ user, student, students, allPatients
     spo2,
     conditionKey: matchedCif?.[0] || queixaCardio,
   });
+
+  // Resumo de gasometria + ventilação para o relatório (valores calculados).
+  const gasoVentResumo = useMemo(() => {
+    const g = gasometryVentilation?.gasometria || {};
+    const vm = gasometryVentilation?.ventilacao || {};
+    const pf = calcPaO2FiO2(g.paO2, g.fio2);
+    const aa = calcAaGradient(g.paO2, g.paCO2, g.fio2);
+    const gap = calcAnionGap(g.sodio, g.cloro, g.hco3);
+    const acidBase = interpretAcidBase({ pH: g.ph, paCO2: g.paCO2, hco3: g.hco3 });
+    const pbw = calcPredictedBodyWeight(student?.altura, student?.sexo);
+    const vtPerKg = calcVtPerKg(vm.volumeCorrente, pbw);
+    const driving = calcDrivingPressure(vm.pplat, vm.peep);
+    const complacencia = calcComplacency(vm.volumeCorrente, vm.pplat, vm.peep);
+    const tobin = calcTobinIndex(vm.frequencia, vm.volumeCorrente);
+
+    const gasometria = [
+      g.tipo ? ["Tipo de amostra", g.tipo === "arterial" ? "Arterial" : "Venosa"] : null,
+      g.fio2 ? ["FiO₂ da coleta", `${g.fio2}%`] : null,
+      g.ph ? ["pH", g.ph] : null,
+      g.paO2 ? ["PaO₂", `${g.paO2} mmHg`] : null,
+      g.paCO2 ? ["PaCO₂", `${g.paCO2} mmHg`] : null,
+      g.hco3 ? ["HCO₃⁻", `${g.hco3} mEq/L`] : null,
+      g.be ? ["BE", `${g.be} mEq/L`] : null,
+      g.sao2 ? ["SaO₂", `${g.sao2}%`] : null,
+      g.lactato ? ["Lactato", `${g.lactato} mmol/L`] : null,
+      pf ? ["Relação PaO₂/FiO₂ (P/F)", `${pf.ratio} — ${pf.classification}`] : null,
+      aa ? ["Gradiente alvéolo-arterial", `${aa.gradient} mmHg`] : null,
+      gap ? ["Anion gap", `${gap.gap} mEq/L — ${gap.interpretation}`] : null,
+      acidBase ? ["Distúrbio ácido-base", `${acidBase.primary} — ${acidBase.compensation}`] : null,
+    ].filter(Boolean);
+
+    const ventilacao = [
+      vm.suporte ? ["Suporte atual", vm.suporte] : null,
+      vm.modo ? ["Modo ventilatório", vm.modo] : null,
+      vm.fio2 ? ["FiO₂", `${vm.fio2}%`] : null,
+      vm.peep ? ["PEEP", `${vm.peep} cmH₂O`] : null,
+      vm.volumeCorrente ? ["Volume corrente (VT)", `${vm.volumeCorrente} mL`] : null,
+      pbw ? ["Peso predito (PBW)", `${pbw} kg`] : null,
+      vtPerKg ? ["VT por peso predito", `${vtPerKg.mlPerKg} mL/kg`] : null,
+      vm.frequencia ? ["Frequência", `${vm.frequencia} rpm`] : null,
+      vm.ppico ? ["Pressão de pico", `${vm.ppico} cmH₂O`] : null,
+      vm.pplat ? ["Pressão de platô", `${vm.pplat} cmH₂O`] : null,
+      driving ? ["Driving pressure", `${driving.driving} cmH₂O`] : null,
+      complacencia ? ["Complacência estática", `${complacencia} mL/cmH₂O`] : null,
+      tobin ? ["Índice de Tobin (RSBI)", `${tobin.rsbi} — ${tobin.interpretation}`] : null,
+      vm.sbt ? ["Desmame (SBT)", vm.sbt] : null,
+      vm.pimax ? ["PImáx", `${vm.pimax} cmH₂O`] : null,
+      vm.pemax ? ["PEmáx", `${vm.pemax} cmH₂O`] : null,
+      vm.picoFluxoTosse ? ["Pico de fluxo de tosse", `${vm.picoFluxoTosse} L/min`] : null,
+    ].filter(Boolean);
+
+    return { gasometria, ventilacao };
+  }, [gasometryVentilation, student?.altura, student?.sexo]);
 
   const resetCardioState = () => {
     setQueixaCardio("");
@@ -954,6 +1008,8 @@ export default function CardioRespiratory({ user, student, students, allPatients
               queixa: queixaCardio,
               hda: hdaCardio,
               diagnosticoCinesio: diagnosticoCinesioCardio,
+              gasometria: gasoVentResumo.gasometria,
+              ventilacao: gasoVentResumo.ventilacao,
               examFindings: [
                 fc ? ["FC (bpm)", fc] : null,
                 fr ? ["FR (irpm)", fr] : null,

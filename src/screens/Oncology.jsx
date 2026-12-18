@@ -340,7 +340,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
                   <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
-                    {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
+                    {p.dataNasc && <span>Nasc: {formatDateBR(p.dataNasc)}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
                 </div>

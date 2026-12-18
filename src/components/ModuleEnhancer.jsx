@@ -908,6 +908,49 @@ export function ReportSection({
           {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
         </div>
 
+        {(Array.isArray(cd.examFindings) && cd.examFindings.length > 0) && (
+          <div className="report-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Sinais Vitais e Medidas</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
+              {cd.examFindings.map(([k, v], i) => (
+                <span key={`${k}-${i}`}><strong>{k}:</strong> {safeText(v)}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(Array.isArray(cd.gasometria) && cd.gasometria.length > 0) && (
+          <div className="report-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Gasometria</div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+              <tbody>
+                {cd.gasometria.map(([k, v], i) => (
+                  <tr key={`${k}-${i}`}>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{k}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(v)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {(Array.isArray(cd.ventilacao) && cd.ventilacao.length > 0) && (
+          <div className="report-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Ventilação Mecânica</div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+              <tbody>
+                {cd.ventilacao.map(([k, v], i) => (
+                  <tr key={`${k}-${i}`}>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{k}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(v)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {(cd.tono || cd.marchaIndependente || (cd.tipoMarcha || []).length > 0 || (cd.orteses || []).length > 0 || (cd.coordenacao || []).length > 0 || cd.obs || specialTestRows.length > 0) && (
           <div className="report-block" style={{ marginBottom: 12 }}>
             <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Exame Físico e Testes Especiais</div>

@@ -358,6 +358,18 @@ export function buildModuleReportHTML({
 
   const specialTestRows = extractSpecialTestsRows(cd.tests);
 
+  const examFindingsHtml = Array.isArray(cd.examFindings) && cd.examFindings.length > 0
+    ? `<div class="report-block"><h2>Sinais Vitais e Medidas</h2><table><tbody>${cd.examFindings.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    : "";
+
+  const gasometriaHtml = Array.isArray(cd.gasometria) && cd.gasometria.length > 0
+    ? `<div class="report-block"><h2>Gasometria</h2><table><tbody>${cd.gasometria.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    : "";
+
+  const ventilacaoHtml = Array.isArray(cd.ventilacao) && cd.ventilacao.length > 0
+    ? `<div class="report-block"><h2>Ventilação Mecânica</h2><table><tbody>${cd.ventilacao.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    : "";
+
   const examHtml = (examTableRows.length > 0 || specialTestRows.length > 0)
     ? `<div class="report-block">
         <h2>Exame Físico e Testes Especiais</h2>
@@ -452,6 +464,9 @@ ${anamneseHtml}
   ${(safePain.melhora || []).length ? `<p><strong>Melhora com:</strong> ${escapeHtml(safeList(safePain.melhora))}</p>` : ""}
   ${(safePain.piora || []).length ? `<p><strong>Piora com:</strong> ${escapeHtml(safeList(safePain.piora))}</p>` : ""}
 </div>
+${examFindingsHtml}
+${gasometriaHtml}
+${ventilacaoHtml}
 ${examHtml}
 ${scalesHtml}
 ${cifHtml}

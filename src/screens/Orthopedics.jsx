@@ -409,7 +409,17 @@ export default function Orthopedics({
     });
   }, [queixa]);
 
-  const currentLogs = useMemo(() => logs.filter(l => l.patientId === pid), [logs, pid]);
+  const currentLogs = useMemo(() => {
+    const list = logs.filter(l => l.patientId === pid);
+    // Deduplicação apenas de exibição (legado): nunca apaga o registro original.
+    const seen = new Set();
+    return list.filter(l => {
+      const key = l.contentHash || `${l.id || ""}|${l.recordedAt || ""}|${l.data || l.date || ""}|${l.eva ?? ""}|${l.evolucao || ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [logs, pid]);
   const kb = useMemo(() => resolveKBWithTests(queixaKey, KB), [queixaKey]);
   const queixaKeys = useMemo(() => detectMultipleKB(queixa), [queixa]);
   const kbList = useMemo(() => queixaKeys.map(k => resolveKBWithTests(k, KB)).filter(Boolean), [queixaKeys]);

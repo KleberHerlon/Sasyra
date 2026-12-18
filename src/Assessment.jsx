@@ -134,9 +134,19 @@ export default function Assessment({
   };
   const { entities, dcSuggestion } = useClinicalScan(queixa);
   const { handleComorbidChange, handleAntecChange, detected: medicalDetected } = useSemanticScanner(queixa, { setComorbid, setAntec });
-  const patientAssessments = assessmentHistory
-    .filter(a => a.patientId === patientId)
-    .sort((a, b) => (b.id || 0) - (a.id || 0));
+  const patientAssessments = (() => {
+    const list = assessmentHistory
+      .filter(a => a.patientId === patientId)
+      .sort((a, b) => (b.id || 0) - (a.id || 0));
+    // Deduplicação apenas de exibição (legado): mantém o registro original no store.
+    const seen = new Set();
+    return list.filter(a => {
+      const key = a.contentHash || `${a.date || ""}|${a.queixa || ""}|${a.evaMov ?? ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
   const [expandedSections, setExpandedSections] = useState([]);
   const toggleSection = (key) => setExpandedSections(p => p.includes(key) ? p.filter(x => x !== key) : [...p, key]);
   const isMobile = useMediaQuery("(max-width:767px)");

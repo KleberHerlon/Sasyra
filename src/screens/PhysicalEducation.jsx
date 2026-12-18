@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import YouTube from "react-youtube";
 import Accordion from "../components/Accordion";
@@ -712,7 +713,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
                   <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
-                    {p.dataNasc && <span>Nasc: {p.dataNasc}</span>}
+                    {p.dataNasc && <span>Nasc: {formatDateBR(p.dataNasc)}</span>}
                     {p.convenio && <span>{p.convenio}</span>}
                   </div>
                 </div>
