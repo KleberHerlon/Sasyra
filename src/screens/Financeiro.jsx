@@ -14,6 +14,7 @@ const C = {
   textDim: "var(--textDim)", white: "var(--white)",
 };
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
+const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const CREFITO_REGIOES = {
   "Sul (RS/SC/PR)":         { consulta: 180, sessao: 160, avaliacao: 250, relatorio: 120 },
@@ -43,7 +44,7 @@ function StatCard({ icon, label, value, color, bg }) {
       <div style={{ fontSize: 24 }}>{icon}</div>
       <div>
         <div style={{ fontSize: 9, color: C.textMuted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 2 }}>{label}</div>
-        <div style={{ fontSize: 20, fontWeight: 900, color: color || C.text, lineHeight: 1.1 }}>R$ {value.toFixed(2)}</div>
+        <div style={{ fontSize: 20, fontWeight: 900, color: color || C.text, lineHeight: 1.1 }}>R$ {brl(value)}</div>
       </div>
     </div>
   );
@@ -354,7 +355,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
               <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}> Resumo do período</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 12 }}> {[
                   ["Sessões realizadas", `${totalSessoes}`, C.blue],
-                  ["Valor médio por sessão", `R$ ${totalSessoes > 0 ? (totalFaturado / totalSessoes).toFixed(2) : "0,00"}`, C.text],
+                  ["Valor médio por sessão", `R$ ${totalSessoes > 0 ? brl(totalFaturado / totalSessoes) : "0,00"}`, C.text],
                   ["Recebido", `${totalFaturado > 0 ? ((totalRecebido / totalFaturado) * 100).toFixed(0) : 0}%`, C.green],
                   ["Pacientes ativos", `${patientSummary.length}`, C.purple],
                 ].map(([l, v, c]) => (
@@ -403,7 +404,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: 13, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
                         <div style={{ fontSize: 10, color: C.textMuted }}>{p.convenio || "—"} · {p.sessions} sessões</div> {p.valorConvenio && (
-                          <div style={{ fontSize: 10, color: C.blue, fontWeight: 600, marginTop: 2 }}> Repasse: R$ {Number(p.valorConvenio).toFixed(2)}{p.dataPrevistaConvenio ? ` · Prev: ${new Date(p.dataPrevistaConvenio+"T00:00:00").toLocaleDateString("pt-BR")}` : ""}
+                          <div style={{ fontSize: 10, color: C.blue, fontWeight: 600, marginTop: 2 }}> Repasse: R$ {brl(Number(p.valorConvenio))}{p.dataPrevistaConvenio ? ` · Prev: ${new Date(p.dataPrevistaConvenio+"T00:00:00").toLocaleDateString("pt-BR")}` : ""}
                           </div>
                         )}
                       </div>
@@ -422,11 +423,11 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 6 }}>
                     <div style={{ background: C.surface, borderRadius: 6, padding: "6px 8px", textAlign: "center" }}>
                       <div style={{ fontSize: 8, color: C.textMuted }}>Total</div>
-                      <div style={{ fontSize: 14, fontWeight: 800, color: C.purple }}>R$ {totalP.toFixed(2)}</div>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: C.purple }}>R$ {brl(totalP)}</div>
                     </div>
                     <div style={{ background: recebidoP > 0 ? C.greenBg : C.surface, borderRadius: 6, padding: "6px 8px", textAlign: "center" }}>
                       <div style={{ fontSize: 8, color: recebidoP > 0 ? C.green : C.textMuted }}>Recebido</div>
-                      <div style={{ fontSize: 14, fontWeight: 800, color: recebidoP > 0 ? C.green : C.textMuted }}>R$ {recebidoP.toFixed(2)}</div>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: recebidoP > 0 ? C.green : C.textMuted }}>R$ {brl(recebidoP)}</div>
                     </div>
                   </div>
 
@@ -434,7 +435,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                     <div style={{ height: "100%", width: `${pctP}%`, background: `linear-gradient(90deg, ${C.green}, ${C.greenDim})`, borderRadius: 99, transition: "width 0.3s" }} />
                   </div> {aReceberP > 0 && (
                     <div style={{ fontSize: 10, color: C.amber, marginTop: 4, fontWeight: 600 }}>
-                      ⏳ R$ {aReceberP.toFixed(2)} a receber
+                      ⏳ R$ {brl(aReceberP)} a receber
                     </div>
                   )}
                 </div>
@@ -460,14 +461,14 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                           <span style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{prof.nome}</span>
                         </div>
                         <div style={{ textAlign: "right" }}>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: C.green }}>R$ {prof.recebido.toFixed(2)}</div>
-                          <div style={{ fontSize: 10, color: C.textMuted }}>{prof.sessions} sessões · R$ {prof.total.toFixed(2)}</div>
+                          <div style={{ fontSize: 14, fontWeight: 800, color: C.green }}>R$ {brl(prof.recebido)}</div>
+                          <div style={{ fontSize: 10, color: C.textMuted }}>{prof.sessions} sessões · R$ {brl(prof.total)}</div>
                         </div>
                       </div>
                       <div style={{ height: 3, background: C.surface, borderRadius: 99, overflow: "hidden" }}>
                         <div style={{ height: "100%", width: `${pctP}%`, background: `linear-gradient(90deg, ${C.green}, ${C.greenDim})`, borderRadius: 99, transition: "width 0.3s" }} />
                       </div>
-                      <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}> Recebimento: {pctP.toFixed(0)}% · Comissão estimada (40%): <strong style={{ color: C.amber }}>R$ {(prof.recebido * 0.4).toFixed(2)}</strong>
+                      <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}> Recebimento: {pctP.toFixed(0)}% · Comissão estimada (40%): <strong style={{ color: C.amber }}>R$ {brl((prof.recebido * 0.4))}</strong>
                       </div>
                     </div>
                   );
@@ -476,7 +477,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
             </div>
             <div style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px" }}>
               <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.6 }}> A comissão é calculada com base no valor recebido por profissional. A porcentagem padrão sugerida é 40% (configurável).<br />
-                <strong style={{ color: C.amber }}>Total em comissões: R$ {(comissaoProfissionais.reduce((a, p) => a + p.recebido * 0.4, 0)).toFixed(2)}</strong>
+                <strong style={{ color: C.amber }}>Total em comissões: R$ {brl((comissaoProfissionais.reduce((a, p) => a + p.recebido * 0.4, 0)))}</strong>
               </div>
             </div>
           </>
@@ -488,7 +489,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
               <button onClick={() => setEditDespesa({ data: new Date().toISOString().slice(0, 10), descricao: "", categoria: "Outros", valor: "", recorrencia: "none" })}
                 style={primaryBtn({ padding: "6px 16px", fontSize: 12 })}> + Nova Despesa
               </button>
-              <div style={{ fontSize: 11, color: C.textMuted, alignSelf: "center" }}> Total despesas: <strong style={{ color: C.red }}>R$ {totalDespesas.toFixed(2)}</strong>
+              <div style={{ fontSize: 11, color: C.textMuted, alignSelf: "center" }}> Total despesas: <strong style={{ color: C.red }}>R$ {brl(totalDespesas)}</strong>
               </div>
             </div> {editDespesa && (
               <div style={{ background: C.cardAlt, border: `1px solid ${C.amber}40`, borderRadius: 10, padding: "12px 14px", marginBottom: 12 }}>
@@ -561,7 +562,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                     <span>{d.categoria}</span> {d.recorrencia && d.recorrencia !== "none" && <span style={{ color: C.blue, fontWeight: 600 }}>{d.recorrencia === "mensal" ? " Mensal" : " Semanal"}</span>}
                   </div>
                 </div>
-                <div style={{ fontSize: 15, fontWeight: 900, color: C.red }}>R$ {Number(d.valor).toFixed(2)}</div> {!d.isAuto && (
+                <div style={{ fontSize: 15, fontWeight: 900, color: C.red }}>R$ {brl(Number(d.valor))}</div> {!d.isAuto && (
                   <>
                     <button onClick={() => setEditDespesa(d)} style={{ background: "none", border: "none", color: C.textMuted, fontSize: 14, cursor: "pointer", padding: 4 }}>Editar </button>
                     <button onClick={() => handleDelDespesa(d.id)} style={{ background: "none", border: "none", color: C.textDim, fontSize: 14, cursor: "pointer", padding: 4 }}>×</button>
@@ -616,7 +617,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}> {log.data} · Sessão {log.sessaoNum || ""}
                       </div> {log.evolucao && <div style={{ fontSize: 10, color: C.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{log.evolucao}</div>}
                     </div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: pago ? C.green : C.amber, flexShrink: 0 }}> R$ {valor.toFixed(2)}
+                    <div style={{ fontSize: 13, fontWeight: 800, color: pago ? C.green : C.amber, flexShrink: 0 }}> R$ {brl(valor)}
                     </div>
                   </div>
                 );
