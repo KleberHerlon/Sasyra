@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { formatDateBR } from "../core/reports/reportSanitizer";
+import { formatDateBR, formatDecimalBR } from "../core/reports/reportSanitizer";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import CifAndHonorarios from "../components/CifAndHonorarios";
@@ -120,6 +120,14 @@ const MINNESOTA_QUESTIONS = [
   { id:"m20", label:"Causou tontura/vertigem?" },
   { id:"m21", label:"Causou cansaço extremo aos pequenos esforços?" },
 ];
+
+// Rótulos legíveis (pt-BR) para os valores crus de gasometria/ventilação.
+const SUPORTE_LABELS = { arAmbiente: "Ar ambiente", oxigenioterapia: "Oxigenioterapia", vni: "VNI", vmi: "Ventilação mecânica invasiva" };
+const MODO_LABELS = { a_c: "A/C (Assistido/Controlado)", pcv: "PCV", vcv: "VCV", psv: "PSV", simv: "SIMV", cpap: "CPAP" };
+const SBT_LABELS = { aprovado: "Aprovado", falhou: "Falhou", emCurso: "Em andamento" };
+const EXTUBACAO_LABELS = { sim: "Realizada", nao: "Não realizada" };
+const TRAQUEO_LABELS = { sim: "Presente", nao: "Ausente" };
+const CAMICU_LABELS = { positivo: "Positivo (delirium)", negativo: "Negativo" };
 
 const CARDIO_EVIDENCE = {
   cardiopatia_isquemica: {
@@ -352,34 +360,37 @@ export default function CardioRespiratory({ user, student, students, allPatients
     const gasometria = [
       g.tipo ? ["Tipo de amostra", g.tipo === "arterial" ? "Arterial" : "Venosa"] : null,
       g.fio2 ? ["FiO₂ da coleta", `${g.fio2}%`] : null,
-      g.ph ? ["pH", g.ph] : null,
+      g.ph ? ["pH", formatDecimalBR(g.ph, 2)] : null,
       g.paO2 ? ["PaO₂", `${g.paO2} mmHg`] : null,
       g.paCO2 ? ["PaCO₂", `${g.paCO2} mmHg`] : null,
-      g.hco3 ? ["HCO₃⁻", `${g.hco3} mEq/L`] : null,
-      g.be ? ["BE", `${g.be} mEq/L`] : null,
+      g.hco3 ? ["HCO₃⁻", `${formatDecimalBR(g.hco3, 1)} mEq/L`] : null,
+      g.be ? ["BE", `${formatDecimalBR(g.be, 1)} mEq/L`] : null,
       g.sao2 ? ["SaO₂", `${g.sao2}%`] : null,
-      g.lactato ? ["Lactato", `${g.lactato} mmol/L`] : null,
-      pf ? ["Relação PaO₂/FiO₂ (P/F)", `${pf.ratio} — ${pf.classification}`] : null,
-      aa ? ["Gradiente alvéolo-arterial", `${aa.gradient} mmHg`] : null,
-      gap ? ["Anion gap", `${gap.gap} mEq/L — ${gap.interpretation}`] : null,
+      g.lactato ? ["Lactato", `${formatDecimalBR(g.lactato, 1)} mmol/L`] : null,
+      pf ? ["Relação PaO₂/FiO₂ (P/F)", `${formatDecimalBR(pf.ratio, 0)} — ${pf.classification}`] : null,
+      aa ? ["Gradiente alvéolo-arterial", `${formatDecimalBR(aa.gradient, 1)} mmHg`] : null,
+      gap ? ["Anion gap", `${formatDecimalBR(gap.gap, 1)} mEq/L — ${gap.interpretation}`] : null,
       acidBase ? ["Distúrbio ácido-base", `${acidBase.primary} — ${acidBase.compensation}`] : null,
     ].filter(Boolean);
 
     const ventilacao = [
-      vm.suporte ? ["Suporte atual", vm.suporte] : null,
-      vm.modo ? ["Modo ventilatório", vm.modo] : null,
+      vm.suporte ? ["Suporte atual", SUPORTE_LABELS[vm.suporte] || vm.suporte] : null,
+      vm.modo ? ["Modo ventilatório", MODO_LABELS[vm.modo] || vm.modo] : null,
       vm.fio2 ? ["FiO₂", `${vm.fio2}%`] : null,
-      vm.peep ? ["PEEP", `${vm.peep} cmH₂O`] : null,
+      vm.peep ? ["PEEP", `${formatDecimalBR(vm.peep, 1)} cmH₂O`] : null,
       vm.volumeCorrente ? ["Volume corrente (VT)", `${vm.volumeCorrente} mL`] : null,
-      pbw ? ["Peso predito (PBW)", `${pbw} kg`] : null,
-      vtPerKg ? ["VT por peso predito", `${vtPerKg.mlPerKg} mL/kg`] : null,
+      pbw ? ["Peso predito (PBW)", `${formatDecimalBR(pbw, 1)} kg`] : null,
+      vtPerKg ? ["VT por peso predito", `${formatDecimalBR(vtPerKg.mlPerKg, 1)} mL/kg`] : null,
       vm.frequencia ? ["Frequência", `${vm.frequencia} rpm`] : null,
       vm.ppico ? ["Pressão de pico", `${vm.ppico} cmH₂O`] : null,
       vm.pplat ? ["Pressão de platô", `${vm.pplat} cmH₂O`] : null,
-      driving ? ["Driving pressure", `${driving.driving} cmH₂O`] : null,
-      complacencia ? ["Complacência estática", `${complacencia} mL/cmH₂O`] : null,
-      tobin ? ["Índice de Tobin (RSBI)", `${tobin.rsbi} — ${tobin.interpretation}`] : null,
-      vm.sbt ? ["Desmame (SBT)", vm.sbt] : null,
+      driving ? ["Driving pressure", `${formatDecimalBR(driving.driving, 1)} cmH₂O`] : null,
+      complacencia ? ["Complacência estática", `${formatDecimalBR(complacencia, 1)} mL/cmH₂O`] : null,
+      tobin ? ["Índice de Tobin (RSBI)", `${formatDecimalBR(tobin.rsbi, 0)} — ${tobin.interpretation}`] : null,
+      vm.sbt ? ["Desmame (SBT)", SBT_LABELS[vm.sbt] || vm.sbt] : null,
+      vm.extubacao ? ["Extubação", EXTUBACAO_LABELS[vm.extubacao] || vm.extubacao] : null,
+      vm.traqueostomia ? ["Traqueostomia", TRAQUEO_LABELS[vm.traqueostomia] || vm.traqueostomia] : null,
+      vm.camIcu ? ["CAM-ICU", CAMICU_LABELS[vm.camIcu] || vm.camIcu] : null,
       vm.pimax ? ["PImáx", `${vm.pimax} cmH₂O`] : null,
       vm.pemax ? ["PEmáx", `${vm.pemax} cmH₂O`] : null,
       vm.picoFluxoTosse ? ["Pico de fluxo de tosse", `${vm.picoFluxoTosse} L/min`] : null,

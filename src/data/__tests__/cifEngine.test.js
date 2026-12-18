@@ -162,6 +162,22 @@ describe('Refinamento Clínico CIF: Deduplicação Hierárquica, Teto 6-10 e Agr
     expect(codes).not.toContain('s740');
   });
 
+  it('lombalgia não gera estrutura de joelho/tornozelo e reflete a coluna lombar', () => {
+    const r = generateOrthoCIF({
+      evaMov: 7,
+      localDor: ['Lombar'],
+      queixaKeys: ['lombalgia'],
+      avds: ['Andar', 'Subir escadas'],
+      tests: {},
+    });
+    const codes = r.map(c => c.code);
+    expect(codes).toContain('s76002');      // coluna lombar
+    expect(codes).toContain('b28013');      // dor lombar
+    expect(codes).not.toContain('s75011');  // joelho
+    expect(codes).not.toContain('s7502');   // tornozelo/pé
+    expect(codes).not.toContain('s740');    // quadril
+  });
+
   it('expõe refineClinicalCifCodes em clinicalDetection e agrupa corretamente por domínio (b -> s -> d -> e)', () => {
     const raw = [
       { code: 'e120', qualifier: 2, polarity: 'facilitator' },
