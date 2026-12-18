@@ -358,7 +358,7 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     const appSrc = readFileSync(resolve(ROOT, "src/App.jsx"), "utf8");
     const i18nSrc = readFileSync(resolve(ROOT, "src/i18n/core.js"), "utf8");
     expect(appSrc).toContain('path="/" element={<Login />}');
-    expect(i18nSrc).toContain("Avaliação clínica padrão-ouro em ~5 a 8 minutos — não em 40.");
+    expect(i18nSrc).toContain("Avaliação padronizada em 5 minutos.");
     expect(i18nSrc).toContain("Média cronometrada de 4 min 16 s em testes clínicos");
     expect(i18nSrc).toContain("Autoridade Clínica que Fideliza o Paciente e Atrai Indicações Médicas");
   });

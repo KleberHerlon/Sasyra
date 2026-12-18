@@ -181,6 +181,79 @@
   color: var(--textMuted);
 }
 
+/* Diferenciais em números (primeira dobra) */
+.login-hero-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+  max-width: 610px;
+}
+
+.login-hero-number {
+  flex: 1 1 0;
+  min-width: 118px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.login-hero-number strong {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--green);
+  line-height: 1.1;
+}
+
+.login-hero-number span {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--textSub);
+  line-height: 1.3;
+}
+
+/* Vídeo vertical de demonstração */
+.login-demo-video-section {
+  padding-top: 0;
+}
+
+.login-demo-video-wrap {
+  display: flex;
+  justify-content: center;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.login-demo-video-frame {
+  aspect-ratio: 9 / 16;
+  width: 100%;
+  max-width: 300px;
+  background: linear-gradient(160deg, var(--greenDeep), var(--green));
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.login-demo-video-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+  padding: 20px;
+}
+
 /* Single Highlight Card: Digitalized Clinical Scales */
 .login-scales-card {
   background: var(--surface);

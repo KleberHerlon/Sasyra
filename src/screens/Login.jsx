@@ -35,6 +35,7 @@ import { applyTheme, getInitialTheme } from '../utils/theme';
 import { getProfile } from '../data/supabaseService';
 import { supabase } from '../lib/supabase';
 import { trackSignUp } from '../utils/analytics';
+import { trackActivationEvent } from '../data/activationEvents';
 import './Login.css';
 
 function isSupabaseConfigured() {
@@ -217,6 +218,7 @@ export default function Login() {
           });
           if (signUpErr) throw signUpErr;
           trackSignUp('email');
+          trackActivationEvent('trial_started', { email: email.trim(), plan: 'trial' });
           initTrialSubscriptionIfMissing();
           persistLocalSession({
             id: data.user?.id,
@@ -366,6 +368,21 @@ export default function Login() {
                 <ArrowRight size={16} strokeWidth={2} />
               </button>
               <span className="hero-cta-microcopy">{t('auth.heroCtaMicrocopy')}</span>
+            </div>
+
+            {/* Diferenciais em números (primeira dobra) */}
+            <div className="login-hero-numbers" aria-label="Diferenciais">
+              {[
+                { n: '81', l: t('auth.differentialNumbers.testsLabel') },
+                { n: '42', l: t('auth.differentialNumbers.videoLabel') },
+                { n: '96', l: t('auth.differentialNumbers.scalesLabel') },
+                { n: '3', l: t('auth.differentialNumbers.specialtiesLabel') },
+              ].map(({ n, l }) => (
+                <div key={l} className="login-hero-number">
+                  <strong>{n}</strong>
+                  <span>{l}</span>
+                </div>
+              ))}
             </div>
 
             {/* Single Highlight Card: 4 Scannable Digitalized Scales Groups */}
@@ -602,6 +619,18 @@ export default function Login() {
             </footer>
           </div>
         </div>
+
+        {/* Vídeo vertical de demonstração do sistema */}
+        <section className="landing-section login-demo-video-section" aria-label="Demonstração do sistema">
+          <div className="login-demo-video-wrap">
+            <div className="login-demo-video-frame" role="img" aria-label="Demonstração do SASYRA em uso">
+              <div className="login-demo-video-cover">
+                <Sparkles size={30} strokeWidth={1.75} />
+                <span>Veja o SASYRA em uso</span>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Section 2: Timed Workflow Comparison (Traditional vs. SASYRA) */}
         <section className="landing-section" aria-labelledby="benchmark-heading">

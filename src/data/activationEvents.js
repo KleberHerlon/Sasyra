@@ -1,0 +1,122 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Métricas de Ativação e Conversão (uso do produto, NUNCA dado clínico).
+// Registra eventos de produto (trial, primeiro paciente, avaliação, relatório,
+// assinatura) localmente (localStorage) e no Supabase (`activation_events`).
+// Sem RLS afrouxado: usuário só insere os próprios eventos; admin lê agregado.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { supabase } from "../lib/supabase";
+
+const LS_KEY = "sasyra_activation_events";
+
+function hasStorage() {
+  return typeof localStorage !== "undefined";
+}
+
+export function readLocalActivationEvents() {
+  if (!hasStorage()) return [];
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function appendLocal(entry) {
+  if (!hasStorage()) return;
+  try {
+    const list = readLocalActivationEvents();
+    list.push(entry);
+    localStorage.setItem(LS_KEY, JSON.stringify(list.slice(-500)));
+  } catch {
+    /* ignore */
+  }
+}
+
+function readStoredUserId() {
+  try {
+    if (!hasStorage()) return null;
+    const raw = localStorage.getItem("sasyra_auth_user");
+    if (!raw) return null;
+    const u = JSON.parse(raw);
+    return u?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Registra um evento de ativação/conversão. `meta` deve conter APENAS
+ * informações de produto (plano, etapa, timestamps) — jamais dado clínico.
+ */
+export function trackActivationEvent(eventType, meta = {}) {
+  if (!eventType) return;
+  const entry = {
+    event_type: eventType,
+    meta: meta && typeof meta === "object" ? meta : {},
+    created_at: new Date().toISOString(),
+  };
+  appendLocal(entry);
+
+  const userId = readStoredUserId();
+  if (supabase && userId) {
+    supabase
+      .from("activation_events")
+      .insert({ user_id: userId, event_type: eventType, meta: entry.meta })
+      .then(() => {})
+      .catch(() => {});
+  }
+  return entry;
+}
+
+/**
+ * Último acesso do usuário atual (evento "last_access").
+ */
+export function trackLastAccess() {
+  trackActivationEvent("last_access", { path: typeof window !== "undefined" ? window.location.pathname : "" });
+}
+
+/**
+ * Lê o agregado de eventos do Supabase (somente admin tem RLS de leitura).
+ * Retorna null se não configurado ou sem permissão.
+ */
+export async function fetchActivationEventsAdmin() {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from("activation_events")
+      .select("event_type, meta, created_at")
+      .order("created_at", { ascending: true })
+      .limit(5000);
+    if (error) return null;
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifica se o usuário autenticado é administrador (perfil `is_admin`).
+ */
+export async function isCurrentUserAdmin() {
+  if (!supabase) {
+    // Sem Supabase configurado, permite acesso local ao próprio painel (dev).
+    return true;
+  }
+  try {
+    const { data } = await supabase.auth.getUser();
+    const uid = data?.user?.id;
+    if (!uid) return false;
+    const { data: prof, error } = await supabase
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", uid)
+      .maybeSingle();
+    if (error) return false;
+    return Boolean(prof?.is_admin);
+  } catch {
+    return false;
+  }
+}

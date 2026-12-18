@@ -438,6 +438,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
   const userId = resolvedUser?.id || null;
   // ── Navigation ────────────────────────────────────────────────────────────────
   const [studentListView, setStudentListView] = useState(!(student?.id || student?.nome));
+  const [studentSearch, setStudentSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteStep, setDeleteStep] = useState(1);
   const [editingStudent, setEditingStudent] = useState(null);
@@ -953,8 +954,12 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           <span style={{ fontSize:15, fontWeight:700, color:C.text }}> Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}
           </span>
           <button onClick={()=>{setShowForm(!showForm); setEditingStudent(null); if(!showForm) setF({nome:"",dataNasc:"",sexo:"",profissao:"",convenio:"",telefone:"",peso:"",altura:""})}}
-            style={primaryBtn({padding:"9px 18px",fontSize:13})}> {showForm ? "Cancelar" : editingStudent ? "Editar Editando" : "+ Novo Paciente"}
+            style={primaryBtn({padding:"9px 18px",fontSize:13})}> {showForm ? "Cancelar" : "+ Novo Paciente"}
           </button>
+        </div>
+        <div style={{ position:"relative", marginBottom:14 }}>
+          <input type="text" value={studentSearch} onChange={e => setStudentSearch(e.target.value)} placeholder="Buscar paciente por nome…" style={{ ...inp(), paddingLeft:34 }} />
+          <span style={{ position:"absolute", left:11, top:"50%", transform:"translateY(-50%)", color:C.textMuted, fontSize:14 }}>🔍</span>
         </div>
         <AssignFromOtherModules allPatients={allPatients} currentModuleId={currentModuleId} onUpdateStudentById={onUpdateStudentById} accentColor={C.purple} /> {showForm && (
           <div style={{...card(), marginBottom:16, border:`1px solid ${C.purple}50`}}>
@@ -991,14 +996,14 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].filter(p => !studentSearch.trim() || String(p.nome||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(studentSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""))).reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={()=>{onSelectStudent(p); setStudentListView(false)}}
                 style={{flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer", textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, transition:"all 0.12s"}}>
                 <div style={{width:40,height:40,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:800,color:C.purple,flexShrink:0}}>{p.nome[0]?.toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontWeight:700,fontSize:14,color:C.text,marginBottom:2}}>{p.nome}</div>
-                  <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}>{p.sexo&&<span>{p.sexo}</span>}{p.dataNasc&&<span>Nasc: {p.dataNasc}</span>}{p.convenio&&<span>{p.convenio}</span>}</div>
+                  <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}>{p.sexo&&<span>{p.sexo}</span>}{p.dataNasc&&<span>Nasc: {formatDateBR(p.dataNasc)}</span>}{p.convenio&&<span>{p.convenio}</span>}</div>
                 </div>
                 <span style={{color:C.purple,fontSize:16}}>→</span>
               </button>
