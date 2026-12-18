@@ -111,7 +111,9 @@ body{font-family:Inter,'Segoe UI',sans-serif;color:#0F172A;line-height:1.65;font
 .doc-title{font-size:15px;font-weight:800;color:#0F766E;text-transform:uppercase;letter-spacing:.04em}
 .doc-sub{font-size:11px;color:#64748B;margin-top:2px}
 h2{color:#0F6E56;font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px;border-bottom:1px solid #E2E8F0;padding-bottom:4px}
-p{margin:4px 0}
+p{margin:4px 0;text-align:justify;hyphens:auto}
+th,td{text-align:left}
+.chip{text-align:left;hyphens:none}
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #E2E8F0;vertical-align:top}
 th{background:#F8FAFC;color:#475569;font-weight:700}

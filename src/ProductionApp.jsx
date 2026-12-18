@@ -14,7 +14,6 @@ import {
   CreditCard,
   Flag,
   Headphones,
-  Layers,
   Link2,
   Loader2,
   Lock,
@@ -48,6 +47,7 @@ import { SITE_COMPANY } from "./config/site";
 import { getModule, getActiveModules, getLazyModuleComponent } from "./core/modules/moduleRegistry";
 import SasyraLogo from "./components/SasyraLogo";
 import InstagramLink from "./components/InstagramLink";
+import AppMenu from "./components/AppMenu";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 import { ModuleIconBadge, formatDisplayName } from "./components/ClinicalIcon";
 import { applyTheme, getInitialTheme } from "./utils/theme";
@@ -207,12 +207,13 @@ function PatientList({
   };
 
   const filteredPatients = useMemo(() => {
-      const q = search.trim().toLowerCase();
+      const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const q = norm(search).trim();
       return patients.filter(p => {
         const am = p.assignedModules;
         if (am && am.length > 0 && !am.includes("ortopedica")) return false;
         if (!q) return true;
-        const nome = String(p.nome || "").toLowerCase();
+        const nome = norm(p.nome);
         const tel = String(p.telefone || "").replace(/\D/g, "");
         return nome.includes(q) || tel.includes(q.replace(/\D/g, ""));
       });
@@ -252,29 +253,15 @@ function PatientList({
       <div style={{ maxWidth: 760, margin: "0 auto" }}> {!noHeader && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 28, gap: 12, flexWrap: "wrap" }}>
             <SasyraLogo size="sm" />
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <LanguageSwitcher styles={{ alignSelf: "center" }} />
-              <button onClick={onToggleTheme} style={ghostBtn({ padding: "7px 10px" })} title="Alternar tema"> {theme === "dark" ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}
-              </button>
-              <button onClick={onAgenda} style={ghostBtn()}>
-                <Calendar size={14} strokeWidth={1.75} /> Agenda
-              </button>
-              <button onClick={() => onViewChange?.("financeiro")} style={ghostBtn()}>
-                <Wallet size={14} strokeWidth={1.75} /> Financeiro
-              </button>
-              <button onClick={() => onViewChange?.("integrations")} style={ghostBtn()}>
-                <Link2 size={14} strokeWidth={1.75} /> Integrações
-              </button>
-              <button onClick={() => onViewChange?.("subscription")} style={ghostBtn()}>
-                <CreditCard size={14} strokeWidth={1.75} /> Assinatura
-              </button>
-              <button onClick={() => onSupport?.()} style={ghostBtn()}>
-                <Headphones size={14} strokeWidth={1.75} /> Suporte
-              </button>
-              <button onClick={onLogout} style={ghostBtn()}>
-                <LogOut size={14} strokeWidth={1.75} /> {t("modules.logout")}
-              </button>
-            </div>
+            <AppMenu
+              hasPatient={false}
+              theme={theme}
+              onNavigate={(v) => { if (v === "patients") { /* já está na lista */ } else if (v === "agenda") { onAgenda?.(); } else if (v === "financeiro") { onViewChange?.("financeiro"); } else if (v === "subscription") { onViewChange?.("subscription"); } }}
+              onToggleTheme={onToggleTheme}
+              onLogout={onLogout}
+              onSupport={onSupport}
+              triggerLabel="Menu"
+            />
           </div>
         )}
 
@@ -510,7 +497,7 @@ function PatientList({
 // ── Executive Fisioterapia Module Picker ──────────────────────────────────────
 function FisioSubModulePicker({
   user, onSelect, onLogout, theme, onToggleTheme,
-  unlockedModules = [], maxModules = 2, isAllAccess = false, billingStatus = "active", onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel, hydrated = true,
+  unlockedModules = [], maxModules = 2, isAllAccess = false, billingStatus = "active", onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel, hydrated = true, onAgenda, onFinanceiro,
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
@@ -518,6 +505,20 @@ function FisioSubModulePicker({
   const lockedActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id));
   const displayName = formatDisplayName(user);
   const isMobile = useMediaQuery("(max-width:767px)");
+
+  // Card de expansão: ocultável por 30 dias (sem apagar nada, só UI).
+  const [expansionCardHidden, setExpansionCardHidden] = useState(() => {
+    try {
+      const ts = localStorage.getItem("sasyra_hide_expansion_card");
+      if (!ts) return false;
+      const diff = Date.now() - Number(ts);
+      return Number.isFinite(diff) && diff > 0 && diff < 30 * 24 * 60 * 60 * 1000;
+    } catch { return false; }
+  });
+  const dismissExpansionCard = () => {
+    setExpansionCardHidden(true);
+    try { localStorage.setItem("sasyra_hide_expansion_card", String(Date.now())); } catch {}
+  };
 
   const renderModuleCard = (s) => {
     const unlocked = isAllAccess || unlockedModules.includes(s.id);
@@ -643,47 +644,17 @@ function FisioSubModulePicker({
             </div>
           )}
 
-          {!isAllAccess && onUpgrade && (
-            <button onClick={onUpgrade} style={primaryBtn({ padding: "8px 14px", fontSize: 12 })}>
-              <CreditCard size={14} strokeWidth={1.75} /> {t("dashboard.subscribeCta")}
-            </button>
-          )}
-
-          {onSubscription && (
-            <button onClick={onSubscription} style={ghostBtn({ padding: "7px 11px", fontSize: 12 })}>
-              <CreditCard size={14} strokeWidth={1.75} /> Assinatura &amp; Dados
-            </button>
-          )}
-
-          {onSupport && (
-            <button onClick={onSupport} style={ghostBtn({ padding: "7px 11px", fontSize: 12 })}>
-              <Headphones size={14} strokeWidth={1.75} /> Suporte
-            </button>
-          )}
-
-          <LanguageSwitcher />
-
-          <button
-            onClick={onToggleTheme}
-            style={{
-              width: 36, height: 36, borderRadius: 9,
-              background: C.surface, border: `1px solid ${C.border}`,
-              color: C.textSub, cursor: "pointer",
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
-            }}
-            title={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
-            aria-label={theme === "dark" ? t("dashboard.themeToLight") : t("dashboard.themeToDark")}
-          > {theme === "dark" ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
-          </button>
-
-          <button
-            onClick={onLogout}
-            style={ghostBtn({ padding: "7px 12px", fontSize: 12 })}
-            title={t("modules.logout")}
-          >
-            <LogOut size={14} strokeWidth={1.75} />
-            <span>{t("modules.logout")}</span>
-          </button>
+          <AppMenu
+            hasPatient={false}
+            theme={theme}
+            planLabel={planLabel}
+            onNavigate={(v) => { if (v === "patients") { onSelect?.("ortopedica"); } else if (v === "agenda") { onAgenda?.(); } else if (v === "financeiro") { onFinanceiro?.(); } else if (v === "subscription") { onSubscription?.(); } }}
+            onBackToModules={onManageModules ? () => onManageModules() : null}
+            onToggleTheme={onToggleTheme}
+            onLogout={onLogout}
+            onSupport={onSupport}
+            triggerLabel="Menu"
+          />
         </div>
       </header> {/* Main Content */}
       <main style={{ maxWidth: 740, margin: "0 auto", padding: isMobile ? "24px 16px 48px" : "36px 24px 64px" }}> {/* Welcome Header */}
@@ -703,55 +674,6 @@ function FisioSubModulePicker({
           <p style={{ fontSize: 14, color: C.textSub, margin: 0 }}>
             {t("dashboard.clinicalSubtitle")}
           </p>
-        </section> {/* Horizontal Plan / Module Entitlement Banner */}
-        <section style={{
-          background: C.surface,
-          border: `1px solid ${C.border}`,
-          borderLeft: "4px solid var(--primary)",
-          borderRadius: 12,
-          padding: "14px 18px",
-          marginBottom: 24,
-          boxShadow: "var(--shadow-card)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          flexWrap: "wrap",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: C.textSub }}>
-            <Layers size={17} strokeWidth={1.75} style={{ color: C.primary, flexShrink: 0 }} />
-            <span> {!hydrated ? (
-                <strong style={{ color: C.textMuted, fontWeight: 500 }}>{t("dashboard.loadingModules")}</strong>
-              ) : isAllAccess ? (
-                <strong style={{ color: C.emerald }}>{t("dashboard.allAccessBanner")}</strong>
-              ) : (
-                <>
-                  <strong style={{ color: C.text }}>{t("dashboard.entitlementPrefix", { unlocked: unlockedModules.length, max: maxModules })}</strong>{" "}
-                  {maxModules === 1 ? t("dashboard.entitlementSuffixSingle") : t("dashboard.entitlementSuffix")}
-                </>
-              )}
-            </span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            {!isAllAccess && unlockedModules.length > 0 && onManageModules && (
-              <button onClick={onManageModules} style={{
-                background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,
-                color: C.text, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: F,
-                display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px",
-              }}>
-                <RotateCw size={13} strokeWidth={1.75} style={{ color: C.primary }} />
-                {t("dashboard.changeSpecialtyBtn")}
-              </button>
-            )}
-            {!isAllAccess && onUpgrade && (
-              <button onClick={onUpgrade} style={{
-                background: "transparent", border: "none", color: C.primary,
-                fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: F,
-                display: "inline-flex", alignItems: "center", gap: 4, padding: 0,
-              }}> {t("dashboard.viewPlans")} <ArrowUpRight size={14} strokeWidth={1.75} />
-              </button>
-            )}
-          </div>
         </section>
         {swapNotice && (
           <div style={{
@@ -846,41 +768,51 @@ function FisioSubModulePicker({
               )}
             </div>
           )}
-        </section> {/* Subtle Institutional Expansion Card */}
-        <section style={{
-          marginTop: 20,
-          background: C.cardAlt,
-          border: `1px solid ${C.border}`,
-          borderRadius: 12,
-          padding: "16px 18px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 14,
-          flexWrap: "wrap",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 220 }}>
-            <div style={{
-              width: 36, height: 36, borderRadius: 9,
-              background: C.surface, border: `1px solid ${C.border}`,
-              color: C.primary, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-            }}>
-              <Sparkles size={17} strokeWidth={1.75} />
-            </div>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 2 }}>
-                {t("dashboard.expansionTitle")}
+        </section> {/* Subtle Institutional Expansion Card — só para planos não-All Access */}
+        {!isAllAccess && !expansionCardHidden && (
+          <section style={{
+            position: "relative",
+            marginTop: 20,
+            background: C.cardAlt,
+            border: `1px solid ${C.border}`,
+            borderRadius: 12,
+            padding: isMobile ? "12px 14px" : "14px 18px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+          }}>
+            <button
+              type="button"
+              onClick={dismissExpansionCard}
+              aria-label="Ocultar por 30 dias"
+              title="Ocultar por 30 dias"
+              style={{ position: "absolute", top: 8, right: 8, background: "transparent", border: "none", color: C.textMuted, cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 2 }}
+            >×</button>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 200 }}>
+              <div style={{
+                width: 34, height: 34, borderRadius: 9,
+                background: C.surface, border: `1px solid ${C.border}`,
+                color: C.primary, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+              }}>
+                <Sparkles size={16} strokeWidth={1.75} />
               </div>
-              <div style={{ fontSize: 12, color: C.textSub }}>
-                {t("dashboard.expansionDesc")}
+              <div style={{ paddingRight: 8 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 2 }}>
+                  {t("dashboard.expansionTitle")}
+                </div>
+                <div style={{ fontSize: 12, color: C.textSub }}>
+                  {t("dashboard.expansionDesc")}
+                </div>
               </div>
-            </div>
-          </div> {onUpgrade && (
-            <button onClick={onUpgrade} style={ghostBtn({ fontSize: 12 })}>
-              {t("dashboard.explorePlans")} <ArrowUpRight size={14} strokeWidth={1.75} />
-            </button>
-          )}
-        </section>
+            </div> {onUpgrade && (
+              <button onClick={onUpgrade} style={ghostBtn({ fontSize: 12, flexShrink: 0 })}>
+                {t("dashboard.explorePlans")} <ArrowUpRight size={14} strokeWidth={1.75} />
+              </button>
+            )}
+          </section>
+        )}
 
         <footer style={{
           marginTop: 28,
@@ -914,7 +846,7 @@ function FisioSubModulePicker({
   );
 }
 
-function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFinanceiro, onSubscription, onSupport, children }) {
+function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFinanceiro, onSubscription, onSupport, onLogout, children }) {
   const { t } = useTranslation();
   const isMobile = useMediaQuery("(max-width:767px)");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -1055,6 +987,12 @@ function SubModuleLayout({ title, onBack, theme, onToggleTheme, onAgenda, onFina
                     {theme === "dark" ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
                   </button>
                 </div>
+
+                {onLogout && (
+                  <button onClick={() => { setMobileMenuOpen(false); onLogout(); }} style={{ width: "100%", minHeight: 46, background: "var(--redBg)", border: "1px solid var(--red)", borderRadius: 10, padding: "12px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 14, fontWeight: 700, color: "var(--red)", marginTop: 12, textAlign: "left" }}>
+                    <LogOut size={17} strokeWidth={1.75} /> Sair
+                  </button>
+                )}
               </div>
 
               <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.border}` }}>
@@ -1452,6 +1390,8 @@ export default function Sasyra() {
           onManageModules={() => setManageModulesOpen(true)}
           onSelect={handleSelectSubModule}
           onLogout={handleLogout}
+          onAgenda={() => setAppView("agenda")}
+          onFinanceiro={() => setAppView("financeiro")}
         />
         <SupportModal
           isOpen={supportOpen}
@@ -1516,7 +1456,7 @@ export default function Sasyra() {
       const filteredPatients = filterPatientsByModule(patients, subModule);
       return (
         <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}>
-          <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)}>
+          <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)} onLogout={handleLogout}>
             <Suspense fallback={<LazyFallback />}>
               {/* eslint-disable-next-line react-hooks/static-components -- lazy components are pre-created at module registration and cached; identity is stable */}
               <Comp key={subModule}
@@ -1613,7 +1553,7 @@ export default function Sasyra() {
       const mod = getModule("ortopedica");
       return (
         <ErrorBoundary key="ortopedica">
-          <SubModuleLayout title={t("moduleData.ortopedica.title", { defaultValue: mod?.title || "Fisioterapia Ortopédica" })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)}> {content}
+          <SubModuleLayout title={t("moduleData.ortopedica.title", { defaultValue: mod?.title || "Fisioterapia Ortopédica" })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)} onLogout={handleLogout}> {content}
           </SubModuleLayout>
         </ErrorBoundary>
       );
@@ -1691,6 +1631,7 @@ export default function Sasyra() {
             theme={theme}
             onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")}
             onBackToModules={() => { setPatientView(true); setSubModule(null); }}
+            onLogout={handleLogout}
             paywallModal={paywallModal}
             expressModal={renderExpressModal()}
           />

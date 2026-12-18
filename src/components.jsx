@@ -283,29 +283,93 @@ export function SessionCounter({ value, onChange }) {
   );
 }
 
+const SILENCE_STOP_MS = 4000;
+const SILENCE_WARN_MS = 2500;
+
 export function AudioField({ value, onChange, placeholder, rows=3 }) {
   const [rec, setRec] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const [warnStop, setWarnStop] = useState(false);
   const rRef = useRef(null);
   const onChangeRef = useRef(onChange);
+  const lastSpeechAtRef = useRef(0);
   useEffect(() => { onChangeRef.current = onChange; });
   const supported = typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  const markSpeech = () => {
+    lastSpeechAtRef.current = Date.now();
+    setSilent(false);
+    setWarnStop(false);
+  };
+
   useEffect(() => {
     if (!supported) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const r = new SR(); r.lang="pt-BR"; r.continuous=true; r.interimResults=false;
-    r.onresult = e => { const t=Array.from(e.results).map(x=>x[0].transcript).join(""); onChangeRef.current(p=>(p?p+""+t:t)); };
-    r.onend = () => setRec(false);
+    r.onresult = e => {
+      // resultIndex evita duplicar transcrições anteriores acumuladas
+      let t = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        t += e.results[i][0].transcript;
+      }
+      if (t) onChangeRef.current(p => (p ? p + " " + t.trim() : t.trim()));
+      markSpeech();
+    };
+    r.onspeechstart = markSpeech;
+    r.onerror = () => { setRec(false); setSilent(false); setWarnStop(false); };
+    r.onend = () => { setRec(false); setSilent(false); setWarnStop(false); };
     rRef.current = r;
     return () => { try { r.stop(); } catch { /* ignore */ } };
   }, [supported]);
-  const toggle = () => { if (!rRef.current) return; if(rec){rRef.current.stop();setRec(false);}else{rRef.current.start();setRec(true);} };
+
+  // Detecção de silêncio: para automaticamente após 4s sem voz.
+  useEffect(() => {
+    if (!rec) return;
+    lastSpeechAtRef.current = Date.now();
+    const iv = setInterval(() => {
+      const idle = Date.now() - lastSpeechAtRef.current;
+      if (idle >= SILENCE_STOP_MS) {
+        clearInterval(iv);
+        try { rRef.current?.stop(); } catch { /* ignore */ }
+        setRec(false); setSilent(false); setWarnStop(false);
+      } else if (idle >= SILENCE_WARN_MS) {
+        setWarnStop(true); setSilent(true);
+      } else if (idle >= 800) {
+        setSilent(true);
+      }
+    }, 400);
+    return () => clearInterval(iv);
+  }, [rec]);
+
+  const toggle = () => {
+    if (!rRef.current) return;
+    if (rec) {
+      rRef.current.stop();
+      setRec(false); setSilent(false); setWarnStop(false);
+    } else {
+      lastSpeechAtRef.current = Date.now();
+      rRef.current.start();
+      setRec(true); setSilent(false); setWarnStop(false);
+    }
+  };
+
+  const statusLabel = !rec ? "Parado" : warnStop ? "Vai parar…" : silent ? "Ouvindo silêncio…" : "Gravando…";
+  const statusColor = !rec ? C.textMuted : warnStop ? C.amber : silent ? C.amber : C.green;
+
   return (
     <div style={{ position:"relative" }}>
       <textarea rows={rows} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
-        style={{...inp({resize:"vertical",lineHeight:1.6}), paddingRight:supported?48:12}}/> {supported && (
-        <button onClick={toggle} title={rec?"Parar":"Ditar por voz"}
+        style={{...inp({resize:"vertical",lineHeight:1.6}), paddingRight:supported?56:12}}/> {supported && (
+        <button onClick={toggle} title={rec?"Parar":"Ditar por voz"} aria-label={rec?"Parar":"Ditar por voz"}
           style={{ position:"absolute", right:8, top:8, background:rec?C.redBg:C.greenBg, border:`1px solid ${rec?C.red:C.green}50`, borderRadius:8, padding:"6px 8px", cursor:"pointer", display:"flex", alignItems:"center", gap:4, fontSize:12, color:rec?C.red:C.green, fontFamily:F, fontWeight:700 }}> {rec ? <><Square size={11} strokeWidth={2} /> Parar</> : <Mic size={13} strokeWidth={1.75} />}
         </button>
+      )}
+      {supported && rec && (
+        <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:6, fontSize:11, color:statusColor, fontWeight:600 }}>
+          <span style={{ width:8, height:8, borderRadius:999, background:statusColor, display:"inline-block", animation: warnStop ? "none" : "sasyraPulse 1.2s ease-in-out infinite", flexShrink:0 }} />
+          {statusLabel}
+          <span style={{ color:C.textDim, fontWeight:400 }}>— parada automática após 4s de silêncio</span>
+        </div>
       )}
     </div>
   );
@@ -492,7 +556,7 @@ export function MoneyCell({ label, suggested, value, onChange, btnStyle }) {
   );
 }
 
-export function useProgress(patient, queixa, evaMov, gonio, testResults, kb) {
+export function useProgress(patient, queixa, evaMov, gonio, testResults, kb, fisicoDone = false) {
   const { t } = useTranslation();
   const isMeaningfulGonioRow = (g) => {
     const v = g?.value;
@@ -504,7 +568,7 @@ export function useProgress(patient, queixa, evaMov, gonio, testResults, kb) {
     { key:"ident",  label: t("moduleData.ortopedica.progress.ident"),  done: !!(patient.nome && patient.dataNasc && patient.sexo) },
     { key:"queixa", label: t("moduleData.ortopedica.progress.queixa"), done: queixa.length > 5 },
     { key:"dor",    label: t("moduleData.ortopedica.progress.dor"),    done: evaMov !== null && evaMov !== "" },
-    { key:"fisico", label: t("moduleData.ortopedica.progress.fisico"), done: !!(patient.peso && patient.altura) },
+    { key:"fisico", label: t("moduleData.ortopedica.progress.fisico"), done: Boolean(fisicoDone) },
     { key:"gonio",  label: t("moduleData.ortopedica.progress.gonio"),  done: gonio?.some(isMeaningfulGonioRow) },
     { key:"testes", label: t("moduleData.ortopedica.progress.testes"), done: kb ? Object.values(testResults||{}).some(v=>v && v!=="Não realizado") : false },
   ];
