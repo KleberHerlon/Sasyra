@@ -6,6 +6,7 @@ import { PlanCard } from "../components";
 import { PLANS, PLAN_ORDER, AI_LIMITS } from "../data/plans";
 import { useSubscription } from "../hooks/useSubscription";
 import { supabase } from "../lib/supabase";
+import { trackActivationEvent } from "../data/activationEvents";
 import { getActiveModules, getComingSoonModules } from "../core/modules/moduleRegistry";
 import SasyraLogo from "../components/SasyraLogo";
 import LanguageSwitcher from "../components/LanguageSwitcher";
@@ -79,6 +80,8 @@ export default function Plans({ onNavigate }) {
 
     const chosen = PLANS[key];
     if (!chosen) return;
+
+    trackActivationEvent("subscribe_click", { plan: key });
 
     const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
     const hasLocalSession = Boolean(localStorage.getItem("sasyra_auth_user"));

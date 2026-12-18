@@ -5,6 +5,7 @@ import ResetPassword from './screens/ResetPassword';
 import Dashboard from './screens/Dashboard';
 import Plans from './screens/Plans';
 import LegalPage from './screens/LegalPage';
+import AdminMetrics from './screens/AdminMetrics';
 import { supabase } from './lib/supabase';
 
 function AuthRecoveryInterceptor() {
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/plans" element={<Plans />} />
+        <Route path="/admin" element={<AdminMetrics />} />
         <Route path="/termos" element={<LegalPage type="terms" />} />
         <Route path="/terms" element={<LegalPage type="terms" />} />
         <Route path="/privacidade" element={<LegalPage type="privacy" />} />

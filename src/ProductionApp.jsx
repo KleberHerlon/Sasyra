@@ -50,6 +50,7 @@ import InstagramLink from "./components/InstagramLink";
 import AppMenu from "./components/AppMenu";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 import { formatDateBR } from "./core/reports/reportSanitizer";
+import { trackActivationEvent, trackLastAccess } from "./data/activationEvents";
 import { ModuleIconBadge, formatDisplayName } from "./components/ClinicalIcon";
 import { applyTheme, getInitialTheme } from "./utils/theme";
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "./utils/numericInput";
@@ -1058,6 +1059,10 @@ export default function Sasyra() {
     applyTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    trackLastAccess();
+  }, []);
+
   const userId = user?.id || user?.nome;
   const { patients: supabasePatients, addPatient: persistNewPatient, updatePatient: persistUpdatedPatient, deletePatient: persistArchivePatient } = useSupabasePatients(userId);
   const { assessments: supabaseAssessments, addAssessment: persistNewAssessment } = useSupabaseAssessments(userId);
@@ -1140,6 +1145,10 @@ export default function Sasyra() {
   };
 
   const addPatient = (p) => {
+    const firstPatient = patients.length === 0;
+    if (firstPatient) {
+      trackActivationEvent("first_patient", { nome: p?.nome ? true : false });
+    }
     if (!canAddPatient(patients.length)) {
       setPaywallFeature({ name: "Gestão de Pacientes", desc: "Você atingiu o limite de pacientes ativos do plano atual. Faça upgrade para cadastrar pacientes ilimitados." });
       setPaywallOpen(true);

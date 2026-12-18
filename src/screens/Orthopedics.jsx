@@ -43,6 +43,7 @@ import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "
 import { computeClinicalRecordHash, formatShortHash } from "../utils/integrityHash";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
+import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
@@ -463,6 +464,10 @@ export default function Orthopedics({
     setTimeout(() => { saveGuardRef.current = false; }, 1200);
     const nowIso = new Date().toISOString();
     const prevEntries = assessmentHistory.filter(a => a.patientId === pid);
+    const firstAssessmentForPatient = prevEntries.length === 0;
+    if (firstAssessmentForPatient) {
+      trackActivationEvent("first_assessment_completed", { moduleId: "ortopedica" });
+    }
     const prevEntry = prevEntries.length > 0 ? prevEntries[prevEntries.length - 1] : null;
     const prevTrail = Array.isArray(prevEntry?.auditTrail) ? prevEntry.auditTrail : [];
     const recordedBy = {
@@ -759,6 +764,7 @@ export default function Orthopedics({
       onPaywallExport();
       return;
     }
+    trackActivationEvent("report_generated", { moduleId: "ortopedica" });
     window.print();
   };
 
