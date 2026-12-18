@@ -223,7 +223,7 @@ export function buildClinicalFallbackAnalysis({
     : "Nenhuma sigla adicional destacada";
 
   const testsBlock = pendingTests.length > 0
-    ? pendingTests.slice(0, 5).map(t => `  - ${t.name}${t.video ? ` (Vídeo demonstrativo: ${t.video})` : ""}`).join("\n")
+    ? pendingTests.slice(0, 5).map(t => `  - ${t.name}${t.video ? " (Vídeo demonstrativo disponível na biblioteca de manobras)" : ""}`).join("\n")
     : "  - Testes funcionais complementares conforme evolução clínica (escalas principais já registradas no prontuário)";
 
   const appliedScalesLinePt = safeAppliedScales.length > 0
@@ -239,23 +239,65 @@ export function buildClinicalFallbackAnalysis({
 
   const phasesPt = specialtyKind === "neurologica"
     ? [
-        "- Meta Curto Prazo (SMART, 2–4 sem): Reduzir risco de queda elevando controle postural sentado/em pé e segurança em transferências com supervisão mínima.",
-        "- Meta Médio Prazo (SMART, 4–8 sem): Aumentar escore na Berg (BBS ≥ +4 a +6 pts / MDC) e melhorar velocidade/simetria de marcha assistida.",
-        "- Meta Longo Prazo (SMART, 8–12+ sem): Maximizar independência funcional em AVDs e deambulação domiciliar/comunitária segura.",
-        "- Fase 1 (Semanas 1–3 — Segurança Postural, Controle de Tônus e Ativação): Educação ao paciente/cuidador sobre prevenção de quedas, alongamento/posicionamento para controle de espasticidade, descarga de peso em membro parético e estabilização de tronco.",
-        "- Fase 2 (Semanas 4–8 — Equilíbrio Dinâmico e Treino Orientado à Tarefa): Treino de transferências, equilíbrio em base reduzida sob supervisão, alcance funcional e treino de marcha repetitivo com pistas visuais/auditivas (e FES se indicado).",
-        "- Fase 3 (Semanas 9+ — Autonomia Funcional e Prevenção de Quedas): Deambulação em diferentes superfícies/obstáculos, dupla tarefa funcional, orientações domiciliares e reavaliação objetiva por escalas.",
+        "- Fase 1 (Semanas 1 a 3) — Segurança Postural e Controle de Tônus:",
+        "  - Objetivo: reduzir risco de queda, controlar espasticidade e ativar tronco/membro parético com segurança.",
+        "  - Condutas: educação de paciente/cuidador, alongamento e posicionamento, descarga de peso, estabilização de tronco.",
+        "  - Critério para avançar: transferências com supervisão mínima e tônus modulável.",
+        "- Fase 2 (Semanas 4 a 8) — Equilíbrio Dinâmico e Treino Orientado à Tarefa:",
+        "  - Objetivo: ganho de equilíbrio e marcha assistida (BBS +4 a +6 pts / MDC).",
+        "  - Condutas: treino de transferências, equilíbrio em base reduzida, alcance funcional, marcha repetitiva com pistas (FES se indicado).",
+        "  - Critério para avançar: BBS estável e marcha com supervisão eventual.",
+        "- Fase 3 (Semanas 9 em diante) — Autonomia Funcional e Prevenção de Quedas:",
+        "  - Objetivo: independência em AVDs e deambulação domiciliar/comunitária segura.",
+        "  - Condutas: deambulação em superfícies/obstáculos, dupla tarefa, orientações domiciliares.",
+        "  - Critério para alta: metas funcionais atingidas e reavaliação objetiva por escalas.",
       ]
     : specialtyKind === "cardiorespiratoria"
       ? [
-          "- Fase 1 (Semanas 1–2 — Estabilização e Higiene Brônquica / Reexpansão): Educação respiratória, higiene brônquica quando indicada, controle de dispneia e mobilização precoce monitorada por Borg e SpO2.",
-          "- Fase 2 (Semanas 3–6 — Recondicionamento Cardiorrespiratório): Treinamento aeróbico intervalado/contínuo e TMI em zonas seguras monitoradas por FC, SpO2 e Borg.",
-          "- Fase 3 (Semanas 7+ — Autonomia e Manutenção): Progressão de tolerância ao esforço (TC6M) e plano domiciliar de condicionamento.",
+          "- Fase 1 (Semanas 1 a 2) — Estabilização e Higiene Brônquica / Reexpansão:",
+          "  - Objetivo: controlar dispneia, otimizar troca gasosa e reexpansão pulmonar.",
+          "  - Condutas: educação respiratória, higiene brônquica quando indicada, mobilização precoce monitorada por Borg e SpO2.",
+          "  - Critério para avançar: SpO2 estável e Borg ≤ 4 nas atividades básicas.",
+          "- Fase 2 (Semanas 3 a 6) — Recondicionamento Cardiorrespiratório:",
+          "  - Objetivo: elevar tolerância ao esforço e capacidade aeróbica.",
+          "  - Condutas: treinamento aeróbico intervalado/contínuo e TMI em zonas seguras monitoradas por FC, SpO2 e Borg.",
+          "  - Critério para avançar: progressão de carga/tempo sem dessaturação significativa.",
+          "- Fase 3 (Semanas 7 em diante) — Autonomia e Manutenção:",
+          "  - Objetivo: manutenção do condicionamento e autonomia domiciliar.",
+          "  - Condutas: progressão de tolerância (TC6M) e plano domiciliar de condicionamento.",
+          "  - Critério para alta: TC6M e classe funcional estáveis com independência.",
         ]
       : [
-          "- Fase 1 (Semanas 1–2 — Proteção, Modulação Álgica e Controle Inicial): Educação em dor, modulação de carga, ganho progressivo de ADM sem dor provocativa e ativação neuromuscular segura.",
-          "- Fase 2 (Semanas 3–6 — Ganho de Força e Capacidade Funcional): Progressão de carga resistida, controle escapular/lombopélvico ou estabilização articular conforme tolerância.",
-          "- Fase 3 (Semanas 7+ — Retorno Funcional e Prevenção de Recidivas): Treino de tarefas específicas da rotina/trabalho/esporte conforme critérios objetivos de alta.",
+          "- Fase 1 (Semanas 1 a 2) — Proteção, Modulação Álgica e Controle Inicial:",
+          "  - Objetivo: reduzir dor (EVA) e edema, recuperar ADM sem provocação.",
+          "  - Condutas: educação em dor (PNE), modulação de carga, ganho progressivo de ADM e ativação neuromuscular segura.",
+          "  - Critério para avançar: EVA reduzido e ADM funcional tolerável.",
+          "- Fase 2 (Semanas 3 a 6) — Ganho de Força e Capacidade Funcional:",
+          "  - Objetivo: ganho de força resistida e controle motor específico.",
+          "  - Condutas: progressão de carga, controle escapular/lombopélvico ou estabilização articular conforme tolerância.",
+          "  - Critério para avançar: força MRC ≥ 4/5 e movimento funcional sem compensação.",
+          "- Fase 3 (Semanas 7 em diante) — Retorno Funcional e Prevenção de Recidivas:",
+          "  - Objetivo: retorno seguro à rotina/trabalho/esporte.",
+          "  - Condutas: treino de tarefas específicas e critérios objetivos de alta.",
+          "  - Critério para alta: metas funcionais e critérios objetivos atingidos.",
+        ];
+
+  const metasPt = specialtyKind === "neurologica"
+    ? [
+        "- Meta Curto Prazo (SMART, 2–4 sem): reduzir risco de queda com controle postural sentado/em pé e transferências com supervisão mínima.",
+        "- Meta Médio Prazo (SMART, 4–8 sem): aumentar escore na Berg (BBS ≥ +4 a +6 pts / MDC) e melhorar velocidade/simetria de marcha assistida.",
+        "- Meta Longo Prazo (SMART, 8–12+ sem): maximizar independência em AVDs e deambulação domiciliar/comunitária segura.",
+      ]
+    : specialtyKind === "cardiorespiratoria"
+      ? [
+          "- Meta Curto Prazo (SMART, 1–2 sem): estabilizar SpO2 e reduzir dispneia (Borg) nas atividades básicas.",
+          "- Meta Médio Prazo (SMART, 3–6 sem): aumentar distância no TC6M e tolerância ao exercício.",
+          "- Meta Longo Prazo (SMART, 7+ sem): autonomia funcional e manutenção do condicionamento.",
+        ]
+      : [
+          "- Meta Curto Prazo (SMART, 1–2 sem): reduzir dor (EVA) e edema e recuperar ADM funcional.",
+          "- Meta Médio Prazo (SMART, 3–6 sem): ganho de força (MRC ≥ 4/5) e capacidade funcional.",
+          "- Meta Longo Prazo (SMART, 7+ sem): retorno seguro à rotina/trabalho/esporte.",
         ];
 
   const text = isEnglish
@@ -291,28 +333,36 @@ export function buildClinicalFallbackAnalysis({
         `[MODO DE CONTINGÊNCIA CLÍNICA LOCAL — ${safeReason || CLINICAL_AI_UNAVAILABLE_PT}]`,
         `Paciente: ${patientName} | Especialidade: ${specialtyLabel}`,
         "",
-        "1. HIPÓTESE DIAGNÓSTICA FUNCIONAL & CIF (OMS / COFFITO — 4 DOMÍNIOS)",
-        `- Quadro clínico analisado: ${normalizedComplaint || "Condição funcional em avaliação"}`,
+        "# Resumo do caso",
+        `- ${normalizedComplaint || "Condição funcional em avaliação"}. Lateralidade: ${entities.laterality || "Conforme prontuário"}. Segmentos: ${detectedRegions.join(", ") || "Conforme exame"}.`,
+        "",
+        "# Achados principais",
         ...(appliedScalesLinePt ? [appliedScalesLinePt] : []),
-        `- Varredura Semântica: Lateralidade = ${entities.laterality || "Conforme prontuário"} | Segmentos = ${detectedRegions.join(", ") || "Conforme exame"} | Siglas = ${acronymsText}`,
+        `- Varredura semântica: siglas = ${acronymsText}`,
         `- Classificação CIF (b, s, d, e): ${cifFormatted}`,
         "",
-        "2. ALERTAS DE SEGURANÇA (RED FLAGS / YELLOW FLAGS)",
+        "# Alertas de segurança",
         `- ${redFlagEval.urgentReferral ? redFlagEval.bannerMessage : "Sem Red Flags agudas explícitas no resumo textual; monitorar resposta sintomática, sinais vitais e sinais neurológicos durante toda a evolução."}`,
         ...(fallRiskAlertPt ? [`- ${fallRiskAlertPt}`] : []),
         "",
-        "3. ESCALAS COMPLEMENTARES & TESTES CLÍNICOS",
+        "# Evidência científica",
+        `- Portais permitidos para esta especialidade: ${portals.join(", ")}.`,
+        "",
+        "# Conduta e plano de tratamento",
+        ...metasPt,
         `- Escalas complementares sugeridas: ${pendingScales.length > 0 ? pendingScales.join(", ") : "Escalas principais já aplicadas neste atendimento."}`,
         "- Testes específicos alinhados à queixa/lateralidade:",
         testsBlock,
-        "",
-        "4. METAS SMART & PLANO DE TRATAMENTO BASEADO EM EVIDÊNCIAS (EM FASES)",
         ...phasesPt,
-        `- Síntese Padrão-Ouro Local: ${goldConduct}`,
+        `- Síntese padrão-ouro local: ${goldConduct}`,
         "",
-        "5. PORTAIS CIENTÍFICOS DE REFERÊNCIA & TRANSPARÊNCIA",
-        `- Portais permitidos para esta especialidade: ${portals.join(", ")}.`,
-        "- Nota: Síntese gerada em contingência determinística pelo motor PBE do SASYRA (Conduta baseada em consenso clínico fisioterapêutico; zero citações ou DOIs inventados).",
+        "# Prognóstico e pontos de atenção",
+        "- Prognóstico favorável com adesão ao plano; reavaliar objetivamente a cada fase e encaminhar ao médico se houver red flags ou estagnação funcional.",
+        "",
+        "# Próximos passos",
+        "- Registrar a evolução em cada sessão, repetir escalas nos marcos de reavaliação e orientar o paciente quanto aos critérios de alta.",
+        "",
+        "Esta análise apoia o raciocínio clínico e NÃO substitui a decisão do fisioterapeuta. Síntese gerada em contingência determinística pelo motor PBE do SASYRA (zero citações ou DOIs inventados).",
       ].join("\n");
 
   return {
