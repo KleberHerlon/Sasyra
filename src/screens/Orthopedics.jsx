@@ -55,7 +55,7 @@ import {
   EVIDENCE, KB, generateCIF, calcIMC,
   PROCEDIMENTOS_CATEGORIES, REGION_TO_JOINT, MRC_LABELS,
 } from "../data/orthoKnowledgeBase";
-import { dedupeCifCodeStrings, groupCifByDomain } from "../data/cifEngine";
+import { dedupeCifCodeStrings, groupCifByDomain, evaToQualifier } from "../data/cifEngine";
 
 const Assessment = lazy(() => import("../Assessment"));
 const ExpressAssessment = lazy(() => import("../components/ExpressAssessment"));
@@ -456,6 +456,9 @@ export default function Orthopedics({
       for (const item of dataCif) {
         if (item?.code) dataMap.set(item.code, item);
       }
+      const defaultQ = (evaMov !== null && evaMov !== undefined && evaMov !== "")
+        ? evaToQualifier(evaMov)
+        : 2;
       const merged = [];
       const seen = new Set();
       for (const code of cifSuggestions) {
@@ -464,7 +467,7 @@ export default function Orthopedics({
           merged.push(enriched);
           seen.add(code);
         } else {
-          merged.push(code);
+          merged.push({ code, qualifier: defaultQ });
         }
       }
       for (const item of dataCif) {

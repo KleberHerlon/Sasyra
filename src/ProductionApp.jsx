@@ -652,6 +652,7 @@ function FisioSubModulePicker({
             </div>
           )}
 
+          <HelpTips moduleId="default" />
           <AppMenu
             hasPatient={false}
             theme={theme}
