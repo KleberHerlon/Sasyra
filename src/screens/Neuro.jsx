@@ -434,7 +434,7 @@ function saveNeuroData(studentId, data) { try { localStorage.setItem(`neuro_data
 function loadNeuroData(studentId) { try { const d = localStorage.getItem(`neuro_data_${studentId}`); return d ? JSON.parse(d) : null; } catch { return null; } }
 
 // ── Main component ───────────────────────────────────────────────────────────
-export default function Neuro({ user, student, students, onSelectStudent, onAddStudent, onUpdateStudent, onUpdateStudentById, onDeleteStudent,
+export default function Neuro({ user, student, students, logs, onSelectStudent, onAddStudent, onUpdateStudent, onUpdateStudentById, onDeleteStudent,
   plan, onUpgrade, canUseFeature, tryFeature, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, currentModuleId, allPatients,
   onAgenda, onFinanceiro, onSubscription, planLabel,
 }) {
@@ -555,6 +555,29 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
   const { detected, handleComorbidChange, handleAntecChange } = useSemanticScanner(queixa, { setComorbid: setComorbidadesNeuro, setAntec: setComorbidadesNeuro });
   const enhancer = useEnhancer("neurofuncional", sid, `neuro_enhancer_${sid}`);
   const neuroColors = { ...C, accent: C.purple, font: F };
+  // Logs unificados: o EHR (`enhancer.logs`) é a fonte primária, mas também
+  // mesclamos as evoluções imutáveis da tabela `logs` (prop `logs` do
+  // ProductionApp) — garantindo que o histórico carregue mesmo quando o blob
+  // `module_data` do EHR estiver vazio (upsert/migração pendente). Dedup por
+  // contentHash/id evita duplicatas.
+  const allLogs = useMemo(() => {
+    const seen = new Set();
+    const combined = [];
+    const candidates = [
+      ...(Array.isArray(enhancer.logs) ? enhancer.logs : []),
+      ...(Array.isArray(logs)
+        ? logs.filter((l) => String(l?.patientId) === String(sid))
+        : []),
+    ];
+    for (const l of candidates) {
+      if (!l || typeof l !== "object") continue;
+      const key = String(l.contentHash || l.id || `${l.recordedAt || ""}:${l.data || l.date || ""}:${l.evolucao || ""}`);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(l);
+    }
+    return combined.sort((a, b) => String(b.recordedAt || b.data || b.date || "").localeCompare(String(a.recordedAt || a.data || a.date || "")));
+  }, [enhancer.logs, logs, sid]);
   const [savedScales, setSavedScales] = useState([]);
   const [activeVideoItem, setActiveVideoItem] = useState(null);
   const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
@@ -1688,7 +1711,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             accent={C.purple}
             mode="evolucao"
           />
-          <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" />
+          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
             <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
           </div>
@@ -1698,7 +1721,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
         {tab === "relatorio" && (
           <ReportSection
             pain={{ ...enhancer.pain, evaMov, evaRep, localDor, caraterDor, melhora, piora }}
-            logs={enhancer.logs}
+            logs={allLogs}
             redFlags={enhancer.redFlags}
             aiRes={enhancer.aiRes}
             patientName={student?.nome||"—"}
