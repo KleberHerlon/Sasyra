@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
+import { fetchModuleJsonData, saveModuleJsonData, fetchLogsByPatient } from "../data/supabaseService";
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "../utils/numericInput";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
@@ -555,16 +555,31 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   const { detected, handleComorbidChange, handleAntecChange } = useSemanticScanner(queixa, { setComorbid: setComorbidadesNeuro, setAntec: setComorbidadesNeuro });
   const enhancer = useEnhancer("neurofuncional", sid, `neuro_enhancer_${sid}`);
   const neuroColors = { ...C, accent: C.purple, font: F };
-  // Logs unificados: o EHR (`enhancer.logs`) é a fonte primária, mas também
-  // mesclamos as evoluções imutáveis da tabela `logs` (prop `logs` do
-  // ProductionApp) — garantindo que o histórico carregue mesmo quando o blob
-  // `module_data` do EHR estiver vazio (upsert/migração pendente). Dedup por
-  // contentHash/id evita duplicatas.
+  // Fallback direto: lê as evoluções imutáveis da tabela `logs` do Supabase
+  // (mesma fonte usada pelo contador da lista de pacientes) e as mescla ao EHR.
+  // Evita depender apenas do blob `module_data` do EHR (que pode estar vazio
+  // quando a migração/upsert estava pendente).
+  const [supabaseLogs, setSupabaseLogs] = useState([]);
+  useEffect(() => {
+    let active = true;
+    if (!userId || !sid) { setSupabaseLogs([]); return; }
+    fetchLogsByPatient(userId, sid)
+      .then((res) => {
+        if (!active) return;
+        setSupabaseLogs(Array.isArray(res?.data) ? res.data : []);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [userId, sid]);
+
+  // Logs unificados: EHR + tabela `logs` (via prop `logs` do ProductionApp e
+  // fallback direto acima). Dedup por contentHash/id evita duplicatas.
   const allLogs = useMemo(() => {
     const seen = new Set();
     const combined = [];
     const candidates = [
       ...(Array.isArray(enhancer.logs) ? enhancer.logs : []),
+      ...(Array.isArray(supabaseLogs) ? supabaseLogs : []),
       ...(Array.isArray(logs)
         ? logs.filter((l) => String(l?.patientId) === String(sid))
         : []),
@@ -577,7 +592,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
       combined.push(l);
     }
     return combined.sort((a, b) => String(b.recordedAt || b.data || b.date || "").localeCompare(String(a.recordedAt || a.data || a.date || "")));
-  }, [enhancer.logs, logs, sid]);
+  }, [enhancer.logs, supabaseLogs, logs, sid]);
   const [savedScales, setSavedScales] = useState([]);
   const [activeVideoItem, setActiveVideoItem] = useState(null);
   const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
