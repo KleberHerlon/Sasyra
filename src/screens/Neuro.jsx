@@ -1508,7 +1508,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             </div>
             <div style={{marginTop:10}}>
               <span style={lbl()}>Evolução clínica</span>
-              <textarea value={evolucaoNeuro} onChange={e=>setEvolucaoNeuro(e.target.value)} rows={3} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Evolução desde a última sessão..." />
+              <AudioField value={evolucaoNeuro} onChange={v=>setEvolucaoNeuro(prev=>typeof v==="function"?v(prev):v)} rows={3} placeholder="Evolução desde a última sessão..." />
             </div>
           </CollapsibleSection> {/*  Metas e Plano de Ação */}
           <CollapsibleSection title="Metas e Plano de Ação" expanded={expandedSections.includes("metas")} onToggle={()=>toggleSection("metas")}>

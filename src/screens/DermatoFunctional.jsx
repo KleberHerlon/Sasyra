@@ -755,9 +755,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
               </div>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>Evolução clínica / Observações</span>
-                <textarea value={evolucaoDermato} onChange={e => setEvolucaoDermato(e.target.value)} rows={4}
-                  style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
-                  placeholder="Descreva a evolução desde a última sessão: melhora da cicatriz, redução de edema, ganho de ADM, aderência ao tratamento..." />
+                <AudioField value={evolucaoDermato} onChange={v => setEvolucaoDermato(prev => typeof v === "function" ? v(prev) : v)} rows={4} placeholder="Descreva a evolução desde a última sessão: melhora da cicatriz, redução de edema, ganho de ADM, aderência ao tratamento..." />
               </div> {vancouverResult && (
                 <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Última avaliação</div>

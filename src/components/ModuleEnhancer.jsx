@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES } from "../components";
+import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES, AudioField } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import { evaluateTrialStatus } from "../core/licensing/moduleEntitlements";
 import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
@@ -412,25 +412,11 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
           </div>
           <div>
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Evolução / Observação</span>
-            <textarea value={f.evolucao} onChange={(e) => setF(p => ({ ...p, evolucao: e.target.value }))} rows={2}
-              style={{
-                width: "100%", boxSizing: "border-box", background: colors.surface,
-                border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.text,
-                fontSize: 13, padding: "10px 12px", outline: "none",
-                fontFamily: colors.font || "'Inter',sans-serif", resize: "vertical",
-              }}
-              placeholder="Evolução clínica, resposta ao tratamento..." />
+            <AudioField value={f.evolucao} rows={2} onChange={(v) => setF(p => ({ ...p, evolucao: typeof v === "function" ? v(p.evolucao) : v }))} placeholder="Evolução clínica, resposta ao tratamento..." />
           </div>
           <div>
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Meta para próxima {sessionLabel.toLowerCase()}</span>
-            <input value={f.metas} onChange={(e) => setF(p => ({ ...p, metas: e.target.value }))}
-              style={{
-                width: "100%", boxSizing: "border-box", background: colors.surface,
-                border: `1px solid ${colors.border}`, borderRadius: 10, color: colors.text,
-                fontSize: 13, padding: "10px 12px", outline: "none",
-                fontFamily: colors.font || "'Inter',sans-serif",
-              }}
-              placeholder="Critérios de progressão, nova carga..." />
+            <AudioField value={f.metas} rows={2} onChange={(v) => setF(p => ({ ...p, metas: typeof v === "function" ? v(p.metas) : v }))} placeholder="Critérios de progressão, nova carga..." />
           </div>
 
           <div style={{ display: "flex", gap: 14, marginTop: 4, marginBottom: 6 }}>
