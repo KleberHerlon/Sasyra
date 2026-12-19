@@ -433,6 +433,52 @@ const NEURO_EVIDENCE = {
 function saveNeuroData(studentId, data) { try { localStorage.setItem(`neuro_data_${studentId}`,JSON.stringify(data)); } catch {} }
 function loadNeuroData(studentId) { try { const d = localStorage.getItem(`neuro_data_${studentId}`); return d ? JSON.parse(d) : null; } catch { return null; } }
 
+// ── Seed determinístico das evoluções de demonstração ────────────────────────
+// A paciente de demonstração `demo_neuro_1` (scripts/populate-demo.js) existe
+// apenas em localStorage. Para garantir que as sessões apareçam em QUALQUER
+// navegador (inclusive aba anônima / cache limpo), injetamos um fallback
+// determinístico quando a paciente é a demo e nenhuma evolução foi encontrada.
+const DEMO_NEURO_PROCEDIMENTOS = [
+  "Posicionamento no leito",
+  "Alongamento passivo MMSS",
+  "Facilitação neuromuscular",
+  "Treino de ponte",
+  "Marcha com dispositivo",
+];
+
+function demoNeuroSessionDates(count) {
+  const dates = [];
+  for (let i = 0; i < count; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i * 4);
+    dates.push(d.toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+function buildDemoNeuroSessions() {
+  const dates = demoNeuroSessionDates(3);
+  const evolucoes = [
+    "Paciente com hemiparesia E. Posicionamento adequado, sling para ombro. Boa aceitação. Sem dor.",
+    "Alongamento passivo de flexores MS com melhora de ADM. Paciente colaborativa. Iniciado rolamento.",
+    "Iniciada ponte com auxílio moderado. Tônus MAS 1+ em MMII. Paciente motivada.",
+  ];
+  return evolucoes.map((evolucao, i) => ({
+    id: `demo_neuro_sess_${i + 1}`,
+    patientId: "demo_neuro_1",
+    data: dates[i],
+    date: dates[i],
+    eva: null,
+    procedimentos: DEMO_NEURO_PROCEDIMENTOS,
+    evolucao,
+    resposta: "",
+    metas: "",
+    adms: [],
+    mrcs: [],
+    sessaoNum: i + 1,
+  }));
+}
+
 // ── Main component ───────────────────────────────────────────────────────────
 export default function Neuro({ user, student, students, logs, onSelectStudent, onAddStudent, onUpdateStudent, onUpdateStudentById, onDeleteStudent,
   plan, onUpgrade, canUseFeature, tryFeature, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, currentModuleId, allPatients,
@@ -578,6 +624,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   const localLogs = useMemo(() => {
     if (!sid) return [];
     try {
+      if (typeof localStorage === "undefined") return [];
       const d = localStorage.getItem("sasyra_logs");
       const parsed = d ? JSON.parse(d) : [];
       return Array.isArray(parsed)
@@ -587,8 +634,8 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   }, [sid]);
 
   // Logs unificados: EHR + tabela `logs` (Supabase) + prop `logs` do
-  // ProductionApp + armazenamento local `sasyra_logs`. Dedup por id evita
-  // duplicatas.
+  // ProductionApp + armazenamento local `sasyra_logs` + seed determinístico
+  // do demo. Dedup por id evita duplicatas.
   const allLogs = useMemo(() => {
     const seen = new Set();
     const combined = [];
@@ -606,6 +653,16 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
       if (seen.has(key)) continue;
       seen.add(key);
       combined.push(l);
+    }
+    // Fallback determinístico para a paciente de demonstração da Neuro: garante
+    // as 3 sessões em qualquer navegador (cache limpo/aba anônima), mesmo sem
+    // localStorage e sem registros no Supabase.
+    if (combined.length === 0 && String(sid) === "demo_neuro_1") {
+      for (const s of buildDemoNeuroSessions()) {
+        if (seen.has(s.id)) continue;
+        seen.add(s.id);
+        combined.push(s);
+      }
     }
     return combined.sort((a, b) => String(b.recordedAt || b.data || b.date || "").localeCompare(String(a.recordedAt || a.data || a.date || "")));
   }, [enhancer.logs, localLogs, supabaseLogs, logs, sid]);
