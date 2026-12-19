@@ -28,3 +28,12 @@ head_sampling_rate = 1
 [vars]
 BILLING_PROVIDER = "asaas"
 BILLING_MODE = "production"
+
+# ── Ambiente de teste (staging) ──────────────────────────────────────────────
+# Worker separado, publicado apenas em *.workers.dev — NÃO toca em
+# sasyra.com.br / www.sasyra.com.br (produção).
+[env.staging]
+name = "sasyra-staging"
+workers_dev = true
+routes = []
+vars = { BILLING_PROVIDER = "asaas", BILLING_MODE = "test" }
