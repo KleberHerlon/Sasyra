@@ -1181,7 +1181,10 @@ export default function Sasyra() {
   };
 
   const clearSelectedPatient = useCallback(() => {
+    // Isolamento na troca de módulo: zera o paciente selecionado e o estado da
+    // avaliação, evitando misturar dados/chunks de especialidades diferentes.
     setPt({ nome: "", dataNasc: "", sexo: "", lateralidade: "", estadoCivil: "", profissao: "", convenio: "", sessoesAuth: "", telefone: "", peso: "", altura: "", data: new Date().toISOString().slice(0, 10) });
+    setTab("avaliacao");
   }, []);
 
   const completeExpressEvaluation = () => {
@@ -1514,7 +1517,7 @@ export default function Sasyra() {
       const filteredPatients = filterPatientsByModule(patients, subModule);
       return (
         <ErrorBoundary onReset={() => { setSubModule(null); setAppView("patients"); setPatientView(true); }}>
-          <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => setSubModule(null)} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)} onLogout={handleLogout}>
+          <SubModuleLayout title={t(`moduleData.${mod.id}.title`, { defaultValue: mod.title })} onBack={() => { clearSelectedPatient(); setSubModule(null); }} theme={theme} onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")} onAgenda={() => setAppView("agenda")} onFinanceiro={() => setAppView("financeiro")} onSubscription={() => setAppView("subscription")} onSupport={() => setSupportOpen(true)} onLogout={handleLogout}>
             <Suspense fallback={<LazyFallback />}>
               {/* eslint-disable-next-line react-hooks/static-components -- lazy components are pre-created at module registration and cached; identity is stable */}
               <Comp key={subModule}
@@ -1688,7 +1691,7 @@ export default function Sasyra() {
             onOpenSubscription={() => setAppView("subscription")}
             theme={theme}
             onToggleTheme={() => setTheme(t => t === "dark" ? "light" : "dark")}
-            onBackToModules={() => { setPatientView(true); setSubModule(null); }}
+            onBackToModules={() => { clearSelectedPatient(); setPatientView(true); setSubModule(null); }}
             onLogout={handleLogout}
             paywallModal={paywallModal}
             expressModal={renderExpressModal()}

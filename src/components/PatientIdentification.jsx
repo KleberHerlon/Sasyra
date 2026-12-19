@@ -31,6 +31,7 @@ export default function PatientIdentification({ student, onUpdate, regiao, setRe
   const pt = student || {};
   const up = (field, value) => onUpdate && onUpdate(field, value);
   const isMobile = useMediaQuery("(max-width:767px)");
+  const identDone = Boolean(pt.nome && pt.dataNasc && pt.sexo);
 
   const normalizedPeso = normalizeDecimalString(pt.peso);
   const normalizedAltura = normalizeDecimalString(pt.altura);
@@ -49,11 +50,20 @@ export default function PatientIdentification({ student, onUpdate, regiao, setRe
                  marginBottom: expanded ? (isMobile ? 14 : 18) : 0 }}>
         <span style={{ fontSize: 10, color: "var(--textMuted)",
                        transition: "transform 0.15s",
-                       transform: expanded ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
+                       transform: expanded ? "rotate(90deg)" : "rotate(0deg)" }}>▸</span>
         <span style={{ fontSize: 16 }}></span>
         <h3 style={{ margin: 0, fontSize: isMobile ? 10 : 11, fontWeight: 800,
                      letterSpacing: "0.11em", textTransform: "uppercase",
                      color: "var(--green)", flex: 1 }}>Identificação do Paciente</h3>
+        <span style={{
+          fontSize: 10, fontWeight: 700, letterSpacing: "0.04em", borderRadius: 999, padding: "3px 9px",
+          background: identDone ? "var(--emeraldBg)" : "var(--cardAlt)",
+          color: identDone ? "var(--emerald)" : "var(--textMuted)",
+          border: `1px solid ${identDone ? "rgba(5, 150, 105, 0.25)" : "var(--border)"}`,
+          whiteSpace: "nowrap",
+        }}>
+          {identDone ? "Preenchido" : "Pendente"}
+        </span>
       </div> {expanded && (
         <div>
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: 12, marginBottom: 12 }}>

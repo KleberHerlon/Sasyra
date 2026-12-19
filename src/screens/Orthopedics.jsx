@@ -675,14 +675,16 @@ export default function Orthopedics({
         setTimeout(() => setAiToast(null), 5000);
       }
     } catch (err) {
-      const rawMsg = String(err?.message || "");
-      const safeMsg = /\/api\/anthropic|chave de api|proxy|quota|limite/i.test(rawMsg) || !rawMsg
+      const rawMsg = String(err?.message || err || "");
+      const isRuntimeError = /is not a function|undefined|null\b|TypeError|ReferenceError|Cannot read|Cannot call/i.test(rawMsg);
+      const safeMsg = /\/api\/anthropic|chave de api|proxy|quota|limite/i.test(rawMsg) || !rawMsg || isRuntimeError
         ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
         : rawMsg;
       setAiError(safeMsg);
       setAiRes("");
+    } finally {
+      setAiLoad(false);
     }
-    setAiLoad(false);
   };
 
   const addLog = () => {

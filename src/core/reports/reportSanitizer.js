@@ -249,6 +249,47 @@ export function extractSpecialTestsRows(tests) {
     });
 }
 
+/**
+ * Lista TODOS os campos preenchidos de uma evolução/sessão (ocultando os vazios),
+ * em ordem clínica estável. Retorna pares [rótulo, valor] prontos para exibição
+ * em tela, HTML/PDF e compartilhamento. Inclui os campos neurológicos
+ * (fadiga, tônus, tolerância ortostática, MAS, fadiga central, vitais, etc.).
+ */
+export function buildSessionFieldRows(log = {}) {
+  const rows = [];
+  const procs = (Array.isArray(log.procedimentos) ? log.procedimentos : []).filter(Boolean);
+  if (procs.length) rows.push(["Procedimentos", procs.join(", ")]);
+  if (log.resposta) rows.push(["Resposta", log.resposta]);
+  const scales = (Array.isArray(log.sessionScales) && log.sessionScales.length > 0)
+    ? log.sessionScales
+    : (log.escalaData ? [log.escalaData] : []);
+  if (scales.length) {
+    rows.push(["Escalas", scales.map(s => `${s.shortName || s.scaleName || s.scale || ""}: ${s.pct !== undefined ? `${s.pct}%` : (s.score ?? "")}${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")]);
+  }
+  const vitals = [];
+  if (log.pa) vitals.push(`PA ${log.pa}`);
+  if (log.heartRate) vitals.push(`FC ${log.heartRate} bpm`);
+  if (log.spo2) vitals.push(`SpO₂ ${log.spo2}%`);
+  if (vitals.length) rows.push(["Sinais vitais", vitals.join(" · ")]);
+  const adms = (Array.isArray(log.adms) ? log.adms : []).filter(a => a?.value);
+  if (adms.length) rows.push(["Goniometria", adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")]);
+  const mrcs = (Array.isArray(log.mrcs) ? log.mrcs : []).filter(m => m?.value);
+  if (mrcs.length) rows.push(["Força (MRC)", mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")]);
+  if (log.fadiga) rows.push(["Fadiga", `${log.fadiga}/10`]);
+  if (log.tonusHoje) rows.push(["Tônus", log.tonusHoje]);
+  if (log.toleranciaOrtostatica) rows.push(["Tolerância ortostática", log.toleranciaOrtostatica]);
+  if (log.queixaDia) rows.push(["Queixa do dia", log.queixaDia]);
+  const fadigaCentral = (Array.isArray(log.fadigaCentral) ? log.fadigaCentral : []).filter(f => f && f !== "Nenhum");
+  if (fadigaCentral.length) rows.push(["Fadiga central", fadigaCentral.join(", ")]);
+  if (log.masSession && Object.values(log.masSession).some(v => v)) {
+    const masTotal = Object.values(log.masSession).filter(v => v).reduce((a, b) => a + Number(b), 0);
+    rows.push(["MAS (espasticidade)", String(masTotal)]);
+  }
+  if (log.evolucao) rows.push(["Evolução", log.evolucao]);
+  if (log.metas) rows.push(["Meta próxima sessão", log.metas]);
+  return rows;
+}
+
 function evaColorHex(v) {
   const n = Number(v);
   if (Number.isNaN(n)) return "#64748b";
@@ -285,20 +326,18 @@ export function buildModuleReportHTML({
         const evaLabel = formatEva(l?.eva);
         const color = evaColorHex(l?.eva);
         const dateStr = formatDateBR(l?.data || l?.date);
-        const procs = safeList(l?.procedimentos, "");
         const recordedAtLabel = l?.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime())
           ? new Date(l.recordedAt).toLocaleString("pt-BR")
           : null;
         const authorLabel = l?.recordedBy?.nome
           ? `${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}`
           : null;
+        const fieldRows = buildSessionFieldRows(l);
         return `
         <div class="report-block" style="border-left:3px solid ${color};padding-left:12px;margin-bottom:12px">
           <p><strong>Sessão ${safeLogs.length - i}</strong> — ${escapeHtml(dateStr)} — EVA <strong style="color:${color}">${escapeHtml(evaLabel)}</strong></p>
           ${(recordedAtLabel || authorLabel) ? `<p style="font-size:10.5px;color:#64748b">Registro eletrônico: ${recordedAtLabel ? escapeHtml(recordedAtLabel) : "—"}${authorLabel ? ` · ${escapeHtml(authorLabel)}` : ""}</p>` : ""}
-          ${procs ? `<p>Procedimentos: ${escapeHtml(procs)}</p>` : ""}
-          ${l?.evolucao ? `<p>${escapeHtml(l.evolucao)}</p>` : ""}
-          ${l?.metas ? `<p style="color:#7c8fa6">→ ${escapeHtml(l.metas)}</p>` : ""}
+          ${fieldRows.map(([k, v]) => `<p style="margin:3px 0"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(safeText(v))}</p>`).join("")}
         </div>`;
       }).join("")
     : "<p>Nenhuma sessão registrada.</p>";

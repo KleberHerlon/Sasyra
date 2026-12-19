@@ -521,6 +521,36 @@ function detectPainChars(txt) {
   return [...found];
 }
 
+// ── Pain character chips ("Caráter da Dor") ──────────────────────────────────
+// Mapeia descritores de dor do texto livre para os chips exatos exibidos no
+// componente Caráter da Dor (Latejante, Queimação, Pontada, ...). Diferente de
+// `detectPainChars` (Aguda/Crônica/Mecânica/...), este mapa cobre os rótulos
+// reais selecionáveis, permitindo auto-preenchimento consistente do chip.
+const CARATER_DOR_CHIPS = [
+  { chip: "Latejante",    pat: /latejant|latejando|latejar|puls[aá]til|puls[aá]t/i },
+  { chip: "Queimação",    pat: /queimac[aã]o|queimando|queima|ard[eo]r|urente/i },
+  { chip: "Pontada",      pat: /pontada|pontad|fisgada|fisgando/i },
+  { chip: "Pressão",      pat: /press[aã]o|aperto|apertando|esmagament|opress/i },
+  { chip: "Facada",       pat: /facada|punhalada/i },
+  { chip: "Formigamento", pat: /formigament|formigar|dorm[êe]ncia|adormec|parestesia/i },
+  { chip: "Peso",         pat: /sensac[aã]o\s*de\s*peso|dor\s*em\s*peso|peso\s+(no|na|nas|nos)\s+(ombro|braco|perna|cabeca|coluna|torax|peito|costa)/i },
+  { chip: "Cãibra",       pat: /c[aã]imbra|caimbra/i },
+  { chip: "Choques",      pat: /choque|eletric|eletrocuss/i },
+  { chip: "Mecânica",     pat: /mec[aâ]nica|ao\s*movimento|aos\s*movimentos/i },
+  { chip: "Inflamatória", pat: /inflamat[oó]ria|edemaciad|inchac|rubor|calor\s*local|derrame\s*articular/i },
+  { chip: "Neuropática",  pat: /neurop[aá]tica|neuropatia|agulhada|radiculopatia|lombociatalgia/i },
+];
+
+export function detectCaraterDorChips(txt) {
+  if (!txt) return [];
+  const t = normalizeText(txt);
+  const found = [];
+  for (const { chip, pat } of CARATER_DOR_CHIPS) {
+    if (pat.test(t) && !found.includes(chip)) found.push(chip);
+  }
+  return found;
+}
+
 // ── Extract specific muscle names mentioned ─────────────────────────────────
 function detectMuscles(txt) {
   if (!txt) return [];

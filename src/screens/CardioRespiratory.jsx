@@ -9,7 +9,7 @@ import { generateCardioCIF } from "../data/cifEngine";
 import { calcMinnesota, calcAgeFromBirthDate, calcTC6MPredito, calcSpirometry, calcLCADL, calcDASI } from "../data/cardioScales";
 import { calcPaO2FiO2, calcAaGradient, calcAnionGap, interpretAcidBase, calcPredictedBodyWeight, calcVtPerKg, calcDrivingPressure, calcComplacency, calcTobinIndex } from "../data/gasometriaScales";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { CollapsibleSection, CollapsibleSub, Row, useMediaQuery, AudioField, NumericField } from "../components";
+import { CollapsibleSection, CollapsibleSub, Row, useMediaQuery, AudioField, NumericField, useSaveFeedback, SaveToast } from "../components";
 import GasometryVentilation from "../components/GasometryVentilation";
 import ScaleSelector from "../components/ScaleSelector";
 import ClinicalScalesSection from "../components/ClinicalScalesSection";
@@ -18,7 +18,7 @@ import GeneralAssessment from "../components/GeneralAssessment";
 import PatientIdentification from "../components/PatientIdentification";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
-import { extractClinicalEntities } from "../utils/clinicalDetection.js";
+import { detectLocalDor } from "../utils/clinicalDetection.js";
 import LogoSVG from "../components/LogoSVG";
 import BridgeAlerts from "../components/BridgeAlerts";
 import HelpTips from "../components/HelpTips";
@@ -293,8 +293,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
     const payload = buildCardioPayload(overrides);
     saveCardioData(sid, payload);
     try { localStorage.setItem(`cardio_scales_${sid}`, JSON.stringify(payload.savedScales || [])); } catch {}
-    saveModuleJsonData(userId, sid, "cardio", payload).catch(() => {});
-    return payload;
+    return saveModuleJsonData(userId, sid, "cardio", payload).catch(() => {});
   };
 
   const handleScaleSave = (result) => {
@@ -527,8 +526,23 @@ export default function CardioRespiratory({ user, student, students, allPatients
   const { entities } = useClinicalScan(queixaCardio);
   const { detected } = useSemanticScanner(queixaCardio, {});
 
+  // Varredura Semântica → Body Map (LOCALIZAÇÃO DA DOR) quando a queixa
+  // menciona região/dor. Aditivo: nunca remove seleções manuais.
+  useEffect(() => {
+    if (!queixaCardio) return;
+    const regions = detectLocalDor(queixaCardio);
+    if (regions.length > 0) {
+      setLocalDor(prev => {
+        const base = Array.isArray(prev) ? prev : [];
+        const merged = [...new Set([...base, ...regions])];
+        return merged.length === base.length ? prev : merged;
+      });
+    }
+  }, [queixaCardio]);
+
+  const { saving, toast, run: runSave } = useSaveFeedback();
   const handleSave = () => {
-    persistCardio();
+    runSave(async () => { await persistCardio(); });
   };
 
   if (studentListView) return (
@@ -712,7 +726,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
           <>
             <BridgeAlerts studentId={sid} />
             <PatientIdentification student={student} onUpdate={(field, value) => onUpdateStudent && onUpdateStudent(student?.id, field, value)} regiao={regiao} setRegiao={setRegiao} expanded={expandedSections.includes("identificacao")} onToggle={()=>toggleSection("identificacao")} />
-            <CollapsibleSection title="Anamnese Cardiorrespiratória" status={queixaCardio ? "completed" : "pending"} expanded={expandedSections.includes("anamnese")} onToggle={()=>toggleSection("anamnese")}>
+            <CollapsibleSection title="Anamnese Cardiorrespiratória" status={queixaCardio ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("anamnese")} onToggle={()=>toggleSection("anamnese")}>
               <div style={{ fontSize:13, color:C.textMuted, marginBottom:14, lineHeight:1.6 }}> Preencha os dados da avaliação cardiorrespiratória, queixa principal, histórico e fatores de risco do paciente.
               </div>
               <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
@@ -786,11 +800,11 @@ export default function CardioRespiratory({ user, student, students, allPatients
               </div>
             </CollapsibleSection>
 
-            <CollapsibleSection title="Classificação CIF (OMS)" status={(autoCifCardio && autoCifCardio.length > 0) ? "completed" : "pending"} expanded={expandedSections.includes("cif")} onToggle={()=>toggleSection("cif")}>
+            <CollapsibleSection title="Classificação CIF (OMS)" status={(autoCifCardio && autoCifCardio.length > 0) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("cif")} onToggle={()=>toggleSection("cif")}>
               <CifSection cifSuggestions={cifSuggestionsCardio} autoCif={autoCifCardio} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
             </CollapsibleSection>
 
-            <CollapsibleSection title="Exame Físico" status={(fc || fr || spo2 || paSist || paDiast) ? "completed" : "pending"} expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
+            <CollapsibleSection title="Exame Físico" status={(fc || fr || spo2 || paSist || paDiast) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px", marginBottom:14 }}>
                 <NumericField label="Frequência Cardíaca (FC)" value={fc} onChange={setFc} unit="bpm" min={20} max={220} />
                 <NumericField label="Frequência Respiratória (FR)" value={fr} onChange={setFr} unit="irpm" min={4} max={60} />
@@ -837,7 +851,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               </div>
             </CollapsibleSection>
 
-            <CollapsibleSection title="Classificação Funcional" status={(nyha || borg || mrcDispneia) ? "completed" : "pending"} expanded={expandedSections.includes("funcional")} onToggle={()=>toggleSection("funcional")}>
+            <CollapsibleSection title="Classificação Funcional" status={(nyha || borg || mrcDispneia) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("funcional")} onToggle={()=>toggleSection("funcional")}>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>NYHA — Classificação Funcional (Insuficiência Cardíaca)</span>
                 <SingleSelect options={[
@@ -863,7 +877,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               </div>
             </CollapsibleSection>
 
-            <CollapsibleSub title="Prescrição de Exercício" defaultOpen={false}>
+            <CollapsibleSection title="Prescrição de Exercício" status={(fcAlvo || pctFcReserva || borgAlvo || tipoExercicio || duracaoExercicio || freqExercicio || spo2Alvo) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("prescricao")} onToggle={()=>toggleSection("prescricao")}>
               <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>Parâmetros para prescrição segura do programa de reabilitação cardiorrespiratória.</div>
               <Row cols={isMobile?"1fr":"1fr 1fr 1fr"} gap="8px 14px">
                 <div><span style={lbl()}>FC alvo (bpm)</span><input type="number" value={fcAlvo} onChange={e=>setFcAlvo(e.target.value)} style={inp()} min={30} max={220} placeholder="Ex: 110" /></div>
@@ -878,9 +892,9 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <div><span style={lbl()}>Saturação alvo (%)</span><input type="number" value={spo2Alvo} onChange={e=>setSpo2Alvo(e.target.value)} style={inp()} min={88} max={100} placeholder="≥92" /></div>
               </Row>
               <div style={{marginTop:8}}><span style={lbl()}>Observações / Precauções</span><textarea value={obsExercicio} onChange={e=>setObsExercicio(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Precauções específicas, progressão planejada, critérios de interrupção..." /></div>
-            </CollapsibleSub>
+            </CollapsibleSection>
 
-            <CollapsibleSection title="Teste de Caminhada 6 Minutos" status={tc6mDistancia ? "completed" : "pending"} expanded={expandedSections.includes("tc6m")} onToggle={()=>toggleSection("tc6m")}>
+            <CollapsibleSection title="Teste de Caminhada 6 Minutos" status={tc6mDistancia ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("tc6m")} onToggle={()=>toggleSection("tc6m")}>
               <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Avaliação funcional submáxima. Registre a distância percorrida em 6 minutos e SpO₂ final.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px" }}>
@@ -894,7 +908,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               })()}
             </CollapsibleSection>
 
-            <CollapsibleSection title="Espirometria" status={(cvf || vef1) ? "completed" : "pending"} expanded={expandedSections.includes("espirometria")} onToggle={()=>toggleSection("espirometria")}>
+            <CollapsibleSection title="Espirometria" status={(cvf || vef1) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("espirometria")} onToggle={()=>toggleSection("espirometria")}>
               <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Valores espirométricos para avaliação de função pulmonar.
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"12px 16px" }}>
@@ -908,22 +922,15 @@ export default function CardioRespiratory({ user, student, students, allPatients
               })()}
             </CollapsibleSection>
 
-            <CollapsibleSection title="Gasometria e Ventilação Mecânica" status={(gasometryVentilation && (gasometryVentilation.gasometria || gasometryVentilation.ventilacao)) ? "completed" : "pending"} expanded={expandedSections.includes("gasometria")} onToggle={()=>toggleSection("gasometria")}>
+            <CollapsibleSection title="Gasometria e Ventilação Mecânica" status={(gasometryVentilation && (gasometryVentilation.gasometria || gasometryVentilation.ventilacao)) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("gasometria")} onToggle={()=>toggleSection("gasometria")}>
               <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Seções opcionais para pacientes críticos ou em suporte ventilatório. Preencha apenas quando aplicável.
               </div>
               <GasometryVentilation C={C} value={gasometryVentilation} onChange={setGasometryVentilation} alturaCm={student?.altura} sexo={student?.sexo} />
             </CollapsibleSection>
 
-            <div style={card()}>
-              <div onClick={() => toggleSection("minnesota")} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", flexWrap:"wrap" }}>
-                <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform: expandedSections.includes("minnesota") ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
-                <h3 style={{ margin:0, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.red, flex:1 }}>Minnesota Living with Heart Failure (MLHFQ)</h3>
-                {minnesotaResult && <span style={{ fontSize:11, fontWeight:800, background:C.redBg, color:minnesotaResult.color, border:`1px solid ${C.red}40`, borderRadius:20, padding:"2px 10px" }}>{minnesotaResult.total}/{minnesotaResult.max}</span>}
-                <button onClick={(e)=>{ e.stopPropagation(); toggleSection("minnesota"); }} style={ghostBtn({ fontSize:10, padding:"4px 10px" })}>{expandedSections.includes("minnesota") ? "Recolher" : "Expandir"}</button>
-              </div>
+            <CollapsibleSection title="Minnesota Living with Heart Failure (MLHFQ)" badge={minnesotaResult ? `${minnesotaResult.total}/${minnesotaResult.max}` : null} status={minnesotaResult ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("minnesota")} onToggle={()=>toggleSection("minnesota")}>
               <div style={{ fontSize:12, color:C.textMuted, margin:"6px 0 0", lineHeight:1.5 }}> Qualidade de vida específica para insuficiência cardíaca — 21 itens, cada um de 0 (ausente) a 5 (muito). Máximo 105 pontos.
               </div>
-              {expandedSections.includes("minnesota") && (
                 <div style={{ marginTop:14 }}>
                   {MINNESOTA_QUESTIONS.map(q => (
                     <div key={q.id} style={{ marginBottom:8 }}>
@@ -950,13 +957,12 @@ export default function CardioRespiratory({ user, student, students, allPatients
                     </div>
                   )}
                 </div>
-              )}
-            </div>
+            </CollapsibleSection>
 
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Avaliação</button>
+              <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"10px 24px" }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Avaliação"}</button>
             </div> {/*  Escalas Padronizadas */}
-            <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+            <CollapsibleSection title="Escalas Padronizadas" status={savedScales.length > 0 ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
                              <ScaleSelector scaleNames={["BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
@@ -991,7 +997,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 </div>
               )}
               <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-                <button onClick={handleSave} style={primaryBtn({ padding:"10px 24px" })}> Salvar Evolução</button>
+                <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"10px 24px" }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Evolução"}</button>
               </div>
             </Section> {(() => {
               const rfEval = evaluateRedFlags(enhancer.redFlags, "cardioRespiratoria");
@@ -1017,7 +1023,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               summaryText={`Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${comorbidadesCardio.join(", ")}\nSintomas: ${sintomasCardio.join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`}
               colors={cardioColors} />
             <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} style={primaryBtn({ padding:"11px 26px", fontSize:14 })}> Salvar Tudo</button>
+              <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"11px 26px", fontSize:14 }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
             </div>
           </>
         )}
@@ -1089,6 +1095,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
           );
         })()}
       </div>
+      <SaveToast toast={toast} />
     </div>
   );
 }

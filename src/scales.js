@@ -1237,9 +1237,9 @@ const SCALES = {
       return {raw:sum, max:15, pct:Math.round(sum/15*100)};
     },
     interpret(pct){
-      if(pct>=87) return {level:"Trauma leve", desc:"Comprometimento neurológico leve.", color:"#16A34A"};
-      if(pct>=60) return {level:"Trauma moderado", desc:"Comprometimento neurológico moderado.", color:"#D97706"};
-      if(pct>=27) return {level:"Trauma grave", desc:"Comprometimento neurológico grave.", color:"#DC2626"};
+      if(pct>=87) return {level:"Sem rebaixamento do nível de consciência", desc:"Nível de consciência preservado.", color:"#16A34A"};
+      if(pct>=60) return {level:"Rebaixamento moderado do nível de consciência", desc:"Rebaixamento moderado do nível de consciência.", color:"#D97706"};
+      if(pct>=27) return {level:"Rebaixamento grave do nível de consciência", desc:"Rebaixamento grave do nível de consciência.", color:"#DC2626"};
       return {level:"Coma", desc:"Estado comatoso. Intervenção imediata.", color:"#BE185D"};
     },
     questions:[

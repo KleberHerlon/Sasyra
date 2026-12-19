@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useLayoutEffect } from "react";
+import { useState, useRef, useEffect, useMemo, useLayoutEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -1306,16 +1306,16 @@ export function OnboardingDica({ dicas, storageKey }) {
   );
 }
 
-export function CollapsibleSection({ title, icon, badge, status, statusLabels, expanded, onToggle, children }) {
+export function CollapsibleSection({ title, icon, badge, status, statusLabels, expanded, onToggle, children, accent = C.green }) {
   const isMobile = useMediaQuery("(max-width:767px)");
   const isDone = status === "completed";
   return (
     <div style={{ ...cardStyle(), padding: isMobile ? "14px 12px" : "20px 22px" }}>
       <div onClick={onToggle}
         style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
-        <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
+        <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▸</span>
         <span style={{ fontSize:16 }}>{icon}</span>
-        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
+        <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:accent, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
         {status && (
           <span style={{
             fontSize: 10, fontWeight: 700, letterSpacing: "0.04em", borderRadius: 999, padding: "3px 9px",
@@ -1339,7 +1339,7 @@ export function CollapsibleSub({ title, defaultOpen = true, children }) {
     <div style={{ marginBottom: 14, background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: isMobile ? "8px 10px" : "10px 14px" }}>
       <div onClick={() => setOpen(!open)}
         style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", userSelect: "none", paddingBottom: open ? 8 : 0, borderBottom: open ? `1px solid ${C.border}` : "none", marginBottom: open ? 10 : 0 }}>
-        <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
+        <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▸</span>
         <span style={{ fontSize: 11, fontWeight: 800, color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", flex: 1 }}>{title}</span>
       </div> {open && <div>{children}</div>}
     </div>
@@ -1367,6 +1367,48 @@ export function NumericField({ label, value, onChange, unit, min, max, step, req
           Fora do intervalo ({min}–{max})
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Feedback de salvamento (loading + toast) ──────────────────────────────────
+export function useSaveFeedback() {
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+
+  const run = useCallback(async (saveFn) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await saveFn();
+      setToast({ ok: true, text: "Alterações salvas com sucesso!" });
+    } catch {
+      setToast({ ok: false, text: "Não foi possível salvar. Verifique sua conexão e tente novamente." });
+    } finally {
+      setSaving(false);
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToast(null), 4500);
+    }
+  }, [saving]);
+
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  return { saving, toast, run };
+}
+
+export function SaveToast({ toast }) {
+  if (!toast) return null;
+  return (
+    <div style={{
+      position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 1500,
+      background: toast.ok ? "var(--green)" : "var(--red)", color: "#fff",
+      borderRadius: 10, padding: "12px 20px", fontSize: 13, fontWeight: 700,
+      display: "flex", alignItems: "center", gap: 8, boxShadow: "var(--shadow-hover)",
+      fontFamily: "'Inter','Segoe UI',system-ui,sans-serif", maxWidth: "90vw",
+    }}>
+      {toast.ok ? <CheckCircle2 size={16} strokeWidth={2} /> : <AlertTriangle size={16} strokeWidth={2} />}
+      {toast.text}
     </div>
   );
 }
