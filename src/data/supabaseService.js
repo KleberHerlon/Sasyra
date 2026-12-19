@@ -625,6 +625,10 @@ export async function deleteLog() {
 }
 
 function mapLogFromDB(row) {
+  // Campos neurológicos são persistidos em `extra_data` (coluna JSONB) pelo
+  // `useClinicalEnhancer`/`saveLog`. Ao ler de volta do Supabase, re-elevamos
+  // para o nível superior para que histórico/relatório exibam TUDO preenchido.
+  const extra = row.extra_data && typeof row.extra_data === "object" ? row.extra_data : {};
   return {
     id: row.id,
     patientId: row.patient_id,
@@ -649,6 +653,12 @@ function mapLogFromDB(row) {
     recordedBy: row.recorded_by || null,
     contentHash: row.content_hash || null,
     extraData: row.extra_data || null,
+    fadiga: extra.fadiga ?? null,
+    tonusHoje: extra.tonusHoje ?? null,
+    toleranciaOrtostatica: extra.toleranciaOrtostatica ?? null,
+    queixaDia: extra.queixaDia ?? null,
+    fadigaCentral: Array.isArray(extra.fadigaCentral) ? extra.fadigaCentral : [],
+    masSession: extra.masSession && typeof extra.masSession === "object" ? extra.masSession : null,
     isLocked: row.is_locked ?? true,
   };
 }
