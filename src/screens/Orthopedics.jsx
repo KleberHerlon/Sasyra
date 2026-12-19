@@ -676,10 +676,17 @@ export default function Orthopedics({
       }
     } catch (err) {
       const rawMsg = String(err?.message || err || "");
+      const isAuthError = /autentica|token|jwt|bearer|authorization|inv[aá]lido|expirad|401|403|sess[aã]o/i.test(rawMsg);
       const isRuntimeError = /is not a function|undefined|null\b|TypeError|ReferenceError|Cannot read|Cannot call/i.test(rawMsg);
-      const safeMsg = /\/api\/anthropic|chave de api|proxy|quota|limite/i.test(rawMsg) || !rawMsg || isRuntimeError
-        ? "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
-        : rawMsg;
+      const isTechnical = /\/api\/anthropic|chave de api|proxy|instabilidade|servidor/i.test(rawMsg);
+      let safeMsg;
+      if (isAuthError) {
+        safeMsg = "Sua sessão expirou. Saia e entre novamente para continuar usando a análise por IA — nenhum crédito foi descontado.";
+      } else if (isRuntimeError || isTechnical || !rawMsg) {
+        safeMsg = "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
+      } else {
+        safeMsg = rawMsg;
+      }
       setAiError(safeMsg);
       setAiRes("");
     } finally {

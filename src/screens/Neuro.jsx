@@ -766,8 +766,17 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     setBbsResult(saved.bbsResult || null);
     setMifScores(saved.mifScores || {});
     setMifResult(saved.mifResult || null);
-    setGcsScores(saved.gcsScores || {});
-    setGcsResult(saved.gcsResult || null);
+    const savedGcsScores = saved.gcsScores || {};
+    const savedGcsResult = saved.gcsResult;
+    setGcsScores(savedGcsScores);
+    if (savedGcsResult && typeof savedGcsResult === "object" && savedGcsResult.total != null) {
+      // Recomputa a classificação (corrige o rótulo legado "Trauma leve" que fica
+      // persistido no Supabase/localStorage e volta no carregamento em AVC).
+      const scores = Object.keys(savedGcsScores).length > 0 ? savedGcsScores : { __total: savedGcsResult.total };
+      setGcsResult(calcGlasgow(scores));
+    } else {
+      setGcsResult(savedGcsResult || null);
+    }
     setTisScores(saved.tisScores || {});
     setTisResult(saved.tisResult || null);
     setTugSegundos(saved.tugSegundos || "");
@@ -803,7 +812,18 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     setPlanoAcao(saved.planoAcao || []);
     if (Array.isArray(saved.assessmentHistory)) setAssessmentHistory(saved.assessmentHistory);
     if (Array.isArray(saved.savedScales)) {
-      setSavedScales(saved.savedScales);
+      // Migra rótulo legado "Trauma leve" de GCS persistido (Supabase/localStorage)
+      // para a classificação neutra sem assumir etiologia traumática.
+      const migratedScales = saved.savedScales.map(r => {
+        const isGcs = r?.scale === "gcs" || r?.shortName === "GCS" || /glasgow/i.test(r?.scaleName || "");
+        if (isGcs && r?.raw != null && /trauma/i.test(r.interpretation || "")) {
+          const total = Number(r.raw) || 0;
+          const level = total >= 13 ? "Sem rebaixamento do nível de consciência" : total >= 9 ? "Rebaixamento moderado do nível de consciência" : total >= 4 ? "Rebaixamento grave do nível de consciência" : "Coma";
+          return { ...r, interpretation: level };
+        }
+        return r;
+      });
+      setSavedScales(migratedScales);
     } else {
       try {
         const legacyScales = JSON.parse(localStorage.getItem(`neuro_scales_${sid}`) || "[]");
