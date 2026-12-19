@@ -282,6 +282,21 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
   const sleepImpl = deps.sleepImpl || defaultSleep;
   const supabaseAdmin = deps.supabaseClient !== undefined ? deps.supabaseClient : createSupabaseAdmin(env);
 
+  // Sessão única no Supabase: redireciona www.sasyra.com.br -> sasyra.com.br (apex).
+  // A sessão (access_token) do Supabase fica no localStorage por origem; manter dois
+  // domínios fazia o login em www carregar sem dados (lista de pacientes travada).
+  if (url.hostname === "www.sasyra.com.br") {
+    const target = `https://sasyra.com.br${url.pathname}${url.search}`;
+    return new Response(null, {
+      status: 301,
+      headers: {
+        Location: target,
+        "Cache-Control": "max-age=3600",
+        ...buildCorsHeaders(request, env),
+      },
+    });
+  }
+
   if (path.startsWith("/api/")) {
     const corsHeaders = buildCorsHeaders(request, env);
 

@@ -6,7 +6,7 @@ import {
   appendCentralEvent,
   normalizeEHRModuleKey,
 } from "./clinicalRecordStore";
-import { fetchModuleJsonData, saveModuleJsonData, saveLog } from "../../data/supabaseService";
+import { fetchModuleJsonData, saveModuleJsonData, saveLog, fetchLogsByPatient } from "../../data/supabaseService";
 import { computeClinicalRecordHash } from "../../utils/integrityHash";
 
 function readStoredUser() {
@@ -92,6 +92,33 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
             canonicalModule,
             studentId,
             { pain: mergedPain, logs: mergedLogs, redFlags: mergedRedFlags },
+            legacyStorageKey
+          );
+          if (active && saved) {
+            setRecord(saved);
+            recordRef.current = saved;
+          }
+        })
+        .catch(() => {});
+
+      // Fallback de resgate: as evoluções imutáveis também são gravadas na tabela
+      // `logs` (via saveLog). Se o blob `ehr_<module>` do `module_data` estiver
+      // vazio/ausente (migração pendente ou upsert falhou silenciosamente),
+      // restaura o histórico diretamente da `logs` — evitando que as sessões
+      // "sumam" do prontuário após recarregar com cache limpo.
+      fetchLogsByPatient(userId, studentId)
+        .then((res) => {
+          if (!active) return;
+          const remoteLogs = (Array.isArray(res?.data) ? res.data : []).filter(
+            (l) => !l?.moduleId || normalizeEHRModuleKey(l.moduleId) === canonicalModule
+          );
+          if (remoteLogs.length === 0) return;
+          const currentLocal = readModuleEHR(canonicalModule, studentId, legacyStorageKey);
+          const mergedLogs = mergeLogsByIdentity(remoteLogs, currentLocal.logs);
+          const saved = writeModuleEHR(
+            canonicalModule,
+            studentId,
+            { logs: mergedLogs },
             legacyStorageKey
           );
           if (active && saved) {
