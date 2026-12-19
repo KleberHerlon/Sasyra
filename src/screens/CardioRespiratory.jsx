@@ -981,9 +981,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               </div>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>Evolução clínica / Observações</span>
-                <textarea value={evolucaoCardio} onChange={e => setEvolucaoCardio(e.target.value)} rows={4}
-                  style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
-                  placeholder="Descreva a evolução desde a última sessão, resposta à reabilitação, sinais vitais, tolerância ao exercício..." />
+                <AudioField value={evolucaoCardio} onChange={v => setEvolucaoCardio(prev => typeof v === "function" ? v(prev) : v)} rows={4} placeholder="Descreva a evolução desde a última sessão, resposta à reabilitação, sinais vitais, tolerância ao exercício..." />
               </div> {minnesotaResult && (
                 <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.red, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Última avaliação</div>

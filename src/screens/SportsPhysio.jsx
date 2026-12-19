@@ -822,9 +822,7 @@ export default function SportsPhysio({ student, students, allPatients, currentMo
             </div>
             <div style={{ marginBottom:14 }}>
               <span style={lbl()}>Evolução esportiva / Observações</span>
-              <textarea value={evolucaoEsportiva} onChange={e => setEvolucaoEsportiva(e.target.value)} rows={4}
-                style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
-                placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças na funcionalidade esportiva..." />
+              <AudioField value={evolucaoEsportiva} onChange={v => setEvolucaoEsportiva(prev => typeof v === "function" ? v(prev) : v)} rows={4} placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças na funcionalidade esportiva..." />
             </div> {yBalanceResult && (
               <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.blue, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Últimos indicadores</div>

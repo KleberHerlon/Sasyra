@@ -757,9 +757,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
             </div>
             <div style={{ marginBottom:14 }}>
               <span style={lbl()}>Evolução clínica / Observações</span>
-              <textarea value={evolucaoReumato} onChange={e => setEvolucaoReumato(e.target.value)} rows={4}
-                style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
-                placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças na rigidez matinal, fadiga, dor articular..." />
+              <AudioField value={evolucaoReumato} onChange={v => setEvolucaoReumato(prev => typeof v === "function" ? v(prev) : v)} rows={4} placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças na rigidez matinal, fadiga, dor articular..." />
             </div> {(das28Result || basdaiResult || haqResult || womacResult) && (
               <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.purple, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Última avaliação</div>

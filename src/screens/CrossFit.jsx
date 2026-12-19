@@ -697,7 +697,7 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
 
           <CollapsibleSection title="Observações Clínicas" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
             <span style={lbl()}>Evolução do Atleta</span>
-            <textarea value={evolucao} onChange={e=>setEvolucao(e.target.value)} rows={4} style={{...inp({resize:"vertical",lineHeight:1.6})}} placeholder="Progressão de cargas, melhora de condicionamento, ajustes técnicos..." />
+            <AudioField value={evolucao} onChange={v=>setEvolucao(prev=>typeof v==="function"?v(prev):v)} rows={4} placeholder="Progressão de cargas, melhora de condicionamento, ajustes técnicos..." />
           </CollapsibleSection>
 
           <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>

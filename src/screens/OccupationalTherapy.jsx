@@ -994,9 +994,7 @@ export default function OccupationalTherapy({ student, students, onSelectStudent
             </CollapsibleSection> {/*  Observações Clínicas */}
             <CollapsibleSection title="Observações Clínicas" expanded={expandedSections.includes("observacoes")} onToggle={()=>toggleSection("observacoes")}>
               <span style={lbl()}>Evolução clínica / Observações</span>
-              <textarea value={evolucao} onChange={e=>setEvolucao(e.target.value)} rows={4}
-                style={{...inp({resize:"vertical",lineHeight:1.6})}}
-                placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças no desempenho ocupacional..." />
+              <AudioField value={evolucao} onChange={v=>setEvolucao(prev=>typeof v==="function"?v(prev):v)} rows={4} placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, mudanças no desempenho ocupacional..." />
               <div style={{ marginTop:12 }}>
                 <span style={lbl()}>Metas para próximas sessões</span>
                 <textarea value={metas} onChange={e=>setMetas(e.target.value)} rows={3}

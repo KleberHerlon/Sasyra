@@ -712,9 +712,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
             </div>
             <div style={{ marginBottom:14 }}>
               <span style={lbl()}>Evolução clínica / Observações</span>
-              <textarea value={evolucaoOnco} onChange={e => setEvolucaoOnco(e.target.value)} rows={4}
-                style={{ ...inp({ resize:"vertical", lineHeight:1.6 }) }}
-                placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, tolerância ao exercício, intercorrências..." />
+              <AudioField value={evolucaoOnco} onChange={v => setEvolucaoOnco(prev => typeof v === "function" ? v(prev) : v)} rows={4} placeholder="Descreva a evolução desde a última sessão, resposta às intervenções, tolerância ao exercício, intercorrências..." />
             </div> {(ecog !== "" || kps !== "") && (
               <div style={{ background:C.cardAlt, borderRadius:10, padding:"14px 16px", marginBottom:14 }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.amber, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 }}>Últimos indicadores</div>
