@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -926,6 +926,18 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
     }
   };
 
+  const bodyWrapRef = useRef(null);
+  // Correção de hit-box: a silhueta da cabeça (slug "head"/"hair") do react-muscle-highlighter
+  // se estende até ~y350 e é renderizada por último, ficando por cima dos ombros/pescoço e
+  // roubando os cliques. Movemos esses paths para o fundo do SVG para que ombro/pescoço respondam.
+  useLayoutEffect(() => {
+    const svg = bodyWrapRef.current?.querySelector("svg");
+    if (!svg) return;
+    ["head", "hair"].forEach((slug) => {
+      svg.querySelectorAll(`path[id="${slug}"]`).forEach((el) => svg.prepend(el));
+    });
+  }, [view, sex, pediatric]);
+
   const tglStyle = (v) => ({
     background: view === v ? "rgba(var(--green-rgb), 0.125)" : "transparent",
     border: view === v ? "1px solid rgba(var(--green-rgb), 0.375)" : `1px solid ${C_BODY.border}`,
@@ -957,7 +969,7 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
         <button onClick={() => setView("front")} style={tglStyle("front")}>Frente</button>
         <button onClick={() => setView("back")} style={tglStyle("back")}>Costas</button>
       </div>
-      <div style={{ position:"relative", display:"inline-block" }}>
+      <div ref={bodyWrapRef} style={{ position:"relative", display:"inline-block" }}>
         <Body
           data={selectedData}
           side={view}

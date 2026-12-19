@@ -87,9 +87,17 @@ export function trackActivationEvent(eventType, meta = {}) {
 
   const userId = readStoredUserId();
   if (activationEventsCloudEnabled && isSupabaseConfigured() && supabase && userId) {
-    supabase
-      .from("activation_events")
-      .insert({ user_id: userId, event_type: eventType, meta: entry.meta })
+    // Usa o UUID real da sessão do Supabase (não o id legado do localStorage,
+    // que pode ser e-mail). Assim `auth.uid() = user_id` no RLS e evita 403.
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        const realUid = data?.user?.id;
+        if (!realUid) return null;
+        return supabase
+          .from("activation_events")
+          .insert({ user_id: realUid, event_type: eventType, meta: entry.meta });
+      })
       .then(() => {})
       .catch((err) => {
         disableActivationEventsCloud(err);
