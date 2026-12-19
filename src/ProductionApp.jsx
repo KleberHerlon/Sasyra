@@ -1524,6 +1524,7 @@ export default function Sasyra() {
                 user={user}
                 students={filteredPatients}
                 allPatients={patients}
+                logs={logs}
                 currentModuleId={subModule}
                 student={pt}
                 onSelectStudent={selectPatient}
