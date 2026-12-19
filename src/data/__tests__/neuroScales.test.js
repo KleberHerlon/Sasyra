@@ -88,23 +88,23 @@ describe('calcMIF', () => {
 });
 
 describe('calcGlasgow', () => {
-  it('retorna Trauma leve para total >= 13', () => {
+  it('retorna "Sem rebaixamento" para total >= 13', () => {
     const r = calcGlasgow({ aberturaOcular: '4', respostaVerbal: '5', respostaMotora: '6' });
     expect(r.total).toBe(15);
-    expect(r.level).toBe('Trauma leve');
+    expect(r.level).toBe('Sem rebaixamento do nível de consciência');
     expect(r.max).toBe(15);
   });
 
-  it('retorna Trauma moderado para 9-12', () => {
+  it('retorna rebaixamento moderado para 9-12', () => {
     const r = calcGlasgow({ aberturaOcular: '3', respostaVerbal: '4', respostaMotora: '4' });
     expect(r.total).toBe(11);
-    expect(r.level).toBe('Trauma moderado');
+    expect(r.level).toBe('Rebaixamento moderado do nível de consciência');
   });
 
-  it('retorna Trauma grave para 4-8', () => {
+  it('retorna rebaixamento grave para 4-8', () => {
     const r = calcGlasgow({ aberturaOcular: '2', respostaVerbal: '2', respostaMotora: '3' });
     expect(r.total).toBe(7);
-    expect(r.level).toBe('Trauma grave');
+    expect(r.level).toBe('Rebaixamento grave do nível de consciência');
   });
 
   it('retorna Coma para < 4', () => {

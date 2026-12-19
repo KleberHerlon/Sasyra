@@ -17,7 +17,15 @@ export default function ClinicalAiFormattedText({
   showDisclaimer = true,
   language = "pt-BR",
 }) {
-  const blocks = useMemo(() => parseClinicalAiBlocks(text), [text]);
+  const blocks = useMemo(() => {
+    try {
+      return parseClinicalAiBlocks(text);
+    } catch {
+      // Contingência de renderização: nunca derrubar a tela com erro de parsing.
+      const safe = String(text ?? "").trim();
+      return safe ? [{ type: "p", runs: [{ text: safe, bold: false }] }] : [];
+    }
+  }, [text]);
   if (blocks.length === 0) return null;
 
   const grouped = [];

@@ -3,10 +3,10 @@ import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "../utils/numericInput";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
-import { AudioField, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, Section } from "../components";
+import { AudioField, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, Section, useSaveFeedback, SaveToast } from "../components";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
-import { extractClinicalEntities } from "../utils/clinicalDetection.js";
+import { detectLocalDor, detectCaraterDorChips } from "../utils/clinicalDetection.js";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
 import { formatDateBR } from "../core/reports/reportSanitizer";
 import { CIF } from "../data/cif.js";
@@ -71,13 +71,25 @@ function useMediaQuery(q) {
   return m;
 }
 
-function CollapsibleSection({ title, icon, badge, expanded, onToggle, children }) {
+function CollapsibleSection({ title, icon, badge, status, statusLabels, expanded, onToggle, children }) {
   const mobile = useMediaQuery("(max-width:767px)");
+  const isDone = status === "completed";
   return (
     <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:mobile?"14px 12px":"20px 22px", marginBottom:14 }}>
       <div onClick={onToggle} style={{ display:"flex", alignItems:"center", gap:10, cursor:"pointer", userSelect:"none" }}> {icon && <span style={{ fontSize:16 }}>{icon}</span>}
         <span style={{ flex:1, fontSize:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.purple }}>{title}</span> {badge && <span style={{ background:C.amberBg, color:C.amber, fontSize:9, fontWeight:700, padding:"2px 8px", borderRadius:6 }}>{badge}</span>}
-        <span style={{ fontSize:12, color:C.textMuted, transform:expanded ? "rotate(90deg)" : "rotate(0deg)", transition:"transform 0.15s" }}>▶</span>
+        {status && (
+          <span style={{
+            fontSize: 10, fontWeight: 700, letterSpacing: "0.04em", borderRadius: 999, padding: "3px 9px",
+            background: isDone ? "var(--emeraldBg)" : "var(--cardAlt)",
+            color: isDone ? "var(--emerald)" : "var(--textMuted)",
+            border: `1px solid ${isDone ? "rgba(5, 150, 105, 0.25)" : "var(--border)"}`,
+            whiteSpace: "nowrap",
+          }}>
+            {isDone ? (statusLabels?.completed || "Preenchido") : (statusLabels?.pending || "Pendente")}
+          </span>
+        )}
+        <span style={{ fontSize:12, color:C.textMuted, transform:expanded ? "rotate(90deg)" : "rotate(0deg)", transition:"transform 0.15s" }}>▸</span>
       </div> {expanded && <div style={{ marginTop:16 }}>{children}</div>}
     </div>
   );
@@ -90,7 +102,7 @@ function CollapsibleSub({ title, defaultOpen, children }) {
     <div style={{ background:C.cardAlt, borderRadius:10, padding:mobile?"10px 10px":"14px 16px", marginBottom:10 }}>
       <div onClick={()=>setOpen(!open)} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", userSelect:"none" }}>
         <span style={{ flex:1, fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:C.textMuted }}>{title}</span>
-        <span style={{ fontSize:10, color:C.textMuted, transform:open?"rotate(90deg)":"rotate(0deg)", transition:"transform 0.15s" }}>▶</span>
+        <span style={{ fontSize:10, color:C.textMuted, transform:open?"rotate(90deg)":"rotate(0deg)", transition:"transform 0.15s" }}>▸</span>
       </div> {open && <div style={{ marginTop:10 }}>{children}</div>}
     </div>
   );
@@ -554,7 +566,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     masScores, masResult, bbsScores, bbsResult, mifScores, mifResult,
     tono, forcaNeuro, forcaRows, gonioRows, sensibilidade, coordenacao, tipoMarcha, reflexos,
     postura, marcha, edema, palpacao, obs,
-    tests, yellowFlags, evolucaoNeuro, diagnosticoCinesio, regiao, expandedSections,
+    tests, yellowFlags, evolucaoNeuro, diagnosticoCinesio, regiao,
     assessmentHistory, savedScales,
     pain: { ...enhancer.pain, evaMov, evaRep, localDor, caraterDor, melhora, piora },
     logs: enhancer.logs, redFlags: enhancer.redFlags, aiRes: enhancer.aiRes,
@@ -573,8 +585,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     const payload = buildNeuroPayload(overrides);
     saveNeuroData(sid, payload);
     try { localStorage.setItem(`neuro_scales_${sid}`, JSON.stringify(payload.savedScales || [])); } catch {}
-    saveModuleJsonData(userId, sid, "neuro", payload).catch(() => {});
-    return payload;
+    return saveModuleJsonData(userId, sid, "neuro", payload).catch(() => {});
   };
 
   const handleScaleSave = (result) => {
@@ -606,10 +617,25 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
   }, [queixa]);
 
   // ── Auto-detect pain location and character from queixa ───────────────────────
+  // A Varredura Semântica preenche o Body Map (localDor) e os chips de Caráter da
+  // Dor. Para déficit motor (AVC/hemiparesia), preenche o Lado Afetado em vez de
+  // marcar o mapa de dor — distinguindo clinicamente déficit motor de dor.
   useEffect(() => {
     if (!queixa) return;
-    const { painChars } = extractClinicalEntities(queixa);
-    if (painChars.length > 0) setCaraterDor(prev => [...new Set([...prev, ...painChars])]);
+    const chips = detectCaraterDorChips(queixa);
+    if (chips.length > 0) setCaraterDor(prev => [...new Set([...(prev || []), ...chips])]);
+
+    const hasPain = /dor|algia|latejant|queimac|pontada|pressao|facada|formig|peso|caimbra|choque|inflamat|neuropat/i.test(queixa);
+    if (hasPain) {
+      const regions = detectLocalDor(queixa);
+      if (regions.length > 0) setLocalDor(prev => [...new Set([...(prev || []), ...regions])]);
+    }
+
+    const isMotorDeficit = /hemiparesi|hemiplegi|avc|\bave\b|acidente vascular|derrame/i.test(queixa);
+    if (isMotorDeficit && entities.laterality) {
+      const lado = entities.laterality === "Esquerdo" ? "Esquerdo" : entities.laterality === "Direito" ? "Direito" : "";
+      if (lado) setLadoAfetado(prev => prev || lado);
+    }
   }, [queixa]);
 
   // ── CIF auto calculation (OMS / COFFITO 4 domínios) ──────────────────────────
@@ -775,7 +801,6 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     setMetasCurtoPrazo(saved.metasCurtoPrazo || []);
     setMetasLongoPrazo(saved.metasLongoPrazo || "");
     setPlanoAcao(saved.planoAcao || []);
-    if (Array.isArray(saved.expandedSections)) setExpandedSections(saved.expandedSections);
     if (Array.isArray(saved.assessmentHistory)) setAssessmentHistory(saved.assessmentHistory);
     if (Array.isArray(saved.savedScales)) {
       setSavedScales(saved.savedScales);
@@ -823,8 +848,12 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
   }, [sid, userId]);
 
   // ── Save ──────────────────────────────────────────────────────────────────────
+  const { saving, toast, run: runSave } = useSaveFeedback();
   const handleSave = () => {
-    persistNeuro();
+    runSave(async () => { await persistNeuro(); });
+  };
+  const handleSaveAssessment = () => {
+    runSave(async () => { saveAssessment(); });
   };
 
   // ── Assessment history helpers ────────────────────────────────────────────────
@@ -951,6 +980,11 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     setExpandedSections(p => p.includes(key) ? p.filter(x=>x!==key) : [...p, key]);
   };
 
+  const filteredStudents = useMemo(() => {
+    const q = String(studentSearch || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return [...(students || [])].filter(p => !q || String(p.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q));
+  }, [students, studentSearch]);
+
   // ── ──────────────────────────────────────────────────────────────────────────
   //  STUDENT LIST VIEW
   // ── ──────────────────────────────────────────────────────────────────────────
@@ -1004,7 +1038,12 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].filter(p => !studentSearch.trim() || String(p.nome||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(studentSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""))).reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {(students || []).length > 0 && filteredStudents.length === 0 && (
+            <div style={{ ...card(), textAlign: "center", padding: "36px 24px" }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: C.text, marginBottom: 6 }}>Nenhum paciente encontrado para o termo buscado</div>
+              <div style={{ fontSize: 12, color: C.textMuted }}>Tente buscar por outro nome.</div>
+            </div>
+          )} {[...filteredStudents].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={()=>{onSelectStudent(p); setStudentListView(false)}}
                 style={{flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer", textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, transition:"all 0.12s"}}>
@@ -1065,6 +1104,16 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
       )}
     </div>
   );
+
+  // ── Status de preenchimento por seção (badges Pendente/Preenchido) ──────────
+  const queixaDone = Boolean(queixa && queixa.trim().length > 5);
+  const dorDone = evaMov > 0;
+  const cognitivoDone = Boolean(gcsResult || orientacao.length > 0 || comunicacao);
+  const exameDone = Boolean(tono || tipoMarcha.length > 0 || orteses.length > 0 || coordenacao.length > 0);
+  const obsDone = Boolean(obs || palpacao);
+  const metasDone = metasCurtoPrazo.length > 0;
+  const escalasDone = savedScales.length > 0;
+  const iaDone = Boolean(enhancer.aiRes);
 
   // ── ──────────────────────────────────────────────────────────────────────────
   //  MAIN VIEW
@@ -1154,7 +1203,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             expanded={expandedSections.includes("identificacao")}
             onToggle={()=>toggleSection("identificacao")}
           /> {/*  Queixa Principal e Anamnese */}
-          <CollapsibleSection title="Queixa Principal e Anamnese" expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>            <div style={{fontSize:12,color:C.textMuted,marginBottom:10,lineHeight:1.5}}>Registre a queixa principal, histórico e comorbidades do paciente neurológico. A IA cruzará os dados com evidências científicas.</div>
+          <CollapsibleSection title="Queixa Principal e Anamnese" status={queixaDone ? "completed" : "pending"} expanded={expandedSections.includes("queixa")} onToggle={()=>toggleSection("queixa")}>            <div style={{fontSize:12,color:C.textMuted,marginBottom:10,lineHeight:1.5}}>Registre a queixa principal, histórico e comorbidades do paciente neurológico. A IA cruzará os dados com evidências científicas.</div>
             <div style={{ background:C.redBg, border:`1.5px solid ${C.red}`, borderRadius:12, padding:"14px 16px", marginBottom:12 }}>
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:8 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:8 }}>
@@ -1281,7 +1330,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
+          <CollapsibleSection title="Dor e Funcionalidade" status={dorDone ? "completed" : "pending"} expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={v => { setEvaMov(v); enhancer.setPain(p => ({ ...p, evaMov: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} />
                 <div style={{marginTop:8}}><EvaSlider label="EVA — Repouso" value={evaRep} onChange={v => { setEvaRep(v); enhancer.setPain(p => ({ ...p, evaRep: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} /></div>
@@ -1292,7 +1341,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               </CollapsibleSub>
             </Row>
           </CollapsibleSection> {/*  Estado Cognitivo e Consciência */}
-          <CollapsibleSection title="Estado Cognitivo e Consciência" expanded={expandedSections.includes("cognitivo")} onToggle={()=>toggleSection("cognitivo")}>
+          <CollapsibleSection title="Estado Cognitivo e Consciência" status={cognitivoDone ? "completed" : "pending"} expanded={expandedSections.includes("cognitivo")} onToggle={()=>toggleSection("cognitivo")}>
             <CollapsibleSub title="Escala de Coma de Glasgow (GCS) — Cálculo em tempo real">
               <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>Avaliação do nível de consciência: 3-15. Use os seletores abaixo.</div>
               <Row cols={isMobile ? "1fr" : "1fr 1fr 1fr"} gap="8px 14px">
@@ -1360,7 +1409,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               <TagSelect options={["Endireitamento", "Equilíbrio", "Proteção", "Anfíbia", "Ausentes"]} value={reacoesPosturais} onChange={setReacoesPosturais} activeColor={C.purple} />
             </div>
           </CollapsibleSection> {/*  Exame Físico */}
-          <CollapsibleSection title="Exame Físico" expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
+          <CollapsibleSection title="Exame Físico" status={exameDone ? "completed" : "pending"} expanded={expandedSections.includes("exame")} onToggle={()=>toggleSection("exame")}>
             <CollapsibleSub title="Inspeção, Tônus e Marcha">
               <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
                 <div><span style={lbl()}>Tônus</span><SingleSelect options={["Normal","Hipotonia","Espasticidade","Rigidez plástica","Rigidez em roda denteada"]} value={tono} onChange={setTono} activeColor={C.purple} /></div>
@@ -1499,7 +1548,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           )}
 
           {/*  Observações Clínicas */}
-          <CollapsibleSection title="Observações Clínicas" expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
+          <CollapsibleSection title="Observações Clínicas" status={obsDone ? "completed" : "pending"} expanded={expandedSections.includes("obs")} onToggle={()=>toggleSection("obs")}>
             <span style={lbl()}>Palpação</span>
             <textarea value={palpacao} onChange={e=>setPalpacao(e.target.value)} rows={2} style={{...inp({resize:"vertical",lineHeight:1.5})}} placeholder="Pontos gatilho, espasmo, dor à palpação..." />
             <div style={{marginTop:10}}>
@@ -1511,7 +1560,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               <AudioField value={evolucaoNeuro} onChange={v=>setEvolucaoNeuro(prev=>typeof v==="function"?v(prev):v)} rows={3} placeholder="Evolução desde a última sessão..." />
             </div>
           </CollapsibleSection> {/*  Metas e Plano de Ação */}
-          <CollapsibleSection title="Metas e Plano de Ação" expanded={expandedSections.includes("metas")} onToggle={()=>toggleSection("metas")}>
+          <CollapsibleSection title="Metas e Plano de Ação" status={metasDone ? "completed" : "pending"} expanded={expandedSections.includes("metas")} onToggle={()=>toggleSection("metas")}>
             <CollapsibleSub title="Metas de Curto Prazo">
               <div style={{fontSize:11,color:C.textMuted,marginBottom:6}}>Selecione as metas para as próximas 4-8 semanas.</div>
               <TagSelect options={["Ganhar ADM", "Sentar sem apoio", "Deambular com bengala", "Reduzir EVA em 2 pts", "Melhorar equilíbrio estático", "Melhorar equilíbrio dinâmico", "Transferências independentes", "Vestir-se com mín. assistência", "Higiene pessoal independente", "Reduzir fadiga", "Aumentar cadência"]} value={metasCurtoPrazo} onChange={setMetasCurtoPrazo} activeColor={C.purple} />
@@ -1537,7 +1586,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               <button onClick={()=>setPlanoAcao(p=>[...p,{nomeFase:"",numSessoes:"",frequencia:"",intervencoes:""}])} style={ghostBtn({fontSize:11})}>+ Adicionar fase</button>
             </CollapsibleSub>
           </CollapsibleSection> {/*  Escalas Padronizadas */}
-          <CollapsibleSection title="Escalas Padronizadas" expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
+          <CollapsibleSection title="Escalas Padronizadas" status={escalasDone ? "completed" : "pending"} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
              <ScaleSelector scaleNames={["Fugl-Meyer Assessment","NIH Stroke Scale (NIHSS)","SCIM III","EDSS","Barthel Index","Glasgow Coma Scale (GCS)","Trunk Impairment Scale (TIS)"]}
               onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
@@ -1553,7 +1602,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               </div>
             )}
           </CollapsibleSection> {/*  Análise por IA */}
-          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
+          <CollapsibleSection title="Análise por Inteligência Artificial — Baseada em Evidências" status={iaDone ? "completed" : "pending"} expanded={expandedSections.includes("ia")} onToggle={()=>toggleSection("ia")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.6}}>Preencha os campos da avaliação e clique em analisar. A IA cruzará os dados com evidências científicas atualizadas para sugerir intervenções, prognosticar e gerar relatório.</div>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <button onClick={()=>{
@@ -1594,7 +1643,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           </CollapsibleSection>
 
           <div className="no-print" style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={saveAssessment} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Avaliação Completa</button>
+            <button onClick={handleSaveAssessment} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Avaliação Completa"}</button>
           </div>
         </>}
 
@@ -1621,7 +1670,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
           />
           <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSave} style={primaryBtn({padding:"11px 26px",fontSize:14})}> Salvar Tudo</button>
+            <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
           </div>
         </>}
 
@@ -1680,6 +1729,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
         onClose={() => setVideoLibraryOpen(false)}
         initialSpecialty="neurofuncional"
       />
+      <SaveToast toast={toast} />
     </div>
   );
 }

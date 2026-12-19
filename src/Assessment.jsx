@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, useMemo, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
@@ -26,10 +26,10 @@ import {
   Target,
   User,
 } from "lucide-react";
-import { AudioField, NumericDrum, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, SessionCounter, HonorariosCard, Section, Row, Field, BodyMap, useMediaQuery } from "./components";
+import { AudioField, NumericDrum, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, SessionCounter, HonorariosCard, Section, Row, Field, BodyMap, useMediaQuery, useSaveFeedback, SaveToast } from "./components";
 import { useClinicalScan } from "./hooks/useClinicalScan";
 import { useSemanticScanner } from "./hooks/useSemanticScanner";
-import { extractClinicalEntities } from "./utils/clinicalDetection";
+import { detectLocalDor, detectCaraterDorChips } from "./utils/clinicalDetection";
 import { formatDateBR } from "./core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 
@@ -65,7 +65,7 @@ function CollapsibleSection({ id, title, icon, badge, status, statusLabels, expa
     <div id={id} style={{ ...cardStyle(), padding: isMobile ? "14px 12px" : "20px 22px", scrollMarginTop: 112 }}>
       <div onClick={onToggle}
         style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", paddingBottom:expanded?12:0, borderBottom:expanded?`1px solid ${C.border}`:"none", marginBottom:expanded?isMobile?14:18:0 }}>
-        <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▶</span>
+        <span style={{ fontSize:10, color:C.textMuted, transition:"transform 0.15s", transform:expanded?"rotate(90deg)":"rotate(0deg)" }}>▸</span>
         <span style={{ fontSize:16 }}>{icon}</span>
         <h3 style={{ margin:0, fontSize:isMobile?10:11, fontWeight:800, letterSpacing:"0.11em", textTransform:"uppercase", color:C.green, flex:1 }}>{title}</h3> {badge && <span style={{ fontSize:11, background:C.amberBg, color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:20, padding:"2px 10px" }}>{badge}</span>}
         {status && (
@@ -95,7 +95,7 @@ function CollapsibleSub({ title, defaultOpen = true, children }) {
     <div style={{ marginBottom: 14, background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: isMobile ? "8px 10px" : "10px 14px" }}>
       <div onClick={() => setOpen(!open)}
         style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", userSelect: "none", paddingBottom: open ? 8 : 0, borderBottom: open ? `1px solid ${C.border}` : "none", marginBottom: open ? 10 : 0 }}>
-        <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
+        <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▸</span>
         <span style={{ fontSize: 11, fontWeight: 800, color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", flex: 1 }}>{title}</span>
       </div> {open && <div>{children}</div>}
     </div>
@@ -134,6 +134,28 @@ export default function Assessment({
   };
   const { entities, dcSuggestion } = useClinicalScan(queixa);
   const { handleComorbidChange, handleAntecChange, detected: medicalDetected } = useSemanticScanner(queixa, { setComorbid, setAntec });
+
+  // Varredura Semântica → Body Map + chips de Caráter da Dor (sempre aditivo,
+  // nunca remove escolhas manuais; dispara apenas quando a queixa muda).
+  useEffect(() => {
+    if (!queixa) return;
+    const regions = detectLocalDor(queixa);
+    if (regions.length > 0) {
+      setLocalDor(prev => {
+        const base = Array.isArray(prev) ? prev : [];
+        const merged = [...new Set([...base, ...regions])];
+        return merged.length === base.length ? prev : merged;
+      });
+    }
+    const chips = detectCaraterDorChips(queixa);
+    if (chips.length > 0) {
+      setCaraterDor(prev => {
+        const base = Array.isArray(prev) ? prev : [];
+        const merged = [...new Set([...base, ...chips])];
+        return merged.length === base.length ? prev : merged;
+      });
+    }
+  }, [queixa]);
   const patientAssessments = (() => {
     const list = assessmentHistory
       .filter(a => a.patientId === patientId)
@@ -171,13 +193,6 @@ export default function Assessment({
   };
 
   useEffect(() => {
-    if (kbList.length > 0) {
-      const firstKey = "testes-" + (queixaKeys[0] || "0");
-      setExpandedSections(p => p.includes(firstKey) ? p : [...p, firstKey]);
-    }
-  }, [kbList, queixaKeys]);
-
-  useEffect(() => {
     if (!focusedSection?.key) return;
     const stepMap = {
       ident: "identificacao",
@@ -209,6 +224,21 @@ export default function Assessment({
   const obsDone = Boolean(obs && obs.trim().length > 0);
   const aiDone = Boolean(aiRes);
 
+  const { saving, toast, run: runSave } = useSaveFeedback();
+  const handleSaveClick = () => runSave(async () => { saveAssessment(); });
+
+  // Chave canônica de cada código CIF (mesma usada pelo bloco "identificados
+  // automaticamente") para sincronizar a seleção entre os dois blocos.
+  const cifKeyByCode = useMemo(() => {
+    const m = new Map();
+    (autoCIF || []).forEach(item => {
+      if (!item?.code) return;
+      const key = item.formatted || `${item.code}.${item.qualifier ?? ""}`;
+      m.set(item.code, key);
+    });
+    return m;
+  }, [autoCIF]);
+
   return (
     <> {/* Histórico de Avaliações */}
       <Section title={t("moduleData.ortopedica.sections.history")} icon={<FolderOpen size={15} strokeWidth={1.75} />}>
@@ -222,8 +252,8 @@ export default function Assessment({
               </option>
             ))}
           </select>
-          <button onClick={saveAssessment} style={{ ...primaryBtn({ padding:"8px 16px", fontSize:12 }) }}>
-            <Save size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.saveAssessment")}
+          <button onClick={handleSaveClick} disabled={saving} style={{ ...primaryBtn({ padding:"8px 16px", fontSize:12 }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}>
+            <Save size={14} strokeWidth={1.75} /> {saving ? "Salvando..." : t("moduleData.ortopedica.fields.saveAssessment")}
           </button>
           <button onClick={resetAssessment} style={{ background:"transparent", color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6 }}>
             <RotateCcw size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.newAssessment")}
@@ -344,7 +374,7 @@ export default function Assessment({
             <span style={{ fontSize:11, fontWeight:800, color:"var(--primary)", letterSpacing:"0.08em", textTransform:"uppercase" }}>{t("moduleData.ortopedica.fields.chiefComplaintTitle")}</span>
             <span style={{ fontSize:11, color:"var(--textSub)", fontWeight:400 }}>{t("moduleData.ortopedica.fields.chiefComplaintHint")}</span>
           </div>
-          <AudioField value={queixa} onChange={v => { const t = typeof v === "function" ? v(queixa) : v; setQueixa(t); setQueixaKey(detectKB(t)); const { painChars } = extractClinicalEntities(t); if (painChars.length > 0) setCaraterDor(prev => { const toAdd = painChars.filter(c => !prev.includes(c)); return toAdd.length > 0 ? [...prev, ...toAdd] : prev; }); }} placeholder={t("moduleData.ortopedica.fields.chiefComplaintPlaceholder")} rows={2} />
+          <AudioField value={queixa} onChange={v => { const t = typeof v === "function" ? v(queixa) : v; setQueixa(t); setQueixaKey(detectKB(t)); }} placeholder={t("moduleData.ortopedica.fields.chiefComplaintPlaceholder")} rows={2} />
         </div> {queixa && (entities.muscles.length > 0 || entities.laterality || entities.painChars.length > 0 || (entities.acronyms && entities.acronyms.length > 0)) && (
           <div style={{ background: C.blueBg, border: `1px solid ${C.blue}40`, borderRadius: 10, padding: "10px 14px", margin: "12px 0" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 700, color: C.blue, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
@@ -388,6 +418,7 @@ export default function Assessment({
             ) : cifSuggestions.length > 0 && (
               <div style={{ background: C.card, borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF sugeridos pela condição</div>
+                <div style={{ fontSize: 10, color: C.textMuted, marginBottom: 4 }}>Toque nos códigos para escolher quais entrarão no relatório.</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {groupCifByDomain(
                     cifSuggestions.map(code => ({ code, desc: CIF[code] || code, qualifier: null, formatted: String(code) })),
@@ -396,11 +427,35 @@ export default function Assessment({
                     <div key={group.domain}>
                       <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, marginBottom: 4 }}>{group.heading}</div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {group.items.map(item => (
-                          <span key={item.code} style={{ fontSize: 11, color: C.blue, background: C.blueBg, border: `1px solid ${C.blue}30`, borderRadius: 6, padding: "3px 10px" }}>
-                            <strong>{item.code}</strong> — {item.desc}
-                          </span>
-                        ))}
+                        {group.items.map(item => {
+                          const key = cifKeyByCode.get(item.code) || item.formatted || String(item.code);
+                          const selected = (selectedCif || []).includes(key) || (selectedCif || []).includes(item.code);
+                          return (
+                            <button
+                              key={item.code}
+                              type="button"
+                              onClick={() => toggleCif?.(key)}
+                              aria-pressed={selected}
+                              title={selected ? "Selecionado para o relatório — clique para remover" : "Clique para incluir no relatório"}
+                              style={{
+                                fontSize: 11,
+                                color: selected ? "#fff" : C.blue,
+                                background: selected ? C.blue : C.blueBg,
+                                border: `1px solid ${selected ? C.blue : C.blue + "50"}`,
+                                borderRadius: 6,
+                                padding: "3px 10px",
+                                cursor: "pointer",
+                                fontFamily: F,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                              }}
+                            >
+                              {selected && <Check size={11} strokeWidth={2.5} />}
+                              <strong>{item.code}</strong> — {item.desc}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -930,6 +985,7 @@ export default function Assessment({
           </div>
         )}
       </CollapsibleSection>
+      <SaveToast toast={toast} />
     </>
   );
 }

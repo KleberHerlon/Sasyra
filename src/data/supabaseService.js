@@ -411,6 +411,24 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
     return entry;
   }
 
+  // Idempotência (append-only COFFITO nº 414/2012): evita INSERT duplicado do
+  // mesmo registro clínico (mesmo content_hash) já sincronizado. Se já existe,
+  // retorna o existente em vez de criar cópia — prevenindo 409 de constraints
+  // únicas sem violar a imutabilidade (que proíbe UPDATE direto).
+  if (contentHash) {
+    try {
+      const { data: existingRows } = await client
+        .from("assessments")
+        .select(ASSESSMENT_FIELDS)
+        .eq("user_id", userId)
+        .eq("content_hash", contentHash)
+        .limit(1);
+      if (Array.isArray(existingRows) && existingRows.length > 0) {
+        return { ...assessment, ...mapAssessmentFromDB(existingRows[0]), contentHash, isLocked: true };
+      }
+    } catch { /* content_hash pode não existir em schema antigo — segue para INSERT */ void 0; }
+  }
+
   let { data, error } = await client.from("assessments").insert(extPayload).select().single();
   if (error && isMissingColumnError(error)) {
     ({ data, error } = await client.from("assessments").insert(basePayload).select().single());
@@ -567,6 +585,22 @@ export async function saveLog(userId, log, { client = supabase } = {}) {
     extra_data: log.extraData || {},
     is_locked: true,
   };
+
+  // Idempotência (append-only COFFITO nº 414/2012): evita INSERT duplicado do
+  // mesmo registro (mesmo content_hash). Se já existe, retorna o existente.
+  if (contentHash) {
+    try {
+      const { data: existingRows } = await client
+        .from("logs")
+        .select(LOG_FIELDS)
+        .eq("user_id", userId)
+        .eq("content_hash", contentHash)
+        .limit(1);
+      if (Array.isArray(existingRows) && existingRows.length > 0) {
+        return { ...log, ...mapLogFromDB(existingRows[0]), moduleId, recordedAt, contentHash, isLocked: true };
+      }
+    } catch { /* content_hash pode não existir em schema antigo — segue para INSERT */ void 0; }
+  }
 
   // Append-only: evoluções clínicas NUNCA sofrem UPDATE após gravadas (COFFITO nº 414/2012)
   let { data, error } = await client.from("logs").insert(extDb).select().single();

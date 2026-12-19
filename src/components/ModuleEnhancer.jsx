@@ -6,7 +6,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -1020,12 +1020,18 @@ export function ReportSection({
         {safeFlags.length > 0 && <div className="report-block" style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flags:</strong> {safeFlags.join(" • ")}</div>}
         {safeLogs.length > 0 && (
           <div className="report-block" style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}> {safeLogs.length} sessão(ões)</strong> {[...safeLogs].reverse().slice(0, 5).map((l) => (
-              <div key={l.id || `${l.data || l.date}-${Math.random()}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
-                <div style={{ fontSize: 11, color: "#7c8fa6" }}>{safeText(l.data || l.date)} — EVA {formatEva(l.eva)}</div> {l.evolucao && <div style={{ fontSize: 12 }}>{l.evolucao}</div>}
-              </div>
-            ))}
-            {safeLogs.length > 5 && <div style={{ fontSize: 11, color: "#7c8fa6", marginTop: 4 }}>...e mais {safeLogs.length - 5} sessões</div>}
+            <strong style={{ color: "#0f6e56" }}> {safeLogs.length} sessão(ões)</strong> {[...safeLogs].reverse().map((l, idx) => {
+              const sessaoNum = safeLogs.length - idx;
+              const rows = buildSessionFieldRows(l);
+              return (
+                <div key={l.id || `${l.data || l.date}-${idx}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
+                  <div style={{ fontSize: 11, color: "#7c8fa6", fontWeight: 700 }}>Sessão {sessaoNum} · {safeText(l.data || l.date)} — EVA {formatEva(l.eva)}</div>
+                  {rows.map(([k, v]) => (
+                    <div key={k} style={{ fontSize: 12, margin: "2px 0" }}><strong style={{ color: "#0f6e56" }}>{k}:</strong> {safeText(v)}</div>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         )}
         {cleanAi && (
@@ -1054,7 +1060,14 @@ export function ReportSection({
           const scalesTxt = safeScales.length > 0
             ? `\nEscalas Aplicadas:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${s.scoreDisplay || (s.max ? `${s.score ?? s.raw ?? "—"}/${s.max}` : `${s.pct ?? "—"}%`)} — ${safeText(s.classification || s.interpretation || s.level)}`).join("\n")}\n`
             : "";
-          const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${cd.queixa}\n` : ""}${cd.hda ? `HDA: ${cd.hda}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\nSessões: ${safeLogs.length}\n\nAnálise IA:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
+          const sessionsTxt = safeLogs.length > 0
+            ? `\nSessões (${safeLogs.length}):\n${[...safeLogs].reverse().map((l, idx) => {
+                const sessaoNum = safeLogs.length - idx;
+                const rows = buildSessionFieldRows(l);
+                return `• Sessão ${sessaoNum} — ${safeText(l.data || l.date)} — EVA ${formatEva(l.eva)}\n${rows.map(([k, v]) => `   ${k}: ${safeText(v)}`).join("\n")}`;
+              }).join("\n")}\n`
+            : `Sessões: ${safeLogs.length}\n`;
+          const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${cd.queixa}\n` : ""}${cd.hda ? `HDA: ${cd.hda}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\nAnálise IA:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
           navigator.clipboard?.writeText(txt).then(() => {
             setCopiedReport(true);
             setTimeout(() => setCopiedReport(false), 2000);
