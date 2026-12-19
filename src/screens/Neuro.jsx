@@ -572,13 +572,29 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     return () => { active = false; };
   }, [userId, sid]);
 
-  // Logs unificados: EHR + tabela `logs` (via prop `logs` do ProductionApp e
-  // fallback direto acima). Dedup por contentHash/id evita duplicatas.
+  // Leitura direta do armazenamento local `sasyra_logs` (fonte usada pelo demo
+  // e pelo contador da lista) — cobre o caso em que o estado global de `logs`
+  // do ProductionApp ainda não foi hidratado/mergeado.
+  const localLogs = useMemo(() => {
+    if (!sid) return [];
+    try {
+      const d = localStorage.getItem("sasyra_logs");
+      const parsed = d ? JSON.parse(d) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((l) => String(l?.patientId) === String(sid))
+        : [];
+    } catch { return []; }
+  }, [sid]);
+
+  // Logs unificados: EHR + tabela `logs` (Supabase) + prop `logs` do
+  // ProductionApp + armazenamento local `sasyra_logs`. Dedup por id evita
+  // duplicatas.
   const allLogs = useMemo(() => {
     const seen = new Set();
     const combined = [];
     const candidates = [
       ...(Array.isArray(enhancer.logs) ? enhancer.logs : []),
+      ...(Array.isArray(localLogs) ? localLogs : []),
       ...(Array.isArray(supabaseLogs) ? supabaseLogs : []),
       ...(Array.isArray(logs)
         ? logs.filter((l) => String(l?.patientId) === String(sid))
@@ -592,7 +608,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
       combined.push(l);
     }
     return combined.sort((a, b) => String(b.recordedAt || b.data || b.date || "").localeCompare(String(a.recordedAt || a.data || a.date || "")));
-  }, [enhancer.logs, supabaseLogs, logs, sid]);
+  }, [enhancer.logs, localLogs, supabaseLogs, logs, sid]);
   const [savedScales, setSavedScales] = useState([]);
   const [activeVideoItem, setActiveVideoItem] = useState(null);
   const [videoLibraryOpen, setVideoLibraryOpen] = useState(false);
