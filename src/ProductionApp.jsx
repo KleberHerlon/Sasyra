@@ -367,8 +367,8 @@ function PatientList({
           </div>
         )}
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}> {patients.length > 0 && filteredPatients.length < patients.length && (
-            <div style={{ fontSize: 12, color: C.textMuted, textAlign: "center", padding: "6px 0" }}> {patients.length - filteredPatients.length} paciente(s) não atribuído(s) a este módulo.
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}> {patients.length > 0 && filteredPatients.length < patients.length && search.trim() === "" && (
+            <div style={{ fontSize: 12, color: C.textMuted, textAlign: "center", padding: "6px 0" }}> Pacientes de outros módulos ({patients.length - filteredPatients.length}).
               <button onClick={() => setAssignTarget({})} style={{ background: "transparent", border: "none", color: C.green, cursor: "pointer", fontFamily: F, fontSize: 12, fontWeight: 600, marginLeft: 6, textDecoration: "underline" }}> Atribuir paciente
               </button>
             </div>
@@ -1180,6 +1180,10 @@ export default function Sasyra() {
     setPatientView(false);
   };
 
+  const clearSelectedPatient = useCallback(() => {
+    setPt({ nome: "", dataNasc: "", sexo: "", lateralidade: "", estadoCivil: "", profissao: "", convenio: "", sessoesAuth: "", telefone: "", peso: "", altura: "", data: new Date().toISOString().slice(0, 10) });
+  }, []);
+
   const completeExpressEvaluation = () => {
     setShowExpressModal(false);
     setPatientView(false);
@@ -1320,6 +1324,7 @@ export default function Sasyra() {
     const mod = getModule(sm);
     setSwapNotice("");
     if (isAllAccess || unlockedModules.includes(sm)) {
+      clearSelectedPatient();
       setSubModule(sm);
       setPatientView(mod?.hasPatientList || false);
       return;
@@ -1336,7 +1341,7 @@ export default function Sasyra() {
         : `Você atingiu o limite de ${maxModules} módulos do seu plano. Faça upgrade para o plano All Access (R$ 149,90/mês) para liberar o 3º módulo e futuras atualizações.`,
     });
     setPaywallOpen(true);
-  }, [isAllAccess, unlockedModules, maxModules, setSubModule, setPatientView]);
+  }, [isAllAccess, unlockedModules, maxModules, setSubModule, setPatientView, clearSelectedPatient]);
 
   const handleConfirmActivateModule = useCallback(async (moduleId) => {
     const mod = getModule(moduleId);
@@ -1351,10 +1356,11 @@ export default function Sasyra() {
       return res;
     }
     setPendingActivateModuleId(null);
+    clearSelectedPatient();
     setSubModule(moduleId);
     setPatientView(mod?.hasPatientList || false);
     return res;
-  }, [confirmActivateModule, setSubModule, setPatientView]);
+  }, [confirmActivateModule, setSubModule, setPatientView, clearSelectedPatient]);
 
   const handleDeactivateModule = useCallback(async (moduleId) => {
     const mod = getModule(moduleId);

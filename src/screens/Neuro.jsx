@@ -787,8 +787,16 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
     }
     const mergedPain = { ...(saved.pain || {}), evaMov: nextEvaMov, evaRep: nextEvaRep };
     enhancer.setPain(mergedPain);
-    if (saved.logs) enhancer.setLogs(saved.logs);
-    if (saved.redFlags) enhancer.setRedFlags(saved.redFlags);
+    // O EHR (useClinicalEnhancer) é a fonte da verdade para logs/redFlags. Evita
+    // sobrescrever com o payload legado de `neuro_data` (que fica desatualizado
+    // quando uma evolução é salva sem persistir a avaliação inteira), o que fazia
+    // o histórico de evoluções "sumir" após recarregar.
+    if (Array.isArray(saved.logs) && saved.logs.length > 0 && (!enhancer.logs || enhancer.logs.length === 0)) {
+      enhancer.setLogs(saved.logs);
+    }
+    if (Array.isArray(saved.redFlags) && saved.redFlags.length > 0 && (!enhancer.redFlags || enhancer.redFlags.length === 0)) {
+      enhancer.setRedFlags(saved.redFlags);
+    }
     if (saved.aiRes) enhancer.setAiRes(saved.aiRes);
   };
 
@@ -1008,8 +1016,8 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
                 <span style={{color:C.purple,fontSize:16}}>→</span>
               </button>
               <div style={{display:"flex",gap:4}}>
-                <button onClick={()=>setEditTarget(p)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",width:40,height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:C.textDim,fontFamily:F,flexShrink:0}} title="Editar">Editar </button>
-                <button onClick={()=>{setDeleteTarget(p);setDeleteStep(1)}} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",width:40,height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:C.textDim,fontFamily:F,flexShrink:0}} title="Excluir">Excluir </button>
+                <button onClick={()=>setEditTarget(p)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title="Editar">Editar</button>
+                <button onClick={()=>{setDeleteTarget(p);setDeleteStep(1)}} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title="Excluir">Excluir</button>
               </div>
             </div>
           ))}
@@ -1156,7 +1164,9 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
                 <span style={{ fontSize:10, color:C.red, opacity:0.7 }}>— digite ou use o microfone</span>
               </div>
               <AudioField value={queixa} onChange={v=>{const t=typeof v==="function"?v(queixa):v;setQueixa(t)}} placeholder="Ex: Hemiparesia espástica esquerda pós-AVC isquêmico..." rows={2} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
-            </div> {entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
+            </div>
+            <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} resetSignal={generalResetSignal} bare />
+            {entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
               <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px", margin:"12px 0" }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
                 <div style={{ display:"flex", flexWrap:"wrap", gap:6, fontSize:12 }}> {entities.muscles?.length>0 && <span style={{color:C.textSub}}>Músculos: <strong style={{color:C.text}}>{entities.muscles.join(", ")}</strong></span>}
@@ -1271,9 +1281,6 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             </CollapsibleSub>
           </CollapsibleSection>
 
-          <CollapsibleSection title="Avaliação Geral" status={(localDor && localDor.length > 0) ? "completed" : "pending"} expanded={expandedSections.includes("geral")} onToggle={()=>toggleSection("geral")}>
-            <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} resetSignal={generalResetSignal} />
-          </CollapsibleSection>
           <CollapsibleSection title="Dor e Funcionalidade" expanded={expandedSections.includes("dor")} onToggle={()=>toggleSection("dor")}>            <Row cols={isMobile?"1fr":"1fr 1fr"} gap="12px 16px">
               <CollapsibleSub title="Escala de Dor (EVA)">
                 <EvaSlider label="EVA — Movimento" value={evaMov} onChange={v => { setEvaMov(v); enhancer.setPain(p => ({ ...p, evaMov: v })); }} colors={{text:C.text,textMuted:C.textMuted,card:C.card,border:C.border,font:F,accent:C.purple}} />

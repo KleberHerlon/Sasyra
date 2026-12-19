@@ -42,14 +42,16 @@ function TagSelect({ options, value, onChange, colors }) {
 }
 
 function EvaSlider({ label, value, onChange, colors }) {
-  const c = STYLE.evaColor(value);
+  const isDefined = value !== null && value !== undefined && value !== "" && value !== 0;
+  const safeVal = isDefined ? Number(value) : 0;
+  const c = STYLE.evaColor(safeVal);
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
         <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub }}>{label}</span>
-        <span style={{ fontSize: 18, fontWeight: 900, color: c, lineHeight: 1 }}>{value}<span style={{ fontSize: 10, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
+        <span style={{ fontSize: 18, fontWeight: 900, color: c, lineHeight: 1 }}>{isDefined ? value : "—"}<span style={{ fontSize: 10, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
       </div>
-      <input type="range" min={0} max={10} value={value} onChange={(e) => onChange(Number(e.target.value))}
+      <input key={isDefined ? "eva-defined" : "eva-empty"} type="range" min={0} max={10} value={safeVal} onChange={(e) => onChange(Number(e.target.value))}
         style={{ width: "100%", accentColor: c, height: 6, borderRadius: 3 }} />
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: colors.textDim, marginTop: 1 }}>
         <span>Sem dor</span><span>Máxima</span>
@@ -358,9 +360,9 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               <div style={{ marginTop: 6 }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 6 }}> Sinais Vitais</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}> {[
-                    { k: "pa", label: "PA (mmHg)", placeholder: "120x80", alert: (v) => { if (!v) return null; const [s, d] = (v || "").split(/[xX/]/).map(Number); if (!s || !d) return null; if (s < 90 || d < 60) return { color: "#F87171", text: "Hipotensão" }; if (s > 140 || d > 90) return { color: "#F87171", text: "Hipertensão" }; return s > 130 || d > 85 ? { color: "#FBBF24", text: "Elevado" } : null; } },
-                    { k: "heartRate", label: "FC (bpm)", placeholder: "72", type: "number", alert: (v) => { const n = Number(v); if (!n) return null; if (n < 50 || n > 120) return { color: "#F87171", text: "Alerta" }; if (n < 60 || n > 100) return { color: "#FBBF24", text: "Atenção" }; return null; } },
-                    { k: "spo2", label: "SpO₂ (%)", placeholder: "98", type: "number", alert: (v) => { const n = Number(v); if (!n) return null; if (n < 90) return { color: "#F87171", text: "Hipoxemia" }; if (n < 95) return { color: "#FBBF24", text: "Baixo" }; return null; } },
+                    { k: "pa", label: "PA (mmHg)", placeholder: "Ex: 120x80", alert: (v) => { if (!v) return null; const [s, d] = (v || "").split(/[xX/]/).map(Number); if (!s || !d) return null; if (s < 90 || d < 60) return { color: "#F87171", text: "Hipotensão" }; if (s > 140 || d > 90) return { color: "#F87171", text: "Hipertensão" }; return s > 130 || d > 85 ? { color: "#FBBF24", text: "Elevado" } : null; } },
+                    { k: "heartRate", label: "FC (bpm)", placeholder: "Ex: 72", type: "number", alert: (v) => { const n = Number(v); if (!n) return null; if (n < 50 || n > 120) return { color: "#F87171", text: "Alerta" }; if (n < 60 || n > 100) return { color: "#FBBF24", text: "Atenção" }; return null; } },
+                    { k: "spo2", label: "SpO₂ (%)", placeholder: "Ex: 98", type: "number", alert: (v) => { const n = Number(v); if (!n) return null; if (n < 90) return { color: "#F87171", text: "Hipoxemia" }; if (n < 95) return { color: "#FBBF24", text: "Baixo" }; return null; } },
                   ].map(({ k, label, placeholder, type, alert: al }) => {
                     const a = al(f[k]);
                     return (
@@ -461,7 +463,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                   const next = [...p.mrcs]; next[i] = u; return { ...p, mrcs: next };
                 })} onRemove={() => setF(p => ({ ...p, mrcs: p.mrcs.filter((_, j) => j !== i) }))} />
               ))}
-              <button onClick={() => setF(p => ({ ...p, mrcs: [...p.mrcs, { _id: Date.now() + Math.random(), muscle: (MUSCLES[0]?.id || MUSCLES[0]), value: "" }] }))}
+              <button onClick={() => setF(p => ({ ...p, mrcs: [...p.mrcs, { _id: Date.now() + Math.random(), muscle: "", value: "" }] }))}
                 style={{ background: "transparent", border: `1px dashed ${colors.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, color: colors.textMuted, cursor: "pointer", width: "100%", fontFamily: colors.font || "'Inter',sans-serif", marginTop: 4 }}> + MRC
               </button>
             </div>
@@ -587,8 +589,8 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               {log.evolucao && <p style={{ margin: "4px 0", fontSize: 12, color: colors.text, lineHeight: 1.5 }}>{log.evolucao}</p>}
               {log.metas && <p style={{ margin: "4px 0 0", fontSize: 10, color: colors.textMuted }}>→ {log.metas}</p>}
               {(log.adms?.length > 0 || log.mrcs?.length > 0) && (
-                <div style={{ marginTop: 6, display: "flex", gap: 8, fontSize: 10, color: colors.textMuted }}> {log.adms?.length > 0 && <span> {log.adms.filter(a => a.value).map(a => `${a.joint} ${a.movement}:${a.value}°`).join(", ")}</span>}
-                  {log.mrcs?.length > 0 && <span> {log.mrcs.filter(m => m.value).map(m => `${m.muscle}:${m.value}`).join(", ")}</span>}
+                <div style={{ marginTop: 6, display: "flex", gap: 8, fontSize: 10, color: colors.textMuted }}> {log.adms?.length > 0 && <span> {log.adms.filter(a => a.value).map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(", ")}</span>}
+                  {log.mrcs?.length > 0 && <span> {log.mrcs.filter(m => m.value).map(m => `${m.muscle}: ${m.value}`).join(", ")}</span>}
                 </div>
               )}
               {/* ── Neuro chips ── */}
