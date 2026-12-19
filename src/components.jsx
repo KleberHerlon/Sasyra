@@ -403,12 +403,16 @@ export function MRCSelect({ value, onChange }) {
   );
 }
 
-export function MRCRow({ row, onUpdate, onRemove }) {
+export function MRCRow({ row, onUpdate, onRemove, muscleOptions }) {
   const isMobile = useMediaQuery("(max-width:767px)");
+  const options = (muscleOptions || MUSCLES).map((m) => {
+    if (typeof m === "string") return { id: m, label: m };
+    return { id: m.id ?? m.label, label: m.label ?? m.id };
+  });
   return (
     <div style={{ display:"grid", gridTemplateColumns:isMobile ? "1fr 100px 28px" : "2fr 200px 28px", gap:8, alignItems:"center", padding:"9px 0", borderBottom:`1px solid ${C.border}` }}>
       <select value={row.muscle} onChange={e=>onUpdate({...row,muscle:e.target.value})} style={sel()}>
-        <option value="">Músculo…</option> {MUSCLES.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
+        <option value="">Músculo…</option> {options.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
       </select>
       <MRCSelect value={row.value} onChange={v=>onUpdate({...row,value:v})} />
       <button onClick={onRemove} style={{ background:"none", border:"none", color:C.textDim, fontSize:18, cursor:"pointer", padding:0, justifySelf:"center" }}>×</button>
