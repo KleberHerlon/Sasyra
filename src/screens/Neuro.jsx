@@ -1461,9 +1461,8 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
               )}
             </CollapsibleSub> {/* MRC */}
             <CollapsibleSub title="Força Muscular — MRC (0-5)"> {forcaRows.map((row,i)=>(
-                <MRCRow key={row.id||i} value={row} onChange={v=>setForcaRows(p=>p.map((r,j)=>j===i?{...r,...v}:r))} onRemove={()=>setForcaRows(p=>p.filter((_,j)=>j!==i))}
-                  muscleOptions={["Deltoide D","Deltoide E","Bíceps D","Bíceps E","Extensor punho D","Extensor punho E","Flexor quadril D","Flexor quadril E","Quadríceps D","Quadríceps E","Tibial anterior D","Tibial anterior E","Trapézio D","Trapézio E","Peitoral D","Peitoral E","Tríceps D","Tríceps E","Glúteo D","Glúteo E","Isquiotibiais D","Isquiotibiais E","Gastrocnêmio D","Gastrocnêmio E"]}
-                  colors={{surface:C.surface,border:C.border,text:C.text,textMuted:C.textMuted,red:C.red,font:F}} />
+              <MRCRow key={row.id||i} row={row} onUpdate={v=>setForcaRows(p=>p.map((r,j)=>j===i?{...r,...v}:r))} onRemove={()=>setForcaRows(p=>p.filter((_,j)=>j!==i))}
+                muscleOptions={["Deltoide D","Deltoide E","Bíceps D","Bíceps E","Extensor punho D","Extensor punho E","Flexor quadril D","Flexor quadril E","Quadríceps D","Quadríceps E","Tibial anterior D","Tibial anterior E","Trapézio D","Trapézio E","Peitoral D","Peitoral E","Tríceps D","Tríceps E","Glúteo D","Glúteo E","Isquiotibiais D","Isquiotibiais E","Gastrocnêmio D","Gastrocnêmio E"]} />
               ))}
               <button onClick={()=>setForcaRows(p=>[...p,{id:Date.now(),muscle:"",value:""}])} style={ghostBtn({fontSize:11,marginTop:4})}>+ Adicionar músculo</button> {forcaRows.filter(r=>r.value).length >= 2 && (()=>{
                 const withVals = forcaRows.filter(r=>r.value);
@@ -1480,8 +1479,7 @@ export default function Neuro({ user, student, students, onSelectStudent, onAddS
             </CollapsibleSub>
           </CollapsibleSection> {/*  Goniometria */}
           <CollapsibleSection title="Goniometria" expanded={expandedSections.includes("gonio")} onToggle={()=>toggleSection("gonio")} badge={`${gonioRows.filter(g=>g.value).length} med.`}> {gonioRows.map((row,i)=>(
-              <GonioRow key={row.id||i} value={row} onChange={v=>setGonioRows(p=>p.map((r,j)=>j===i?{...r,...v}:r))} onRemove={()=>setGonioRows(p=>p.filter((_,j)=>j!==i))}
-                colors={{surface:C.surface,border:C.border,text:C.text,textMuted:C.textMuted,red:C.red,font:F}} />
+              <GonioRow key={row.id||i} row={row} onUpdate={v=>setGonioRows(p=>p.map((r,j)=>j===i?{...r,...v}:r))} onRemove={()=>setGonioRows(p=>p.filter((_,j)=>j!==i))} />
             ))}
             <button onClick={()=>setGonioRows(p=>[...p,{id:Date.now(),joint:"",movement:"",value:""}])} style={ghostBtn({fontSize:11,marginTop:4})}>+ Adicionar medida</button>
           </CollapsibleSection> {/*  Testes Especiais */}
