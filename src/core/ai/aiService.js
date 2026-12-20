@@ -162,6 +162,8 @@ export async function analyzeClinicalSnapshot({
       specialty,
       language: activeLanguage,
       _patientName: "Paciente Anonimizado",
+      _patientId: patientId,
+      _moduleId: moduleId,
       _queixa: cleanComplaint,
       escalas_aplicadas: escalasAplicadas,
       system: isEnglish

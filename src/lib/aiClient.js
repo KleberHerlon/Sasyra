@@ -208,21 +208,26 @@ async function callProxy(payload, signal) {
 }
 
 /**
- * Recupera a última análise já gravada pelo servidor (ai_analyses), SEM gerar
- * de novo e SEM consumir outro crédito. Usada quando a resposta original do
- * proxy se perde (timeout/erro de rede) após o Worker já ter gravado a análise.
+ * Busca no servidor (ai_analyses) a última análise gravada para o usuário,
+ * opcionalmente filtrada por módulo/paciente. SEM gerar de novo e SEM consumir
+ * crédito. Usada (a) na recuperação pós-falha e (b) ao ABRIR avaliação/relatório
+ * para exibir a análise já existente.
  */
-async function recoverLatestAnalysis(signal) {
+export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = null, signal = null, maxAgeMs = RECOVERY_WINDOW_MS } = {}) {
   try {
     const token = await getSupabaseAccessToken();
     const headers = { "Content-Type": "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch("/api/ai/latest", { method: "GET", headers, signal });
+    const params = new URLSearchParams();
+    if (moduleId) params.set("moduleId", moduleId);
+    if (patientId != null && patientId !== "") params.set("patientId", String(patientId));
+    const qs = params.toString();
+    const res = await fetch(`/api/ai/latest${qs ? `?${qs}` : ""}`, { method: "GET", headers, signal });
     if (!res.ok) return null;
     const d = await res.json().catch(() => ({}));
     if (!d?.found || !isValidAiText(d.responseText)) return null;
     const ageMs = d.createdAt ? Date.now() - new Date(d.createdAt).getTime() : Infinity;
-    if (ageMs < 0 || ageMs > RECOVERY_WINDOW_MS) return null;
+    if (ageMs < 0 || ageMs > maxAgeMs) return null;
     return {
       text: stripRawUrls(d.responseText),
       inputTokens: 0,
@@ -233,6 +238,10 @@ async function recoverLatestAnalysis(signal) {
   } catch {
     return null;
   }
+}
+
+async function recoverLatestAnalysis(signal) {
+  return fetchLatestSavedAnalysis({ signal });
 }
 
 export async function runAIAnalysis(payload, signal) {

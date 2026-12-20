@@ -44,6 +44,7 @@ import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "
 import { computeClinicalRecordHash, formatShortHash } from "../utils/integrityHash";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
 import { analyzeClinicalSnapshot } from "../core/ai/aiService";
+import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
@@ -389,6 +390,20 @@ export default function Orthopedics({
       hydratedPidsRef.current.add(pid);
     }
   }, [pid, assessmentHistory]);
+
+  // Ao abrir a avaliação/relatório, carrega a última análise já gravada no servidor
+  // (ai_analyses) para o paciente/módulo — exibe formatada SEM gerar e SEM consumir.
+  useEffect(() => {
+    if (!pid) return;
+    let active = true;
+    fetchLatestSavedAnalysis({ moduleId: "ortopedica", patientId: pid })
+      .then((saved) => {
+        if (!active || !saved?.text) return;
+        setAiRes((prev) => (prev ? prev : saved.text));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [pid]);
 
   useEffect(() => {
     if (!queixa) return;

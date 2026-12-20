@@ -195,3 +195,22 @@ ter gravado. Frontend via erro → contingência, com crédito já descontado.
 
 **Testes:** proxy 503 → recupera análise salva (sem re-gerar); Gemini 503 → retry
 com backoff 1s no mesmo modelo; TimeoutError → 503 sem descontar cota.
+
+---
+
+## 4ª rodada (2026-12-20): carregar análise salva ao ABRIR
+
+Problema: abrir paciente/módulo mostrava 'Pendente' em vez da análise já gravada
+(ai_analyses) — a recuperação só acontecia pós-falha, não no carregamento.
+
+Fix:
+- \iService.analyzeClinicalSnapshot\ agora envia \_patientId\/\_moduleId\ ao
+  proxy, então \ecordAIUsage\ grava patient_id/module_id nas próximas análises.
+- \worker /api/ai/latest\ aceita \moduleId\ + \patientId\ e faz fallback para
+  só \module_id\ quando o registro antigo tem patient_id NULL.
+- \iClient.fetchLatestSavedAnalysis({moduleId, patientId})\ (exportada) consulta
+  \/api/ai/latest\; \ecoverLatestAnalysis\ virou wrapper dela.
+- Orthopedics.jsx e useClinicalAI.jsx têm useEffect que, ao abrir, busca a última
+  análise e preenche \iRes\ se vazio (sem gerar, sem consumir).
+
+Testes novos: \etchLatestSavedAnalysis\ devolve análise ao abrir (moduleId/patientId).

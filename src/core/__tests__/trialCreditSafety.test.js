@@ -12,7 +12,7 @@ const mockLocalStorage = {
 vi.stubGlobal("localStorage", mockLocalStorage);
 
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
-import { isValidAiText, stripRawUrls, runAIAnalysis } from "../../lib/aiClient.js";
+import { isValidAiText, stripRawUrls, runAIAnalysis, fetchLatestSavedAnalysis } from "../../lib/aiClient.js";
 
 const VALID_GEMINI_BODY = {
   candidates: [
@@ -225,6 +225,35 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     expect(result.recovered).toBe(true);
     expect(result.text).toContain("Resumo do caso");
     expect(result.model).toBe("gemini-3.5-flash-lite");
+  });
+
+  it("carrega última análise salva do servidor ao abrir avaliação (sem gerar/consumir)", async () => {
+    const savedText =
+      "# Resumo do caso\n- Entorse em MID com suspeita de LCA, EVA 7/10 e limitação funcional.\n\n" +
+      "# Conduta e plano de tratamento\n- Fase 1: controle álgico e ganho de ADM; Fase 2: fortalecimento.";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        if (url.includes("/api/ai/latest")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              found: true,
+              responseText: savedText,
+              model: "gemini-3.5-flash-lite",
+              createdAt: new Date().toISOString(),
+            }),
+          };
+        }
+        return { ok: false, status: 500, json: async () => ({}) };
+      })
+    );
+
+    const saved = await fetchLatestSavedAnalysis({ moduleId: "ortopedica", patientId: "123" });
+    expect(saved.recovered).toBe(true);
+    expect(saved.text).toContain("Resumo do caso");
+    expect(saved.text).toContain("Conduta e plano de tratamento");
   });
 
   it("falha de IA + reload: saldo permanece coerente (nenhum crédito consumido)", async () => {

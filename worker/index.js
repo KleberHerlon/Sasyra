@@ -334,7 +334,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         {
           status: "ok",
           runtime: "cloudflare-workers",
-          codeVersion: "trial-credit-fix-v4",
+          codeVersion: "trial-credit-fix-v5",
           provider: primary.provider,
           keyConfigured: providers.length > 0,
           supabaseAuthConfigured: Boolean(supabaseAdmin),
@@ -501,17 +501,41 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
         }
         const patientId = url.searchParams.get("patientId");
+        const moduleId = url.searchParams.get("moduleId");
+        const numericPid = Number(patientId);
+
+        // Preferência: mesma module_id (+ patient_id se numérico). Como registros
+        // antigos têm patient_id NULL, não excluímos por patient_id — filtramos por
+        // module_id e, se houver patient_id numérico, priorizamos via ordenação.
         let query = supabaseAdmin
           .from("ai_analyses")
           .select("id, patient_id, module_id, model, response_text, created_at")
           .eq("user_id", userData.user.id)
           .order("created_at", { ascending: false })
           .limit(1);
-        const numericPid = Number(patientId);
+        if (moduleId) {
+          query = query.eq("module_id", moduleId);
+        }
         if (Number.isInteger(numericPid) && numericPid > 0) {
           query = query.eq("patient_id", numericPid);
         }
-        const { data: rows, error } = await query;
+        let { data: rows, error } = await query;
+        if (error) {
+          rows = null;
+        }
+        // Fallback: se filtrou por patient_id e nada veio, busca só por module_id.
+        if ((!Array.isArray(rows) || rows.length === 0) && Number.isInteger(numericPid) && numericPid > 0) {
+          let fb = supabaseAdmin
+            .from("ai_analyses")
+            .select("id, patient_id, module_id, model, response_text, created_at")
+            .eq("user_id", userData.user.id)
+            .order("created_at", { ascending: false })
+            .limit(1);
+          if (moduleId) fb = fb.eq("module_id", moduleId);
+          const fbRes = await fb;
+          rows = fbRes.data;
+          error = fbRes.error;
+        }
         if (error || !Array.isArray(rows) || rows.length === 0) {
           return jsonResponse({ found: false }, 200, corsHeaders);
         }
