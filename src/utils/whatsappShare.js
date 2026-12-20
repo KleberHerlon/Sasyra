@@ -189,6 +189,7 @@ export function buildReportWhatsAppText({
   logs = [],
   aiRes = "",
   professional = null,
+  canExportFullReport = true,
 } = {}) {
   const cd = clinicalData || {};
   const profName = safeText(professional?.nome, "Fisioterapeuta Responsável");
@@ -255,9 +256,11 @@ export function buildReportWhatsAppText({
 
   lines.push(
     "",
-    `*Fisioterapeuta Responsável:* ${profName}${profCrefito}`,
-    "_Caso necessário, encaminhe também o arquivo PDF completo gerado pelo SASYRA em anexo._"
+    `*Fisioterapeuta Responsável:* ${profName}${profCrefito}`
   );
+  if (canExportFullReport) {
+    lines.push("_Caso necessário, encaminhe também o arquivo PDF completo gerado pelo SASYRA em anexo._");
+  }
 
   return lines.join("\n");
 }

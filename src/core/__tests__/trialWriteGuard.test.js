@@ -170,4 +170,23 @@ describe("Gate de WhatsApp/PDF da evolução no Trial", () => {
     expect(src).toContain("canExportFullReport = true, onPaywallExport");
     expect(src).toContain("canExportFullReport={canExportFullReport}");
   });
+
+  it("buildReportWhatsAppText não promete PDF em anexo no trial", async () => {
+    const { buildReportWhatsAppText } = await import("../../utils/whatsappShare.js");
+    const paid = buildReportWhatsAppText({ patientName: "Paciente", canExportFullReport: true });
+    expect(paid).toContain("PDF completo");
+    expect(paid).toContain("anexo");
+
+    const trial = buildReportWhatsAppText({ patientName: "Paciente", canExportFullReport: false });
+    expect(trial).not.toContain("PDF completo");
+    expect(trial).not.toContain("anexo");
+  });
+
+  it("Orthopedics passa canExportFullReport ao modal e gera .txt no relatório", () => {
+    const src = read("src/screens/Orthopedics.jsx");
+    expect(src).toContain("canExportFullReport={canExportFullReport}");
+    expect(src).toContain("handleExportReportTxt");
+    expect(src).toContain("Exportar .txt");
+    expect(src).toContain("pdfHtml: canExportFullReport ? buildEvolutionReportHtml");
+  });
 });

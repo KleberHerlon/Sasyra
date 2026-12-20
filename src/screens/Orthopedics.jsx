@@ -822,6 +822,63 @@ export default function Orthopedics({
     window.print();
   };
 
+  // Exportação em texto puro (.txt) — liberada mesmo no Trial (portabilidade).
+  const handleExportReportTxt = () => {
+    const lines = [];
+    lines.push("SASYRA — RELATÓRIO DE AVALIAÇÃO FISIOTERAPÊUTICA (ORTOPEDIA)");
+    lines.push(`Paciente: ${safeText(pt?.nome)}`);
+    lines.push(`Fisioterapeuta: ${safeText(user?.nome)}${user?.crefito ? ` (${user?.crefito})` : ""}`);
+    lines.push(`Data: ${new Date().toLocaleDateString("pt-BR")}`);
+    lines.push("=".repeat(60));
+    if (queixa) lines.push(`Queixa principal: ${queixa}`);
+    if (hda) lines.push(`HDA: ${hda}`);
+    if (diagnosticoCinesio) lines.push(`Diagnóstico cinesioterapêutico: ${diagnosticoCinesio}`);
+    lines.push(`Dor (EVA): Movimento ${formatEva(evaMov)} | Repouso ${formatEva(evaRep)}`);
+    if ((localDor || []).length) lines.push(`Localização: ${safeList(localDor)}`);
+    if ((caraterDor || []).length) lines.push(`Caráter: ${safeList(caraterDor)}`);
+    if (tempoDor) lines.push(`Tempo de dor: ${tempoDor}`);
+    if ((postura || []).length) lines.push(`Postura: ${safeList(postura)}`);
+    if (marcha) lines.push(`Marcha: ${marcha}`);
+    if (edema) lines.push(`Edema: ${edema}`);
+    if (palpacao) lines.push(`Palpação: ${palpacao}`);
+    if (sensib) lines.push(`Sensibilidade: ${sensib}`);
+    if (reflexos) lines.push(`Reflexos: ${reflexos}`);
+    if (obs) lines.push(`Observações: ${obs}`);
+    if (Array.isArray(forca) && forca.length) lines.push(`Força (MRC): ${forca.map(f => `${f.muscle}: ${f.value}`).join(" · ")}`);
+    if (Array.isArray(gonio) && gonio.length) lines.push(`Goniometria: ${gonio.map(g => `${g.joint} ${g.movement}: ${g.value}°`).join(" · ")}`);
+    const testRows = extractSpecialTestsRows(tests || {});
+    if (testRows.length) lines.push(`Testes especiais: ${testRows.map(t => `${t.name}: ${t.result}`).join("; ")}`);
+    if (Array.isArray(assessmentScales) && assessmentScales.length) {
+      lines.push("Escalas aplicadas:");
+      assessmentScales.forEach(s => {
+        const name = safeText(s.scaleName || s.shortName || s.scale);
+        const score = s.pct !== undefined ? `${s.pct}%` : safeText(s.score ?? s.raw);
+        const cls = s.interpretation || s.classification || "";
+        lines.push(`  - ${name}: ${score}${cls ? ` (${cls})` : ""}`);
+      });
+    }
+    if (Array.isArray(currentLogs) && currentLogs.length) {
+      lines.push(`Evoluções (${currentLogs.length} sessões):`);
+      [...currentLogs].reverse().forEach((l, i) => {
+        const num = currentLogs.length - i;
+        lines.push(`  Sessão ${num} — ${formatDateBR(l.data || l.date)} — EVA ${formatEva(l.eva)}`);
+        if (l.evolucao) lines.push(`    Evolução: ${l.evolucao}`);
+        if (l.metas) lines.push(`    Meta: ${l.metas}`);
+      });
+    }
+    const cleanAi = sanitizeAiForReport(aiRes);
+    if (cleanAi) lines.push(`Análise IA:\n${cleanAi}`);
+    lines.push("");
+    lines.push(AI_CLINICAL_DISCLAIMER_PT);
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `SASYRA_Relatorio_${safeText(pt?.nome, "paciente")}_${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const isMobile = useMediaQuery("(max-width:767px)");
   const isCompactNav = useMediaQuery("(max-width:960px)");
   const [now] = useState(() => Date.now());
@@ -1445,13 +1502,13 @@ export default function Orthopedics({
                               log,
                               professional: user,
                             }),
-                            pdfHtml: buildEvolutionReportHtml({
+                            pdfHtml: canExportFullReport ? buildEvolutionReportHtml({
                               patientName: pt.nome,
                               patient: pt,
                               moduleLabel: "Fisioterapia Ortopédica",
                               log,
                               professional: user,
-                            }),
+                            }) : undefined,
                             pdfFileName: `SASYRA_Evolucao_Sessao${sessaoNum}.pdf`,
                           })}
                           title="Enviar evolução para paciente ou médico via WhatsApp"
@@ -1470,7 +1527,7 @@ export default function Orthopedics({
                             fontFamily: F,
                           }}
                         >
-                          <MessageCircle size={12} strokeWidth={2} /> WhatsApp
+                          {canExportFullReport ? <><MessageCircle size={12} strokeWidth={2} /> WhatsApp</> : <><Lock size={12} strokeWidth={2} /> WhatsApp (Planos)</>}
                         </button>
                       </div>
                     </div>
@@ -1848,6 +1905,9 @@ export default function Orthopedics({
             <div className="no-print" style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button onClick={handlePrintFullReport} style={primaryBtn()}> {canExportFullReport ? <><Printer size={15} strokeWidth={1.75} /> Imprimir / PDF</> : <><Lock size={15} strokeWidth={1.75} /> Imprimir / PDF (Assine para exportar)</>}
               </button>
+              <button type="button" onClick={handleExportReportTxt} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Download size={15} strokeWidth={1.75} /> Exportar .txt
+              </button>
               <button
                 type="button"
                 onClick={() => setWaShare({
@@ -1864,6 +1924,7 @@ export default function Orthopedics({
                     logs: currentLogs,
                     aiRes,
                     professional: user,
+                    canExportFullReport,
                   }),
                 })}
                 style={{
@@ -1881,7 +1942,7 @@ export default function Orthopedics({
                   gap: 6,
                 }}
               >
-                <MessageCircle size={15} strokeWidth={2} /> Enviar via WhatsApp
+                {canExportFullReport ? <><MessageCircle size={15} strokeWidth={2} /> Enviar via WhatsApp</> : <><Lock size={15} strokeWidth={2} /> Enviar via WhatsApp (Planos)</>}
               </button>
             </div>
           </Section>
@@ -1901,6 +1962,7 @@ export default function Orthopedics({
         defaultRecipient={waShare.defaultRecipient}
         pdfHtml={waShare.pdfHtml}
         pdfFileName={waShare.pdfFileName}
+        canExportFullReport={canExportFullReport}
       />
       {aiToast && (
         <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 1500, background: "var(--green)", color: "#fff", borderRadius: 10, padding: "12px 20px", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 8, boxShadow: "var(--shadow-hover)", fontFamily: F, maxWidth: "90vw" }}>

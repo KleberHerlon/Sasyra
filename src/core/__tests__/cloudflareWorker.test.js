@@ -132,7 +132,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       capturedGeminiBody = JSON.parse(opts.body);
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "Raciocínio clínico OK — b28016.3" }] } }],
+          candidates: [{ content: { parts: [{ text: "Raciocínio clínico estruturado com base em evidências: diagnóstico funcional de entorse de LCA, dor EVA 7/10, com CIF b28016.3 e plano de reabilitação em fases progressivas de controle motor e fortalecimento." }] } }],
           usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
@@ -272,7 +272,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       }
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "Plano clínico fallback OK" }] } }],
+          candidates: [{ content: { parts: [{ text: "Plano clínico fallback OK — conduta baseada em evidências com fases de reabilitação: Fase 1 controle álgico e ganho de ADM, Fase 2 fortalecimento progressivo e treino funcional, Fase 3 retorno à atividade." }] } }],
           usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 40 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
@@ -348,6 +348,74 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(supabaseClient.aiInserts).toHaveLength(0);
   });
 
+  it("não desconta cota quando Gemini responde HTTP 200 com texto vazio/inválido", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "" }] } }],
+          usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          messages: [{ role: "user", content: "Paciente com lombalgia EVA 6/10." }],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(503);
+    expect(supabaseClient.aiInserts).toHaveLength(0);
+    expect(supabaseClient.subUpdates).toHaveLength(0);
+  });
+
+  it("desconta cota normalmente quando Gemini responde texto clínico válido", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "# Resumo do caso\n- Lombalgia crônica EVA 6/10 com limitação funcional.\n\n# Conduta e plano de tratamento\n- Fase 1: modulação álgica e ganho de ADM." }] } }],
+          usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 35 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          messages: [{ role: "user", content: "Paciente com lombalgia EVA 6/10." }],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+    expect(supabaseClient.subUpdates).toHaveLength(1);
+  });
+
   it("responde GET /api/tokens com HTTP 200 e resumo estruturado sem retornar 404", async () => {
     const supabaseClient = createMockSupabase();
     const res = await handleWorkerRequest(
@@ -382,7 +450,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       }
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "Plano clínico via fallback rápido OK" }] } }],
+          candidates: [{ content: { parts: [{ text: "Plano clínico via fallback rápido OK — avaliação funcional com metas SMART de curto, médio e longo prazo e conduta baseada em consenso clínico fisioterapêutico." }] } }],
           usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 35 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }

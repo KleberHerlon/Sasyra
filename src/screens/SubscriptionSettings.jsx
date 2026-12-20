@@ -99,7 +99,10 @@ export default function SubscriptionSettings({ onNavigate }) {
     setNewUser({ nome: "", crefito: "", email: "" });
   };
 
-  const billingLabel = sub.billing === "yearly" ? "Cobrança anual" : (sub.billing === "quarterly" ? "Cobrança trimestral" : "Cobrança mensal");
+  const isTrialPlan = plan === "trial";
+  const billingLabel = isTrialPlan
+    ? "Amostra Grátis (sem cobrança)"
+    : (sub.billing === "yearly" ? "Cobrança anual" : (sub.billing === "quarterly" ? "Cobrança trimestral" : "Cobrança mensal"));
 
   const handleSaveProfessional = async () => {
     const nextNome = profProfile.nome.trim();

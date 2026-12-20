@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../src/core/ai/lgpdAnonymizer.js";
+import { isValidAiText, stripRawUrls } from "../src/core/ai/aiValidation.js";
 import { verifyAuthAndQuota, recordAIUsage } from "../server/authQuotaService.js";
 import {
   createCheckoutSession,
@@ -407,7 +408,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         }
       }
 
-      if (!result) {
+      if (!result || !isValidAiText(result.text)) {
         const errMsg = lastErr?.message || CLINICAL_AI_UNAVAILABLE_MSG;
         if (lastErr?.status === 429 || /\b429\b|RESOURCE_EXHAUSTED|rate.?limit/i.test(errMsg)) {
           return jsonResponse(
@@ -422,7 +423,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           );
         }
         const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
-        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, message: errMsg }));
+        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, invalidResult: !result, message: errMsg }));
         return jsonResponse(
           {
             error: CLINICAL_AI_UNAVAILABLE_MSG,
@@ -433,6 +434,9 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           corsHeaders
         );
       }
+
+      // Nunca descontar crédito de resposta vazia/inválida; e remover URLs cruas.
+      result = { ...result, text: stripRawUrls(result.text) };
 
       await recordAIUsage({
         supabaseClient: supabaseAdmin,

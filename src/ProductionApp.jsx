@@ -524,8 +524,10 @@ function FisioSubModulePicker({
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
+  const remainingSlots = isAllAccess ? Infinity : Math.max(0, (maxModules ?? 2) - unlockedModules.length);
   const unlockedActiveModules = activeModules.filter((m) => isAllAccess || unlockedModules.includes(m.id));
-  const lockedActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id));
+  const availableActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id) && remainingSlots > 0);
+  const lockedActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id) && remainingSlots <= 0);
   const displayName = formatDisplayName(user);
   const isMobile = useMediaQuery("(max-width:767px)");
 
@@ -545,7 +547,7 @@ function FisioSubModulePicker({
 
   const renderModuleCard = (s) => {
     const unlocked = isAllAccess || unlockedModules.includes(s.id);
-    const locked = !unlocked && unlockedModules.length >= maxModules;
+    const locked = !unlocked && remainingSlots <= 0;
     const modTitle = t(`moduleData.${s.id}.title`, { defaultValue: s.title });
     const modDesc = t(`moduleData.${s.id}.desc`, { defaultValue: s.desc });
     return (
@@ -771,7 +773,11 @@ function FisioSubModulePicker({
             fontSize: 11, fontWeight: 700, textTransform: "uppercase",
             letterSpacing: "0.08em", color: C.textMuted, marginBottom: 12,
           }}>
-            {t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
+            {availableActiveModules.length > 0
+              ? (unlockedActiveModules.length === 0
+                ? `Fisioterapia Clínica — Ative até ${maxModules} especialidades (Trial)`
+                : `Fisioterapia Clínica — ${unlockedActiveModules.length} de ${maxModules} especialidades ativas`)
+              : t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
           </div>
           {!hydrated ? (
             <div style={{
@@ -785,6 +791,7 @@ function FisioSubModulePicker({
           ) : (
             <>
               {unlockedActiveModules.map(renderModuleCard)}
+              {availableActiveModules.map(renderModuleCard)}
             </>
           )}
 
