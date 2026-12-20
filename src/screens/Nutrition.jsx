@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { formatDateBR } from "../core/reports/reportSanitizer";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import Accordion from "../components/Accordion";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import { AudioField, BodyMap, EvaSlider, TagSelect, SingleSelect, Row, HonorariosCard, NumericField } from "../components";
@@ -440,6 +441,7 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
 
   const handleSaveAssessment = () => {
     if (!sid) return;
+    if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; }
     handleSave();
     const entry = {
       id: Date.now(), data: new Date().toISOString().slice(0,10),

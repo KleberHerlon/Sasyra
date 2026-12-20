@@ -16,6 +16,7 @@ import PatientIdentification from "../components/PatientIdentification";
 import BridgeAlerts from "../components/BridgeAlerts";
 import HelpTips from "../components/HelpTips";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 
 const C = {
   bg:"#F5F0EB",surface:"#FCFAF7",card:"#FCFAF7",cardAlt:"#F0EBE5",
@@ -500,6 +501,10 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
   // ── Save Assessment History ──────────────────────────────────────────────
   const handleSaveAssessment = () => {
     if (!sid) return;
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return;
+    }
     handleSave();
     const entry = {
       id: Date.now(),

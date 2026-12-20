@@ -8,6 +8,7 @@ import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { detectLocalDor, detectCaraterDorChips } from "../utils/clinicalDetection.js";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { formatDateBR } from "../core/reports/reportSanitizer";
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
@@ -694,6 +695,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
   const persistNeuro = (overrides = {}) => {
     if (!sid) return null;
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return null;
+    }
     const payload = buildNeuroPayload(overrides);
     saveNeuroData(sid, payload);
     try { localStorage.setItem(`neuro_scales_${sid}`, JSON.stringify(payload.savedScales || [])); } catch {}
@@ -990,6 +995,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
   // ── Assessment history helpers ────────────────────────────────────────────────
   const saveAssessment = () => {
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return false;
+    }
     const nowIso = new Date().toISOString();
     const todayStr = nowIso.slice(0, 10);
     const coreFields = {

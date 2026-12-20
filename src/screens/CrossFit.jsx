@@ -11,6 +11,7 @@ import { CIF } from "../data/cif.js";
 import PatientIdentification from "../components/PatientIdentification";
 import HelpTips from "../components/HelpTips";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 
 const C = {
   bg:"#0E141B",surface:"#111822",card:"#19243A",cardAlt:"#162030",
@@ -363,6 +364,10 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
 
   const handleSaveAssessment = () => {
     if (!sid) return;
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return;
+    }
     handleSave();
     const entry = {
       id: Date.now(), data: new Date().toISOString().slice(0,10),

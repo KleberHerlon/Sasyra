@@ -284,3 +284,33 @@ Verificação e Deploy:
   - `codeVersion`: `trial-credit-fix-v9`
   - Worker Version ID: `7ac6e369-bac2-4e90-8b4b-1627f43e63e1`
   - Frontend bundle hash: `index-BWY8YOgY.js`
+
+---
+
+## 9ª rodada (2026-12-20): trava integral somente leitura (Trial encerrado) + alinhamento comercial/jurídico
+
+### Estado
+- **Bloqueio de escrita no Trial encerrado (saldo 0 ou > 7 dias):**
+  - **Frontend:** `Orthopedics.jsx` (`saveAssessment`, `addLog`, `submitRetificar` + navegação silenciosa), `ProductionApp.jsx` (`saveExpressAssessment`), `Neuro.jsx` (`persistNeuro`, `saveAssessment`), `CardioRespiratory.jsx` (`persistCardio`) e `handleSaveAssessment` em `CrossFit.jsx`, `Pediatria.jsx`, `Nutrition.jsx`, `OccupationalTherapy.jsx` e `PhysicalEducation.jsx` agora consultam `isTrialReadOnly()` / `trialStatus?.isOver` **antes** de mutar estado React/localStorage e disparam `notifyTrialReadOnlyBlocked()` (modal "Escolher plano"), impedindo que avaliação ou evolução apareçam na tela ou no relatório após tentativa bloqueada.
+  - **Servidor (Postgres/Supabase):** criada a migration idempotente `supabase/migrations/20261220_trial_readonly_server_guard.sql` (espelhada em `supabase/staging_schema.sql`) com `sasyra_enforce_trial_writable()` e triggers `BEFORE INSERT OR UPDATE` em todas as 13 tabelas clínicas (`patients`, `assessments`, `logs`, `appointments`, `transacoes`, `module_data`, `patient_access`, `patient_plans`, `pe_assessments`, `pe_treinos`, `pe_pse_sessions`, `patient_clinical_events`, `clinical_addenda`), rejeitando com `TRIAL_READ_ONLY` (`ERRCODE = 'P0001'`).
+- **Copy comercial, planos e termos (`src/i18n/core.js`, `src/data/plans.js`, `src/screens/Plans.jsx`, `src/screens/LegalPage.jsx`, `src/ProductionApp.jsx`):**
+  - Removida qualquer sugestão de 3 módulos no Trial no topo de `/plans`; visitante sem login não vê badge `Trial (X/5)` nem `Plano Atual`.
+  - Mantidos preços (`Essencial R$ 69,90/mês · 30 IA`, `Combo 2 R$ 119,90/mês · 60 IA`, `All Access R$ 149,90/mês · 120 IA`), descontos (`10%` trimestral, `20%` anual), `81 testes`, `42 com vídeo`, `96 escalas`, sem IA ilimitada e exigindo confirmação de e-mail antes do acesso.
+  - Termos, Privacidade, Consentimento e Rodapé distinguem portabilidade gratuita em tela, cópia em texto simples e `.txt`/JSON (inclusive no Trial encerrado / cancelamento) vs. PDF timbrado, impressão formatada e envio por WhatsApp exclusivos dos planos pagos.
+
+### Provas
+- `npm test`: **44 arquivos, 875 testes passando** (inclui `src/core/__tests__/trialWriteGuard.test.js` validando saldo 0 sem alteração de contagens em `patients`/`assessments`/`logs`/`appointments`, disparo de `sasyra-trial-readonly-blocked`, presença das travas nos módulos, migration SQL e copy comercial/jurídica).
+- `npm run build`: **OK** (`dist/assets/index-DEhaSzPS.js`).
+- Deploy staging (`npx wrangler deploy --env staging`):
+  - Preview: `https://sasyra-staging.relatos.workers.dev`
+  - `codeVersion`: `trial-credit-fix-v10`
+  - Worker Version ID: `050b91e5-5b86-450c-9548-ce807e91dee3`
+  - Frontend bundle hash: `index-DEhaSzPS.js`
+- Nenhuma chamada de geração de IA foi executada em `trial01` (saldo 1) nem em `trial02` (saldo 0) durante as correções.
+
+### Riscos e próximos testes
+- **Risco pendente de banco:** aplicar `supabase/migrations/20261220_trial_readonly_server_guard.sql` no SQL Editor do Supabase **Staging** (e posteriormente Produção antes do release) para ativar os triggers `trg_trial_readonly_*` no Postgres.
+- **Próximos testes (gate de staging):**
+  1. Com `trial02` (saldo 0): tentar criar/editar paciente, salvar avaliação, registrar evolução, agendar na Agenda e lançar no Financeiro → todos devem abrir o modal de planos e manter contagens idênticas após F5; leitura, relatório em tela, copiar texto e `.txt` devem continuar liberados; PDF/impressão/WhatsApp bloqueados.
+  2. Visitante anônimo em `/plans`: confirmar que não aparece `Trial 0/5` nem `Plano Atual`, e que o topo descreve corretamente até 2 módulos no Trial e 1/2/3 módulos nos planos pagos.
+  3. Validar `trial01` (saldo 1 restante) apenas quando o gate de somente leitura acima estiver 100% aprovado.

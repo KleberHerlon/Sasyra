@@ -27,6 +27,7 @@ import {
   Zap,
 } from "lucide-react";
 import ClinicalVideoLibraryModal from "../components/ClinicalVideoLibraryModal";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import {
   EvaSlider, TagSelect, SingleSelect, AudioField, useProgress, Section, Row, Field,
   useMediaQuery, GonioRow, MRCRow, MUSCLES, JOINTS, MVMT, getRef, isOutOfRange,
@@ -518,8 +519,12 @@ export default function Orthopedics({
   const fisicoDone = Boolean(marcha || edema || palpacao || (postura?.length > 0) || (forca?.some(f => f?.value)));
   const { steps: progSteps, pct: progPct } = useProgress(pt, queixa, isEvaValid ? evaMov : null, gonio, hasFilledTests ? tests : {}, kb, fisicoDone);
 
-  const saveAssessment = () => {
-    if (!pid) return;
+  const saveAssessment = (opts = {}) => {
+    if (!pid) return false;
+    if (isTrialReadOnly()) {
+      if (!opts?.silent) notifyTrialReadOnlyBlocked();
+      return false;
+    }
     if (saveGuardRef.current) return;
     saveGuardRef.current = true;
     setTimeout(() => { saveGuardRef.current = false; }, 1200);
@@ -716,6 +721,10 @@ export default function Orthopedics({
   };
 
   const addLog = () => {
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return false;
+    }
     const nowIso = new Date().toISOString();
     const recordedBy = {
       nome: user?.nome || "Fisioterapeuta",
@@ -780,6 +789,10 @@ export default function Orthopedics({
   };
 
   const submitRetificar = () => {
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return false;
+    }
     if (!retificarForm.ciente || !retificarForm.texto.trim()) return;
     const retEntry = {
       at: new Date().toISOString(),
@@ -907,7 +920,7 @@ export default function Orthopedics({
   const rfEval = evaluateRedFlags(selectedRedFlags, "ortopedica");
 
   const navItems = [
-    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment(); onBackToPatients?.(); }, active: false },
+    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment({ silent: true }); onBackToPatients?.(); }, active: false },
     { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: onOpenAgenda, active: false },
     { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: onOpenFinanceiro, active: false },
     { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => setTab("avaliacao"), active: tab === "avaliacao" },
@@ -1062,7 +1075,7 @@ export default function Orthopedics({
                 {onBackToModules && (
                   <button
                     type="button"
-                    onClick={() => { if (pid) saveAssessment(); onBackToModules(); }}
+                    onClick={() => { if (pid) saveAssessment({ silent: true }); onBackToModules(); }}
                     style={ghostBtn({ padding: "5px 8px", fontSize: 11, whiteSpace: "nowrap", gap: 4 })}
                     title={t("nav.modulesTooltip")}
                   >
@@ -1227,7 +1240,7 @@ export default function Orthopedics({
               {onBackToModules && (
                 <button
                   type="button"
-                  onClick={() => { setMobileMenuOpen(false); if (pid) saveAssessment(); onBackToModules(); }}
+                  onClick={() => { setMobileMenuOpen(false); if (pid) saveAssessment({ silent: true }); onBackToModules(); }}
                   style={{ width: "100%", minHeight: 44, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 6, textAlign: "left" }}
                 >
                   <LayoutGrid size={16} strokeWidth={1.75} style={{ color: C.textSub }} /> Especialidade / Módulos

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { formatDateBR, formatDecimalBR } from "../core/reports/reportSanitizer";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import CifAndHonorarios from "../components/CifAndHonorarios";
@@ -290,6 +291,10 @@ export default function CardioRespiratory({ user, student, students, allPatients
 
   const persistCardio = (overrides = {}) => {
     if (!sid) return null;
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return null;
+    }
     const payload = buildCardioPayload(overrides);
     saveCardioData(sid, payload);
     try { localStorage.setItem(`cardio_scales_${sid}`, JSON.stringify(payload.savedScales || [])); } catch {}

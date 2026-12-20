@@ -27,12 +27,12 @@ const LEGAL_CONTENT = {
         body: "Os registros clínicos e laudos emitidos pelo SASYRA estruturam a identificação obrigatória do profissional responsável (Nome Completo e número de registro no CREFITO), identificação do paciente, anamnese, exame físico, escalas funcionais e registro cronológico com data e hora nas evoluções. Nos termos da Resolução COFFITO nº 414/2012, compete ao profissional ou clínica Controladora manter a guarda dos prontuários pelo prazo legal mínimo de 5 (cinco) anos.",
       },
       {
-        heading: "5. Trial Gratuito, Assinaturas, Arrependimento (CDC) e Cancelamento Sem Burocracia",
-        body: "Novas contas recebem acesso ao Trial Gratuito (7 dias ou até 5 análises completas com IA). Planos pagos (1 Especialidade, Combo 2 Especialidades ou All Access) renovam-se conforme a periodicidade contratada (mensal, trimestral ou anual). O assinante pode cancelar a renovação a qualquer momento, sem multa e sem burocracia, diretamente em Configurações da Assinatura dentro da plataforma ou pelo e-mail contato@sasyra.com.br, garantido o direito de arrependimento em até 7 (sete) dias corridos da contratação inicial (Art. 49 do Código de Defesa do Consumidor).",
+        heading: "5. Trial Gratuito, Planos, Limites de IA, Pagamento e Cancelamento Sem Burocracia",
+        body: "Novas contas recebem acesso ao Trial Gratuito (7 dias ou até 5 avaliações com IA em até 2 módulos ativos, sem cartão de crédito), mediante confirmação de e-mail antes do acesso. Ao atingir 5 avaliações com IA ou 7 dias, a conta entra em modo somente leitura (leitura, cópia em texto simples e exportação .txt preservadas; novas gravações bloqueadas até contratação). Os planos pagos incluem: Essencial / 1 Especialidade (R$ 69,90/mês, 1 módulo e 30 análises de IA/mês), Combo 2 Especialidades (R$ 119,90/mês, 2 módulos e 60 análises de IA/mês) e All Access (R$ 149,90/mês, 3 módulos ativos, futuras atualizações e 120 análises de IA/mês), com descontos de 10% no ciclo trimestral e 20% no ciclo anual. Pagamentos e cobranças são processados por gateways certificados (Asaas/Stripe), sem cobrança automática durante o Trial; ao atingir o limite mensal de IA, novas análises não são cobradas sem confirmação expressa, mantendo o prontuário acessível. O assinante pode cancelar a renovação a qualquer momento, sem multa e sem burocracia, diretamente em Configurações da Assinatura ou pelo e-mail contato@sasyra.com.br, garantido o direito de arrependimento em até 7 (sete) dias corridos da contratação inicial (Art. 49 do CDC).",
       },
       {
         heading: "6. Garantia Expressa de Portabilidade e Download Completo no Cancelamento",
-        body: "Fica expressamente garantido ao assinante que, em caso de cancelamento da assinatura ou término do período de testes, o SASYRA não reterá nem bloqueará seus registros clínicos: o profissional manterá acesso irrestrito e gratuito à ferramenta de exportação completa (em Configurações da Assinatura) para realizar o download integral de todos os seus prontuários, avaliações, escalas, evoluções e laudos em formato legível (Dossiê PDF/HTML para impressão e backup estruturado JSON), assegurando o cumprimento integral do prazo legal mínimo de guarda de 5 (cinco) anos exigido pelo COFFITO.",
+        body: "Fica expressamente garantido ao assinante que, em caso de cancelamento da assinatura ou término do Trial Gratuito (modo somente leitura), o SASYRA não reterá nem bloqueará seus registros clínicos: o profissional manterá acesso irrestrito e gratuito à visualização na tela, cópia em texto simples e exportação integral em texto puro (.txt) e backup estruturado (JSON) para cumprir o prazo legal mínimo de guarda de 5 (cinco) anos exigido pelo COFFITO. Recursos avançados de formatação (PDF timbrado, impressão formatada e envio direto por WhatsApp ao paciente ou médico) são exclusivos dos planos pagos.",
       },
       {
         heading: "7. Propriedade Intelectual, Uso Aceitável e Foro",
@@ -60,7 +60,7 @@ const LEGAL_CONTENT = {
       },
       {
         heading: "5. Portabilidade, Download no Cancelamento e Guarda Legal de 5 Anos (COFFITO)",
-        body: "Mesmo após solicitação de cancelamento da assinatura, o assinante Controlador possui direito garantido e funcional de realizar a exportação e o download completo de todos os prontuários, avaliações, evoluções e laudos em formato legível (PDF/HTML e JSON) na seção Configurações da Assinatura, sem bloqueio ou cobrança adicional, garantindo a continuidade da guarda documental mínima de 5 anos exigida pela Resolução COFFITO nº 414/2012.",
+        body: "Mesmo após solicitação de cancelamento da assinatura ou encerramento do Trial (modo somente leitura), o assinante Controlador possui direito garantido e funcional de realizar a exportação e o download gratuito de todos os prontuários, avaliações, evoluções e laudos em texto simples (.txt) e backup estruturado (JSON) na seção Configurações da Assinatura e nos relatórios em tela, garantindo a continuidade da guarda documental mínima de 5 anos exigida pela Resolução COFFITO nº 414/2012. A emissão de PDF timbrado, impressão formatada e envio por WhatsApp são exclusivos de planos pagos.",
       },
       {
         heading: "6. Direitos dos Titulares e Encarregado pelo Tratamento de Dados (DPO)",
@@ -84,7 +84,7 @@ const LEGAL_CONTENT = {
       },
       {
         heading: "4. Portabilidade Garantida e Guarda Mínima COFFITO (5 Anos)",
-        body: "O assinante declara ciência de que pode cancelar sua assinatura a qualquer momento sem burocracia e exercer imediatamente o download/exportação integral de todos os prontuários, avaliações, evoluções e laudos (em PDF/HTML legível e JSON), mantendo autonomia para cumprir a guarda mínima de 5 anos prevista na Resolução COFFITO nº 414/2012. Solicitações de privacidade e revogação podem ser enviadas para",
+        body: "O assinante declara ciência de que pode cancelar sua assinatura a qualquer momento sem burocracia e exercer imediatamente a visualização, cópia em texto simples e exportação integral de todos os prontuários, avaliações, evoluções e laudos em texto simples (.txt) e JSON (sendo PDF timbrado, impressão e envio por WhatsApp exclusivos de planos pagos), mantendo autonomia para cumprir a guarda mínima de 5 anos prevista na Resolução COFFITO nº 414/2012. Solicitações de privacidade e revogação podem ser enviadas para",
         emailKey: "privacy",
         bodyAfter: ".",
       },

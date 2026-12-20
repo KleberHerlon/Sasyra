@@ -39,7 +39,7 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { clearCache } from "./data/supabaseService";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
-import { TRIAL_READ_ONLY_EVENT } from "./core/licensing/trialWriteGuard";
+import { TRIAL_READ_ONLY_EVENT, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
 import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
@@ -1369,7 +1369,7 @@ export default function Sasyra() {
     setPaywallMode("report");
     setPaywallFeature({
       name: "Exportação de Relatório Completo",
-      desc: "No Trial Gratuito você testa todas as avaliações e IA. Faça upgrade para um plano pago (a partir de R$ 69,90/mês) para imprimir e exportar relatórios clínicos completos.",
+      desc: "No Trial Gratuito você pode visualizar o relatório na tela, copiar em texto simples e exportar em .txt. Faça upgrade para um plano pago (a partir de R$ 69,90/mês) para gerar PDF timbrado, imprimir e enviar ao paciente ou médico pelo WhatsApp.",
     });
     setPaywallOpen(true);
   }, []);
@@ -1450,6 +1450,10 @@ export default function Sasyra() {
   useEffect(() => { if (trialStatus?.isOver) return; const t = setTimeout(() => { try { localStorage.setItem("sasyra_logs", JSON.stringify(logs)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [logs, trialStatus?.isOver]);
 
   const saveExpressAssessment = (expressData) => {
+    if (trialStatus?.isOver) {
+      notifyTrialReadOnlyBlocked();
+      return false;
+    }
     if (!pt.id && !pt.nome) return;
     const pid = pt.id || pt.nome;
     const vs = expressData.vitalSigns;
