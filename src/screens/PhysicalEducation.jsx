@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { formatDateBR } from "../core/reports/reportSanitizer";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import YouTube from "react-youtube";
 import Accordion from "../components/Accordion";
@@ -539,6 +540,7 @@ export default function PhysicalEducation({ student, students, onSelectStudent, 
   useEffect(() => { if (sid) localStorage.setItem(`pe_dct_${sid}`, JSON.stringify(diagnosticoCinesio)); }, [diagnosticoCinesio, sid]);
 
   const handleSaveAssessment = (assessmentData) => {
+    if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; }
     const sid = student.id || student.nome;
     const id = activeAssessmentId || `av-${Date.now()}`;
     const assessment = { id, data: new Date().toISOString().slice(0, 10), ...assessmentData };

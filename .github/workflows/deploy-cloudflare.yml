@@ -1,0 +1,94 @@
+name: Deploy Cloudflare (staging + produção)
+
+# Publica automaticamente:
+#  - push/merge em `develop`  -> ambiente de TESTE (staging): https://sasyra-staging.relatos.workers.dev
+#  - push/merge em `main`     -> PRODUÇÃO: https://sasyra.com.br (www -> apex)
+#
+# NUNCA commit direto em `main`. Fluxo obrigatório:
+#   develop -> deploy staging -> validação/QA -> PR develop -> main -> deploy produção.
+
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+jobs:
+  deploy-staging:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Staging usa UM Supabase separado do de produção. Se qualquer secret
+      # estiver ausente, falha aqui com mensagem clara (nunca cai no build).
+      - name: Validate staging secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL_STAGING }}
+          SUPABASE_ANON: ${{ secrets.VITE_SUPABASE_ANON_KEY_STAGING }}
+        run: |
+          missing=""
+          [ -z "$CF_TOKEN" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$CF_ACCOUNT" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$SUPABASE_URL" ] && missing="$missing VITE_SUPABASE_URL_STAGING"
+          [ -z "$SUPABASE_ANON" ] && missing="$missing VITE_SUPABASE_ANON_KEY_STAGING"
+          if [ -n "$missing" ]; then
+            echo "::error::Faltam secrets no GitHub Actions:$missing"
+            echo "::error::Adicione em Settings → Secrets and variables → Actions antes de publicar o staging."
+            exit 1
+          fi
+          echo "OK: secrets de staging presentes (Cloudflare + Supabase staging)."
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Staging NUNCA usa VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (produção).
+      - name: Build (staging → Supabase staging)
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL_STAGING }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY_STAGING }}
+
+      - name: Deploy to Cloudflare (staging)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --env staging
+
+  deploy-production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Deploy to Cloudflare (produção)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

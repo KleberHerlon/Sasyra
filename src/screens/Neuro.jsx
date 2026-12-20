@@ -8,6 +8,7 @@ import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { detectLocalDor, detectCaraterDorChips } from "../utils/clinicalDetection.js";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { formatDateBR } from "../core/reports/reportSanitizer";
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
@@ -27,6 +28,7 @@ import ClinicalVideoLibraryModal from "../components/ClinicalVideoLibraryModal";
 import { NEURO_TESTES, NEURO_SCALE_VIDEOS } from "../data/clinicalVideos";
 import BridgeAlerts from "../components/BridgeAlerts";
 import HelpTips from "../components/HelpTips";
+import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 const C = {
   bg: "var(--bg)",
   surface: "var(--surface)",
@@ -482,7 +484,7 @@ function buildDemoNeuroSessions() {
 // ── Main component ───────────────────────────────────────────────────────────
 export default function Neuro({ user, student, students, logs, onSelectStudent, onAddStudent, onUpdateStudent, onUpdateStudentById, onDeleteStudent,
   plan, onUpgrade, canUseFeature, tryFeature, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, currentModuleId, allPatients,
-  onAgenda, onFinanceiro, onSubscription, planLabel,
+  onAgenda, onFinanceiro, onSubscription, planLabel, canExportFullReport = true, onPaywallExport,
 }) {
   const resolvedUser = useMemo(() => {
     if (user?.id || user?.nome) return user;
@@ -693,6 +695,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
   const persistNeuro = (overrides = {}) => {
     if (!sid) return null;
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return null;
+    }
     const payload = buildNeuroPayload(overrides);
     saveNeuroData(sid, payload);
     try { localStorage.setItem(`neuro_scales_${sid}`, JSON.stringify(payload.savedScales || [])); } catch {}
@@ -989,6 +995,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
   // ── Assessment history helpers ────────────────────────────────────────────────
   const saveAssessment = () => {
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return false;
+    }
     const nowIso = new Date().toISOString();
     const todayStr = nowIso.slice(0, 10);
     const coreFields = {
@@ -1765,7 +1775,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             </div> {enhancer.aiRes && (
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
                 <div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div>
-                <pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre>
+                <ClinicalAiFormattedText text={enhancer.aiRes} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} showDisclaimer={false} />
                 <div style={{marginTop:10,padding:"8px 10px",borderRadius:8,background:C.amberBg,border:`1px solid ${C.amber}40`,color:C.amber,fontSize:11,lineHeight:1.5}}>
                   {AI_CLINICAL_DISCLAIMER_PT}
                 </div>
@@ -1799,7 +1809,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             accent={C.purple}
             mode="evolucao"
           />
-          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" />
+          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
             <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
           </div>
@@ -1824,7 +1834,8 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             cifList={cifAuto}
             moduleLabel="Neurofuncional"
             colors={neuroColors}
-            canExportFullReport={true}
+            canExportFullReport={canExportFullReport}
+            onPaywallExport={onPaywallExport}
           />
         )}
 

@@ -140,6 +140,7 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
       patientName: "Paciente QA",
       queixa: "Hemiparesia direita pós-AVC com déficit de equilíbrio (BBS 28/56)",
       summaryText: "Queixa: Hemiparesia direita pós-AVC\nBBS 28/56",
+      recoveryPollTimeoutMs: 0,
       quotaHandler: ({ phase }) => {
         if (phase === "check") return { allowed: true, deferredCommit: true };
         if (phase === "commit") {
@@ -249,6 +250,7 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
       queixa: "Hemiparesia espástica à direita pós-AVC com desequilíbrio e uso de bengala",
       summaryText: "Queixa: Hemiparesia espástica à direita pós-AVC, marcha hemiparética com bengala\nEVA Mov: 4/10\nLado Afetado: Direito",
       appliedScales,
+      recoveryPollTimeoutMs: 0,
     });
 
     expect(capturedPayload.escalas_aplicadas).toHaveLength(2);

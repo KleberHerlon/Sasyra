@@ -14,6 +14,7 @@ import { createClient } from "@supabase/supabase-js";
 import { saveAnalysis, listAnalyses, getTokenSummary } from "./memoryStore.js";
 import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../src/core/ai/lgpdAnonymizer.js";
+import { isValidAiText, stripRawUrls } from "../src/core/ai/aiValidation.js";
 import { verifyAuthAndQuota, recordAIUsage } from "./authQuotaService.js";
 import {
   createCheckoutSession,
@@ -116,8 +117,9 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
   };
 }
 
-const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
-const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+// Modelo comprovadamente disponível (validado em staging): gemini-3.5-flash-lite.
+const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"];
 const GEMINI_TIMEOUT_MS = 15000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
@@ -282,7 +284,7 @@ app.post("/api/anthropic", async (req, res) => {
       }
     }
 
-    if (!result) {
+    if (!result || !isValidAiText(result.text)) {
       const errMsg = lastErr?.message || CLINICAL_AI_UNAVAILABLE_MSG;
       if (lastErr?.status === 429 || /\b429\b|RESOURCE_EXHAUSTED|rate.?limit/i.test(errMsg)) {
         return res.status(429).json({
@@ -298,6 +300,9 @@ app.post("/api/anthropic", async (req, res) => {
         retryable: true,
       });
     }
+
+    // Nunca descontar crédito de resposta vazia/inválida; e remover URLs cruas.
+    result = { ...result, text: stripRawUrls(result.text) };
 
     await recordAIUsage({
       supabaseClient: supabaseAdmin,

@@ -88,6 +88,33 @@ export function clearSavedAIAnalysis(moduleId, patientId) {
   } catch {}
 }
 
+function syncServerQuotaToClient(quota) {
+  if (!quota || typeof quota.used !== "number") return false;
+  if (typeof localStorage === "undefined" || typeof window === "undefined") return false;
+  try {
+    const raw = localStorage.getItem("sasyra_subscription");
+    const cur = raw ? JSON.parse(raw) : {};
+    const next = {
+      ...cur,
+      ...(quota.plan ? { plan: quota.plan } : {}),
+      aiAnalysesUsed: quota.used,
+      ...(quota.currentMonth ? { aiPeriodStart: quota.currentMonth } : {}),
+      ...(quota.plan === "trial" ? { trialEvaluationsUsed: quota.used } : {}),
+    };
+    localStorage.setItem("sasyra_subscription", JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent("sasyra-sub-changed"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function requestSubscriptionRefresh() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sasyra-sub-refresh"));
+  }
+}
+
 export async function analyzeClinicalSnapshot({
   moduleId = "fisioterapia",
   specialty = "fisioterapia",
@@ -102,6 +129,9 @@ export async function analyzeClinicalSnapshot({
   quotaHandler = null,
   forceOverage = false,
   allowFallback = true,
+  onRecovering = null,
+  recoveryPollTimeoutMs,
+  recoveryPollIntervalMs,
   signal,
 }) {
   let deferredCommit = false;
@@ -157,11 +187,13 @@ export async function analyzeClinicalSnapshot({
   let result;
   try {
     result = await runAIAnalysis({
-      model: "gemini-3.8-flash",
+      model: "gemini-3.5-flash-lite",
       max_tokens: 4096,
       specialty,
       language: activeLanguage,
       _patientName: "Paciente Anonimizado",
+      _patientId: patientId,
+      _moduleId: moduleId,
       _queixa: cleanComplaint,
       escalas_aplicadas: escalasAplicadas,
       system: isEnglish
@@ -173,7 +205,7 @@ export async function analyzeClinicalSnapshot({
           ? `Based on the anonymized read-only clinical EHR data below, generate a complete evidence-based clinical analysis:\n\nCLINICAL DATA:\n${contextText}${scalesPromptSection}`
           : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário), gere uma análise completa baseada em evidências científicas:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextText}${scalesPromptSection}`,
       }],
-    }, signal);
+    }, signal, onRecovering, { pollTimeoutMs: recoveryPollTimeoutMs, pollIntervalMs: recoveryPollIntervalMs });
   } catch (err) {
     if (err?.name === "AbortError" || err?.status === 401 || err?.status === 403) {
       throw err;
@@ -206,8 +238,14 @@ export async function analyzeClinicalSnapshot({
   }
 
   // Nunca descontar cota/créditos quando a requisição falhar ou entrar em contingência local
+  if (result?.quota && !result?.fallback) {
+    syncServerQuotaToClient(result.quota);
+  }
   if (deferredCommit && typeof quotaHandler === "function" && !result?.fallback) {
     await quotaHandler({ moduleId, forceOverage, phase: "commit", result });
+  }
+  if (!result?.quota) {
+    requestSubscriptionRefresh();
   }
 
   if (patientId && result?.text) {

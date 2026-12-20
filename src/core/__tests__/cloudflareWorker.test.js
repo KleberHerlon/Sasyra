@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { handleWorkerRequest } from "../../../worker/index.js";
 
-function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "trial" } = {}) {
+function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "trial", aiAnalysesRows = [] } = {}) {
   const aiInserts = [];
   const subUpdates = [];
   const billingEvents = [];
@@ -57,11 +57,18 @@ function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "t
         };
       }
       if (table === "ai_analyses") {
+        const builder = {
+          eq: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          then: (resolve) => resolve({ data: aiAnalysesRows, error: null }),
+        };
         return {
           insert: vi.fn(async (payload) => {
             aiInserts.push(payload);
             return { error: null };
           }),
+          select: vi.fn(() => builder),
         };
       }
       if (table === "billing_events") {
@@ -132,7 +139,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       capturedGeminiBody = JSON.parse(opts.body);
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "Raciocínio clínico OK — b28016.3" }] } }],
+          candidates: [{ content: { parts: [{ text: "Raciocínio clínico estruturado com base em evidências: diagnóstico funcional de entorse de LCA, dor EVA 7/10, com CIF b28016.3 e plano de reabilitação em fases progressivas de controle motor e fortalecimento." }] } }],
           usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
@@ -254,7 +261,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(await spaRes.text()).toBe("SPA:/dashboard");
   });
 
-  it("faz retry com backoff de 1s e fallback para gemini-3.6-flash quando modelo primário retorna HTTP 503", async () => {
+  it("faz retry com backoff de 1s no modelo primário quando Gemini retorna HTTP 503 transitório", async () => {
     const supabaseClient = createMockSupabase();
     const calledUrls = [];
     const sleepCalls = [];
@@ -262,9 +269,11 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       sleepCalls.push(ms);
     });
 
+    let attempt = 0;
     const fetchMock = vi.fn(async (url) => {
       calledUrls.push(url);
-      if (url.includes("gemini-3.8-flash")) {
+      attempt += 1;
+      if (attempt === 1) {
         return new Response(
           JSON.stringify({ error: { code: 503, message: "High demand", status: "UNAVAILABLE" } }),
           { status: 503, headers: { "Content-Type": "application/json" } }
@@ -272,7 +281,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       }
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "Plano clínico fallback OK" }] } }],
+          candidates: [{ content: { parts: [{ text: "Plano clínico fallback OK — conduta baseada em evidências com fases de reabilitação: Fase 1 controle álgico e ganho de ADM, Fase 2 fortalecimento progressivo e treino funcional, Fase 3 retorno à atividade." }] } }],
           usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 40 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
@@ -299,9 +308,9 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.model).toBe("gemini-3.6-flash");
+    expect(body.model).toBe("gemini-3.5-flash-lite");
     expect(body.content[0].text).toContain("Plano clínico fallback OK");
-    expect(calledUrls).toHaveLength(3); // 2x gemini-3.8-flash + 1x gemini-3.6-flash
+    expect(calledUrls).toHaveLength(2); // 2 tentativas do mesmo modelo
     expect(sleepCalls).toEqual([1000]);
     expect(supabaseClient.aiInserts).toHaveLength(1);
   });
@@ -344,8 +353,186 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
     );
     expect(body.error).not.toMatch(/\/api\/anthropic|wrangler|chave|gemini/i);
-    expect(sleepCalls).toEqual([1000, 1000, 1000]);
+    expect(sleepCalls).toEqual([1000]);
     expect(supabaseClient.aiInserts).toHaveLength(0);
+  });
+
+  it("não desconta cota quando Gemini responde HTTP 200 com texto vazio/inválido", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "" }] } }],
+          usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          messages: [{ role: "user", content: "Paciente com lombalgia EVA 6/10." }],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(503);
+    expect(supabaseClient.aiInserts).toHaveLength(0);
+    expect(supabaseClient.subUpdates).toHaveLength(0);
+  });
+
+  it("Gemini falha (503) → DeepSeek sucesso: consome exatamente 1 via DeepSeek", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async (url) => {
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(
+          JSON.stringify({ error: { code: 503, message: "Model overloaded", status: "UNAVAILABLE" } }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      // deepseek
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "# Resumo do caso\n- Lombalgia crônica EVA 6/10 com limitação funcional e restrição de ADM.\n\n# Conduta e plano de tratamento\n- Fase 1: modulação álgica e ganho de ADM; Fase 2: fortalecimento." } }],
+          usage: { prompt_tokens: 60, completion_tokens: 35 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({ specialty: "fisioterapia", language: "pt-BR", messages: [{ role: "user", content: "Lombalgia crônica." }] }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key", DEEPSEEK_API_KEY: "sk-mock" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.model).toBe("deepseek-chat");
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+    expect(supabaseClient.subUpdates).toHaveLength(1);
+  });
+
+  it("Gemini vazio (200 sem texto) → DeepSeek sucesso: não interrompe no vazio", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async (url) => {
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: "" }] } }], usageMetadata: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "# Resumo do caso\n- Entorse de tornozelo com dor EVA 5/10 e edema.\n\n# Conduta e plano de tratamento\n- Fase 1: controle de edema e carga parcial." } }],
+          usage: { prompt_tokens: 50, completion_tokens: 30 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({ specialty: "fisioterapia", language: "pt-BR", messages: [{ role: "user", content: "Entorse de tornozelo." }] }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key", DEEPSEEK_API_KEY: "sk-mock" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.model).toBe("deepseek-chat");
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+  });
+
+  it("desconta cota normalmente quando Gemini responde texto clínico válido", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "# Resumo do caso\n- Lombalgia crônica EVA 6/10 com limitação funcional.\n\n# Conduta e plano de tratamento\n- Fase 1: modulação álgica e ganho de ADM." }] } }],
+          usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 35 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({
+          specialty: "fisioterapia",
+          language: "pt-BR",
+          messages: [{ role: "user", content: "Paciente com lombalgia EVA 6/10." }],
+        }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+    expect(supabaseClient.subUpdates).toHaveLength(1);
+  });
+
+  it("GET /api/ai/latest devolve a última análise gravada (moduleId/patientId) com texto válido", async () => {
+    const savedText =
+      "# Resumo do caso\n- Entorse em MID com suspeita de LCA, EVA 7/10 e limitação funcional.\n\n" +
+      "# Conduta e plano de tratamento\n- Fase 1: controle álgico e ganho de ADM; Fase 2: fortalecimento.";
+    const supabaseClient = createMockSupabase({
+      aiAnalysesRows: [
+        {
+          id: 1,
+          patient_id: null,
+          module_id: "ortopedica",
+          model: "gemini-3.5-flash-lite",
+          response_text: savedText,
+          created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        },
+      ],
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/ai/latest?moduleId=ortopedica&patientId=123", {
+        method: "GET",
+        headers: { Authorization: "Bearer valid-jwt" },
+      }),
+      {},
+      null,
+      { supabaseClient }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.found).toBe(true);
+    expect(body.responseText).toContain("Resumo do caso");
+    expect(body.moduleId).toBe("ortopedica");
   });
 
   it("responde GET /api/tokens com HTTP 200 e resumo estruturado sem retornar 404", async () => {
@@ -365,7 +552,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     });
   });
 
-  it("aplica AbortSignal.timeout(15000) e faz fallback imediato em TimeoutError sem dormir ou descontar cota extra", async () => {
+  it("aplica AbortSignal.timeout(15000) e, em TimeoutError, NÃO desconta cota", async () => {
     const supabaseClient = createMockSupabase();
     const calledModels = [];
     const seenSignals = [];
@@ -375,18 +562,9 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     const fetchMock = vi.fn(async (url, opts) => {
       calledModels.push(url);
       seenSignals.push(Boolean(opts?.signal));
-      if (url.includes("gemini-3.8-flash")) {
-        const err = new Error("The operation timed out");
-        err.name = "TimeoutError";
-        throw err;
-      }
-      return new Response(
-        JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "Plano clínico via fallback rápido OK" }] } }],
-          usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 35 },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
+      const err = new Error("The operation timed out");
+      err.name = "TimeoutError";
+      throw err;
     });
 
     const res = await handleWorkerRequest(
@@ -404,12 +582,11 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
     );
 
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.model).toBe("gemini-3.6-flash");
+    expect(res.status).toBe(503);
     expect(seenSignals.every(Boolean)).toBe(true);
-    expect(calledModels).toHaveLength(2); // fallback imediato após timeout de gemini-3.8-flash
+    expect(calledModels).toHaveLength(1);
     expect(sleepCalls).toHaveLength(0);
-    expect(supabaseClient.aiInserts).toHaveLength(1);
+    expect(supabaseClient.aiInserts).toHaveLength(0);
+    expect(supabaseClient.subUpdates).toHaveLength(0);
   });
 });

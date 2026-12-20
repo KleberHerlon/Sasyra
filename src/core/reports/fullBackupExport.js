@@ -455,6 +455,52 @@ function triggerFileDownload(content, filename, mimeType) {
   return true;
 }
 
+export function buildCompleteBackupTXT(bundle) {
+  const b = bundle || collectAllClinicalRecords();
+  const lines = [];
+  const prof = b.professional || {};
+  lines.push("SASYRA — Exportação em Texto Puro (Portabilidade LGPD Art. 18, V · COFFITO 5 anos)");
+  lines.push(`Gerado em: ${new Date().toLocaleString("pt-BR")}`);
+  lines.push(`Profissional: ${prof.nome || "Fisioterapeuta"}${prof.crefito ? ` (${prof.crefito})` : ""}`);
+  lines.push(`Pacientes: ${b.totalPatients} | Avaliações: ${b.totalAssessments || 0} | Evoluções: ${b.totalEvolutions || 0}`);
+  lines.push("=".repeat(64));
+  for (const rec of b.records || []) {
+    const p = rec.patient || {};
+    lines.push("");
+    lines.push(`PACIENTE: ${p.nome || "Sem nome"}`);
+    if (p.dataNasc) lines.push(`  Nascimento: ${p.dataNasc}`);
+    if (p.sexo) lines.push(`  Sexo: ${p.sexo}`);
+    if (p.telefone) lines.push(`  Telefone: ${p.telefone}`);
+    if (p.profissao) lines.push(`  Profissão: ${p.profissao}`);
+    for (const a of rec.orthoAssessments || []) {
+      lines.push(`  AVALIAÇÃO${a.data || a.date ? ` (${a.data || a.date})` : ""}:`);
+      if (a.queixa) lines.push(`    Queixa: ${String(a.queixa).replace(/\n+/g, " ")}`);
+      if (a.evaMov != null || a.evaRep != null) lines.push(`    EVA: Mov ${a.evaMov ?? "—"}/10 | Rep ${a.evaRep ?? "—"}/10`);
+      if (a.hda) lines.push(`    HDA: ${String(a.hda).replace(/\n+/g, " ")}`);
+      if (a.diagnosticoCinesio) lines.push(`    Diagnóstico: ${a.diagnosticoCinesio}`);
+      const aiText = String(a.impressaoClinica || a.aiRes || "").replace(/\s+/g, " ").trim();
+      if (aiText) lines.push(`    Análise: ${aiText}`);
+    }
+    for (const l of rec.orthoLogs || []) {
+      lines.push(`  EVOLUÇÃO${l.data || l.date ? ` (${l.data || l.date})` : ""}:`);
+      if (l.eva != null) lines.push(`    EVA: ${l.eva}/10`);
+      if (l.evolucao) lines.push(`    Evolução: ${String(l.evolucao).replace(/\n+/g, " ")}`);
+      if (l.metas) lines.push(`    Metas: ${String(l.metas).replace(/\n+/g, " ")}`);
+      if (Array.isArray(l.procedimentos) && l.procedimentos.length) lines.push(`    Procedimentos: ${l.procedimentos.join(", ")}`);
+    }
+  }
+  lines.push("");
+  lines.push("Fim do documento. Este arquivo preserva integralmente seus registros clínicos em formato legível.");
+  return lines.join("\n");
+}
+
+export function downloadCompleteBackupTXT(professional = null, extraData = {}) {
+  const bundle = extraData?.precomputedBundle || collectAllClinicalRecords({ professional, ...extraData });
+  const dateSlug = new Date().toISOString().slice(0, 10);
+  triggerFileDownload(buildCompleteBackupTXT(bundle), `SASYRA_Prontuarios_Texto_${dateSlug}.txt`, "text/plain;charset=utf-8");
+  return bundle;
+}
+
 export function downloadCompleteDossierHTML(professional = null, extraData = {}) {
   const bundle = extraData?.precomputedBundle || collectAllClinicalRecords({ professional, ...extraData });
   const html = buildCompleteDossierHTML(bundle);

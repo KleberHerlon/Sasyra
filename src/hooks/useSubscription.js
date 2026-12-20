@@ -187,8 +187,15 @@ export function useSubscription() {
       }
     });
 
+    const onRefreshRequest = () => {
+      lastRefreshRef.current = 0;
+      refreshFromServer();
+    };
+    window.addEventListener("sasyra-sub-refresh", onRefreshRequest);
+
     return () => {
       authListener?.subscription?.unsubscribe?.();
+      window.removeEventListener("sasyra-sub-refresh", onRefreshRequest);
     };
   }, [refreshFromServer]);
 
@@ -511,8 +518,9 @@ export function useSubscription() {
 
   const canAddPatient = useCallback((currentCount) => {
     if (plan === "avulso") return false;
+    if (isTrial && trialStatus.isOver) return false;
     return currentCount < limits.maxPatients;
-  }, [plan, limits]);
+  }, [plan, limits, isTrial, trialStatus.isOver]);
 
   const canUseFeature = useCallback((feature) => {
     if (plan === "avulso") return false;
@@ -732,6 +740,7 @@ export function useSubscription() {
     maxModules,
     isAllAccess,
     trialStatus,
+    trialOver: trialStatus.isOver,
     canExportFullReport,
     billingStatus: sub.billingStatus || (isTrial ? "trialing" : "active"),
     nextBilling: sub.nextBilling || null,

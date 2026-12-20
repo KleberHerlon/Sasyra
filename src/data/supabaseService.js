@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
+import { assertTrialWritable } from "../core/licensing/trialWriteGuard";
 
 // ── Config ────────────────────────────────────────────────
 const IS_CONFIGURED = () => {
@@ -119,6 +120,7 @@ export async function findPatient(userId, patientId) {
 }
 
 export async function savePatient(userId, patient, { client = supabase } = {}) {
+  assertTrialWritable();
   const useLocal = !IS_CONFIGURED() && client === supabase;
   if (useLocal) {
     const list = lsGet("sasyra_patients") || [];
@@ -393,6 +395,7 @@ function buildAssessmentDBPayloads(userId, assessment) {
 }
 
 export async function saveAssessment(userId, assessment, { client = supabase } = {}) {
+  assertTrialWritable();
   const useLocal = !IS_CONFIGURED() && client === supabase;
   if (!useLocal) {
     const resolvedPid = await resolvePatientIdForWrite(assessment.patientId);
@@ -539,6 +542,7 @@ export async function fetchLogsByPatient(userId, patientId, opts = {}) {
 }
 
 export async function saveLog(userId, log, { client = supabase } = {}) {
+  assertTrialWritable();
   const recordedAt = log.recordedAt || new Date().toISOString();
   const moduleId = log.moduleId || "ortopedica";
   const useLocal = !IS_CONFIGURED() && client === supabase;
@@ -703,6 +707,7 @@ export async function fetchAppointments(userId, { page = 1, fromDate, toDate, st
 }
 
 export async function saveAppointment(userId, apt) {
+  assertTrialWritable();
   if (!IS_CONFIGURED()) {
     const list = lsGet("sasyra_appointments") || [];
     const idx = list.findIndex(a => a.id === apt.id);
@@ -794,6 +799,7 @@ export async function fetchModuleData(userId, patientId, module) {
 }
 
 export async function saveModuleData(userId, patientId, module, data) {
+  assertTrialWritable();
   const table = MODULE_TABLES[module];
   if (!table) {
     const key = `${module}_data_${patientId}`;
@@ -868,6 +874,7 @@ export async function fetchModuleJsonData(userId, patientId, module) {
 }
 
 export async function saveModuleJsonData(userId, patientId, module, payload) {
+  assertTrialWritable();
   if (!patientId) return payload;
   const lsKey = `${module}_data_${patientId}`;
   const enriched = {
@@ -951,6 +958,7 @@ export async function fetchPatientAccess(userId) {
 }
 
 export async function savePatientAccess(userId, patientId, accessData) {
+  assertTrialWritable();
   if (!IS_CONFIGURED()) {
     const map = lsGet("sasyra_patient_access") || {};
     map[patientId] = accessData;

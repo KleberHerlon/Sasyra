@@ -1,9 +1,38 @@
 import { getSystemPromptForSpecialty } from "../core/ai/promptRegistry";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../core/ai/lgpdAnonymizer";
+import { isValidAiText, stripRawUrls } from "../core/ai/aiValidation";
 import { supabase } from "./supabase";
 
 export const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
+
+// Re-export para retrocompatibilidade (testes/consumidores já importam daqui).
+export { isValidAiText, stripRawUrls };
+
+const GEMINI_DIRECT_TIMEOUT_MS = 20000;
+const DEEPSEEK_DIRECT_TIMEOUT_MS = 30000;
+const PROXY_TIMEOUT_MS = 60000;
+const RECOVERY_WINDOW_MS = 180000;
+const RECOVERY_POLL_TIMEOUT_MS = 90000;
+const RECOVERY_POLL_INTERVAL_MS = 2000;
+
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const err = new Error(`${label} demorou mais de ${Math.round(ms / 1000)}s.`);
+      err.name = "TimeoutError";
+      err.code = "AI_TIMEOUT";
+      reject(err);
+    }, ms);
+    promise.then(
+      (v) => { if (!settled) { settled = true; clearTimeout(timer); resolve(v); } },
+      (e) => { if (!settled) { settled = true; clearTimeout(timer); reject(e); } },
+    );
+  });
+}
 
 /**
  * Cliente de IA isolado do motor do prontuário.
@@ -53,7 +82,7 @@ async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, sig
   }));
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -94,7 +123,7 @@ async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, sig
     text,
     inputTokens: data.usageMetadata?.promptTokenCount || 0,
     outputTokens: data.usageMetadata?.candidatesTokenCount || 0,
-    model: "gemini-3.8-flash",
+    model: "gemini-3.5-flash-lite",
   };
 }
 
@@ -177,10 +206,91 @@ async function callProxy(payload, signal) {
     inputTokens: d.usage?.input_tokens || 0,
     outputTokens: d.usage?.output_tokens || 0,
     model: d.model || "proxy",
+    quota: d.quota || null,
   };
 }
 
-export async function runAIAnalysis(payload, signal) {
+/**
+ * Busca no servidor (ai_analyses) a última análise gravada para o usuário,
+ * opcionalmente filtrada por módulo/paciente. SEM gerar de novo e SEM consumir
+ * crédito. Usada (a) na recuperação pós-falha e (b) ao ABRIR avaliação/relatório
+ * para exibir a análise já existente.
+ */
+export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = null, signal = null, maxAgeMs = null } = {}) {
+  try {
+    const token = await getSupabaseAccessToken();
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const params = new URLSearchParams();
+    if (moduleId) params.set("moduleId", moduleId);
+    if (patientId != null && patientId !== "") params.set("patientId", String(patientId));
+    const qs = params.toString();
+    const res = await fetch(`/api/ai/latest${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok) return null;
+    const d = await res.json().catch(() => ({}));
+    if (!d?.found || !isValidAiText(d.responseText)) return null;
+    // Sem limite de idade por padrão (exibir histórico do paciente ao abrir).
+    // Callers de recuperação pós-falha passam maxAgeMs para aceitar só o recente.
+    // Usa serverNow quando disponível e tolera até 60s de clock skew negativo.
+    if (maxAgeMs != null) {
+      const refNowMs = d.serverNow ? new Date(d.serverNow).getTime() : Date.now();
+      const createdMs = d.createdAt ? new Date(d.createdAt).getTime() : NaN;
+      const ageMs = Number.isFinite(createdMs) ? refNowMs - createdMs : Infinity;
+      if (ageMs < -60000 || ageMs > maxAgeMs) return null;
+    }
+    return {
+      text: stripRawUrls(d.responseText),
+      inputTokens: 0,
+      outputTokens: 0,
+      model: d.model || "recovered",
+      recovered: true,
+      quota: d.quota || null,
+      createdAt: d.createdAt || null,
+      serverNow: d.serverNow || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function recoverLatestAnalysis(
+  signal,
+  onRecovering,
+  timeoutMs = RECOVERY_POLL_TIMEOUT_MS,
+  intervalMs = RECOVERY_POLL_INTERVAL_MS,
+  { moduleId = null, patientId = null } = {},
+) {
+  // O Worker pode gravar a análise DEPOIS de o proxy ter respondido/timeout.
+  // Faz polling de /api/ai/latest por até 90s para exibir a análise recém-gravada
+  // sem re-gerar e sem consumir outro crédito.
+  if (typeof onRecovering === "function") onRecovering(true);
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (Date.now() < deadline) {
+      if (signal?.aborted) return null;
+      const saved = await fetchLatestSavedAnalysis({
+        moduleId,
+        patientId,
+        signal,
+        maxAgeMs: RECOVERY_WINDOW_MS,
+      });
+      if (saved) return saved;
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
+  } finally {
+    if (typeof onRecovering === "function") onRecovering(false);
+  }
+  return null;
+}
+
+export async function runAIAnalysis(payload, signal, onRecovering, poll = {}) {
+  const pollTimeoutMs = poll.pollTimeoutMs ?? RECOVERY_POLL_TIMEOUT_MS;
+  const pollIntervalMs = poll.pollIntervalMs ?? RECOVERY_POLL_INTERVAL_MS;
   const m = (payload.messages || []).map(msg => ({
     role: msg.role === "assistant" ? "assistant" : "user",
     content: typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content),
@@ -197,16 +307,29 @@ export async function runAIAnalysis(payload, signal) {
     specialty,
     language,
     _patientName: "Paciente Anonimizado",
-    model: payload.model?.startsWith("gemini") ? payload.model : "gemini-3.8-flash",
+    model: payload.model?.startsWith("gemini") ? payload.model : "gemini-3.5-flash-lite",
     max_tokens: maxTokens,
     messages: anonymizedMsgs,
   };
 
   let lastStatus = null;
   let lastCode = null;
+  let shouldPoll = false;
+
+  const settle = (res) => {
+    if (!res) return null;
+    const valid = isValidAiText(res.text);
+    if (!valid) return null;
+    return { ...res, text: stripRawUrls(res.text) };
+  };
 
   try {
-    return await callProxy(proxyPayload, signal);
+    const res = await withTimeout(callProxy(proxyPayload, signal), PROXY_TIMEOUT_MS, "Servidor de IA");
+    const settled = settle(res);
+    if (settled) return settled;
+    // Resposta vazia/inválida: o Worker pode ter gravado antes de perder a resposta.
+    shouldPoll = true;
+    console.warn("Serviço principal de IA retornou conteúdo vazio/inválido, tentando recuperação/fallback.");
   } catch (proxyErr) {
     if (
       proxyErr.name === "AbortError" ||
@@ -216,13 +339,38 @@ export async function runAIAnalysis(payload, signal) {
     ) {
       throw proxyErr;
     }
+    // Qualquer erro de geração (503, 500, timeout, rede) pode ter gravado a análise
+    // no servidor antes de a resposta se perder → faz polling de /api/ai/latest.
+    shouldPoll = true;
     lastStatus = proxyErr.status || null;
     lastCode = proxyErr.code || null;
-    console.warn("Serviço principal de IA indisponível, tentando fallback:", proxyErr.message);
+    console.warn("Serviço principal de IA indisponível, tentando recuperação/fallback:", proxyErr.message);
+  }
+
+  // Recuperação: se o servidor já gravou uma análise válida (mas a resposta se
+  // perdeu por timeout), exibe essa análise em vez de re-gerar / consumir de novo.
+  if (shouldPoll) {
+    try {
+      const recovered = await recoverLatestAnalysis(signal, onRecovering, pollTimeoutMs, pollIntervalMs, {
+        moduleId: payload._moduleId || payload.specialty || null,
+        patientId: payload._patientId ?? null,
+      });
+      if (recovered) {
+        console.warn("Análise recuperada do servidor (sem re-gerar, sem novo crédito).");
+        return recovered;
+      }
+    } catch { /* segue para fallback */ }
   }
 
   try {
-    return await callGeminiDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language, knownPii);
+    const res = await withTimeout(
+      callGeminiDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language, knownPii),
+      GEMINI_DIRECT_TIMEOUT_MS,
+      "Gemini"
+    );
+    const settled = settle(res);
+    if (settled) return settled;
+    console.warn("Gemini direto retornou conteúdo vazio/inválido, tentando DeepSeek.");
   } catch (gmErr) {
     if (gmErr.name === "AbortError" || gmErr.status === 429) throw gmErr;
     if (gmErr.message !== "GEMINI_KEY_MISSING") {
@@ -233,10 +381,19 @@ export async function runAIAnalysis(payload, signal) {
   }
 
   try {
-    return await callDeepSeekDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language);
+    const res = await withTimeout(
+      callDeepSeekDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language),
+      DEEPSEEK_DIRECT_TIMEOUT_MS,
+      "DeepSeek"
+    );
+    const settled = settle(res);
+    if (settled) return settled;
+    console.warn("DeepSeek direto retornou conteúdo vazio/inválido.");
   } catch (dsErr) {
     if (dsErr.name === "AbortError") throw dsErr;
     if (dsErr.message !== "DEEPSEEK_KEY_MISSING") {
+      lastStatus = lastStatus || dsErr.status || null;
+      lastCode = lastCode || dsErr.code || null;
       console.warn("DeepSeek direto falhou:", dsErr.message);
     }
   }

@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../src/core/ai/lgpdAnonymizer.js";
-import { verifyAuthAndQuota, recordAIUsage } from "../server/authQuotaService.js";
+import { isValidAiText, stripRawUrls } from "../src/core/ai/aiValidation.js";
+import { verifyAuthAndQuota, recordAIUsage, readUserQuota } from "../server/authQuotaService.js";
 import {
   createCheckoutSession,
   checkBillingPaymentStatus,
@@ -90,8 +91,12 @@ function resolveBasePrompt(patientInfo) {
   return promptWithCif;
 }
 
-const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
-const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+// Modelo comprovadamente disponível (validado em staging): gemini-3.5-flash-lite.
+// Os nomes gemini-3.8-flash / gemini-3.6-flash retornam 404 e estouravam o wall-time
+// do Worker (2 timeouts de 15s antes do fallback), derrubando a resposta após o
+// servidor já ter gravado a cota — causando "erro" no frontend com crédito descontado.
+const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"];
 const GEMINI_TIMEOUT_MS = 15000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
@@ -329,6 +334,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         {
           status: "ok",
           runtime: "cloudflare-workers",
+          codeVersion: "trial-credit-fix-v10",
           provider: primary.provider,
           keyConfigured: providers.length > 0,
           supabaseAuthConfigured: Boolean(supabaseAdmin),
@@ -381,7 +387,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             ? (body.model?.startsWith("gemini") ? body.model : GEMINI_PRIMARY_MODEL)
             : (body.model || "deepseek-chat");
         try {
-          result =
+          const res =
             candidate.provider === "gemini"
               ? await callGeminiWithResilience({
                   apiKey: candidate.key,
@@ -400,14 +406,21 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
                   patientInfo: body,
                   fetchImpl,
                 });
-          break;
+          if (isValidAiText(res?.text)) {
+            result = res;
+            break;
+          }
+          // Resposta vazia/inválida NÃO interrompe: tenta o próximo provedor.
+          lastErr = new Error(`${candidate.provider} retornou conteúdo vazio/inválido`);
+          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, textLength: res?.text?.length || 0 }));
         } catch (err) {
           lastErr = err;
+          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, status: err?.status || null, message: err?.message || "" }));
           if (err.status === 429 && providers.length === 1) break;
         }
       }
 
-      if (!result) {
+      if (!result || !isValidAiText(result.text)) {
         const errMsg = lastErr?.message || CLINICAL_AI_UNAVAILABLE_MSG;
         if (lastErr?.status === 429 || /\b429\b|RESOURCE_EXHAUSTED|rate.?limit/i.test(errMsg)) {
           return jsonResponse(
@@ -422,7 +435,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           );
         }
         const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
-        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, message: errMsg }));
+        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
         return jsonResponse(
           {
             error: CLINICAL_AI_UNAVAILABLE_MSG,
@@ -434,13 +447,17 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         );
       }
 
-      await recordAIUsage({
-        supabaseClient: supabaseAdmin,
-        userId: authQuota.user.id,
-        quota: authQuota.quota,
-        payload: body,
-        result,
-      });
+      // Nunca descontar crédito de resposta vazia/inválida; e remover URLs cruas.
+      result = { ...result, text: stripRawUrls(result.text) };
+
+      const updatedQuota =
+        (await recordAIUsage({
+          supabaseClient: supabaseAdmin,
+          userId: authQuota.user.id,
+          quota: authQuota.quota,
+          payload: body,
+          result,
+        })) || authQuota.quota;
 
       console.log(
         JSON.stringify({
@@ -459,12 +476,89 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             input_tokens: result.inputTokens,
             output_tokens: result.outputTokens,
           },
-          quota: authQuota.quota,
+          quota: updatedQuota,
           stop_reason: "stop",
         },
         200,
-        corsHeaders
+        { ...corsHeaders, "Cache-Control": "no-store" }
       );
+    }
+
+    // Recupera a última análise gravada para o usuário (sem gerar de novo).
+    // Usado pelo frontend para exibir uma análise que o servidor já gravou,
+    // mesmo que a resposta original tenha se perdido (timeout de rede).
+    if (method === "GET" && path === "/api/ai/latest") {
+      try {
+        const authHeader = request.headers.get("authorization");
+        const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+        if (!token) {
+          return jsonResponse({ error: "Autenticação obrigatória." }, 401, corsHeaders);
+        }
+        if (!supabaseAdmin) {
+          return jsonResponse({ found: false, reason: "Supabase admin não configurado." }, 200, corsHeaders);
+        }
+        const { data: userData } = await supabaseAdmin.auth.getUser(token);
+        if (!userData?.user) {
+          return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+        }
+        const patientId = url.searchParams.get("patientId");
+        const moduleId = url.searchParams.get("moduleId");
+        const numericPid = Number(patientId);
+
+        // Preferência: mesma module_id (+ patient_id se numérico). Como registros
+        // antigos têm patient_id NULL, não excluímos por patient_id — filtramos por
+        // module_id e, se houver patient_id numérico, priorizamos via ordenação.
+        let query = supabaseAdmin
+          .from("ai_analyses")
+          .select("id, patient_id, module_id, model, response_text, created_at")
+          .eq("user_id", userData.user.id)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (moduleId) {
+          query = query.eq("module_id", moduleId);
+        }
+        if (Number.isInteger(numericPid) && numericPid > 0) {
+          query = query.eq("patient_id", numericPid);
+        }
+        let { data: rows, error } = await query;
+        if (error) {
+          rows = null;
+        }
+        // Fallback: se filtrou por patient_id e nada veio, busca só por module_id.
+        if ((!Array.isArray(rows) || rows.length === 0) && Number.isInteger(numericPid) && numericPid > 0) {
+          let fb = supabaseAdmin
+            .from("ai_analyses")
+            .select("id, patient_id, module_id, model, response_text, created_at")
+            .eq("user_id", userData.user.id)
+            .order("created_at", { ascending: false })
+            .limit(1);
+          if (moduleId) fb = fb.eq("module_id", moduleId);
+          const fbRes = await fb;
+          rows = fbRes.data;
+          error = fbRes.error;
+        }
+        const noStoreHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
+        if (error || !Array.isArray(rows) || rows.length === 0) {
+          return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
+        }
+        const row = rows[0];
+        const quota = await readUserQuota({ supabaseClient: supabaseAdmin, userId: userData.user.id }).catch(() => null);
+        return jsonResponse(
+          {
+            found: true,
+            responseText: row.response_text || "",
+            model: row.model || null,
+            moduleId: row.module_id || null,
+            createdAt: row.created_at || null,
+            serverNow: new Date().toISOString(),
+            quota,
+          },
+          200,
+          noStoreHeaders
+        );
+      } catch (err) {
+        return jsonResponse({ found: false, reason: err?.message || "erro" }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      }
     }
 
     if (method === "POST" && path === "/api/billing/checkout") {

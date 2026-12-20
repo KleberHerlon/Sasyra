@@ -62,6 +62,7 @@ export default function Plans({ onNavigate }) {
 
   const activeModules = getActiveModules();
   const comingSoonModules = getComingSoonModules();
+  const hasSession = Boolean(typeof localStorage !== "undefined" && localStorage.getItem("sasyra_auth_user"));
 
   const handleBack = () => {
     if (typeof onNavigate === "function") {
@@ -73,8 +74,13 @@ export default function Plans({ onNavigate }) {
   };
 
   const handleSelect = async (key) => {
-    if (key === currentPlan || key === "trial") {
+    if (hasSession && key === currentPlan) {
       handleBack();
+      return;
+    }
+    if (key === "trial") {
+      if (hasSession) handleBack();
+      else navigate("/login");
       return;
     }
 
@@ -111,14 +117,16 @@ export default function Plans({ onNavigate }) {
             <Headphones size={14} strokeWidth={1.75} /> Suporte
           </button>
           <LanguageSwitcher />
-          <span style={{
-            display: "inline-flex", alignItems: "center", gap: 6,
-            fontWeight: 600, fontSize: 12, color: C.primary,
-            background: C.greenBg, padding: "5px 12px", borderRadius: 999,
-          }}>
-            <Star size={13} strokeWidth={1.75} /> {PLANS[currentPlan]?.name || currentPlan}
-            {trialStatus.isTrial && ` (${trialStatus.evaluationsRemaining}/${trialStatus.maxEvaluations})`}
-          </span>
+          {hasSession && (
+            <span style={{
+              display: "inline-flex", alignItems: "center", gap: 6,
+              fontWeight: 600, fontSize: 12, color: C.primary,
+              background: C.greenBg, padding: "5px 12px", borderRadius: 999,
+            }}>
+              <Star size={13} strokeWidth={1.75} /> {PLANS[currentPlan]?.name || currentPlan}
+              {trialStatus.isTrial && ` (${trialStatus.evaluationsRemaining}/${trialStatus.maxEvaluations})`}
+            </span>
+          )}
         </div>
       </header>
 
@@ -171,7 +179,7 @@ export default function Plans({ onNavigate }) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center", alignItems: "stretch" }}> {PLAN_ORDER.map(key => {
             const plan = PLANS[key];
             if (!plan) return null;
-            const isCurrent = key === currentPlan;
+            const isCurrent = hasSession && key === currentPlan;
             const aiLimit = AI_LIMITS[key] || 0;
             return (
               <div key={key} style={{ flex: 1, minWidth: 250, position: "relative", display: "flex" }}>

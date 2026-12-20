@@ -180,6 +180,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
       patientName: "Carlos Joelho",
       queixa: "Entorse em MID com suspeita de ruptura de LCA, EVA 7/10, ADM 95°/135° e MRC 3/5 em quadríceps.",
       summaryText: "Queixa: Ruptura de LCA em MID\nEVA mov: 7/10\nGoniometria: Joelho D Flexão:95°/135°\nForça: quadricepsD:3",
+      recoveryPollTimeoutMs: 0,
     });
     expect(orthoRes.fallback).toBe(true);
     expect(orthoRes.text).toContain("MODO DE CONTINGÊNCIA CLÍNICA LOCAL");
@@ -194,6 +195,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
       patientName: "Maria AVE",
       queixa: "Hemiparesia esquerda pós-AVE isquêmico, espasticidade MAS 2, BBS 34/56, MIF 78/126 e marcha ceifante.",
       summaryText: "Queixa: Hemiparesia pós-AVE\nMAS 2\nBBS 34\nMIF 78",
+      recoveryPollTimeoutMs: 0,
     });
     expect(neuroRes.fallback).toBe(true);
     expect(neuroRes.text).toContain("Stroke (AHA/ASA)");
@@ -207,6 +209,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
       patientName: "João DPOC",
       queixa: "DPOC GOLD III com dispneia, tosse, fadiga, TC6M 310m (56%), VEF1 44%, Borg 6, SpO2 90%, NYHA III.",
       summaryText: "Queixa: DPOC GOLD III com dispneia e tosse\nTC6M 56%\nVEF1 44%\nBorg 6\nSpO2 90%\nNYHA III",
+      recoveryPollTimeoutMs: 0,
     });
     expect(cardioRes.fallback).toBe(true);
     expect(cardioRes.text).toContain("ASSOBRAFIR");
@@ -233,7 +236,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
     expect(clean).toContain("EVA 7/10");
     expect(clean).toContain("95°/135°");
 
-    // 1. Verifica que payload enviado ao proxy usa gemini-3.8-flash e está anonimizado
+    // 1. Verifica que payload enviado ao proxy usa gemini-3.5-flash-lite e está anonimizado
     let capturedBody = null;
     vi.stubGlobal("fetch", vi.fn(async (_url, opts) => {
       capturedBody = JSON.parse(opts.body);
@@ -241,8 +244,8 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
         ok: true,
         status: 200,
         json: async () => ({
-          model: "gemini-3.8-flash",
-          content: [{ text: "Resposta clinica estruturada" }],
+          model: "gemini-3.5-flash-lite",
+          content: [{ text: "# Resumo do caso\n- Entorse em MID com suspeita de LCA.\n\n# Conduta e plano de tratamento\n- Fase 1: controle álgico e ganho de ADM." }],
           usage: { input_tokens: 100, output_tokens: 200 },
         }),
       };
@@ -262,8 +265,8 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
         return { allowed: true };
       },
     });
-    expect(okRes.model).toBe("gemini-3.8-flash");
-    expect(capturedBody.model).toBe("gemini-3.8-flash");
+    expect(okRes.model).toBe("gemini-3.5-flash-lite");
+    expect(capturedBody.model).toBe("gemini-3.5-flash-lite");
     expect(capturedBody._patientName).toBe("Paciente Anonimizado");
     expect(JSON.stringify(capturedBody)).not.toContain("Maria Fernanda Oliveira");
     expect(JSON.stringify(capturedBody)).not.toContain("123.456.789-00");

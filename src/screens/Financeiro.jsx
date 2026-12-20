@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { OnboardingDica } from "../components";
+import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", cardAlt: "var(--cardAlt)",
@@ -64,6 +65,7 @@ function useLocalStorage(key, initial) {
     try { const d = localStorage.getItem(key); return d ? JSON.parse(d) : initial; } catch { return initial; }
   });
   const save = (next) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     setVal(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { }
   };

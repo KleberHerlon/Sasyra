@@ -171,6 +171,7 @@ describe("Arquitetura Plug-and-Play, Curadoria 3 Módulos e Trial/All Access", (
     expect(activeTrial.daysRemaining).toBe(5);
     expect(activeTrial.canRunEvaluation).toBe(true);
     expect(activeTrial.canExportFullReport).toBe(false);
+    expect(activeTrial.isOver).toBe(false);
 
     const limitReached = evaluateTrialStatus(
       { plan: "trial", startDate: day0.toISOString(), trialEvaluationsUsed: 5 },
@@ -178,6 +179,7 @@ describe("Arquitetura Plug-and-Play, Curadoria 3 Módulos e Trial/All Access", (
     );
     expect(limitReached.isLimitReached).toBe(true);
     expect(limitReached.canRunEvaluation).toBe(false);
+    expect(limitReached.isOver).toBe(true);
 
     const expired = evaluateTrialStatus(
       { plan: "trial", startDate: day0.toISOString(), trialEvaluationsUsed: 1 },
@@ -185,6 +187,7 @@ describe("Arquitetura Plug-and-Play, Curadoria 3 Módulos e Trial/All Access", (
     );
     expect(expired.isExpired).toBe(true);
     expect(expired.canRunEvaluation).toBe(false);
+    expect(expired.isOver).toBe(true);
 
     const paid = evaluateTrialStatus({ plan: "especialidade_1", aiAnalysesUsed: 2 }, day0);
     expect(paid.isTrial).toBe(false);

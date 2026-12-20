@@ -130,6 +130,45 @@ export async function verifyAuthAndQuota({
   };
 }
 
+export async function readUserQuota({
+  supabaseClient,
+  userId,
+  planLimits = SERVER_AI_LIMITS,
+  now = new Date(),
+} = {}) {
+  if (!supabaseClient || !userId) return null;
+  const { data: subRow, error: subErr } = await supabaseClient
+    .from("subscriptions")
+    .select("plan, ai_analyses_used, ai_period_start, ai_expansion, start_date, billing_status")
+    .eq("user_id", userId)
+    .single();
+
+  if (subErr && subErr.code !== "PGRST116") return null;
+
+  const subscription = subRow || {
+    plan: "trial",
+    ai_analyses_used: 0,
+    ai_period_start: getCurrentMonthKey(now),
+    ai_expansion: {},
+    start_date: now.toISOString(),
+    billing_status: "trialing",
+  };
+  const plan = subscription.plan || "trial";
+  const currentMonth = getCurrentMonthKey(now);
+  const used = subscription.ai_period_start === currentMonth ? (subscription.ai_analyses_used || 0) : 0;
+  const baseLimit = planLimits[plan] ?? 0;
+  const expansionLimit = subscription.ai_expansion?.analyses || 0;
+  const totalLimit = baseLimit + expansionLimit;
+
+  return {
+    plan,
+    used,
+    limit: totalLimit,
+    remaining: Math.max(0, totalLimit - used),
+    currentMonth,
+  };
+}
+
 export async function recordAIUsage({
   supabaseClient,
   userId,
@@ -137,26 +176,61 @@ export async function recordAIUsage({
   payload = {},
   result = {},
 }) {
-  if (!supabaseClient || !userId || !quota) return;
+  if (!supabaseClient || !userId || !quota) return null;
 
-  await supabaseClient
-    .from("subscriptions")
-    .update({
-      ai_analyses_used: quota.used + 1,
-      ai_period_start: quota.currentMonth,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("user_id", userId);
+  // Ordem intencional: registra a análise PRIMEIRO; só então desconta a cota.
+  // Assim, se qualquer gravação falhar, NUNCA há consumo sem registro — e a
+  // falha nunca desconta crédito (o catch abaixo impede exceção parcial).
+  try {
+    const numericPatientId = Number(payload._patientId);
+    const validPatientId = Number.isInteger(numericPatientId) && numericPatientId > 0 ? numericPatientId : null;
+    const baseRow = {
+      user_id: userId,
+      patient_id: validPatientId,
+      module_id: payload._moduleId || payload.specialty || "fisioterapia",
+      specialty_id: payload.specialty || "fisioterapia",
+      model: result.model || payload.model || null,
+      input_tokens: result.inputTokens || 0,
+      output_tokens: result.outputTokens || 0,
+      response_text: result.text || "",
+    };
 
-  const numericPatientId = Number(payload._patientId);
-  await supabaseClient.from("ai_analyses").insert({
-    user_id: userId,
-    patient_id: Number.isInteger(numericPatientId) && numericPatientId > 0 ? numericPatientId : null,
-    module_id: payload._moduleId || payload.specialty || "fisioterapia",
-    specialty_id: payload.specialty || "fisioterapia",
-    model: result.model || payload.model || null,
-    input_tokens: result.inputTokens || 0,
-    output_tokens: result.outputTokens || 0,
-    response_text: result.text || "",
-  });
+    let insertRes = await supabaseClient.from("ai_analyses").insert(baseRow);
+    // Se o patient_id local ainda não existir na tabela patients (FK 23503),
+    // grava com patient_id NULL para não perder a análise nem divergir da cota.
+    if (insertRes?.error && validPatientId !== null) {
+      insertRes = await supabaseClient.from("ai_analyses").insert({ ...baseRow, patient_id: null });
+    }
+    if (insertRes?.error) {
+      console.error(
+        JSON.stringify({
+          event: "ai_analyses_insert_failed",
+          message: insertRes.error?.message || "",
+          code: insertRes.error?.code || "",
+        })
+      );
+      return null;
+    }
+
+    const nextUsed = quota.used + 1;
+    await supabaseClient
+      .from("subscriptions")
+      .update({
+        ai_analyses_used: nextUsed,
+        ai_period_start: quota.currentMonth,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", userId);
+
+    return {
+      ...quota,
+      used: nextUsed,
+      remaining: Math.max(0, quota.limit - nextUsed),
+    };
+  } catch (err) {
+    console.error(
+      JSON.stringify({ event: "ai_usage_record_failed", message: err?.message || "", code: err?.code || "" })
+    );
+    return null;
+  }
 }

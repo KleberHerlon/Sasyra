@@ -39,6 +39,7 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { clearCache } from "./data/supabaseService";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
+import { TRIAL_READ_ONLY_EVENT, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
 import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
@@ -523,8 +524,10 @@ function FisioSubModulePicker({
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
+  const remainingSlots = isAllAccess ? Infinity : Math.max(0, (maxModules ?? 2) - unlockedModules.length);
   const unlockedActiveModules = activeModules.filter((m) => isAllAccess || unlockedModules.includes(m.id));
-  const lockedActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id));
+  const availableActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id) && remainingSlots > 0);
+  const lockedActiveModules = activeModules.filter((m) => !isAllAccess && !unlockedModules.includes(m.id) && remainingSlots <= 0);
   const displayName = formatDisplayName(user);
   const isMobile = useMediaQuery("(max-width:767px)");
 
@@ -544,7 +547,7 @@ function FisioSubModulePicker({
 
   const renderModuleCard = (s) => {
     const unlocked = isAllAccess || unlockedModules.includes(s.id);
-    const locked = !unlocked && unlockedModules.length >= maxModules;
+    const locked = !unlocked && remainingSlots <= 0;
     const modTitle = t(`moduleData.${s.id}.title`, { defaultValue: s.title });
     const modDesc = t(`moduleData.${s.id}.desc`, { defaultValue: s.desc });
     return (
@@ -735,13 +738,46 @@ function FisioSubModulePicker({
             </div>
           </div>
         )}
+        {trialStatus?.isOver && (
+          <div style={{
+            display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
+            background: C.redBg, color: C.red,
+            border: `1px solid ${C.red}`,
+            borderRadius: 12, padding: "14px 16px", marginBottom: 18,
+            fontSize: 12.5, lineHeight: 1.5,
+          }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <strong>Modo Somente Leitura (Amostra Grátis encerrada):</strong>{" "}
+              {trialStatus.isExpired
+                ? "o período de 7 dias terminou."
+                : "as 5 avaliações com IA foram utilizadas."}{" "}
+              Você ainda pode consultar seus prontuários e exportar em texto. Assine um plano para criar pacientes, fazer avaliações, evoluções e novas análises com IA.
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {onSubscription && (
+                <button type="button" onClick={onSubscription} style={ghostBtn({ padding: "8px 14px", fontSize: 12 })}>
+                  Exportar Prontuários (Texto)
+                </button>
+              )}
+              {onUpgrade && (
+                <button type="button" onClick={onUpgrade} style={primaryBtn({ padding: "8px 14px", fontSize: 12 })}>
+                  Escolher Plano
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {/* Active Modules Section — only unlocked shown prominently; locked collapsed to a subtle bar */}
         <section>
           <div style={{
             fontSize: 11, fontWeight: 700, textTransform: "uppercase",
             letterSpacing: "0.08em", color: C.textMuted, marginBottom: 12,
           }}>
-            {t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
+            {availableActiveModules.length > 0
+              ? (unlockedActiveModules.length === 0
+                ? `Fisioterapia Clínica — Ative até ${maxModules} especialidades (Trial)`
+                : `Fisioterapia Clínica — ${unlockedActiveModules.length} de ${maxModules} especialidades ativas`)
+              : t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
           </div>
           {!hydrated ? (
             <div style={{
@@ -755,6 +791,7 @@ function FisioSubModulePicker({
           ) : (
             <>
               {unlockedActiveModules.map(renderModuleCard)}
+              {availableActiveModules.map(renderModuleCard)}
             </>
           )}
 
@@ -1199,7 +1236,11 @@ export default function Sasyra() {
       trackActivationEvent("first_patient", { nome: p?.nome ? true : false });
     }
     if (!canAddPatient(patients.length)) {
-      setPaywallFeature({ name: "Gestão de Pacientes", desc: "Você atingiu o limite de pacientes ativos do plano atual. Faça upgrade para cadastrar pacientes ilimitados." });
+      if (trialStatus?.isOver) {
+        setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para criar novos pacientes, avaliações e evoluções — seus prontuários continuam preservados em modo leitura e exportação." });
+      } else {
+        setPaywallFeature({ name: "Gestão de Pacientes", desc: "Você atingiu o limite de pacientes ativos do plano atual. Faça upgrade para cadastrar pacientes ilimitados." });
+      }
       setPaywallOpen(true);
       return;
     }
@@ -1225,6 +1266,11 @@ export default function Sasyra() {
   };
 
   const updatePatientById = (id, updates) => {
+    if (trialStatus?.isOver) {
+      setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para editar pacientes." });
+      setPaywallOpen(true);
+      return;
+    }
     const normalizedUpdates = normalizePatientAnthropometrics(updates);
     setPatients(ps => {
       const nextList = ps.map(p => (p.id || p.nome) === id ? { ...p, ...normalizedUpdates } : p);
@@ -1236,6 +1282,11 @@ export default function Sasyra() {
   };
 
   const deletePatient = (p) => {
+    if (trialStatus?.isOver) {
+      setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para excluir/arquivar pacientes." });
+      setPaywallOpen(true);
+      return;
+    }
     const pid = p.id || p.nome;
     setPatients(ps => ps.filter(x => (x.id || x.nome) !== pid));
     persistArchivePatient?.(pid);
@@ -1318,9 +1369,24 @@ export default function Sasyra() {
     setPaywallMode("report");
     setPaywallFeature({
       name: "Exportação de Relatório Completo",
-      desc: "No Trial Gratuito você testa todas as avaliações e IA. Faça upgrade para um plano pago (a partir de R$ 69,90/mês) para imprimir e exportar relatórios clínicos completos.",
+      desc: "No Trial Gratuito você pode visualizar o relatório na tela, copiar em texto simples e exportar em .txt. Faça upgrade para um plano pago (a partir de R$ 69,90/mês) para gerar PDF timbrado, imprimir e enviar ao paciente ou médico pelo WhatsApp.",
     });
     setPaywallOpen(true);
+  }, []);
+
+  // CTA central "Escolher Plano": qualquer camada de salvamento bloqueada pelo
+  // modo somente leitura do Trial dispara este evento e abre o paywall.
+  useEffect(() => {
+    const onBlocked = () => {
+      setPaywallMode("ai");
+      setPaywallFeature({
+        name: "Amostra Grátis encerrada",
+        desc: "Sua amostra grátis (7 dias ou 5 avaliações com IA) terminou. Seus prontuários continuam em modo leitura e exportação. Assine um plano para criar ou editar registros.",
+      });
+      setPaywallOpen(true);
+    };
+    window.addEventListener(TRIAL_READ_ONLY_EVENT, onBlocked);
+    return () => window.removeEventListener(TRIAL_READ_ONLY_EVENT, onBlocked);
   }, []);
 
   const handleSelectSubModule = useCallback((sm) => {
@@ -1379,11 +1445,15 @@ export default function Sasyra() {
     return res;
   }, [deactivateModule, subModule, setSubModule, t]);
 
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_patients", JSON.stringify(patients)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [patients]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_assessments", JSON.stringify(assessmentHistory)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [assessmentHistory]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_logs", JSON.stringify(logs)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [logs]);
+  useEffect(() => { if (trialStatus?.isOver) return; const t = setTimeout(() => { try { localStorage.setItem("sasyra_patients", JSON.stringify(patients)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [patients, trialStatus?.isOver]);
+  useEffect(() => { if (trialStatus?.isOver) return; const t = setTimeout(() => { try { localStorage.setItem("sasyra_assessments", JSON.stringify(assessmentHistory)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [assessmentHistory, trialStatus?.isOver]);
+  useEffect(() => { if (trialStatus?.isOver) return; const t = setTimeout(() => { try { localStorage.setItem("sasyra_logs", JSON.stringify(logs)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [logs, trialStatus?.isOver]);
 
   const saveExpressAssessment = (expressData) => {
+    if (trialStatus?.isOver) {
+      notifyTrialReadOnlyBlocked();
+      return false;
+    }
     if (!pt.id && !pt.nome) return;
     const pid = pt.id || pt.nome;
     const vs = expressData.vitalSigns;

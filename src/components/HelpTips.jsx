@@ -11,7 +11,7 @@ const TRIAL_STEPS = [
   { id: "exame", label: "Registre o exame físico (dor, ADM, força)" },
   { id: "escala", label: "Aplique uma escala validada" },
   { id: "ia", label: "Gere a análise clínica por IA" },
-  { id: "relatorio", label: "Exporte o relatório em PDF" },
+  { id: "relatorio", label: "Visualize o relatório completo" },
 ];
 
 function currentUserKey() {
@@ -80,7 +80,7 @@ const MODULE_TIPS = {
       { icon: "📐", title: "Goniometria Rápida", desc: "Na seção Goniometria, selecione a articulação e use os sliders para registrar a amplitude. Valores de referência normais aparecem como guia." },
       { icon: "💾", title: "Histórico de Avaliações", desc: "Salve cada avaliação completa. Na aba Evolução, visualize a progressão da dor (EVA) e das escalas ao longo das sessões." },
       { icon: "🤖", title: "Análise por IA", desc: "Ao final da avaliação, gere uma análise clínica baseada em evidências. A IA cruza todos os dados da avaliação e sugere condutas." },
-      { icon: "📄", title: "Relatório e PDF", desc: "Na aba Relatório, gere um PDF completo com todos os dados da avaliação para compartilhar com o paciente ou outros profissionais." },
+      { icon: "📄", title: "Relatório Completo", desc: "Na aba Relatório, visualize o relatório completo com todos os dados da avaliação e copie o texto. O PDF timbrado e a impressão são liberados nos planos pagos." },
     ]
   },
   neuro: {

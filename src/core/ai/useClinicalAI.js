@@ -4,6 +4,7 @@ import {
   readSavedAIAnalysis,
   saveAIAnalysisResult,
 } from "./aiService";
+import { fetchLatestSavedAnalysis } from "../../lib/aiClient";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../ehr/centralRecord";
 
 const FRIENDLY_AI_ERROR =
@@ -32,6 +33,7 @@ export function useClinicalAI({
 } = {}) {
   const [aiRes, setAiResState] = useState(() => readSavedAIAnalysis(moduleId, patientId, legacyStorageKey));
   const [loading, setLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
 
@@ -39,6 +41,24 @@ export function useClinicalAI({
     setAiResState(readSavedAIAnalysis(moduleId, patientId, legacyStorageKey));
     setError(null);
   }, [moduleId, patientId, legacyStorageKey]);
+
+  // Ao abrir, carrega a última análise já gravada no servidor (ai_analyses) para o
+  // paciente/módulo — exibe sem gerar e sem consumir crédito.
+  useEffect(() => {
+    if (!patientId) return;
+    let active = true;
+    fetchLatestSavedAnalysis({ moduleId, patientId })
+      .then((saved) => {
+        if (!active || !saved?.text) return;
+        setAiResState((prev) => {
+          if (prev && prev !== "Carregando...") return prev;
+          if (patientId && saved.text) saveAIAnalysisResult(moduleId, patientId, saved.text, saved);
+          return saved.text;
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [moduleId, patientId]);
 
   useEffect(() => {
     return () => {
@@ -106,6 +126,7 @@ export function useClinicalAI({
         appliedScales,
         quotaHandler,
         forceOverage,
+        onRecovering: (v) => setRecovering(v),
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
@@ -134,6 +155,7 @@ export function useClinicalAI({
     aiRes,
     setAiRes,
     loading,
+    recovering,
     error,
     runAI,
     abort,
