@@ -46,7 +46,7 @@ const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--pr
 const cardStyle = (extra={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, boxShadow:"var(--shadow-card)", ...extra });
 
 export default function SubscriptionSettings({ onNavigate }) {
-  const { sub, plan, label, extraUsers, addExtraUser, removeExtraUser, invoices, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, trialStatus, cancelSubscription } = useSubscription();
+  const { sub, plan, label, extraUsers, addExtraUser, removeExtraUser, invoices, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, trialStatus, cancelSubscription, subError, retrySubscription } = useSubscription();
   const moduleLabels = getModuleLabelsMap();
   const { summary: tokenSummary, loading: tokenLoading } = useTokens();
 
@@ -220,6 +220,17 @@ export default function SubscriptionSettings({ onNavigate }) {
 
       <div style={{ maxWidth:680, margin:"0 auto", padding:"24px 16px" }}>
         <h2 style={{ fontSize:22, fontWeight:700, margin:"0 0 20px", color:C.text }}>Gerenciar Assinatura</h2>
+
+        {subError && (
+          <div style={{ ...cardStyle(), borderColor: C.red, background: C.redBg }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 13, color: C.red, fontWeight: 600 }}>{subError}</span>
+              <button type="button" onClick={() => retrySubscription?.()} style={primaryBtn({ fontSize: 12, padding: "8px 14px" })}>
+                Tentar novamente
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Identificação Profissional — Resolução COFFITO nº 414/2012 */}
         <div style={cardStyle()}>
