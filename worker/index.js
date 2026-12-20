@@ -330,6 +330,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         {
           status: "ok",
           runtime: "cloudflare-workers",
+          codeVersion: "trial-credit-fix-v2",
           provider: primary.provider,
           keyConfigured: providers.length > 0,
           supabaseAuthConfigured: Boolean(supabaseAdmin),
@@ -423,7 +424,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           );
         }
         const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
-        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, invalidResult: !result, message: errMsg }));
+        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
         return jsonResponse(
           {
             error: CLINICAL_AI_UNAVAILABLE_MSG,

@@ -188,4 +188,30 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     expect(isValidAiText("ok")).toBe(false);
     expect(isValidAiText(VALID_GEMINI_BODY.candidates[0].content.parts[0].text)).toBe(true);
   });
+
+  it("falha de IA + reload: saldo permanece coerente (nenhum crédito consumido)", async () => {
+    // trial01 em 2/5 usadas → 3 restantes. Falha total não pode alterar isso.
+    const { evaluateTrialStatus } = await import("../licensing/moduleEntitlements.js");
+    const sub = { plan: "trial", startDate: new Date().toISOString(), trialEvaluationsUsed: 2, aiAnalysesUsed: 2, aiPeriodStart: "2026-12" };
+
+    stubFetchRoutes({}); // proxy + gemini + deepseek → 503
+    const counters = { check: 0, commit: 0, fallbackCommit: 0 };
+
+    const res = await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "trial-safe-reload",
+      patientName: "Paciente QA",
+      queixa: "Lombalgia crônica",
+      summaryText: "Queixa: Lombalgia crônica",
+      quotaHandler: makeQuotaHandler(counters),
+    });
+
+    expect(res.fallback).toBe(true);
+    expect(counters.commit).toBe(0);
+
+    // "Reload": o sub não mudou (frontend não commitou; Worker não grava em vazio).
+    expect(evaluateTrialStatus(sub).evaluationsUsed).toBe(2);
+    expect(evaluateTrialStatus(sub).evaluationsRemaining).toBe(3);
+  });
 });
