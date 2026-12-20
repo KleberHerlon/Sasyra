@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { Loader2 } from "lucide-react";
 import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES, AudioField } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import { evaluateTrialStatus } from "../core/licensing/moduleEntitlements";
@@ -276,10 +277,11 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   );
 }
 
-export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "" }) {
+export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null }) {
   const [showForm, setShowForm] = useState(defaultExpanded || false);
   const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
   const clinicianMeta = readStoredClinician() || {};
+  const canExport = canExportFullReport == null ? evaluateTrialStatus(loadSub()).canExportFullReport : canExportFullReport;
   const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
   const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
   const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
@@ -539,16 +541,22 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                   <span style={{ fontSize: 18, fontWeight: 900, color: STYLE.evaColor(log.eva), lineHeight: 1 }}>{log.eva}<span style={{ fontSize: 9, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
                   <button
                     type="button"
-                    onClick={() => setWaSessionModal({
-                      open: true,
-                      title: `Enviar ${sessionLabel} via WhatsApp`,
-                      text: buildEvolutionWhatsAppText({
-                        patientName: patientName || "Paciente",
-                        moduleLabel: moduleLabel || sessionLabel,
-                        log,
-                        professional: clinicianMeta,
-                      }),
-                    })}
+                    onClick={() => {
+                      if (!canExport && typeof onPaywallExport === "function") {
+                        onPaywallExport();
+                        return;
+                      }
+                      setWaSessionModal({
+                        open: true,
+                        title: `Enviar ${sessionLabel} via WhatsApp`,
+                        text: buildEvolutionWhatsAppText({
+                          patientName: patientName || "Paciente",
+                          moduleLabel: moduleLabel || sessionLabel,
+                          log,
+                          professional: clinicianMeta,
+                        }),
+                      });
+                    }}
                     title="Enviar evolução para paciente ou médico via WhatsApp"
                     style={{
                       background: "#DCFCE7",
@@ -562,7 +570,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                       fontFamily: colors.font || "'Inter',sans-serif",
                     }}
                   >
-                    WhatsApp
+                    {canExport ? "WhatsApp" : "WhatsApp (Planos)"}
                   </button>
                 </div>
               </div> {log.procedimentos?.length > 0 && (
@@ -608,6 +616,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
         patientName={patientName}
         patientPhone={patientPhone}
         defaultRecipient="patient"
+        canExportFullReport={canExport}
       />
     </div>
   );
@@ -744,8 +753,16 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
           borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
           cursor: loading ? "wait" : "pointer", fontFamily: colors.font || "'Inter',sans-serif",
           opacity: loading ? 0.6 : 1,
-        }}> {loading ? "⏳ Analisando..." : " Gerar análise"}
-      </button> {aiRes && (
+        }}> {loading ? (<><Loader2 size={14} strokeWidth={2} style={{ animation: "sasyra-spin 1s linear infinite" }} /> Gerando análise…</>) : " Gerar análise"}
+      </button> {loading && (
+        <div style={{ marginTop: 14, background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+          <Loader2 size={20} strokeWidth={2} style={{ color: colors.accent || colors.green, animation: "sasyra-spin 1s linear infinite", flexShrink: 0 }} />
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Gerando análise clínica…</div>
+            <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>Isso pode levar até 1 minuto. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+          </div>
+        </div>
+      )} {aiRes && aiRes !== "Carregando..." && (
         <div style={{ marginTop: 16, background: "#fff", border: `1px solid ${(colors.accent || colors.green)}40`, borderRadius: 12, overflow: "hidden" }}>
           <div style={{ background: `linear-gradient(135deg, ${colors.accent || "#0f6e56"}15, ${colors.accent || "#0f6e56"}08)`, borderBottom: `1px solid ${(colors.accent || colors.green)}30`, padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap:"wrap", gap:8 }}>
             <div>
@@ -1082,20 +1099,26 @@ export function ReportSection({
         </button>
         <button
           type="button"
-          onClick={() => setWaReportModal({
-            open: true,
-            text: buildReportWhatsAppText({
-              patientName: pt.nome || patientName,
-              moduleLabel,
-              clinicalData: cd,
-              pain: safePain,
-              scales: safeScales,
-              cifList: safeCif,
-              logs: safeLogs,
-              aiRes,
-              professional: resolvedProfessional,
-            }),
-          })}
+          onClick={() => {
+            if (!canExportFullReport && typeof onPaywallExport === "function") {
+              onPaywallExport();
+              return;
+            }
+            setWaReportModal({
+              open: true,
+              text: buildReportWhatsAppText({
+                patientName: pt.nome || patientName,
+                moduleLabel,
+                clinicalData: cd,
+                pain: safePain,
+                scales: safeScales,
+                cifList: safeCif,
+                logs: safeLogs,
+                aiRes,
+                professional: resolvedProfessional,
+              }),
+            });
+          }}
           style={{
             background: "#16A34A",
             color: "#fff",
@@ -1108,7 +1131,7 @@ export function ReportSection({
             fontFamily: colors.font || "'Inter',sans-serif",
           }}
         >
-          Enviar via WhatsApp
+          {canExportFullReport ? "Enviar via WhatsApp" : "[Pro] Enviar via WhatsApp (Planos Pagos)"}
         </button>
       </div>
       <WhatsAppShareModal
@@ -1119,6 +1142,7 @@ export function ReportSection({
         patientName={pt.nome || patientName}
         patientPhone={pt.telefone || ""}
         defaultRecipient="physician"
+        canExportFullReport={canExportFullReport}
       />
     </div>
   );

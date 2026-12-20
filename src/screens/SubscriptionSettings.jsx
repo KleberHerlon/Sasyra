@@ -10,6 +10,7 @@ import { SITE_COMPANY, SITE_EMAILS, SITE_MAILTO } from "../config/site";
 import {
   collectAllClinicalRecordsFromCloud,
   downloadCompleteBackupJSON,
+  downloadCompleteBackupTXT,
   downloadCompleteDossierHTML,
 } from "../core/reports/fullBackupExport";
 import { formatShortHash } from "../utils/integrityHash";
@@ -45,7 +46,7 @@ const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--pr
 const cardStyle = (extra={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, boxShadow:"var(--shadow-card)", ...extra });
 
 export default function SubscriptionSettings({ onNavigate }) {
-  const { sub, plan, label, extraUsers, addExtraUser, removeExtraUser, invoices, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, cancelSubscription } = useSubscription();
+  const { sub, plan, label, extraUsers, addExtraUser, removeExtraUser, invoices, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, trialStatus, cancelSubscription } = useSubscription();
   const moduleLabels = getModuleLabelsMap();
   const { summary: tokenSummary, loading: tokenLoading } = useTokens();
 
@@ -166,6 +167,30 @@ export default function SubscriptionSettings({ onNavigate }) {
     }
   };
 
+  const handleExportTxt = async () => {
+    if (exportLoading) return;
+    setExportLoading(true);
+    setExportMsg("Gerando exportação em texto puro do prontuário...");
+    try {
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
+      const resolvedUserId = data?.session?.user?.id || profProfile.id || null;
+      const cloudBundle = await collectAllClinicalRecordsFromCloud({
+        userId: resolvedUserId,
+        professional: profProfile,
+      });
+      const bundle = downloadCompleteBackupTXT(profProfile, { precomputedBundle: cloudBundle });
+      setExportMsg(
+        `Prontuário exportado em texto puro (${bundle.totalPatients} paciente(s), ${bundle.totalAssessments || 0} avaliação(ões), ${bundle.totalEvolutions || 0} evolução(ões)).`
+      );
+    } catch {
+      const bundle = downloadCompleteBackupTXT(profProfile);
+      setExportMsg(`Prontuário exportado em texto puro (${bundle.totalPatients} paciente(s)).`);
+    } finally {
+      setExportLoading(false);
+      setTimeout(() => setExportMsg(""), 7000);
+    }
+  };
+
   const handleConfirmCancel = async () => {
     setCancelLoading(true);
     setCancelFeedback("");
@@ -246,8 +271,11 @@ export default function SubscriptionSettings({ onNavigate }) {
             <button type="button" disabled={exportLoading} onClick={handleExportDossier} style={primaryBtn({ fontSize:12, padding:"9px 14px", opacity: exportLoading ? 0.65 : 1 })}>
               {exportLoading ? "Sincronizando prontuários..." : "Baixar Dossiê Completo (PDF / Impressão)"}
             </button>
+            <button type="button" disabled={exportLoading} onClick={handleExportTxt} style={ghostBtn({ fontSize:12, padding:"9px 14px", opacity: exportLoading ? 0.65 : 1 })}>
+              Exportar em Texto Puro (.txt)
+            </button>
             <button type="button" disabled={exportLoading} onClick={handleExportJson} style={ghostBtn({ fontSize:12, padding:"9px 14px", opacity: exportLoading ? 0.65 : 1 })}>
-              Exportar Backup Completo (JSON — LGPD)
+              Backup Completo (JSON — LGPD)
             </button>
           </div>
           {exportMsg && (
@@ -277,7 +305,55 @@ export default function SubscriptionSettings({ onNavigate }) {
               {billingStatus === "canceled" ? "Reativar Assinatura" : "Vitrine de Planos"}
             </button>
           </div>
-        </div> {/* Module Entitlements */}
+        </div> {/* Trial usage counter */}
+        {trialStatus?.isTrial && (
+          <div style={{ ...cardStyle(), borderColor: trialStatus.evaluationsRemaining <= 0 || trialStatus.daysRemaining <= 0 ? "var(--red)" : trialStatus.evaluationsRemaining <= 1 || trialStatus.daysRemaining <= 1 ? "var(--amber)" : "var(--green)" }}>
+            <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:14 }}> Amostra Grátis — Avaliações do Trial
+            </div>
+            <div style={{ display:"flex", alignItems:"center", gap:20, flexWrap:"wrap" }}>
+              {(() => {
+                const R = 42, STROKE = 9;
+                const CIR = 2 * Math.PI * R;
+                const evMax = trialStatus.maxEvaluations || 5;
+                const evRem = trialStatus.evaluationsRemaining;
+                const frac = evMax > 0 ? Math.max(0, Math.min(1, evRem / evMax)) : 0;
+                const ringColor = evRem <= 0 ? C.red : (evRem <= 1 ? C.amber : C.green);
+                return (
+                  <div style={{ position:"relative", width: 116, height: 116, flexShrink:0 }}>
+                    <svg width="116" height="116" viewBox="0 0 116 116">
+                      <circle cx="58" cy="58" r={R} fill="none" stroke="var(--surface)" strokeWidth={STROKE} />
+                      <circle cx="58" cy="58" r={R} fill="none" stroke={ringColor} strokeWidth={STROKE}
+                        strokeLinecap="round" strokeDasharray={`${frac * CIR} ${CIR}`}
+                        transform="rotate(-90 58 58)" style={{ transition:"stroke-dasharray 0.5s ease" }} />
+                    </svg>
+                    <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+                      <span style={{ fontSize:26, fontWeight:800, color: ringColor, lineHeight:1 }}>{evRem}</span>
+                      <span style={{ fontSize:9, color:C.textMuted, fontWeight:700, letterSpacing:"0.05em" }}>de {evMax}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+              <div style={{ flex:1, minWidth:180 }}>
+                <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:4 }}>
+                  {trialStatus.evaluationsRemaining} de {trialStatus.maxEvaluations} avaliações com IA restantes
+                </div>
+                <div style={{ fontSize:12, color:C.textMuted, marginBottom:12 }}>
+                  {trialStatus.daysRemaining > 0 ? `Prazo: ${trialStatus.daysRemaining} dia(s) restante(s) do período de amostra.` : "Período de amostra encerrado."}
+                </div>
+                {(trialStatus.evaluationsRemaining <= 1 || trialStatus.daysRemaining <= 1) && trialStatus.evaluationsRemaining > 0 && trialStatus.daysRemaining > 0 && (
+                  <div style={{ fontSize:11, color:C.amber, background:C.amberBg, borderRadius:8, padding:"8px 10px", lineHeight:1.5 }}>
+                    Você está perto do limite da amostra grátis. Assine um plano para continuar criando avaliações com IA sem interrupção.
+                  </div>
+                )}
+                {(trialStatus.evaluationsRemaining <= 0 || trialStatus.daysRemaining <= 0) && (
+                  <div style={{ fontSize:11, color:C.red, background:C.redBg, borderRadius:8, padding:"8px 10px", lineHeight:1.5 }}>
+                    Sua amostra grátis terminou. Seus prontuários continuam em modo leitura e exportação. Escolha um plano para liberar novas avaliações.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )} {/* Module Entitlements */}
         <div style={cardStyle()}>
           <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:10 }}> Especialidades Liberadas
           </div> {isAllAccess ? (
@@ -296,7 +372,7 @@ export default function SubscriptionSettings({ onNavigate }) {
             </div>
           )}
         </div> {/* AI Usage Dashboard */}
-        {!isAvulso && (
+        {!isAvulso && !trialStatus?.isTrial && (
           <div style={cardStyle()}>
             <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12 }}> Análises de IA — Uso do Mês
             </div>
@@ -373,12 +449,14 @@ export default function SubscriptionSettings({ onNavigate }) {
         )}
 
         {/* Next Billing */}
-        <div style={cardStyle()}>
-          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:8 }}>Próxima Cobrança</div>
-          <div style={{ fontSize:16, fontWeight:700, color:C.text }}>{nextBilling}</div>
-          <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {billingLabel} • Plano {label}
+        {!trialStatus?.isTrial && (
+          <div style={cardStyle()}>
+            <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:8 }}>Próxima Cobrança</div>
+            <div style={{ fontSize:16, fontWeight:700, color:C.text }}>{nextBilling}</div>
+            <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {billingLabel} • Plano {label}
+            </div>
           </div>
-        </div> {/* Token Usage */}
+        )} {/* Token Usage */}
         <div style={cardStyle()}>
           <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12 }}> Uso de Tokens — IA
           </div> {tokenLoading ? (

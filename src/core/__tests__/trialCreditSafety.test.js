@@ -1,0 +1,191 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+const mockStore = {};
+const mockLocalStorage = {
+  getItem: (key) => mockStore[key] ?? null,
+  setItem: (key, val) => { mockStore[key] = String(val); },
+  removeItem: (key) => { delete mockStore[key]; },
+  clear: () => { Object.keys(mockStore).forEach((k) => delete mockStore[k]); },
+  get length() { return Object.keys(mockStore).length; },
+  key: (i) => Object.keys(mockStore)[i] ?? null,
+};
+vi.stubGlobal("localStorage", mockLocalStorage);
+
+import { analyzeClinicalSnapshot } from "../ai/aiService.js";
+import { isValidAiText, stripRawUrls } from "../../lib/aiClient.js";
+
+const VALID_GEMINI_BODY = {
+  candidates: [
+    {
+      content: {
+        parts: [
+          {
+            text:
+              "# Resumo do caso\n- Paciente com lombalgia crônica, dor EVA 7/10, limitação em flexão.\n\n" +
+              "# Achados principais\n- EVA 7/10, ADM reduzida, Lasègue positivo.\n\n" +
+              "# Alertas de segurança\n- Sem red flags agudas.\n\n" +
+              "# Evidência científica\n- PEDro, Cochrane, PubMed/MEDLINE.\n\n" +
+              "# Conduta e plano de tratamento\n- Fase 1: modulação álgica e ganho de ADM.\n\n" +
+              "# Prognóstico e pontos de atenção\n- Favorável com adesão.\n\n" +
+              "# Próximos passos\n- Reavaliar em 2 semanas.",
+          },
+        ],
+      },
+    },
+  ],
+  usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 },
+};
+
+const VALID_DEEPSEEK_BODY = {
+  choices: [
+    {
+      message: {
+        content:
+          "# Resumo do caso\n- Quadro funcional em avaliação, dor moderada.\n\n" +
+          "# Conduta e plano de tratamento\n- Fase 1: analgesia e controle de carga.\n\n" +
+          "# Próximos passos\n- Evolução em 1 semana.",
+      },
+    },
+  ],
+  usage: { prompt_tokens: 10, completion_tokens: 20 },
+};
+
+function stubFetchRoutes(routes) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) => {
+      if (url.includes("/api/anthropic")) {
+        const r = routes.proxy || { ok: false, status: 503, json: async () => ({ error: "unavailable" }) };
+        return r;
+      }
+      if (url.includes("generativelanguage.googleapis.com")) {
+        const r = routes.gemini || { ok: false, status: 503, json: async () => ({}) };
+        return r;
+      }
+      if (url.includes("api.deepseek.com")) {
+        const r = routes.deepseek || { ok: false, status: 503, json: async () => ({}) };
+        return r;
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    })
+  );
+}
+
+function makeQuotaHandler(counters) {
+  return ({ phase, result }) => {
+    if (phase === "check") {
+      counters.check += 1;
+      return { allowed: true, deferredCommit: true };
+    }
+    if (phase === "commit") {
+      counters.commit += 1;
+      counters.fallbackCommit += result?.fallback ? 1 : 0;
+      return { allowed: true };
+    }
+    return { allowed: true };
+  };
+}
+
+describe("Segurança de crédito do Trial — falha nunca consome crédito", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+    vi.stubGlobal("localStorage", mockLocalStorage);
+    localStorage.setItem("sasyra_ai_config", JSON.stringify({ geminiKey: "test", deepseekKey: "test" }));
+  });
+
+  it("ambos provedores falham (HTTP 503) → contingência rotulada e NENHUM crédito descontado", async () => {
+    stubFetchRoutes({});
+    const counters = { check: 0, commit: 0, fallbackCommit: 0 };
+
+    const res = await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "trial-safe-1",
+      patientName: "Paciente QA",
+      queixa: "Lombalgia crônica EVA 7/10",
+      summaryText: "Queixa: Lombalgia crônica EVA 7/10",
+      quotaHandler: makeQuotaHandler(counters),
+    });
+
+    expect(res.fallback).toBe(true);
+    expect(counters.check).toBe(1);
+    expect(counters.commit).toBe(0);
+    expect(counters.fallbackCommit).toBe(0);
+    expect(res.text).toContain("MODO DE CONTINGÊNCIA");
+    expect(res.text).not.toMatch(/\/api\/anthropic|api\.deepseek\.com|generativelanguage/i);
+  });
+
+  it("provedor retorna conteúdo VAZIO → não é tratado como sucesso, cai em contingência sem descontar crédito", async () => {
+    stubFetchRoutes({
+      gemini: { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "" }] } }] }) },
+      deepseek: { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "" } }] }) },
+    });
+    const counters = { check: 0, commit: 0, fallbackCommit: 0 };
+
+    const res = await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "trial-safe-2",
+      patientName: "Paciente QA",
+      queixa: "Lombalgia crônica",
+      summaryText: "Queixa: Lombalgia crônica",
+      quotaHandler: makeQuotaHandler(counters),
+    });
+
+    expect(res.fallback).toBe(true);
+    expect(counters.commit).toBe(0);
+  });
+
+  it("Gemini falha e DeepSeek responde válido → desconta exatamente 1 crédito e mantém formatação em tópicos", async () => {
+    stubFetchRoutes({
+      gemini: { ok: false, status: 503, json: async () => ({}) },
+      deepseek: { ok: true, status: 200, json: async () => VALID_DEEPSEEK_BODY },
+    });
+    const counters = { check: 0, commit: 0, fallbackCommit: 0 };
+
+    const res = await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "trial-safe-3",
+      patientName: "Paciente QA",
+      queixa: "Lombalgia crônica",
+      summaryText: "Queixa: Lombalgia crônica",
+      quotaHandler: makeQuotaHandler(counters),
+    });
+
+    expect(res.fallback).toBeFalsy();
+    expect(counters.commit).toBe(1);
+    expect(counters.fallbackCommit).toBe(0);
+    expect(res.text).toContain("Conduta e plano de tratamento");
+  });
+
+  it("sucesso válido desconta exatamente UMA vez (sem consumo duplicado)", async () => {
+    stubFetchRoutes({
+      gemini: { ok: true, status: 200, json: async () => VALID_GEMINI_BODY },
+    });
+    const counters = { check: 0, commit: 0, fallbackCommit: 0 };
+
+    await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "trial-safe-4",
+      patientName: "Paciente QA",
+      queixa: "Lombalgia crônica",
+      summaryText: "Queixa: Lombalgia crônica",
+      quotaHandler: makeQuotaHandler(counters),
+    });
+
+    expect(counters.commit).toBe(1);
+  });
+
+  it("stripRawUrls remove URL crua do texto e isValidAiText rejeita payload vazio/de erro", () => {
+    expect(stripRawUrls("Veja https://exemplo.com/artigo e www.site.com.br para mais.")).toBe("Veja e para mais.");
+    expect(stripRawUrls("veja https://x.com/a")).toBe("veja");
+    expect(isValidAiText("")).toBe(false);
+    expect(isValidAiText("   ")).toBe(false);
+    expect(isValidAiText('{"error":"rate limited"}')).toBe(false);
+    expect(isValidAiText("ok")).toBe(false);
+    expect(isValidAiText(VALID_GEMINI_BODY.candidates[0].content.parts[0].text)).toBe(true);
+  });
+});

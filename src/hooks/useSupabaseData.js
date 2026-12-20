@@ -5,6 +5,7 @@ import {
   fetchLogs, saveLog, deleteLog,
   clearCache,
 } from "../data/supabaseService";
+import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 
 const LOCAL_PATIENTS = "sasyra_patients";
 const LOCAL_ASSESSMENTS = "sasyra_assessments";
@@ -83,6 +84,7 @@ export function useSupabasePatients(userId) {
   }, [page, search, userId, load]);
 
   const addPatient = useCallback((p) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return Promise.resolve(null); }
     const tempId = p.id || Date.now();
     const newP = { ...p, id: tempId, _tempId: true, data: p.data || new Date().toISOString().slice(0, 10) };
     setPatients(prev => [newP, ...prev]);
@@ -118,6 +120,7 @@ export function useSupabasePatients(userId) {
   }, [userId]);
 
   const updatePatient = useCallback((id, updates) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     setPatients(prev => prev.map(p => (p.id || p.nome) === id ? { ...p, ...updates } : p));
     // Sempre grava no localStorage primeiro.
     const list = lsGet(LOCAL_PATIENTS);
@@ -170,6 +173,7 @@ export function useSupabaseAssessments(userId) {
   }, [userId, page]);
 
   const addAssessment = useCallback((a) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return Promise.resolve(null); }
     const clientTempId = a.id || Date.now();
     const optimistic = { ...a, id: clientTempId, _tempId: true };
     setAssessments(prev => [optimistic, ...prev]);
@@ -238,6 +242,7 @@ export function useSupabaseLogs(userId) {
   }, [userId, page]);
 
   const addLog = useCallback((l) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return Promise.resolve(null); }
     const clientTempId = l.id || Date.now();
     const optimistic = { ...l, id: clientTempId, _tempId: true };
     setLogs(prev => [optimistic, ...prev]);

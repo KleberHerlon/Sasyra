@@ -174,6 +174,7 @@ export function evaluateTrialStatus(sub = {}, now = new Date()) {
       trialDays: null,
       isExpired: false,
       isLimitReached: false,
+      isOver: false,
       canRunEvaluation: true,
       canExportFullReport: PLAN_LIMITS[plan]?.canExportFullReport ?? true,
     };
@@ -190,6 +191,7 @@ export function evaluateTrialStatus(sub = {}, now = new Date()) {
   const evaluationsRemaining = Math.max(0, maxEvaluations - evaluationsUsed);
   const isExpired = daysElapsed >= trialDays;
   const isLimitReached = evaluationsUsed >= maxEvaluations;
+  const isOver = isExpired || isLimitReached;
 
   return {
     isTrial: true,
@@ -201,6 +203,7 @@ export function evaluateTrialStatus(sub = {}, now = new Date()) {
     trialDays,
     isExpired,
     isLimitReached,
+    isOver,
     canRunEvaluation: !isExpired && !isLimitReached,
     canExportFullReport: false,
   };

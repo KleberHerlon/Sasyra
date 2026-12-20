@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, ExternalLink, MessageCircle, Share2, ShieldCheck, Stethoscope, User, X } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Lock, MessageCircle, Share2, ShieldCheck, Stethoscope, User, X } from "lucide-react";
 import { buildWhatsAppShareUrl, formatBrazilWhatsAppPhone } from "../utils/whatsappShare";
 
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
@@ -14,6 +14,7 @@ export default function WhatsAppShareModal({
   defaultRecipient = "patient",
   pdfHtml = "",
   pdfFileName = "SASYRA_Evolucao.pdf",
+  canExportFullReport = true,
 }) {
   const [recipientType, setRecipientType] = useState(defaultRecipient);
   const [phone, setPhone] = useState(defaultRecipient === "patient" ? (patientPhone || "") : "");
@@ -305,7 +306,7 @@ export default function WhatsAppShareModal({
           <button
             type="button"
             onClick={handleOpenWhatsApp}
-            disabled={!text.trim()}
+            disabled={!text.trim() || !canExportFullReport}
             style={{
               flex: 1,
               minWidth: 190,
@@ -316,8 +317,8 @@ export default function WhatsAppShareModal({
               padding: "10px 16px",
               fontSize: 13,
               fontWeight: 700,
-              cursor: text.trim() ? "pointer" : "not-allowed",
-              opacity: text.trim() ? 1 : 0.5,
+              cursor: text.trim() && canExportFullReport ? "pointer" : "not-allowed",
+              opacity: text.trim() && canExportFullReport ? 1 : 0.5,
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -325,7 +326,7 @@ export default function WhatsAppShareModal({
               fontFamily: F,
             }}
           >
-            <MessageCircle size={16} /> Abrir no WhatsApp <ExternalLink size={13} />
+            {canExportFullReport ? (<><MessageCircle size={16} /> Abrir no WhatsApp <ExternalLink size={13} /></>) : (<><Lock size={16} /> WhatsApp (Planos Pagos)</>)}
           </button>
           <button
             type="button"
@@ -350,7 +351,7 @@ export default function WhatsAppShareModal({
           </button>
         </div>
 
-        {pdfHtml && (
+        {pdfHtml && canExportFullReport && (
           <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "var(--textMuted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
               Documento em PDF (papel timbrado)
@@ -405,6 +406,12 @@ export default function WhatsAppShareModal({
             <div style={{ fontSize: 10.5, color: "var(--textDim)", marginTop: 6, lineHeight: 1.45 }}>
               O documento é gerado no mesmo padrão do relatório clínico (papel timbrado). Em dispositivos que não suportam anexo direto, o PDF pode ser baixado e enviado manualmente.
             </div>
+          </div>
+        )}
+        {!canExportFullReport && (
+          <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: "var(--amber)", background: "var(--amberBg)", borderRadius: 8, padding: "10px 12px", lineHeight: 1.5 }}>
+            <Lock size={14} style={{ flexShrink: 0 }} />
+            <span>Envio via WhatsApp e PDF em anexo estão disponíveis nos planos pagos. Você pode usar <strong>Copiar Texto</strong> abaixo para compartilhar manualmente.</span>
           </div>
         )}
       </div>

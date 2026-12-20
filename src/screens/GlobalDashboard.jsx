@@ -244,7 +244,7 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
                   <MessageCircle size={13} strokeWidth={2} /> Enviar via WhatsApp
                 </button>
                 <button onClick={handleIntegratedAI} disabled={aiLoading} style={{ ...primaryBtn({ opacity: aiLoading ? 0.6 : 1 }) }}>
-                  <Bot size={14} strokeWidth={1.75} /> {aiLoading ? "Analisando..." : "Gerar Análise Integrada (IA)"}
+                  <Bot size={14} strokeWidth={1.75} /> {aiLoading ? "Gerando análise…" : "Gerar Análise Integrada (IA)"}
                 </button>
               </div>
             </div>

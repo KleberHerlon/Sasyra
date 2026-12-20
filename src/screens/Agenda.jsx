@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useIntegrations } from "../hooks/useIntegrations";
 import { formatDateBR } from "../core/reports/reportSanitizer";
+import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", cardAlt: "var(--cardAlt)",
@@ -645,6 +646,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
   };
 
   const handleSaveAppointment = (appt) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     if (hasConflict(appt)) {
       const msg = `Conflito de horário detectado!\n\nJá existe um agendamento neste período.\nDeseja agendar mesmo assim?`;
       if (!window.confirm(msg)) return;
@@ -667,6 +669,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
   };
 
   const handleDrop = (apptId, newDate, newStart) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     setAppointments(prev => prev.map(a => {
       if (String(a.id) === String(apptId)) {
         const duration = parseTime(a.end) - parseTime(a.start);
@@ -678,11 +681,13 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
   };
 
   const handleEdit = (appt) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     setAppointments(prev => prev.map(a => a.id === appt.id ? appt : a));
     googleCalendar.syncAppointment(appt).catch(() => {});
   };
 
   const handleCancel = (appt, reason) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     setAppointments(prev => prev.map(a => a.id === appt.id ? { ...a, status: reason } : a));
   };
 
@@ -693,6 +698,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
   };
 
   const handleDeleteConfirm = (action) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     if (action === "delete") {
       setAppointments(prev => prev.filter(a => a.id !== deleteTarget?.id));
     } else if (action === "cancel") {

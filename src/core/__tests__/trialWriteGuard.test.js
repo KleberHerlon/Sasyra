@@ -1,0 +1,173 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { readFileSync } from "fs";
+import { resolve } from "path";
+
+const mockStore = {};
+const mockLocalStorage = {
+  getItem: (key) => mockStore[key] ?? null,
+  setItem: (key, val) => { mockStore[key] = String(val); },
+  removeItem: (key) => { delete mockStore[key]; },
+  clear: () => { Object.keys(mockStore).forEach((k) => delete mockStore[k]); },
+  get length() { return Object.keys(mockStore).length; },
+  key: (i) => Object.keys(mockStore)[i] ?? null,
+};
+vi.stubGlobal("localStorage", mockLocalStorage);
+
+import {
+  getTrialWriteStatus,
+  isTrialReadOnly,
+  assertTrialWritable,
+  TRIAL_READ_ONLY_CODE,
+} from "../licensing/trialWriteGuard.js";
+import {
+  savePatient,
+  saveAssessment,
+  saveLog,
+  saveAppointment,
+  saveModuleJsonData,
+} from "../../data/supabaseService.js";
+
+const ROOT = resolve(process.cwd());
+
+function setSubscription(sub) {
+  localStorage.setItem("sasyra_subscription", JSON.stringify(sub));
+}
+
+const TRIAL_OVER = {
+  plan: "trial",
+  startDate: "2026-06-01T10:00:00Z",
+  trialEvaluationsUsed: 5,
+  aiAnalysesUsed: 5,
+  aiPeriodStart: "2026-06",
+};
+
+const TRIAL_OVER_BY_TIME = {
+  plan: "trial",
+  startDate: "2026-01-01T10:00:00Z",
+  trialEvaluationsUsed: 1,
+  aiAnalysesUsed: 1,
+  aiPeriodStart: "2026-06",
+};
+
+const TRIAL_ACTIVE = {
+  plan: "trial",
+  startDate: new Date().toISOString(),
+  trialEvaluationsUsed: 2,
+  aiAnalysesUsed: 2,
+  aiPeriodStart: "2026-06",
+};
+
+const PAID = {
+  plan: "especialidade_1",
+  startDate: new Date().toISOString(),
+  aiAnalysesUsed: 0,
+  aiPeriodStart: "2026-06",
+};
+
+describe("Trava de escrita do Trial (modo somente leitura)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+    vi.stubGlobal("localStorage", mockLocalStorage);
+  });
+
+  it("TRIAL encerrado por 5 avaliações → blocked, assertTrialWritable lança TRIAL_READ_ONLY", () => {
+    setSubscription(TRIAL_OVER);
+    expect(isTrialReadOnly()).toBe(true);
+    expect(getTrialWriteStatus().isLimitReached).toBe(true);
+    let threw = null;
+    try { assertTrialWritable(); } catch (e) { threw = e; }
+    expect(threw).toBeTruthy();
+    expect(threw.code).toBe(TRIAL_READ_ONLY_CODE);
+  });
+
+  it("TRIAL encerrado por 7 dias → blocked", () => {
+    setSubscription(TRIAL_OVER_BY_TIME);
+    expect(isTrialReadOnly()).toBe(true);
+    expect(getTrialWriteStatus().isExpired).toBe(true);
+  });
+
+  it("TRIAL ativo → escrita liberada", () => {
+    setSubscription(TRIAL_ACTIVE);
+    expect(isTrialReadOnly()).toBe(false);
+    expect(() => assertTrialWritable()).not.toThrow();
+  });
+
+  it("Plano pago → escrita liberada", () => {
+    setSubscription(PAID);
+    expect(isTrialReadOnly()).toBe(false);
+    expect(() => assertTrialWritable()).not.toThrow();
+  });
+
+  it("TRIAL encerrado: nenhuma camada de salvamento grava (paciente, avaliação, evolução, agenda, módulo)", async () => {
+    setSubscription(TRIAL_OVER);
+
+    await expect(savePatient("u1", { id: 1, nome: "Paciente X" })).rejects.toMatchObject({ code: TRIAL_READ_ONLY_CODE });
+    await expect(saveAssessment("u1", { patientId: 1, queixa: "Dor" })).rejects.toMatchObject({ code: TRIAL_READ_ONLY_CODE });
+    await expect(saveLog("u1", { patientId: 1, evolucao: "Sessão" })).rejects.toMatchObject({ code: TRIAL_READ_ONLY_CODE });
+    await expect(saveAppointment("u1", { id: 1, patientId: 1 })).rejects.toMatchObject({ code: TRIAL_READ_ONLY_CODE });
+    await expect(saveModuleJsonData("u1", 1, "neuro", { savedScales: [] })).rejects.toMatchObject({ code: TRIAL_READ_ONLY_CODE });
+
+    expect(localStorage.getItem("sasyra_patients")).toBeNull();
+    expect(localStorage.getItem("sasyra_assessments")).toBeNull();
+    expect(localStorage.getItem("sasyra_logs")).toBeNull();
+    expect(localStorage.getItem("sasyra_appointments")).toBeNull();
+    expect(localStorage.getItem("neuro_data_1")).toBeNull();
+  });
+
+  it("TRIAL ativo: salvamento grava normalmente (não lança TRIAL_READ_ONLY)", async () => {
+    setSubscription(TRIAL_ACTIVE);
+
+    await saveModuleJsonData("u1", 1, "neuro", { savedScales: [{ name: "BBS" }] });
+    expect(localStorage.getItem("neuro_data_1")).toBeTruthy();
+
+    // As demais camadas de salvamento não devem bloquear por trial (qualquer erro
+    // aqui seria de rede/Supabase, nunca TRIAL_READ_ONLY).
+    const attempts = [
+      () => savePatient("u1", { id: 1, nome: "Paciente X" }),
+      () => saveAssessment("u1", { patientId: 1, queixa: "Dor lombar" }),
+      () => saveLog("u1", { patientId: 1, evolucao: "Sessão 1" }),
+      () => saveAppointment("u1", { id: 1, patientId: 1, data: "2026-06-20" }),
+    ];
+    for (const attempt of attempts) {
+      let err = null;
+      try { await attempt(); } catch (e) { err = e; }
+      expect(err?.code).not.toBe(TRIAL_READ_ONLY_CODE);
+    }
+  });
+
+  it("Plano pago: salvamento grava e mantém exportação liberada", async () => {
+    setSubscription(PAID);
+    await saveModuleJsonData("u1", 2, "neuro", { savedScales: [{ name: "BBS" }] });
+    expect(localStorage.getItem("neuro_data_2")).toBeTruthy();
+
+    // Plano pago não é somente-leitura: exportação continua disponível.
+    const { evaluateTrialStatus } = await import("../licensing/moduleEntitlements.js");
+    expect(evaluateTrialStatus(PAID).canExportFullReport).toBe(true);
+  });
+});
+
+describe("Gate de WhatsApp/PDF da evolução no Trial", () => {
+  const read = (p) => readFileSync(resolve(ROOT, p), "utf8");
+
+  it("SessionLogSection computa canExport pelo Trial e bloqueia WhatsApp quando não pode exportar", () => {
+    const src = read("src/components/ModuleEnhancer.jsx");
+    expect(src).toContain("canExport = canExportFullReport == null ? evaluateTrialStatus(loadSub()).canExportFullReport");
+    expect(src).toContain('canExport ? "WhatsApp" : "WhatsApp (Planos)"');
+    expect(src).toContain("canExportFullReport={canExport}");
+  });
+
+  it("WhatsAppShareModal bloqueia envio e PDF no trial (mantém copiar texto liberado)", () => {
+    const src = read("src/components/WhatsAppShareModal.jsx");
+    expect(src).toContain("canExportFullReport = true");
+    expect(src).toContain("WhatsApp (Planos Pagos)");
+    expect(src).toContain("pdfHtml && canExportFullReport");
+    expect(src).toContain("Copiar Texto");
+  });
+
+  it("Neuro usa o canExportFullReport real (não hardcoded true) no relatório", () => {
+    const src = read("src/screens/Neuro.jsx");
+    expect(src).toContain("canExportFullReport = true, onPaywallExport");
+    expect(src).toContain("canExportFullReport={canExportFullReport}");
+  });
+});

@@ -482,7 +482,7 @@ function buildDemoNeuroSessions() {
 // ── Main component ───────────────────────────────────────────────────────────
 export default function Neuro({ user, student, students, logs, onSelectStudent, onAddStudent, onUpdateStudent, onUpdateStudentById, onDeleteStudent,
   plan, onUpgrade, canUseFeature, tryFeature, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, currentModuleId, allPatients,
-  onAgenda, onFinanceiro, onSubscription, planLabel,
+  onAgenda, onFinanceiro, onSubscription, planLabel, canExportFullReport = true, onPaywallExport,
 }) {
   const resolvedUser = useMemo(() => {
     if (user?.id || user?.nome) return user;
@@ -1799,7 +1799,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             accent={C.purple}
             mode="evolucao"
           />
-          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" />
+          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
             <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
           </div>
@@ -1824,7 +1824,8 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             cifList={cifAuto}
             moduleLabel="Neurofuncional"
             colors={neuroColors}
-            canExportFullReport={true}
+            canExportFullReport={canExportFullReport}
+            onPaywallExport={onPaywallExport}
           />
         )}
 

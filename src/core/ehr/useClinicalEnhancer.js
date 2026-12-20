@@ -8,6 +8,7 @@ import {
 } from "./clinicalRecordStore";
 import { fetchModuleJsonData, saveModuleJsonData, saveLog, fetchLogsByPatient } from "../../data/supabaseService";
 import { computeClinicalRecordHash } from "../../utils/integrityHash";
+import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../licensing/trialWriteGuard";
 
 function readStoredUser() {
   try {
@@ -133,6 +134,7 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
   }, [canonicalModule, studentId, legacyStorageKey]);
 
   const commitField = useCallback((field, updater) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return; }
     setRecord(prev => {
       const currentVal = prev[field];
       const nextVal = typeof updater === "function" ? updater(currentVal) : updater;
@@ -155,6 +157,7 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
   const setRedFlags = useCallback((updater) => commitField("redFlags", updater), [commitField]);
 
   const addLog = useCallback((entry) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return null; }
     const nowIso = new Date().toISOString();
     const savedAuth = readStoredUser() || {};
     const authorMeta = (savedAuth?.nome || savedAuth?.crefito)

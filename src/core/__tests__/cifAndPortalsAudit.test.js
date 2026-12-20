@@ -242,7 +242,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
         status: 200,
         json: async () => ({
           model: "gemini-3.8-flash",
-          content: [{ text: "Resposta clinica estruturada" }],
+          content: [{ text: "# Resumo do caso\n- Entorse em MID com suspeita de LCA.\n\n# Conduta e plano de tratamento\n- Fase 1: controle álgico e ganho de ADM." }],
           usage: { input_tokens: 100, output_tokens: 200 },
         }),
       };

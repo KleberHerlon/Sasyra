@@ -39,6 +39,7 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { clearCache } from "./data/supabaseService";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
+import { TRIAL_READ_ONLY_EVENT } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
 import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
@@ -735,6 +736,35 @@ function FisioSubModulePicker({
             </div>
           </div>
         )}
+        {trialStatus?.isOver && (
+          <div style={{
+            display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
+            background: C.redBg, color: C.red,
+            border: `1px solid ${C.red}`,
+            borderRadius: 12, padding: "14px 16px", marginBottom: 18,
+            fontSize: 12.5, lineHeight: 1.5,
+          }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <strong>Modo Somente Leitura (Amostra Grátis encerrada):</strong>{" "}
+              {trialStatus.isExpired
+                ? "o período de 7 dias terminou."
+                : "as 5 avaliações com IA foram utilizadas."}{" "}
+              Você ainda pode consultar seus prontuários e exportar em texto. Assine um plano para criar pacientes, fazer avaliações, evoluções e novas análises com IA.
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {onSubscription && (
+                <button type="button" onClick={onSubscription} style={ghostBtn({ padding: "8px 14px", fontSize: 12 })}>
+                  Exportar Prontuários (Texto)
+                </button>
+              )}
+              {onUpgrade && (
+                <button type="button" onClick={onUpgrade} style={primaryBtn({ padding: "8px 14px", fontSize: 12 })}>
+                  Escolher Plano
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {/* Active Modules Section — only unlocked shown prominently; locked collapsed to a subtle bar */}
         <section>
           <div style={{
@@ -1199,7 +1229,11 @@ export default function Sasyra() {
       trackActivationEvent("first_patient", { nome: p?.nome ? true : false });
     }
     if (!canAddPatient(patients.length)) {
-      setPaywallFeature({ name: "Gestão de Pacientes", desc: "Você atingiu o limite de pacientes ativos do plano atual. Faça upgrade para cadastrar pacientes ilimitados." });
+      if (trialStatus?.isOver) {
+        setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para criar novos pacientes, avaliações e evoluções — seus prontuários continuam preservados em modo leitura e exportação." });
+      } else {
+        setPaywallFeature({ name: "Gestão de Pacientes", desc: "Você atingiu o limite de pacientes ativos do plano atual. Faça upgrade para cadastrar pacientes ilimitados." });
+      }
       setPaywallOpen(true);
       return;
     }
@@ -1225,6 +1259,11 @@ export default function Sasyra() {
   };
 
   const updatePatientById = (id, updates) => {
+    if (trialStatus?.isOver) {
+      setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para editar pacientes." });
+      setPaywallOpen(true);
+      return;
+    }
     const normalizedUpdates = normalizePatientAnthropometrics(updates);
     setPatients(ps => {
       const nextList = ps.map(p => (p.id || p.nome) === id ? { ...p, ...normalizedUpdates } : p);
@@ -1236,6 +1275,11 @@ export default function Sasyra() {
   };
 
   const deletePatient = (p) => {
+    if (trialStatus?.isOver) {
+      setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para excluir/arquivar pacientes." });
+      setPaywallOpen(true);
+      return;
+    }
     const pid = p.id || p.nome;
     setPatients(ps => ps.filter(x => (x.id || x.nome) !== pid));
     persistArchivePatient?.(pid);
@@ -1323,6 +1367,21 @@ export default function Sasyra() {
     setPaywallOpen(true);
   }, []);
 
+  // CTA central "Escolher Plano": qualquer camada de salvamento bloqueada pelo
+  // modo somente leitura do Trial dispara este evento e abre o paywall.
+  useEffect(() => {
+    const onBlocked = () => {
+      setPaywallMode("ai");
+      setPaywallFeature({
+        name: "Amostra Grátis encerrada",
+        desc: "Sua amostra grátis (7 dias ou 5 avaliações com IA) terminou. Seus prontuários continuam em modo leitura e exportação. Assine um plano para criar ou editar registros.",
+      });
+      setPaywallOpen(true);
+    };
+    window.addEventListener(TRIAL_READ_ONLY_EVENT, onBlocked);
+    return () => window.removeEventListener(TRIAL_READ_ONLY_EVENT, onBlocked);
+  }, []);
+
   const handleSelectSubModule = useCallback((sm) => {
     const mod = getModule(sm);
     setSwapNotice("");
@@ -1379,9 +1438,9 @@ export default function Sasyra() {
     return res;
   }, [deactivateModule, subModule, setSubModule, t]);
 
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_patients", JSON.stringify(patients)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [patients]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_assessments", JSON.stringify(assessmentHistory)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [assessmentHistory]);
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("sasyra_logs", JSON.stringify(logs)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [logs]);
+  useEffect(() => { if (trialStatus?.isOver) return; const t = setTimeout(() => { try { localStorage.setItem("sasyra_patients", JSON.stringify(patients)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [patients, trialStatus?.isOver]);
+  useEffect(() => { if (trialStatus?.isOver) return; const t = setTimeout(() => { try { localStorage.setItem("sasyra_assessments", JSON.stringify(assessmentHistory)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [assessmentHistory, trialStatus?.isOver]);
+  useEffect(() => { if (trialStatus?.isOver) return; const t = setTimeout(() => { try { localStorage.setItem("sasyra_logs", JSON.stringify(logs)); } catch { /* ignore */ } }, 500); return () => clearTimeout(t); }, [logs, trialStatus?.isOver]);
 
   const saveExpressAssessment = (expressData) => {
     if (!pt.id && !pt.nome) return;

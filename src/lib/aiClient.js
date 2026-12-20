@@ -5,6 +5,53 @@ import { supabase } from "./supabase";
 export const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
+const GEMINI_DIRECT_TIMEOUT_MS = 20000;
+const DEEPSEEK_DIRECT_TIMEOUT_MS = 30000;
+
+/**
+ * Remove URLs cruas (http/https/www) do texto gerado — defesa em profundidade
+ * além da regra "REMOVE URLs" já presente no system prompt.
+ */
+export function stripRawUrls(text = "") {
+  return String(text || "")
+    .replace(/https?:\/\/[^\s<>"']+/gi, "")
+    .replace(/www\.[^\s<>"']+/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/**
+ * Valida se o texto retornado por um provedor é conteúdo clínico real.
+ * Rejeita respostas vazias, JSON de erro e respostas minúsculas que não são
+ * uma análise clínica — forçando o fallback para o próximo provedor SEM
+ * consumir crédito (a falha é tratada como contingência/erro amigável).
+ */
+export function isValidAiText(text = "") {
+  const t = String(text || "").trim();
+  if (!t) return false;
+  if (t.length < 60) return false;
+  if (/^\s*[{[]\s*["']?(error|code|message|type)\b/i.test(t)) return false;
+  return true;
+}
+
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const err = new Error(`${label} demorou mais de ${Math.round(ms / 1000)}s.`);
+      err.name = "TimeoutError";
+      err.code = "AI_TIMEOUT";
+      reject(err);
+    }, ms);
+    promise.then(
+      (v) => { if (!settled) { settled = true; clearTimeout(timer); resolve(v); } },
+      (e) => { if (!settled) { settled = true; clearTimeout(timer); reject(e); } },
+    );
+  });
+}
+
 /**
  * Cliente de IA isolado do motor do prontuário.
  * - Nenhuma chave secreta hardcoded no bundle do frontend.
@@ -205,8 +252,18 @@ export async function runAIAnalysis(payload, signal) {
   let lastStatus = null;
   let lastCode = null;
 
+  const settle = (res) => {
+    if (!res) return null;
+    const valid = isValidAiText(res.text);
+    if (!valid) return null;
+    return { ...res, text: stripRawUrls(res.text) };
+  };
+
   try {
-    return await callProxy(proxyPayload, signal);
+    const res = await callProxy(proxyPayload, signal);
+    const settled = settle(res);
+    if (settled) return settled;
+    console.warn("Serviço principal de IA retornou conteúdo vazio/inválido, tentando fallback.");
   } catch (proxyErr) {
     if (
       proxyErr.name === "AbortError" ||
@@ -222,7 +279,14 @@ export async function runAIAnalysis(payload, signal) {
   }
 
   try {
-    return await callGeminiDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language, knownPii);
+    const res = await withTimeout(
+      callGeminiDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language, knownPii),
+      GEMINI_DIRECT_TIMEOUT_MS,
+      "Gemini"
+    );
+    const settled = settle(res);
+    if (settled) return settled;
+    console.warn("Gemini direto retornou conteúdo vazio/inválido, tentando DeepSeek.");
   } catch (gmErr) {
     if (gmErr.name === "AbortError" || gmErr.status === 429) throw gmErr;
     if (gmErr.message !== "GEMINI_KEY_MISSING") {
@@ -233,10 +297,19 @@ export async function runAIAnalysis(payload, signal) {
   }
 
   try {
-    return await callDeepSeekDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language);
+    const res = await withTimeout(
+      callDeepSeekDirect(anonymizedMsgs, maxTokens, systemExtra, specialty, signal, language),
+      DEEPSEEK_DIRECT_TIMEOUT_MS,
+      "DeepSeek"
+    );
+    const settled = settle(res);
+    if (settled) return settled;
+    console.warn("DeepSeek direto retornou conteúdo vazio/inválido.");
   } catch (dsErr) {
     if (dsErr.name === "AbortError") throw dsErr;
     if (dsErr.message !== "DEEPSEEK_KEY_MISSING") {
+      lastStatus = lastStatus || dsErr.status || null;
+      lastCode = lastCode || dsErr.code || null;
       console.warn("DeepSeek direto falhou:", dsErr.message);
     }
   }
