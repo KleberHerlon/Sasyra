@@ -261,6 +261,41 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(await spaRes.text()).toBe("SPA:/dashboard");
   });
 
+  it("aplica Cache-Control no-store em HTML/SPA e immutable em /assets/* (sem depender do _headers)", async () => {
+    const env = {
+      ASSETS: {
+        fetch: vi.fn(async (req) => {
+          const path = new URL(req.url).pathname;
+          if (path.startsWith("/assets/")) {
+            return new Response("console.log(1)", { status: 200, headers: { "Content-Type": "application/javascript" } });
+          }
+          return new Response("<!doctype html><html><body>plans</body></html>", { status: 200, headers: { "Content-Type": "text/html" } });
+        }),
+      },
+    };
+
+    const spaRes = await handleWorkerRequest(
+      new Request("https://sasyra.com.br/plans", { method: "GET" }),
+      env,
+      null,
+      {}
+    );
+    expect(spaRes.status).toBe(200);
+    expect(spaRes.headers.get("Content-Type")).toContain("text/html");
+    expect(spaRes.headers.get("Cache-Control")).toBe("no-cache, no-store, must-revalidate");
+    expect(spaRes.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(spaRes.headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
+
+    const assetRes = await handleWorkerRequest(
+      new Request("https://sasyra.com.br/assets/index.js", { method: "GET" }),
+      env,
+      null,
+      {}
+    );
+    expect(assetRes.status).toBe(200);
+    expect(assetRes.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+  });
+
   it("faz retry com backoff de 1s no modelo primário quando Gemini retorna HTTP 503 transitório", async () => {
     const supabaseClient = createMockSupabase();
     const calledUrls = [];
