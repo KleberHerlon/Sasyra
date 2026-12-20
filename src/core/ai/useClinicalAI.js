@@ -33,6 +33,7 @@ export function useClinicalAI({
 } = {}) {
   const [aiRes, setAiResState] = useState(() => readSavedAIAnalysis(moduleId, patientId, legacyStorageKey));
   const [loading, setLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
 
@@ -125,6 +126,7 @@ export function useClinicalAI({
         appliedScales,
         quotaHandler,
         forceOverage,
+        onRecovering: (v) => setRecovering(v),
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
@@ -153,6 +155,7 @@ export function useClinicalAI({
     aiRes,
     setAiRes,
     loading,
+    recovering,
     error,
     runAI,
     abort,

@@ -108,7 +108,7 @@ export function cleanMarkdownAndLatex(text = "") {
     .split(/\r?\n/)
     .filter((line) => !/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line))
     .map((line) => {
-      let l = line.replace(/^\s{0,3}#{1,6}\s+/, "");
+      let l = line.replace(/^\s{0,3}#{1,6}\s*/, "");
       l = l.replace(/^\s*[-*]\s+/, "• ");
       l = l.replace(/\*\*([^*\n]+)\*\*/g, "$1");
       l = l.replace(/__([^_\n]+)__/g, "$1");
@@ -172,7 +172,7 @@ export function parseClinicalAiBlocks(aiRes = "") {
     if (!trimmed) continue;
     if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) continue;
 
-    const hMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+    const hMatch = trimmed.match(/^(#{1,6})\s*(.+)$/);
     if (hMatch) {
       const level = hMatch[1].length;
       const headingText = hMatch[2].replace(/\*\*([^*\n]+)\*\*/g, "$1").trim();

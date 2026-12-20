@@ -13,6 +13,8 @@ const GEMINI_DIRECT_TIMEOUT_MS = 20000;
 const DEEPSEEK_DIRECT_TIMEOUT_MS = 30000;
 const PROXY_TIMEOUT_MS = 60000;
 const RECOVERY_WINDOW_MS = 120000;
+const RECOVERY_POLL_TIMEOUT_MS = 90000;
+const RECOVERY_POLL_INTERVAL_MS = 2000;
 
 function withTimeout(promise, ms, label) {
   return new Promise((resolve, reject) => {
@@ -244,11 +246,26 @@ export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = nu
   }
 }
 
-async function recoverLatestAnalysis(signal) {
-  return fetchLatestSavedAnalysis({ signal, maxAgeMs: RECOVERY_WINDOW_MS });
+async function recoverLatestAnalysis(signal, onRecovering) {
+  // O Worker pode gravar a análise DEPOIS de o proxy ter respondido/timeout.
+  // Faz polling de /api/ai/latest por até 90s para exibir a análise recém-gravada
+  // sem re-gerar e sem consumir outro crédito.
+  if (typeof onRecovering === "function") onRecovering(true);
+  const deadline = Date.now() + RECOVERY_POLL_TIMEOUT_MS;
+  try {
+    while (Date.now() < deadline) {
+      if (signal?.aborted) return null;
+      const saved = await fetchLatestSavedAnalysis({ signal, maxAgeMs: RECOVERY_WINDOW_MS });
+      if (saved) return saved;
+      await new Promise((resolve) => setTimeout(resolve, RECOVERY_POLL_INTERVAL_MS));
+    }
+  } finally {
+    if (typeof onRecovering === "function") onRecovering(false);
+  }
+  return null;
 }
 
-export async function runAIAnalysis(payload, signal) {
+export async function runAIAnalysis(payload, signal, onRecovering) {
   const m = (payload.messages || []).map(msg => ({
     role: msg.role === "assistant" ? "assistant" : "user",
     content: typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content),
@@ -272,6 +289,7 @@ export async function runAIAnalysis(payload, signal) {
 
   let lastStatus = null;
   let lastCode = null;
+  let shouldPoll = false;
 
   const settle = (res) => {
     if (!res) return null;
@@ -284,6 +302,8 @@ export async function runAIAnalysis(payload, signal) {
     const res = await withTimeout(callProxy(proxyPayload, signal), PROXY_TIMEOUT_MS, "Servidor de IA");
     const settled = settle(res);
     if (settled) return settled;
+    // Resposta vazia/inválida: o Worker pode ter gravado antes de perder a resposta.
+    shouldPoll = true;
     console.warn("Serviço principal de IA retornou conteúdo vazio/inválido, tentando recuperação/fallback.");
   } catch (proxyErr) {
     if (
@@ -294,6 +314,11 @@ export async function runAIAnalysis(payload, signal) {
     ) {
       throw proxyErr;
     }
+    // Poll só quando há incerteza de a análise ter sido gravada (timeout/500/rede).
+    // 503 é "sem resultado válido" — nada a recuperar.
+    const isTimeout = proxyErr.name === "TimeoutError";
+    const isUncertain = proxyErr.status === 500 || proxyErr.status == null;
+    shouldPoll = isTimeout || isUncertain;
     lastStatus = proxyErr.status || null;
     lastCode = proxyErr.code || null;
     console.warn("Serviço principal de IA indisponível, tentando recuperação/fallback:", proxyErr.message);
@@ -301,13 +326,15 @@ export async function runAIAnalysis(payload, signal) {
 
   // Recuperação: se o servidor já gravou uma análise válida (mas a resposta se
   // perdeu por timeout), exibe essa análise em vez de re-gerar / consumir de novo.
-  try {
-    const recovered = await recoverLatestAnalysis(signal);
-    if (recovered) {
-      console.warn("Análise recuperada do servidor (sem re-gerar, sem novo crédito).");
-      return recovered;
-    }
-  } catch { /* segue para fallback */ }
+  if (shouldPoll) {
+    try {
+      const recovered = await recoverLatestAnalysis(signal, onRecovering);
+      if (recovered) {
+        console.warn("Análise recuperada do servidor (sem re-gerar, sem novo crédito).");
+        return recovered;
+      }
+    } catch { /* segue para fallback */ }
+  }
 
   try {
     const res = await withTimeout(

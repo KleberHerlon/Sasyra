@@ -102,6 +102,7 @@ export async function analyzeClinicalSnapshot({
   quotaHandler = null,
   forceOverage = false,
   allowFallback = true,
+  onRecovering = null,
   signal,
 }) {
   let deferredCommit = false;
@@ -175,7 +176,7 @@ export async function analyzeClinicalSnapshot({
           ? `Based on the anonymized read-only clinical EHR data below, generate a complete evidence-based clinical analysis:\n\nCLINICAL DATA:\n${contextText}${scalesPromptSection}`
           : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário), gere uma análise completa baseada em evidências científicas:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextText}${scalesPromptSection}`,
       }],
-    }, signal);
+    }, signal, onRecovering);
   } catch (err) {
     if (err?.name === "AbortError" || err?.status === 401 || err?.status === 403) {
       throw err;

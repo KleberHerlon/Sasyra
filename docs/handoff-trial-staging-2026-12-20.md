@@ -225,3 +225,23 @@ análise já gravada (created_at antigo). Corrigido: \maxAgeMs = null\ (sem limi
 por padrão; \ecoverLatestAnalysis\ (pós-falha) passa \maxAgeMs: 2min\.
 
 Teste: carregar análise salva antiga (3h) ao abrir continua retornando.
+
+---
+
+## 6ª rodada (2026-12-20): geração consumia mas mostrava erro (polling de recuperação)
+
+Causa: após timeout/erro do proxy, o frontend fazia 1 só GET /api/ai/latest; se o
+Worker ainda não tinha gravado, caía em fallback ('erro nenhum crédito') mesmo com
+cota já consumida no servidor.
+
+Fix:
+- recoverLatestAnalysis agora faz POLLING de /api/ai/latest por até 90s (2s de
+  intervalo) com estado 'verificando análise' (onRecovering plumbado até a UI).
+- Poll só quando há incerteza (timeout/500/rede); 503 é 'sem resultado válido' e
+  não faz polling.
+- Recuperação retorna 'recovered' sem fallback -> commit de cota roda (saldo atualiza).
+- Remoção de '#' literal: regex de título markdown aceita sem espaço (parseClinicalAiBlocks
+  e cleanMarkdownAndLatex).
+- codeVersion v7.
+
+Testes: proxy 500 -> recupera e commit 1 (saldo atualiza); análise antiga carrega ao abrir.

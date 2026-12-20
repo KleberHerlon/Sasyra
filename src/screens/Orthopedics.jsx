@@ -298,6 +298,7 @@ export default function Orthopedics({
   const [diagnosticoCinesio, setDiagnosticoCinesio] = useState("");
   const [obs, setObs] = useState("");
   const [aiLoad, setAiLoad] = useState(false);
+  const [aiRecovering, setAiRecovering] = useState(false);
   const [aiRes, setAiRes] = useState("");
   const [aiError, setAiError] = useState(null);
   const [impressaoClinica, setImpressaoClinica] = useState("");
@@ -682,6 +683,7 @@ export default function Orthopedics({
           }
           return { allowed: true };
         },
+        onRecovering: (v) => setAiRecovering(v),
       });
       const text = result && typeof result.text === "string" ? result.text : "";
       setAiRes(text);
@@ -706,6 +708,7 @@ export default function Orthopedics({
       setAiRes("");
     } finally {
       setAiLoad(false);
+      setAiRecovering(false);
     }
   };
 
@@ -1318,7 +1321,7 @@ export default function Orthopedics({
               gonio={gonio} addG={addG} updG={updG} remG={remG}
               tests={tests} setTests={setTests}
               obs={obs} setObs={setObs}
-              aiLoad={aiLoad} runAI={runAI} aiRes={aiRes} aiError={aiError}
+              aiLoad={aiLoad} aiRecovering={aiRecovering} runAI={runAI} aiRes={aiRes} aiError={aiError}
               kb={kb} kbList={kbList} queixaKeys={queixaKeys}
               evidence={evidence} cifSuggestions={cifSuggestions} autoCIF={autoCIF} imc={imc}
               selectedCif={selectedCif} toggleCif={toggleCif}

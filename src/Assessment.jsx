@@ -118,7 +118,7 @@ export default function Assessment({
   gonio, addG, updG, remG,
   tests, setTests,
   obs, setObs,
-  aiLoad, runAI, aiRes, aiError,
+  aiLoad, aiRecovering, runAI, aiRes, aiError,
   kb, kbList, queixaKeys, cifSuggestions, autoCIF, imc, selectedCif, toggleCif,
   mergedRedFlags, mergedEscalas, appliedScales, onRecommendScale,
   progSteps, detectKB,
@@ -957,8 +957,17 @@ export default function Assessment({
             <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.greenBg, border: `1px solid ${C.green}30`, borderRadius: 10, padding: "12px 14px" }}>
               <Sparkles size={18} strokeWidth={1.75} style={{ color: C.green, flexShrink: 0, animation: "sasyra-spin 1s linear infinite" }} />
               <div>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>Gerando análise clínica…</div>
-                <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Isso pode levar até 1 minuto. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                {aiRecovering ? (
+                  <>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>Verificando análise no servidor…</div>
+                    <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>A análise já pode ter sido gerada. Aguarde alguns segundos — não feche esta tela.</div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>Gerando análise clínica…</div>
+                    <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Isso pode levar até 1 minuto. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                  </>
+                )}
               </div>
             </div>
           )} {canUseFeature?.("ai") && (

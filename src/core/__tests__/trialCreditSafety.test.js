@@ -189,7 +189,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     expect(isValidAiText(VALID_GEMINI_BODY.candidates[0].content.parts[0].text)).toBe(true);
   });
 
-  it("proxy falha (503) → recupera última análise salva no servidor (sem re-gerar)", async () => {
+  it("proxy falha (500) → recupera última análise salva no servidor (sem re-gerar)", async () => {
     const recoveredText =
       "# Resumo do caso\n- Lombalgia crônica com dor EVA 6/10 e limitação funcional.\n\n" +
       "# Conduta e plano de tratamento\n- Fase 1: modulação álgica e ganho de ADM; Fase 2: fortalecimento.";
@@ -197,7 +197,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
       "fetch",
       vi.fn(async (url) => {
         if (url.includes("/api/anthropic")) {
-          return { ok: false, status: 503, json: async () => ({ error: "instabilidade" }) };
+          return { ok: false, status: 500, json: async () => ({ error: "erro interno" }) };
         }
         if (url.includes("/api/ai/latest")) {
           return {
@@ -225,6 +225,49 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     expect(result.recovered).toBe(true);
     expect(result.text).toContain("Resumo do caso");
     expect(result.model).toBe("gemini-3.5-flash-lite");
+  });
+
+  it("timeout proxy + recuperação: exibe análise salva e atualiza saldo (commit 1, sem fallback)", async () => {
+    const recoveredText =
+      "# Resumo do caso\n- Lombalgia crônica com dor EVA 6/10 e limitação funcional.\n\n" +
+      "# Conduta e plano de tratamento\n- Fase 1: modulação álgica e ganho de ADM; Fase 2: fortalecimento.";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        if (url.includes("/api/anthropic")) {
+          return { ok: false, status: 500, json: async () => ({ error: "erro interno" }) };
+        }
+        if (url.includes("/api/ai/latest")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              found: true,
+              responseText: recoveredText,
+              model: "gemini-3.5-flash-lite",
+              createdAt: new Date().toISOString(),
+            }),
+          };
+        }
+        return { ok: false, status: 500, json: async () => ({}) };
+      })
+    );
+
+    const counters = { check: 0, commit: 0, fallbackCommit: 0 };
+    const res = await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "trial-recover-balance",
+      patientName: "Paciente",
+      queixa: "Lombalgia crônica",
+      summaryText: "Queixa: Lombalgia crônica",
+      quotaHandler: makeQuotaHandler(counters),
+    });
+
+    expect(res.recovered).toBe(true);
+    expect(res.text).toContain("Conduta e plano de tratamento");
+    expect(counters.commit).toBe(1);
+    expect(counters.fallbackCommit).toBe(0);
   });
 
   it("carrega última análise salva do servidor ao abrir avaliação (sem gerar/consumir), mesmo antiga", async () => {
