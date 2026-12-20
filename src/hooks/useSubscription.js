@@ -95,6 +95,11 @@ export function useSubscription() {
   const refreshFromServer = useCallback(async () => {
     if (!isSupabaseEnabled()) {
       setHydrated(true);
+      // Diagnóstico seguro: ausência de credenciais VITE_SUPABASE_* faz o app
+      // rodar em modo local (nunca consulta a assinatura real no servidor).
+      console.warn(
+        "[subscription] Supabase não configurado (VITE_SUPABASE_URL/ANON_KEY ausentes). Assinatura em modo local."
+      );
       return null;
     }
     // Evita disparos duplicados (mount + onAuthStateChange) no carregamento inicial.
@@ -107,6 +112,7 @@ export function useSubscription() {
       const accessToken = sessionData?.session?.access_token;
       if (!userId) {
         setSubError(null);
+        console.warn("[subscription] sem sessão autenticada; assinatura não consultada.");
         return null;
       }
 
@@ -127,6 +133,10 @@ export function useSubscription() {
       // Erro real de leitura (rede, RLS negada, coluna inexistente): NUNCA
       // rebaixar para Trial. Expor erro para a UI oferecer "Tentar novamente".
       if (subRes.error && !isNoSubscriptionRow(subRes.error)) {
+        console.warn("[subscription] falha ao ler assinatura", {
+          code: subRes.error.code || "unknown",
+          message: subRes.error.message || "",
+        });
         setSubError(
           "Não foi possível carregar seu plano. Verifique sua conexão e tente novamente."
         );
@@ -136,6 +146,7 @@ export function useSubscription() {
       // Sem linha no servidor (PGRST116 / maybeSingle sem dados): usuário sem
       // assinatura provisionada — mantém o trial local (fallback legítimo).
       if (!subRes.data) {
+        console.warn("[subscription] nenhuma linha de assinatura retornada (count=0) para o usuário logado.");
         setSubError(null);
         return null;
       }

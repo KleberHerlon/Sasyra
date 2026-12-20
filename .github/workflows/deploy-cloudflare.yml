@@ -71,6 +71,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Produção NUNCA pode compilar sem Supabase (senão o app roda offline e
+      # toda assinatura paga vira "Trial" silenciosamente). Falha aqui em vez
+      # de publicar um bundle com placeholder.
+      - name: Validate production secrets
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          missing=""
+          [ -z "$SUPABASE_URL" ] && missing="$missing VITE_SUPABASE_URL"
+          [ -z "$SUPABASE_ANON" ] && missing="$missing VITE_SUPABASE_ANON_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Faltam secrets de produção no GitHub Actions:$missing"
+            echo "::error::Adicione em Settings → Secrets and variables → Actions antes de publicar produção."
+            exit 1
+          fi
+          echo "OK: secrets de produção presentes (Supabase produção)."
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
