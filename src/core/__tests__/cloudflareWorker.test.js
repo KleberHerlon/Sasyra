@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { handleWorkerRequest } from "../../../worker/index.js";
 
-function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "trial" } = {}) {
+function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "trial", aiAnalysesRows = [] } = {}) {
   const aiInserts = [];
   const subUpdates = [];
   const billingEvents = [];
@@ -57,11 +57,18 @@ function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "t
         };
       }
       if (table === "ai_analyses") {
+        const builder = {
+          eq: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          then: (resolve) => resolve({ data: aiAnalysesRows, error: null }),
+        };
         return {
           insert: vi.fn(async (payload) => {
             aiInserts.push(payload);
             return { error: null };
           }),
+          select: vi.fn(() => builder),
         };
       }
       if (table === "billing_events") {
@@ -492,6 +499,40 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(res.status).toBe(200);
     expect(supabaseClient.aiInserts).toHaveLength(1);
     expect(supabaseClient.subUpdates).toHaveLength(1);
+  });
+
+  it("GET /api/ai/latest devolve a última análise gravada (moduleId/patientId) com texto válido", async () => {
+    const savedText =
+      "# Resumo do caso\n- Entorse em MID com suspeita de LCA, EVA 7/10 e limitação funcional.\n\n" +
+      "# Conduta e plano de tratamento\n- Fase 1: controle álgico e ganho de ADM; Fase 2: fortalecimento.";
+    const supabaseClient = createMockSupabase({
+      aiAnalysesRows: [
+        {
+          id: 1,
+          patient_id: null,
+          module_id: "ortopedica",
+          model: "gemini-3.5-flash-lite",
+          response_text: savedText,
+          created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        },
+      ],
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/ai/latest?moduleId=ortopedica&patientId=123", {
+        method: "GET",
+        headers: { Authorization: "Bearer valid-jwt" },
+      }),
+      {},
+      null,
+      { supabaseClient }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.found).toBe(true);
+    expect(body.responseText).toContain("Resumo do caso");
+    expect(body.moduleId).toBe("ortopedica");
   });
 
   it("responde GET /api/tokens com HTTP 200 e resumo estruturado sem retornar 404", async () => {
