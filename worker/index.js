@@ -290,7 +290,7 @@ const SECURITY_HEADERS = {
 // Garante os headers de segurança e o Cache-Control dos assets mesmo quando o
 // Cloudflare dropa o arquivo `_headers` (workers-sdk#17192: deploys sem asset
 // novo logam "No updated asset files to upload" e revertem o `_headers`). Como
-// o Worker roda primeiro (run_worker_first = ["/*"]), aplicamos aqui de forma
+// o Worker roda primeiro (run_worker_first = true), aplicamos aqui de forma
 // idempotente — HTML nunca é cacheado; /assets/* (hasheado) é imutável.
 function applyAssetHeaders(request, res) {
   const path = new URL(request.url).pathname;
