@@ -83,6 +83,35 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     expect(headersSrc).toContain("no-cache, no-store, must-revalidate");
   });
 
+  it("BUG-02b: _headers cobre todas as rotas SPA com no-store (evita bundle antigo) e preserva /assets/* immutable", () => {
+    const headersSrc = readFileSync(resolve(ROOT, "public/_headers"), "utf8").replace(/\r\n/g, "\n");
+
+    // Toda rota SPA servida como index.html (fallback SPA) precisa de no-store,
+    // senão o edge/navegador pode cachear HTML apontando para um bundle antigo.
+    for (const route of [
+      "/",
+      "/index.html",
+      "/login",
+      "/reset-password",
+      "/dashboard",
+      "/plans",
+      "/admin",
+      "/termos",
+      "/terms",
+      "/privacidade",
+      "/privacy",
+      "/consentimento",
+      "/consent",
+    ]) {
+      expect(headersSrc).toContain(
+        `${route}\n  Cache-Control: no-cache, no-store, must-revalidate`
+      );
+    }
+
+    // Assets com hash permanecem imutáveis — não podem ser rebaixados a no-store.
+    expect(headersSrc).toContain("/assets/*\n  Cache-Control: public, max-age=31536000, immutable");
+  });
+
   it("BUG-03: Fugl-Meyer exibe título abreviado explícito e persiste savedScales + assessmentHistory", async () => {
     expect(SCALES["Fugl-Meyer Assessment"].name).toBe(
       "Escala de Fugl-Meyer (Versão Abreviada — 15 itens / 0–30 pts)"
