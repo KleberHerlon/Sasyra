@@ -165,3 +165,33 @@ um trecho de função truncado — use apenas SELECTs simples acima.
 
 **Testes novos:** Gemini 503 → DeepSeek 200 (consome 1 via deepseek-chat);
 Gemini 200 vazio → DeepSeek 200 (não interrompe no vazio).
+
+---
+
+## Causa raiz provada (3ª rodada, 2026-12-20)
+
+SELECT do Supabase provou: trial01 `ai_analyses_used=4`, `ai_analyses` 4 linhas
+Ortopedia, `model=gemini-3.5-flash-lite`, `text_len` 2800–3366. Ou seja, a IA
+GEROU texto válido e o SERVIDOR gravou (cota + ai_analyses), mas o FRONTEND
+mostrou "Instabilidade" e NÃO exibiu.
+
+**Por quê:** o modelo primário `gemini-3.8-flash` e o fallback `gemini-3.6-flash`
+NÃO existem (404), e o Worker gastava 2×15s em timeout antes de cair no único
+modelo válido `gemini-3.5-flash-lite`. Isso estourava o wall-time do Worker
+(Cloudflare mata a execução), a resposta se perdia DEPOIS de `recordAIUsage`
+ter gravado. Frontend via erro → contingência, com crédito já descontado.
+
+**Fix (commit seguinte, `codeVersion: trial-credit-fix-v4`):**
+1. Modelo primário/fallback = `gemini-3.5-flash-lite` (único comprovado) em
+   `worker/index.js`, `server/proxy.js`, `src/lib/aiClient.js`, `src/core/ai/aiService.js`.
+   Elimina os 2 timeouts de 15s — Worker responde em ~5s.
+2. `callProxy` com timeout de 60s (`withTimeout`) no frontend.
+3. Novo endpoint Worker `GET /api/ai/latest` (auth) devolve a última análise
+   gravada (response_text + model + created_at).
+4. Recuperação no frontend: se o proxy falhar/timeout, `runAIAnalysis` chama
+   `/api/ai/latest` e, se houver análise válida recente (<2min), exibe-a como
+   `recovered: true` — SEM re-gerar e SEM consumir novo crédito.
+5. `recordAIUsage` reordenado (grava ai_analyses ANTES de descontar cota) + try/catch.
+
+**Testes:** proxy 503 → recupera análise salva (sem re-gerar); Gemini 503 → retry
+com backoff 1s no mesmo modelo; TimeoutError → 503 sem descontar cota.

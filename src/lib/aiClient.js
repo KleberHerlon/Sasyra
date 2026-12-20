@@ -11,6 +11,8 @@ export { isValidAiText, stripRawUrls };
 
 const GEMINI_DIRECT_TIMEOUT_MS = 20000;
 const DEEPSEEK_DIRECT_TIMEOUT_MS = 30000;
+const PROXY_TIMEOUT_MS = 60000;
+const RECOVERY_WINDOW_MS = 120000;
 
 function withTimeout(promise, ms, label) {
   return new Promise((resolve, reject) => {
@@ -78,7 +80,7 @@ async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, sig
   }));
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -119,7 +121,7 @@ async function callGeminiDirect(messages, maxTokens, systemExtra, specialty, sig
     text,
     inputTokens: data.usageMetadata?.promptTokenCount || 0,
     outputTokens: data.usageMetadata?.candidatesTokenCount || 0,
-    model: "gemini-3.8-flash",
+    model: "gemini-3.5-flash-lite",
   };
 }
 
@@ -205,6 +207,34 @@ async function callProxy(payload, signal) {
   };
 }
 
+/**
+ * Recupera a última análise já gravada pelo servidor (ai_analyses), SEM gerar
+ * de novo e SEM consumir outro crédito. Usada quando a resposta original do
+ * proxy se perde (timeout/erro de rede) após o Worker já ter gravado a análise.
+ */
+async function recoverLatestAnalysis(signal) {
+  try {
+    const token = await getSupabaseAccessToken();
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch("/api/ai/latest", { method: "GET", headers, signal });
+    if (!res.ok) return null;
+    const d = await res.json().catch(() => ({}));
+    if (!d?.found || !isValidAiText(d.responseText)) return null;
+    const ageMs = d.createdAt ? Date.now() - new Date(d.createdAt).getTime() : Infinity;
+    if (ageMs < 0 || ageMs > RECOVERY_WINDOW_MS) return null;
+    return {
+      text: stripRawUrls(d.responseText),
+      inputTokens: 0,
+      outputTokens: 0,
+      model: d.model || "recovered",
+      recovered: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function runAIAnalysis(payload, signal) {
   const m = (payload.messages || []).map(msg => ({
     role: msg.role === "assistant" ? "assistant" : "user",
@@ -222,7 +252,7 @@ export async function runAIAnalysis(payload, signal) {
     specialty,
     language,
     _patientName: "Paciente Anonimizado",
-    model: payload.model?.startsWith("gemini") ? payload.model : "gemini-3.8-flash",
+    model: payload.model?.startsWith("gemini") ? payload.model : "gemini-3.5-flash-lite",
     max_tokens: maxTokens,
     messages: anonymizedMsgs,
   };
@@ -238,10 +268,10 @@ export async function runAIAnalysis(payload, signal) {
   };
 
   try {
-    const res = await callProxy(proxyPayload, signal);
+    const res = await withTimeout(callProxy(proxyPayload, signal), PROXY_TIMEOUT_MS, "Servidor de IA");
     const settled = settle(res);
     if (settled) return settled;
-    console.warn("Serviço principal de IA retornou conteúdo vazio/inválido, tentando fallback.");
+    console.warn("Serviço principal de IA retornou conteúdo vazio/inválido, tentando recuperação/fallback.");
   } catch (proxyErr) {
     if (
       proxyErr.name === "AbortError" ||
@@ -253,8 +283,18 @@ export async function runAIAnalysis(payload, signal) {
     }
     lastStatus = proxyErr.status || null;
     lastCode = proxyErr.code || null;
-    console.warn("Serviço principal de IA indisponível, tentando fallback:", proxyErr.message);
+    console.warn("Serviço principal de IA indisponível, tentando recuperação/fallback:", proxyErr.message);
   }
+
+  // Recuperação: se o servidor já gravou uma análise válida (mas a resposta se
+  // perdeu por timeout), exibe essa análise em vez de re-gerar / consumir de novo.
+  try {
+    const recovered = await recoverLatestAnalysis(signal);
+    if (recovered) {
+      console.warn("Análise recuperada do servidor (sem re-gerar, sem novo crédito).");
+      return recovered;
+    }
+  } catch { /* segue para fallback */ }
 
   try {
     const res = await withTimeout(

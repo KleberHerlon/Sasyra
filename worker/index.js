@@ -91,8 +91,12 @@ function resolveBasePrompt(patientInfo) {
   return promptWithCif;
 }
 
-const GEMINI_PRIMARY_MODEL = "gemini-3.8-flash";
-const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+// Modelo comprovadamente disponível (validado em staging): gemini-3.5-flash-lite.
+// Os nomes gemini-3.8-flash / gemini-3.6-flash retornam 404 e estouravam o wall-time
+// do Worker (2 timeouts de 15s antes do fallback), derrubando a resposta após o
+// servidor já ter gravado a cota — causando "erro" no frontend com crédito descontado.
+const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"];
 const GEMINI_TIMEOUT_MS = 15000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
@@ -477,6 +481,55 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         200,
         corsHeaders
       );
+    }
+
+    // Recupera a última análise gravada para o usuário (sem gerar de novo).
+    // Usado pelo frontend para exibir uma análise que o servidor já gravou,
+    // mesmo que a resposta original tenha se perdido (timeout de rede).
+    if (method === "GET" && path === "/api/ai/latest") {
+      try {
+        const authHeader = request.headers.get("authorization");
+        const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+        if (!token) {
+          return jsonResponse({ error: "Autenticação obrigatória." }, 401, corsHeaders);
+        }
+        if (!supabaseAdmin) {
+          return jsonResponse({ found: false, reason: "Supabase admin não configurado." }, 200, corsHeaders);
+        }
+        const { data: userData } = await supabaseAdmin.auth.getUser(token);
+        if (!userData?.user) {
+          return jsonResponse({ error: "Token inválido ou expirado." }, 401, corsHeaders);
+        }
+        const patientId = url.searchParams.get("patientId");
+        let query = supabaseAdmin
+          .from("ai_analyses")
+          .select("id, patient_id, module_id, model, response_text, created_at")
+          .eq("user_id", userData.user.id)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        const numericPid = Number(patientId);
+        if (Number.isInteger(numericPid) && numericPid > 0) {
+          query = query.eq("patient_id", numericPid);
+        }
+        const { data: rows, error } = await query;
+        if (error || !Array.isArray(rows) || rows.length === 0) {
+          return jsonResponse({ found: false }, 200, corsHeaders);
+        }
+        const row = rows[0];
+        return jsonResponse(
+          {
+            found: true,
+            responseText: row.response_text || "",
+            model: row.model || null,
+            moduleId: row.module_id || null,
+            createdAt: row.created_at || null,
+          },
+          200,
+          corsHeaders
+        );
+      } catch (err) {
+        return jsonResponse({ found: false, reason: err?.message || "erro" }, 200, corsHeaders);
+      }
     }
 
     if (method === "POST" && path === "/api/billing/checkout") {

@@ -254,7 +254,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(await spaRes.text()).toBe("SPA:/dashboard");
   });
 
-  it("faz retry com backoff de 1s e fallback para gemini-3.6-flash quando modelo primário retorna HTTP 503", async () => {
+  it("faz retry com backoff de 1s no modelo primário quando Gemini retorna HTTP 503 transitório", async () => {
     const supabaseClient = createMockSupabase();
     const calledUrls = [];
     const sleepCalls = [];
@@ -262,9 +262,11 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       sleepCalls.push(ms);
     });
 
+    let attempt = 0;
     const fetchMock = vi.fn(async (url) => {
       calledUrls.push(url);
-      if (url.includes("gemini-3.8-flash")) {
+      attempt += 1;
+      if (attempt === 1) {
         return new Response(
           JSON.stringify({ error: { code: 503, message: "High demand", status: "UNAVAILABLE" } }),
           { status: 503, headers: { "Content-Type": "application/json" } }
@@ -299,9 +301,9 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.model).toBe("gemini-3.6-flash");
+    expect(body.model).toBe("gemini-3.5-flash-lite");
     expect(body.content[0].text).toContain("Plano clínico fallback OK");
-    expect(calledUrls).toHaveLength(3); // 2x gemini-3.8-flash + 1x gemini-3.6-flash
+    expect(calledUrls).toHaveLength(2); // 2 tentativas do mesmo modelo
     expect(sleepCalls).toEqual([1000]);
     expect(supabaseClient.aiInserts).toHaveLength(1);
   });
@@ -344,7 +346,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
     );
     expect(body.error).not.toMatch(/\/api\/anthropic|wrangler|chave|gemini/i);
-    expect(sleepCalls).toEqual([1000, 1000, 1000]);
+    expect(sleepCalls).toEqual([1000]);
     expect(supabaseClient.aiInserts).toHaveLength(0);
   });
 
@@ -509,7 +511,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     });
   });
 
-  it("aplica AbortSignal.timeout(15000) e faz fallback imediato em TimeoutError sem dormir ou descontar cota extra", async () => {
+  it("aplica AbortSignal.timeout(15000) e, em TimeoutError, NÃO desconta cota", async () => {
     const supabaseClient = createMockSupabase();
     const calledModels = [];
     const seenSignals = [];
@@ -519,18 +521,9 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     const fetchMock = vi.fn(async (url, opts) => {
       calledModels.push(url);
       seenSignals.push(Boolean(opts?.signal));
-      if (url.includes("gemini-3.8-flash")) {
-        const err = new Error("The operation timed out");
-        err.name = "TimeoutError";
-        throw err;
-      }
-      return new Response(
-        JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "Plano clínico via fallback rápido OK — avaliação funcional com metas SMART de curto, médio e longo prazo e conduta baseada em consenso clínico fisioterapêutico." }] } }],
-          usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 35 },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
+      const err = new Error("The operation timed out");
+      err.name = "TimeoutError";
+      throw err;
     });
 
     const res = await handleWorkerRequest(
@@ -548,12 +541,11 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
     );
 
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.model).toBe("gemini-3.6-flash");
+    expect(res.status).toBe(503);
     expect(seenSignals.every(Boolean)).toBe(true);
-    expect(calledModels).toHaveLength(2); // fallback imediato após timeout de gemini-3.8-flash
+    expect(calledModels).toHaveLength(1);
     expect(sleepCalls).toHaveLength(0);
-    expect(supabaseClient.aiInserts).toHaveLength(1);
+    expect(supabaseClient.aiInserts).toHaveLength(0);
+    expect(supabaseClient.subUpdates).toHaveLength(0);
   });
 });

@@ -157,7 +157,7 @@ export async function analyzeClinicalSnapshot({
   let result;
   try {
     result = await runAIAnalysis({
-      model: "gemini-3.8-flash",
+      model: "gemini-3.5-flash-lite",
       max_tokens: 4096,
       specialty,
       language: activeLanguage,
