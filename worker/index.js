@@ -330,7 +330,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         {
           status: "ok",
           runtime: "cloudflare-workers",
-          codeVersion: "trial-credit-fix-v2",
+          codeVersion: "trial-credit-fix-v3",
           provider: primary.provider,
           keyConfigured: providers.length > 0,
           supabaseAuthConfigured: Boolean(supabaseAdmin),
@@ -383,7 +383,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             ? (body.model?.startsWith("gemini") ? body.model : GEMINI_PRIMARY_MODEL)
             : (body.model || "deepseek-chat");
         try {
-          result =
+          const res =
             candidate.provider === "gemini"
               ? await callGeminiWithResilience({
                   apiKey: candidate.key,
@@ -402,9 +402,16 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
                   patientInfo: body,
                   fetchImpl,
                 });
-          break;
+          if (isValidAiText(res?.text)) {
+            result = res;
+            break;
+          }
+          // Resposta vazia/inválida NÃO interrompe: tenta o próximo provedor.
+          lastErr = new Error(`${candidate.provider} retornou conteúdo vazio/inválido`);
+          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, textLength: res?.text?.length || 0 }));
         } catch (err) {
           lastErr = err;
+          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, status: err?.status || null, message: err?.message || "" }));
           if (err.status === 429 && providers.length === 1) break;
         }
       }

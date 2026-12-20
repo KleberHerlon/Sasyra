@@ -382,6 +382,82 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(supabaseClient.subUpdates).toHaveLength(0);
   });
 
+  it("Gemini falha (503) → DeepSeek sucesso: consome exatamente 1 via DeepSeek", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async (url) => {
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(
+          JSON.stringify({ error: { code: 503, message: "Model overloaded", status: "UNAVAILABLE" } }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      // deepseek
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "# Resumo do caso\n- Lombalgia crônica EVA 6/10 com limitação funcional e restrição de ADM.\n\n# Conduta e plano de tratamento\n- Fase 1: modulação álgica e ganho de ADM; Fase 2: fortalecimento." } }],
+          usage: { prompt_tokens: 60, completion_tokens: 35 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({ specialty: "fisioterapia", language: "pt-BR", messages: [{ role: "user", content: "Lombalgia crônica." }] }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key", DEEPSEEK_API_KEY: "sk-mock" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.model).toBe("deepseek-chat");
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+    expect(supabaseClient.subUpdates).toHaveLength(1);
+  });
+
+  it("Gemini vazio (200 sem texto) → DeepSeek sucesso: não interrompe no vazio", async () => {
+    const supabaseClient = createMockSupabase();
+    const sleepMock = vi.fn(async () => {});
+
+    const fetchMock = vi.fn(async (url) => {
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: "" }] } }], usageMetadata: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "# Resumo do caso\n- Entorse de tornozelo com dor EVA 5/10 e edema.\n\n# Conduta e plano de tratamento\n- Fase 1: controle de edema e carga parcial." } }],
+          usage: { prompt_tokens: 50, completion_tokens: 30 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/anthropic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer valid-jwt" },
+        body: JSON.stringify({ specialty: "fisioterapia", language: "pt-BR", messages: [{ role: "user", content: "Entorse de tornozelo." }] }),
+      }),
+      { GEMINI_API_KEY: "gemini-mock-key", DEEPSEEK_API_KEY: "sk-mock" },
+      null,
+      { supabaseClient, fetchImpl: fetchMock, sleepImpl: sleepMock }
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.model).toBe("deepseek-chat");
+    expect(supabaseClient.aiInserts).toHaveLength(1);
+  });
+
   it("desconta cota normalmente quando Gemini responde texto clínico válido", async () => {
     const supabaseClient = createMockSupabase();
     const sleepMock = vi.fn(async () => {});

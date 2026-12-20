@@ -139,24 +139,33 @@ export async function recordAIUsage({
 }) {
   if (!supabaseClient || !userId || !quota) return;
 
-  await supabaseClient
-    .from("subscriptions")
-    .update({
-      ai_analyses_used: quota.used + 1,
-      ai_period_start: quota.currentMonth,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("user_id", userId);
+  // Ordem intencional: registra a análise PRIMEIRO; só então desconta a cota.
+  // Assim, se qualquer gravação falhar, NUNCA há consumo sem registro — e a
+  // falha nunca desconta crédito (o catch abaixo impede exceção parcial).
+  try {
+    const numericPatientId = Number(payload._patientId);
+    await supabaseClient.from("ai_analyses").insert({
+      user_id: userId,
+      patient_id: Number.isInteger(numericPatientId) && numericPatientId > 0 ? numericPatientId : null,
+      module_id: payload._moduleId || payload.specialty || "fisioterapia",
+      specialty_id: payload.specialty || "fisioterapia",
+      model: result.model || payload.model || null,
+      input_tokens: result.inputTokens || 0,
+      output_tokens: result.outputTokens || 0,
+      response_text: result.text || "",
+    });
 
-  const numericPatientId = Number(payload._patientId);
-  await supabaseClient.from("ai_analyses").insert({
-    user_id: userId,
-    patient_id: Number.isInteger(numericPatientId) && numericPatientId > 0 ? numericPatientId : null,
-    module_id: payload._moduleId || payload.specialty || "fisioterapia",
-    specialty_id: payload.specialty || "fisioterapia",
-    model: result.model || payload.model || null,
-    input_tokens: result.inputTokens || 0,
-    output_tokens: result.outputTokens || 0,
-    response_text: result.text || "",
-  });
+    await supabaseClient
+      .from("subscriptions")
+      .update({
+        ai_analyses_used: quota.used + 1,
+        ai_period_start: quota.currentMonth,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", userId);
+  } catch (err) {
+    console.error(
+      JSON.stringify({ event: "ai_usage_record_failed", message: err?.message || "", code: err?.code || "" })
+    );
+  }
 }

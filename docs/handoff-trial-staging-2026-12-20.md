@@ -125,3 +125,43 @@ Invoke-RestMethod "https://sasyra-staging.relatos.workers.dev/api/health"
    resposta vazia; frontend não commita em fallback).
 4. `npm test` + `npm run build`; commit em develop (incluindo este handoff
    atualizado); deploy staging; reportar link + hash + versão do Worker.
+
+---
+
+## Resolução do BO de IA — 2ª rodada (2026-12-20)
+
+**Fato provado (grep no repo + schema):** o ÚNICO ponto que grava
+`subscriptions.ai_analyses_used` + `INSERT ai_analyses` é `recordAIUsage`
+(`server/authQuotaService.js`), chamado por `worker/index.js` e `server/proxy.js`.
+Não há trigger de banco que incremente cota; `sasyra_migrate_from_localstorage` só
+migra `patients`; `upsertSubscription` (frontend) não é chamado; o frontend só
+grava cota em localStorage (`consumeAI`), nunca no Supabase.
+
+**Frontend e Worker usam a MESMA validação** (`isValidAiText`, `src/core/ai/aiValidation.js`,
+threshold 60 + regex de erro). Confirmado no bundle publicado
+(chunk `WhatsAppShareModal-*.js`).
+
+**Correções aplicadas (commit seguinte, `codeVersion: trial-credit-fix-v3`):**
+1. Loop de providers: resposta vazia/inválida NÃO interrompe — tenta o próximo
+   provedor (Gemini vazio/erro cai DeepSeek com o mesmo prompt/formato).
+2. `recordAIUsage` reordenado: grava `ai_analyses` PRIMEIRO, desconta cota DEPOIS;
+   tudo em try/catch — nunca há consumo sem registro e nunca estoura 500 após
+   consumo parcial.
+3. `codeVersion` no `/api/health` para provar a versão no edge.
+
+**Diagnóstico direto no Supabase (SQL simples, sem `$$`):**
+```sql
+SELECT user_id, plan, ai_analyses_used, trial_evaluations_used, ai_period_start, updated_at
+FROM subscriptions ORDER BY updated_at DESC NULLS LAST;
+
+SELECT id, user_id, module_id, model, input_tokens, output_tokens,
+       length(response_text) AS text_len, created_at
+FROM ai_analyses ORDER BY created_at DESC LIMIT 20;
+```
+`length(response_text)` revela se a resposta gravada era vazia/curta (< 60) ou
+válida, e `model` revela qual provedor gravou (gemini-3.8-flash / deepseek-chat).
+Se o SQL do painel der "unterminated dollar-quoted string at $$", é porque colou
+um trecho de função truncado — use apenas SELECTs simples acima.
+
+**Testes novos:** Gemini 503 → DeepSeek 200 (consome 1 via deepseek-chat);
+Gemini 200 vazio → DeepSeek 200 (não interrompe no vazio).
