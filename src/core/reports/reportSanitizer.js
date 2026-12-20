@@ -108,9 +108,12 @@ export function cleanMarkdownAndLatex(text = "") {
     .split(/\r?\n/)
     .filter((line) => !/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line))
     .map((line) => {
-      // Remove negrito ANTES de remover '#' para títulos "**# Título**".
-      let l = line.replace(/\*\*([^*\n]+)\*\*/g, "$1");
-      l = l.replace(/^\s{0,3}#{1,6}\s*/, "");
+      // Remove caracteres invisíveis (BOM/zero-width) e negrito ANTES de remover '#'.
+      let l = line.replace(/[\u200B-\u200D\uFEFF]/g, "");
+      l = l.replace(/\*\*([^*\n]+)\*\*/g, "$1");
+      l = l.replace(/^\s*(?:>\s*)+/, "");
+      l = l.replace(/^\s*(?:#{1,6}\s*)+/, "");
+      l = l.replace(/^\s*([-*•]|\d+[.)])\s+(?:#{1,6}\s*)+/, "$1 ");
       l = l.replace(/^\s*[-*]\s+/, "• ");
       l = l.replace(/__([^_\n]+)__/g, "$1");
       l = l.replace(/`([^`\n]+)`/g, "$1");
@@ -169,20 +172,26 @@ export function parseClinicalAiBlocks(aiRes = "") {
   const blocks = [];
 
   for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
+    const trimmed = rawLine.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
     if (!trimmed) continue;
     if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) continue;
 
-    // Títulos podem vir como "# Título" ou "**# Título**" (modelo em negrito).
+    // Títulos podem vir como "# Título", "**# Título**", "> # Título" ou "### # Título".
     const headingLine = trimmed
-      .replace(/^\*{1,2}(?=\s*#)/, "")
-      .replace(/\*{1,2}$/, "")
+      .replace(/^(?:>\s*)+/, "")
+      .replace(/^(?:\*{1,2}|_{1,2})(?=\s*#)/, "")
+      .replace(/(?:\*{1,2}|_{1,2})$/, "")
       .trim();
     const hMatch = headingLine.match(/^(#{1,6})\s*(.+)$/);
     if (hMatch) {
       const level = hMatch[1].length;
-      const headingText = hMatch[2].replace(/\*\*([^*\n]+)\*\*/g, "$1").trim();
-      blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: headingText, bold: true }] });
+      const headingText = hMatch[2]
+        .replace(/^(?:#{1,6}\s*)+/, "")
+        .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+        .trim();
+      if (headingText) {
+        blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: headingText, bold: true }] });
+      }
       continue;
     }
 
@@ -193,11 +202,16 @@ export function parseClinicalAiBlocks(aiRes = "") {
 
     const liMatch = trimmed.match(/^(?:[-*•])\s+(.+)$/);
     if (liMatch) {
-      blocks.push({ type: "li", runs: splitInlineBoldRuns(liMatch[1]) });
+      const cleanLi = liMatch[1].replace(/^(?:#{1,6}\s*)+/, "").trim();
+      blocks.push({ type: "li", runs: splitInlineBoldRuns(cleanLi) });
       continue;
     }
 
-    blocks.push({ type: "p", runs: splitInlineBoldRuns(trimmed) });
+    const cleanParagraph = trimmed.replace(/^(?:\d+[.)]\s+)?(?:#{1,6}\s*)+/, (m) => {
+      const numPrefix = m.match(/^\d+[.)]\s+/);
+      return numPrefix ? numPrefix[0] : "";
+    });
+    blocks.push({ type: "p", runs: splitInlineBoldRuns(cleanParagraph) });
   }
 
   return blocks;

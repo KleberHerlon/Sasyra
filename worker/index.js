@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSystemPromptForSpecialty } from "../src/core/ai/promptRegistry.js";
 import { anonymizeClinicalText, anonymizeMessagesForExternalAI } from "../src/core/ai/lgpdAnonymizer.js";
 import { isValidAiText, stripRawUrls } from "../src/core/ai/aiValidation.js";
-import { verifyAuthAndQuota, recordAIUsage } from "../server/authQuotaService.js";
+import { verifyAuthAndQuota, recordAIUsage, readUserQuota } from "../server/authQuotaService.js";
 import {
   createCheckoutSession,
   checkBillingPaymentStatus,
@@ -334,7 +334,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         {
           status: "ok",
           runtime: "cloudflare-workers",
-          codeVersion: "trial-credit-fix-v8",
+          codeVersion: "trial-credit-fix-v9",
           provider: primary.provider,
           keyConfigured: providers.length > 0,
           supabaseAuthConfigured: Boolean(supabaseAdmin),
@@ -450,13 +450,14 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
       // Nunca descontar crédito de resposta vazia/inválida; e remover URLs cruas.
       result = { ...result, text: stripRawUrls(result.text) };
 
-      await recordAIUsage({
-        supabaseClient: supabaseAdmin,
-        userId: authQuota.user.id,
-        quota: authQuota.quota,
-        payload: body,
-        result,
-      });
+      const updatedQuota =
+        (await recordAIUsage({
+          supabaseClient: supabaseAdmin,
+          userId: authQuota.user.id,
+          quota: authQuota.quota,
+          payload: body,
+          result,
+        })) || authQuota.quota;
 
       console.log(
         JSON.stringify({
@@ -475,11 +476,11 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             input_tokens: result.inputTokens,
             output_tokens: result.outputTokens,
           },
-          quota: authQuota.quota,
+          quota: updatedQuota,
           stop_reason: "stop",
         },
         200,
-        corsHeaders
+        { ...corsHeaders, "Cache-Control": "no-store" }
       );
     }
 
@@ -536,10 +537,12 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           rows = fbRes.data;
           error = fbRes.error;
         }
+        const noStoreHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
         if (error || !Array.isArray(rows) || rows.length === 0) {
-          return jsonResponse({ found: false }, 200, corsHeaders);
+          return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
         }
         const row = rows[0];
+        const quota = await readUserQuota({ supabaseClient: supabaseAdmin, userId: userData.user.id }).catch(() => null);
         return jsonResponse(
           {
             found: true,
@@ -547,12 +550,14 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             model: row.model || null,
             moduleId: row.module_id || null,
             createdAt: row.created_at || null,
+            serverNow: new Date().toISOString(),
+            quota,
           },
           200,
-          corsHeaders
+          noStoreHeaders
         );
       } catch (err) {
-        return jsonResponse({ found: false, reason: err?.message || "erro" }, 200, corsHeaders);
+        return jsonResponse({ found: false, reason: err?.message || "erro" }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
       }
     }
 

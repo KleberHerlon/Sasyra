@@ -12,7 +12,7 @@ export { isValidAiText, stripRawUrls };
 const GEMINI_DIRECT_TIMEOUT_MS = 20000;
 const DEEPSEEK_DIRECT_TIMEOUT_MS = 30000;
 const PROXY_TIMEOUT_MS = 60000;
-const RECOVERY_WINDOW_MS = 120000;
+const RECOVERY_WINDOW_MS = 180000;
 const RECOVERY_POLL_TIMEOUT_MS = 90000;
 const RECOVERY_POLL_INTERVAL_MS = 2000;
 
@@ -206,6 +206,7 @@ async function callProxy(payload, signal) {
     inputTokens: d.usage?.input_tokens || 0,
     outputTokens: d.usage?.output_tokens || 0,
     model: d.model || "proxy",
+    quota: d.quota || null,
   };
 }
 
@@ -224,15 +225,23 @@ export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = nu
     if (moduleId) params.set("moduleId", moduleId);
     if (patientId != null && patientId !== "") params.set("patientId", String(patientId));
     const qs = params.toString();
-    const res = await fetch(`/api/ai/latest${qs ? `?${qs}` : ""}`, { method: "GET", headers, signal });
+    const res = await fetch(`/api/ai/latest${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      signal,
+    });
     if (!res.ok) return null;
     const d = await res.json().catch(() => ({}));
     if (!d?.found || !isValidAiText(d.responseText)) return null;
     // Sem limite de idade por padrão (exibir histórico do paciente ao abrir).
     // Callers de recuperação pós-falha passam maxAgeMs para aceitar só o recente.
+    // Usa serverNow quando disponível e tolera até 60s de clock skew negativo.
     if (maxAgeMs != null) {
-      const ageMs = d.createdAt ? Date.now() - new Date(d.createdAt).getTime() : Infinity;
-      if (ageMs < 0 || ageMs > maxAgeMs) return null;
+      const refNowMs = d.serverNow ? new Date(d.serverNow).getTime() : Date.now();
+      const createdMs = d.createdAt ? new Date(d.createdAt).getTime() : NaN;
+      const ageMs = Number.isFinite(createdMs) ? refNowMs - createdMs : Infinity;
+      if (ageMs < -60000 || ageMs > maxAgeMs) return null;
     }
     return {
       text: stripRawUrls(d.responseText),
@@ -240,13 +249,22 @@ export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = nu
       outputTokens: 0,
       model: d.model || "recovered",
       recovered: true,
+      quota: d.quota || null,
+      createdAt: d.createdAt || null,
+      serverNow: d.serverNow || null,
     };
   } catch {
     return null;
   }
 }
 
-async function recoverLatestAnalysis(signal, onRecovering, timeoutMs = RECOVERY_POLL_TIMEOUT_MS, intervalMs = RECOVERY_POLL_INTERVAL_MS) {
+async function recoverLatestAnalysis(
+  signal,
+  onRecovering,
+  timeoutMs = RECOVERY_POLL_TIMEOUT_MS,
+  intervalMs = RECOVERY_POLL_INTERVAL_MS,
+  { moduleId = null, patientId = null } = {},
+) {
   // O Worker pode gravar a análise DEPOIS de o proxy ter respondido/timeout.
   // Faz polling de /api/ai/latest por até 90s para exibir a análise recém-gravada
   // sem re-gerar e sem consumir outro crédito.
@@ -255,7 +273,12 @@ async function recoverLatestAnalysis(signal, onRecovering, timeoutMs = RECOVERY_
   try {
     while (Date.now() < deadline) {
       if (signal?.aborted) return null;
-      const saved = await fetchLatestSavedAnalysis({ signal, maxAgeMs: RECOVERY_WINDOW_MS });
+      const saved = await fetchLatestSavedAnalysis({
+        moduleId,
+        patientId,
+        signal,
+        maxAgeMs: RECOVERY_WINDOW_MS,
+      });
       if (saved) return saved;
       await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
@@ -328,7 +351,10 @@ export async function runAIAnalysis(payload, signal, onRecovering, poll = {}) {
   // perdeu por timeout), exibe essa análise em vez de re-gerar / consumir de novo.
   if (shouldPoll) {
     try {
-      const recovered = await recoverLatestAnalysis(signal, onRecovering, pollTimeoutMs, pollIntervalMs);
+      const recovered = await recoverLatestAnalysis(signal, onRecovering, pollTimeoutMs, pollIntervalMs, {
+        moduleId: payload._moduleId || payload.specialty || null,
+        patientId: payload._patientId ?? null,
+      });
       if (recovered) {
         console.warn("Análise recuperada do servidor (sem re-gerar, sem novo crédito).");
         return recovered;

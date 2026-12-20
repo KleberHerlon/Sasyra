@@ -88,6 +88,33 @@ export function clearSavedAIAnalysis(moduleId, patientId) {
   } catch {}
 }
 
+function syncServerQuotaToClient(quota) {
+  if (!quota || typeof quota.used !== "number") return false;
+  if (typeof localStorage === "undefined" || typeof window === "undefined") return false;
+  try {
+    const raw = localStorage.getItem("sasyra_subscription");
+    const cur = raw ? JSON.parse(raw) : {};
+    const next = {
+      ...cur,
+      ...(quota.plan ? { plan: quota.plan } : {}),
+      aiAnalysesUsed: quota.used,
+      ...(quota.currentMonth ? { aiPeriodStart: quota.currentMonth } : {}),
+      ...(quota.plan === "trial" ? { trialEvaluationsUsed: quota.used } : {}),
+    };
+    localStorage.setItem("sasyra_subscription", JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent("sasyra-sub-changed"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function requestSubscriptionRefresh() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sasyra-sub-refresh"));
+  }
+}
+
 export async function analyzeClinicalSnapshot({
   moduleId = "fisioterapia",
   specialty = "fisioterapia",
@@ -211,8 +238,14 @@ export async function analyzeClinicalSnapshot({
   }
 
   // Nunca descontar cota/créditos quando a requisição falhar ou entrar em contingência local
+  if (result?.quota && !result?.fallback) {
+    syncServerQuotaToClient(result.quota);
+  }
   if (deferredCommit && typeof quotaHandler === "function" && !result?.fallback) {
     await quotaHandler({ moduleId, forceOverage, phase: "commit", result });
+  }
+  if (!result?.quota) {
+    requestSubscriptionRefresh();
   }
 
   if (patientId && result?.text) {

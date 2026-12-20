@@ -15,6 +15,7 @@ import LogoSVG from "../components/LogoSVG";
 import PatientIdentification from "../components/PatientIdentification";
 import BridgeAlerts from "../components/BridgeAlerts";
 import HelpTips from "../components/HelpTips";
+import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 
 const C = {
   bg:"#F5F0EB",surface:"#FCFAF7",card:"#FCFAF7",cardAlt:"#F0EBE5",
@@ -1069,7 +1070,7 @@ export default function Pediatria({ student, students, onSelectStudent, onAddStu
             </div> {enhancer.aiRes && (
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
                 <div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div>
-                <pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre>
+                <ClinicalAiFormattedText text={enhancer.aiRes} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} />
               </div>
             )}
           </CollapsibleSection>

@@ -13,7 +13,7 @@ vi.stubGlobal("localStorage", mockLocalStorage);
 
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { isValidAiText, stripRawUrls, runAIAnalysis, fetchLatestSavedAnalysis } from "../../lib/aiClient.js";
-import { parseClinicalAiBlocks, cleanMarkdownAndLatex } from "../reports/reportSanitizer.js";
+import { parseClinicalAiBlocks, cleanMarkdownAndLatex, renderClinicalAiToHtml, sanitizeAiForReport } from "../reports/reportSanitizer.js";
 
 const VALID_GEMINI_BODY = {
   candidates: [
@@ -347,5 +347,148 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     // "Reload": o sub não mudou (frontend não commitou; Worker não grava em vazio).
     expect(evaluateTrialStatus(sub).evaluationsUsed).toBe(2);
     expect(evaluateTrialStatus(sub).evaluationsRemaining).toBe(3);
+  });
+
+  it("integração real: atraso na gravação + clock skew -> polling conclui, saldo 3/5->2/5 sem reload e remove '# Conduta e Próximos passos'", async () => {
+    // Simula trial02 com saldo inicial 3/5 (aiAnalysesUsed = 2 de 5).
+    const storageMap = new Map([
+      [
+        "sasyra_subscription",
+        JSON.stringify({
+          plan: "trial",
+          aiAnalysesUsed: 2,
+          trialEvaluationsUsed: 2,
+          aiPeriodStart: "2026-12",
+        }),
+      ],
+    ]);
+    const dispatchedEvents = [];
+    vi.stubGlobal("localStorage", {
+      getItem: (k) => storageMap.get(k) ?? null,
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+    });
+    vi.stubGlobal("window", {
+      dispatchEvent: (ev) => dispatchedEvents.push(ev?.type || ev),
+    });
+
+    const aiOutput =
+      "# Resumo do caso\n- Dor lombar crônica, EVA 7/10.\n\n" +
+      "# Conduta e Próximos passos\n- Controle álgico e fortalecimento progressivo.\n\n" +
+      "**# Alertas de segurança**\n- Sem bandeiras vermelhas.\n\n" +
+      "### # Critérios de alta\n- EVA <= 2/10.\n\n" +
+      "> # Observação clínica\n- Reavaliar em 2 semanas.";
+
+    let latestCalls = 0;
+    const latestUrls = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        if (url.includes("/api/anthropic")) {
+          // Simula proxy caindo/timeout antes da resposta voltar.
+          return { ok: false, status: 524, json: async () => ({ error: "timeout" }) };
+        }
+        if (url.includes("/api/ai/latest")) {
+          latestCalls += 1;
+          latestUrls.push(url);
+          if (latestCalls < 3) {
+            // Primeiras 2 tentativas: Worker ainda gravando no banco.
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ found: false, serverNow: new Date().toISOString() }),
+            };
+          }
+          // 3ª tentativa: Worker gravou; createdAt está 5s à frente do relógio local (clock skew negativo!).
+          const serverNowMs = Date.now() + 5000;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              found: true,
+              responseText: aiOutput,
+              model: "gemini-3.5-flash-lite",
+              createdAt: new Date(serverNowMs - 1000).toISOString(),
+              serverNow: new Date(serverNowMs).toISOString(),
+              quota: {
+                plan: "trial",
+                used: 3,
+                limit: 5,
+                remaining: 2,
+                currentMonth: "2026-12",
+              },
+            }),
+          };
+        }
+        return { ok: false, status: 500, json: async () => ({}) };
+      })
+    );
+
+    const recoveringStates = [];
+    const counters = { check: 0, commit: 0, fallbackCommit: 0 };
+    const result = await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "456",
+      patientName: "Paciente Trial02",
+      queixa: "Lombalgia crônica",
+      summaryText: "Queixa: Lombalgia crônica",
+      onRecovering: (v) => recoveringStates.push(v),
+      recoveryPollTimeoutMs: 5000,
+      recoveryPollIntervalMs: 5,
+      quotaHandler: ({ phase, result: aiResult }) => {
+        if (phase === "check") {
+          counters.check += 1;
+          return { allowed: true, deferredCommit: true };
+        }
+        if (phase === "commit") {
+          if (aiResult?.quota && typeof aiResult.quota.used === "number") {
+            return { allowed: true, synced: true };
+          }
+          counters.commit += 1;
+          return { allowed: true };
+        }
+        return { allowed: true };
+      },
+    });
+
+    // 1. Polling concluiu com a análise recuperada e exibiu estado 'verificando'
+    expect(latestCalls).toBe(3);
+    expect(latestUrls[0]).toContain("moduleId=ortopedica");
+    expect(latestUrls[0]).toContain("patientId=456");
+    expect(recoveringStates).toEqual([true, false]);
+    expect(result.recovered).toBe(true);
+    expect(result.fallback).toBeUndefined();
+    expect(result.text).toContain("Conduta e Próximos passos");
+
+    // 2. Saldo na UI (localStorage + evento sasyra-sub-changed) atualizou 3/5 -> 2/5 sem reload e sem double-commit
+    const updatedSub = JSON.parse(storageMap.get("sasyra_subscription"));
+    expect(updatedSub.aiAnalysesUsed).toBe(3);
+    expect(updatedSub.trialEvaluationsUsed).toBe(3);
+    expect(dispatchedEvents).toContain("sasyra-sub-changed");
+    expect(counters.commit).toBe(0);
+
+    // 3. '#' é removido em TODOS os renderizadores (avaliação e relatório)
+    const blocks = parseClinicalAiBlocks(result.text);
+    const headings = blocks.filter((b) => b.type === "h3" || b.type === "h4").map((b) => b.runs[0].text);
+    expect(headings).toContain("Conduta e Próximos passos");
+    expect(headings).toContain("Alertas de segurança");
+    expect(headings).toContain("Critérios de alta");
+    expect(headings).toContain("Observação clínica");
+    expect(headings.some((h) => h.includes("#"))).toBe(false);
+
+    const html = renderClinicalAiToHtml(result.text);
+    expect(html).toContain("<h3><strong>Conduta e Próximos passos</strong></h3>");
+    expect(html).not.toContain("# Conduta");
+
+    const plain = cleanMarkdownAndLatex(result.text);
+    expect(plain).not.toContain("# Conduta");
+    expect(plain).not.toContain("# Alertas");
+    expect(plain).not.toContain("# Critérios");
+    expect(plain).not.toContain("# Observação");
+
+    const reportPlain = sanitizeAiForReport(result.text);
+    expect(reportPlain).toContain("Conduta e Próximos passos");
+    expect(reportPlain).not.toContain("#");
   });
 });

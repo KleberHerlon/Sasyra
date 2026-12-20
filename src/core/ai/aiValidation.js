@@ -14,7 +14,8 @@ export function stripRawUrls(text = "") {
   return String(text || "")
     .replace(/https?:\/\/[^\s<>"']+/gi, "")
     .replace(/www\.[^\s<>"']+/gi, "")
-    .replace(/\s{2,}/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 

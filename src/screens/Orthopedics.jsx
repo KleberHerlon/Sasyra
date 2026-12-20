@@ -678,6 +678,9 @@ export default function Orthopedics({
             if (aiResult?.fallback) {
               return { allowed: true, skipped: true };
             }
+            if (aiResult?.quota && typeof aiResult.quota.used === "number") {
+              return { allowed: true, synced: true };
+            }
             const ok = payPerUse ? buyAndUseAI() : consumeAI();
             return { allowed: ok };
           }

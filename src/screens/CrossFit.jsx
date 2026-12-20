@@ -10,6 +10,7 @@ import { detectLocalDor, extractClinicalEntities } from "../utils/clinicalDetect
 import { CIF } from "../data/cif.js";
 import PatientIdentification from "../components/PatientIdentification";
 import HelpTips from "../components/HelpTips";
+import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 
 const C = {
   bg:"#0E141B",surface:"#111822",card:"#19243A",cardAlt:"#162030",
@@ -705,7 +706,7 @@ export default function CrossFit({ student, students, onSelectStudent, onAddStud
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <button onClick={()=>{if(aiRemaining<=0&&!canUseFeature?.("ai")){if(plan==="trial"){onUpgrade?.();return}enhancer.runAI(true);return}enhancer.runAI()}} style={primaryBtn({padding:"10px 20px"})}> Gerar análise clínica</button> {canUseFeature?.("ai")&&<span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}> {aiRemaining}/{aiLimit}</span>}
               {!canUseFeature?.("ai")&&<span style={{fontSize:11,color:C.textMuted}}>{hasExpansion&&aiRemaining>0?`${aiRemaining} crédito(s)`:plan==="trial"?<><span style={{color:C.amber,fontWeight:600}}> Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></>:<span>R$ 5,90 por análise avulsa.</span>}</span>}
-            </div> {enhancer.aiRes&&<div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div><pre style={{fontSize:13,color:C.text,lineHeight:1.7,whiteSpace:"pre-wrap",fontFamily:F,margin:0}}>{enhancer.aiRes}</pre></div>}
+            </div> {enhancer.aiRes&&<div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}><div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div><ClinicalAiFormattedText text={enhancer.aiRes} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} /></div>}
           </CollapsibleSection>
 
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>

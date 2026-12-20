@@ -187,8 +187,15 @@ export function useSubscription() {
       }
     });
 
+    const onRefreshRequest = () => {
+      lastRefreshRef.current = 0;
+      refreshFromServer();
+    };
+    window.addEventListener("sasyra-sub-refresh", onRefreshRequest);
+
     return () => {
       authListener?.subscription?.unsubscribe?.();
+      window.removeEventListener("sasyra-sub-refresh", onRefreshRequest);
     };
   }, [refreshFromServer]);
 

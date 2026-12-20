@@ -255,3 +255,32 @@ Testes: proxy 500 -> recupera e commit 1 (saldo atualiza); análise antiga carre
 - Parser de títulos corrige '**# Título**' (negrito) — remove '#' literal.
 - recoveryPollTimeoutMs/IntervalMs configuráveis (testes passam 0 para não esperar).
 - codeVersion v8.
+
+---
+
+## 8ª rodada (2026-12-20): clock skew no polling, saldo UI em tempo real e quebra de linha em `stripRawUrls`
+
+Causas raiz identificadas no reteste real (`trial02`, `3/5`):
+1. **`stripRawUrls` (`src/core/ai/aiValidation.js`):** usava `.replace(/\s{2,}/g, " ")`, que colapsava `\n\n` em espaço simples, deixando títulos como `# Conduta e Próximos passos` inline no meio de uma linha e escapando do parser de títulos (`parseClinicalAiBlocks` / `cleanMarkdownAndLatex`). Além disso, `CrossFit.jsx`, `Neuro.jsx`, `Pediatria.jsx` e `GlobalDashboard.jsx` ainda renderizavam `{aiRes}` em `<pre>` bruto.
+2. **Polling / timestamps (`src/lib/aiClient.js` + `worker/index.js` + `server/authQuotaService.js`):**
+   - `fetchLatestSavedAnalysis` rejeitava qualquer análise com `ageMs < 0` (clock skew negativo entre relógio do cliente e Postgres `created_at`).
+   - `recoverLatestAnalysis` não enviava `moduleId`/`patientId` e usava janela de 120s para proxy 60s + polling 90s.
+   - `recordAIUsage` não verificava erro de FK (`23503`) no insert de `ai_analyses` para `patient_id` local não sincronizado.
+3. **Saldo dessincronizado na UI (`3/5` -> `2/5` só após F5):**
+   - `POST /api/anthropic` devolvia `authQuota.quota` pré-incremento e `GET /api/ai/latest` não devolvia `quota`.
+   - Quando a resposta se perdia ou caía em recuperação/erro, a UI não sincronizava `sasyra_subscription` sem reload.
+
+Correções aplicadas (`codeVersion: trial-credit-fix-v9`):
+- `src/core/ai/aiValidation.js`: `stripRawUrls` preserva quebras de linha (`[ \t]{2,}` e `\n{3,}` -> `\n\n`).
+- `src/core/reports/reportSanitizer.js`: `parseClinicalAiBlocks` e `cleanMarkdownAndLatex` removem chars invisíveis, blockquotes, múltiplos `#` e `#` após marcadores de lista/numeração; `<pre>` substituído por `<ClinicalAiFormattedText />` em `CrossFit.jsx`, `Neuro.jsx`, `Pediatria.jsx` e `GlobalDashboard.jsx`.
+- `worker/index.js` & `server/authQuotaService.js`: `recordAIUsage` faz fallback para `patient_id: null` em erro de insert com `patient_id` local e retorna cota atualizada; `GET /api/ai/latest` retorna `serverNow`, `quota` e `Cache-Control: no-store`.
+- `src/lib/aiClient.js`, `src/core/ai/aiService.js`, `src/hooks/useSubscription.js`, `src/screens/Orthopedics.jsx`, `src/components/ModuleEnhancer.jsx`: polling envia `moduleId`/`patientId`, tolera clock skew negativo até 60s usando `serverNow`, janela de 180s, estado `Verificando análise no servidor…` também no `ModuleEnhancer`, e sincronização imediata da cota na UI via `sasyra-sub-changed` / `sasyra-sub-refresh` sem double-commit.
+
+Verificação e Deploy:
+- `npm test`: 44 arquivos, 871 testes passando (inclui teste de integração real simulando atraso no provider + clock skew negativo + `# Conduta e Próximos passos`).
+- `npm run build`: OK (`dist/assets/index-BWY8YOgY.js`).
+- Staging deploy (`npx wrangler deploy --env staging`):
+  - Preview: `https://sasyra-staging.relatos.workers.dev`
+  - `codeVersion`: `trial-credit-fix-v9`
+  - Worker Version ID: `7ac6e369-bac2-4e90-8b4b-1627f43e63e1`
+  - Frontend bundle hash: `index-BWY8YOgY.js`

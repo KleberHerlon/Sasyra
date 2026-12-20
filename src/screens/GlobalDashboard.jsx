@@ -25,6 +25,7 @@ import { buildIntegratedMultispecialtyReportHTML, buildReferralSummary, formatDa
 import SasyraLogo from "../components/SasyraLogo";
 import { ModuleIconBadge } from "../components/ClinicalIcon";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
+import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", border: "var(--border)",
@@ -261,8 +262,9 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
                 </div>
               )}
               {aiRes && (
-                <pre style={{ fontSize: 12, color: C.text, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14, whiteSpace: "pre-wrap", lineHeight: 1.65, fontFamily: F, margin: "4px 0 0" }}> {aiRes}
-                </pre>
+                <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: 14, margin: "4px 0 0" }}>
+                  <ClinicalAiFormattedText text={aiRes} fontSize={12} lineHeight={1.65} textColor={C.text} headingColor={C.primary} />
+                </div>
               )}
             </div>
           </div>

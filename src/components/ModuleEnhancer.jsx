@@ -123,6 +123,9 @@ export function useEnhancer(moduleName, studentId, storageKey) {
         if (result?.fallback) {
           return { allowed: true, skipped: true };
         }
+        if (result?.quota && typeof result.quota.used === "number") {
+          return { allowed: true, synced: true };
+        }
         const curMonth = monthKey();
         const used = sub.aiPeriodStart !== curMonth ? 0 : (sub.aiAnalysesUsed || 0);
         sub.aiAnalysesUsed = used + 1;
@@ -143,6 +146,9 @@ export function useEnhancer(moduleName, studentId, storageKey) {
     }
     if (phase === "commit" && result?.fallback) {
       return { allowed: true, skipped: true };
+    }
+    if (phase === "commit" && result?.quota && typeof result.quota.used === "number") {
+      return { allowed: true, synced: true };
     }
 
     if (remaining > 0 && baseLimit > 0) {
@@ -177,6 +183,7 @@ export function useEnhancer(moduleName, studentId, storageKey) {
     setAiRes: ai.setAiRes,
     runAI: ai.runAI,
     aiLoading: ai.loading,
+    aiRecovering: ai.recovering,
     aiError: ai.error,
   };
 }
@@ -622,7 +629,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   );
 }
 
-export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors }) {
+export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false }) {
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
@@ -758,8 +765,17 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
         <div style={{ marginTop: 14, background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <Loader2 size={20} strokeWidth={2} style={{ color: colors.accent || colors.green, animation: "sasyra-spin 1s linear infinite", flexShrink: 0 }} />
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Gerando análise clínica…</div>
-            <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>Isso pode levar até 1 minuto. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+            {recovering ? (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Verificando análise no servidor…</div>
+                <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>A análise já pode ter sido gerada. Aguarde alguns segundos — não feche esta tela.</div>
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Gerando análise clínica…</div>
+                <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>Isso pode levar até 1 minuto. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+              </>
+            )}
           </div>
         </div>
       )} {aiRes && aiRes !== "Carregando..." && (
