@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { PLANS, PLAN_LIMITS, PLAN_LABELS, AI_LIMITS, AI_OVERAGE } from "../data/plans";
+import { PLANS, PLAN_LIMITS, PLAN_LABELS, AI_OVERAGE } from "../data/plans";
 import {
   evaluateModuleAccess,
   evaluateModuleSwapEligibility,
@@ -8,6 +8,11 @@ import {
   getMaxModulesForPlan,
   isAllAccessPlan,
 } from "../core/licensing/moduleEntitlements";
+import {
+  mapSubscriptionFromServer,
+  computeAiQuota,
+  isNoSubscriptionRow,
+} from "../core/licensing/subscriptionMapping";
 import { getModule } from "../core/modules/moduleRegistry";
 import { supabase } from "../lib/supabase";
 
@@ -63,6 +68,7 @@ function loadSub() {
 export function useSubscription() {
   const [sub, setSubState] = useState(loadSub);
   const [hydrated, setHydrated] = useState(() => !isSupabaseEnabled());
+  const [subError, setSubError] = useState(null);
 
   useEffect(() => {
     const handler = () => {
@@ -99,14 +105,17 @@ export function useSubscription() {
       const { data: sessionData } = await supabase.auth.getSession();
       const userId = sessionData?.session?.user?.id;
       const accessToken = sessionData?.session?.access_token;
-      if (!userId) return null;
+      if (!userId) {
+        setSubError(null);
+        return null;
+      }
 
       const [subRes, invRes] = await Promise.all([
         supabase
           .from("subscriptions")
           .select("plan, billing, start_date, next_billing, ai_analyses_used, trial_evaluations_used, ai_period_start, ai_expansion, extra_users, unlocked_modules, billing_status")
           .eq("user_id", userId)
-          .single(),
+          .maybeSingle(),
         supabase
           .from("invoices")
           .select("amount, status, description, invoice_date")
@@ -115,7 +124,22 @@ export function useSubscription() {
           .limit(24),
       ]);
 
-      if (subRes.error || !subRes.data) return null;
+      // Erro real de leitura (rede, RLS negada, coluna inexistente): NUNCA
+      // rebaixar para Trial. Expor erro para a UI oferecer "Tentar novamente".
+      if (subRes.error && !isNoSubscriptionRow(subRes.error)) {
+        setSubError(
+          "Não foi possível carregar seu plano. Verifique sua conexão e tente novamente."
+        );
+        return null;
+      }
+
+      // Sem linha no servidor (PGRST116 / maybeSingle sem dados): usuário sem
+      // assinatura provisionada — mantém o trial local (fallback legítimo).
+      if (!subRes.data) {
+        setSubError(null);
+        return null;
+      }
+
       const row = subRes.data;
       const mappedInvoices = Array.isArray(invRes.data)
         ? invRes.data.map((inv) => ({
@@ -125,10 +149,6 @@ export function useSubscription() {
             date: inv.invoice_date,
           }))
         : (subRef.current.invoices || []);
-
-      const moduleMeta = row.ai_expansion && typeof row.ai_expansion === "object"
-        ? (row.ai_expansion._moduleMeta || {})
-        : {};
 
       let serverStatus = null;
       if (accessToken) {
@@ -146,31 +166,15 @@ export function useSubscription() {
         }
       }
 
-      const merged = {
-        ...subRef.current,
-        plan: row.plan || subRef.current.plan || "trial",
-        billing: row.billing || subRef.current.billing || "monthly",
-        startDate: row.start_date || subRef.current.startDate,
-        nextBilling: serverStatus?.nextBilling ?? row.next_billing ?? subRef.current.nextBilling,
-        aiAnalysesUsed: row.ai_analyses_used ?? subRef.current.aiAnalysesUsed ?? 0,
-        trialEvaluationsUsed: row.trial_evaluations_used ?? subRef.current.trialEvaluationsUsed ?? 0,
-        aiPeriodStart: row.ai_period_start || subRef.current.aiPeriodStart,
-        aiExpansion: row.ai_expansion || null,
-        extraUsers: Array.isArray(row.extra_users) ? row.extra_users : [],
-        unlockedModules: Array.isArray(serverStatus?.unlockedModules)
-          ? serverStatus.unlockedModules
-          : (Array.isArray(row.unlocked_modules) ? row.unlocked_modules : []),
-        moduleActivations: serverStatus?.moduleActivations || moduleMeta.activations || subRef.current.moduleActivations || {},
-        moduleActivatedAt: serverStatus?.moduleActivatedAt ?? moduleMeta.activatedAt ?? subRef.current.moduleActivatedAt ?? null,
-        moduleSwapAnchors: Array.isArray(serverStatus?.pendingAnchors)
-          ? serverStatus.pendingAnchors
-          : (Array.isArray(moduleMeta.pendingAnchors) ? moduleMeta.pendingAnchors : (subRef.current.moduleSwapAnchors || [])),
-        billingStatus: row.billing_status || "trialing",
-        invoices: mappedInvoices,
-      };
+      const merged = mapSubscriptionFromServer(row, subRef.current, serverStatus);
+      merged.invoices = mappedInvoices;
+      setSubError(null);
       saveSub(merged);
       return merged;
     } catch {
+      setSubError(
+        "Não foi possível carregar seu plano. Verifique sua conexão e tente novamente."
+      );
       return null;
     } finally {
       setHydrated(true);
@@ -199,21 +203,27 @@ export function useSubscription() {
     };
   }, [refreshFromServer]);
 
+  const retrySubscription = useCallback(() => {
+    setSubError(null);
+    lastRefreshRef.current = 0;
+    return refreshFromServer();
+  }, [refreshFromServer]);
+
   const plan = sub.plan;
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.avulso;
   const label = PLAN_LABELS[plan] || "Avulso";
-  const baseLimit = AI_LIMITS[plan] || 0;
   const overage = AI_OVERAGE[plan] || AI_OVERAGE.avulso;
-  const expansionLimit = sub.aiExpansion?.analyses || 0;
-  const aiLimit = baseLimit + expansionLimit;
 
   const currentMonth = monthKey();
+  const {
+    aiLimit,
+    baseLimit,
+    expansionLimit,
+    aiAnalysesUsed,
+    aiRemaining,
+    hasQuota,
+  } = computeAiQuota(sub, today());
 
-  const aiPeriodStart = sub.aiPeriodStart || currentMonth;
-  const needsReset = aiPeriodStart !== currentMonth;
-  const aiAnalysesUsed = needsReset ? 0 : (sub.aiAnalysesUsed || 0);
-  const aiRemaining = Math.max(0, aiLimit - aiAnalysesUsed);
-  const hasQuota = aiLimit > 0;
   const isAvulso = plan === "avulso";
   const isTrial = plan === "trial";
 
@@ -747,6 +757,8 @@ export function useSubscription() {
     hydrated,
     isSupabaseConfigured: isSupabaseEnabled(),
     refreshFromServer,
+    retrySubscription,
+    subError,
     cancelSubscription,
     consumeTrialEvaluation,
     canAccessModule,

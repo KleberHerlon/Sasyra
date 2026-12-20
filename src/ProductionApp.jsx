@@ -520,7 +520,7 @@ function PatientList({
 // ── Executive Fisioterapia Module Picker ──────────────────────────────────────
 function FisioSubModulePicker({
   user, onSelect, onLogout, theme, onToggleTheme,
-  unlockedModules = [], maxModules = 2, isAllAccess = false, billingStatus = "active", onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel, hydrated = true, onAgenda, onFinanceiro,
+  unlockedModules = [], maxModules = 2, isAllAccess = false, billingStatus = "active", onUpgrade, onSubscription, onSupport, onManageModules, swapNotice, trialStatus, planLabel, hydrated = true, onAgenda, onFinanceiro, subError = null, retrySubscription,
 }) {
   const { t } = useTranslation();
   const activeModules = getActiveModules();
@@ -642,6 +642,27 @@ function FisioSubModulePicker({
             }}>
               <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
               <span>{t("dashboard.loadingPlan")}</span>
+            </div>
+          ) : subError ? (
+            <div style={{
+              display: "inline-flex", alignItems: "center", gap: 7,
+              background: C.redBg, color: C.red,
+              borderRadius: 999, padding: "6px 12px", fontSize: 12, fontWeight: 600,
+            }}>
+              <AlertTriangle size={14} strokeWidth={1.75} />
+              <span>{subError}</span>
+              <button
+                type="button"
+                onClick={() => retrySubscription?.()}
+                style={{
+                  background: "none", border: "none", color: C.red,
+                  fontWeight: 700, cursor: "pointer", fontSize: 12,
+                  fontFamily: "'Inter','Segoe UI',system-ui,sans-serif",
+                  textDecoration: "underline", padding: 0,
+                }}
+              >
+                Tentar novamente
+              </button>
             </div>
           ) : trialStatus?.isTrial ? (
             <div style={{
@@ -1348,7 +1369,7 @@ export default function Sasyra() {
     consumeAI, buyAndUseAI, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion,
     unlockedModules, moduleSwapAnchors, moduleSwapStatus, maxModules, isAllAccess,
     canAccessModule, confirmActivateModule, deactivateModule, nextBilling, billingStatus,
-    trialStatus, canExportFullReport, hydrated,
+    trialStatus, canExportFullReport, hydrated, subError, retrySubscription,
   } = useSubscription();
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallMode, setPaywallMode] = useState("ai");
@@ -1514,6 +1535,8 @@ export default function Sasyra() {
           trialStatus={trialStatus}
           planLabel={planLabel}
           hydrated={hydrated}
+          subError={subError}
+          retrySubscription={retrySubscription}
           swapNotice={swapNotice}
           onUpgrade={() => setAppView("plans")}
           onSubscription={() => setAppView("subscription")}
