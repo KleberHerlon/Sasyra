@@ -13,6 +13,7 @@ vi.stubGlobal("localStorage", mockLocalStorage);
 
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { isValidAiText, stripRawUrls, runAIAnalysis, fetchLatestSavedAnalysis } from "../../lib/aiClient.js";
+import { parseClinicalAiBlocks, cleanMarkdownAndLatex } from "../reports/reportSanitizer.js";
 
 const VALID_GEMINI_BODY = {
   candidates: [
@@ -105,6 +106,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
       patientName: "Paciente QA",
       queixa: "Lombalgia crônica EVA 7/10",
       summaryText: "Queixa: Lombalgia crônica EVA 7/10",
+      recoveryPollTimeoutMs: 0,
       quotaHandler: makeQuotaHandler(counters),
     });
 
@@ -130,6 +132,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
       patientName: "Paciente QA",
       queixa: "Lombalgia crônica",
       summaryText: "Queixa: Lombalgia crônica",
+      recoveryPollTimeoutMs: 0,
       quotaHandler: makeQuotaHandler(counters),
     });
 
@@ -151,6 +154,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
       patientName: "Paciente QA",
       queixa: "Lombalgia crônica",
       summaryText: "Queixa: Lombalgia crônica",
+      recoveryPollTimeoutMs: 0,
       quotaHandler: makeQuotaHandler(counters),
     });
 
@@ -173,6 +177,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
       patientName: "Paciente QA",
       queixa: "Lombalgia crônica",
       summaryText: "Queixa: Lombalgia crônica",
+      recoveryPollTimeoutMs: 0,
       quotaHandler: makeQuotaHandler(counters),
     });
 
@@ -299,6 +304,24 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     expect(saved.text).toContain("Conduta e plano de tratamento");
   });
 
+  it("remove '#' literal dos títulos (inclusive títulos em negrito '**# Título**')", () => {
+    const text = "# Resumo do caso\n- Dor lombar.\n\n**# Alertas de segurança**\n- Sem red flags.\n\n**# Conduta e plano de tratamento**\n- Fase 1.\n\n# Próximos passos\n- Reavaliar.";
+
+    const blocks = parseClinicalAiBlocks(text);
+    const headings = blocks.filter((b) => b.type === "h3" || b.type === "h4").map((b) => b.runs[0].text);
+    expect(headings).toContain("Resumo do caso");
+    expect(headings).toContain("Alertas de segurança");
+    expect(headings).toContain("Conduta e plano de tratamento");
+    expect(headings).toContain("Próximos passos");
+    expect(headings.some((h) => h.includes("#"))).toBe(false);
+
+    const plain = cleanMarkdownAndLatex(text);
+    expect(plain).not.toContain("# Resumo");
+    expect(plain).not.toContain("# Alertas");
+    expect(plain).not.toContain("# Conduta");
+    expect(plain).not.toContain("# Próximos");
+  });
+
   it("falha de IA + reload: saldo permanece coerente (nenhum crédito consumido)", async () => {
     // trial01 em 2/5 usadas → 3 restantes. Falha total não pode alterar isso.
     const { evaluateTrialStatus } = await import("../licensing/moduleEntitlements.js");
@@ -314,6 +337,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
       patientName: "Paciente QA",
       queixa: "Lombalgia crônica",
       summaryText: "Queixa: Lombalgia crônica",
+      recoveryPollTimeoutMs: 0,
       quotaHandler: makeQuotaHandler(counters),
     });
 

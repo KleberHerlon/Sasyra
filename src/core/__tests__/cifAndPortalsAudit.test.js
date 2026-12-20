@@ -180,6 +180,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
       patientName: "Carlos Joelho",
       queixa: "Entorse em MID com suspeita de ruptura de LCA, EVA 7/10, ADM 95°/135° e MRC 3/5 em quadríceps.",
       summaryText: "Queixa: Ruptura de LCA em MID\nEVA mov: 7/10\nGoniometria: Joelho D Flexão:95°/135°\nForça: quadricepsD:3",
+      recoveryPollTimeoutMs: 0,
     });
     expect(orthoRes.fallback).toBe(true);
     expect(orthoRes.text).toContain("MODO DE CONTINGÊNCIA CLÍNICA LOCAL");
@@ -194,6 +195,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
       patientName: "Maria AVE",
       queixa: "Hemiparesia esquerda pós-AVE isquêmico, espasticidade MAS 2, BBS 34/56, MIF 78/126 e marcha ceifante.",
       summaryText: "Queixa: Hemiparesia pós-AVE\nMAS 2\nBBS 34\nMIF 78",
+      recoveryPollTimeoutMs: 0,
     });
     expect(neuroRes.fallback).toBe(true);
     expect(neuroRes.text).toContain("Stroke (AHA/ASA)");
@@ -207,6 +209,7 @@ describe("Auditoria Clínica CIF (OMS / COFFITO), Portais Científicos e Conting
       patientName: "João DPOC",
       queixa: "DPOC GOLD III com dispneia, tosse, fadiga, TC6M 310m (56%), VEF1 44%, Borg 6, SpO2 90%, NYHA III.",
       summaryText: "Queixa: DPOC GOLD III com dispneia e tosse\nTC6M 56%\nVEF1 44%\nBorg 6\nSpO2 90%\nNYHA III",
+      recoveryPollTimeoutMs: 0,
     });
     expect(cardioRes.fallback).toBe(true);
     expect(cardioRes.text).toContain("ASSOBRAFIR");

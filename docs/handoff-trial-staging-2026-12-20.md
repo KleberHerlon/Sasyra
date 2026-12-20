@@ -245,3 +245,13 @@ Fix:
 - codeVersion v7.
 
 Testes: proxy 500 -> recupera e commit 1 (saldo atualiza); análise antiga carrega ao abrir.
+
+---
+
+## 7ª rodada (2026-12-20): polling em qualquer erro + títulos '#' (bold)
+
+- Polling /api/ai/latest dispara em QUALQUER erro de geração (503/500/timeout/rede),
+  exceto autenticação (401/403) e cota (429). Estado 'verificando' visível.
+- Parser de títulos corrige '**# Título**' (negrito) — remove '#' literal.
+- recoveryPollTimeoutMs/IntervalMs configuráveis (testes passam 0 para não esperar).
+- codeVersion v8.

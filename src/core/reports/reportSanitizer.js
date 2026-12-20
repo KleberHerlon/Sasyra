@@ -108,9 +108,10 @@ export function cleanMarkdownAndLatex(text = "") {
     .split(/\r?\n/)
     .filter((line) => !/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line))
     .map((line) => {
-      let l = line.replace(/^\s{0,3}#{1,6}\s*/, "");
+      // Remove negrito ANTES de remover '#' para títulos "**# Título**".
+      let l = line.replace(/\*\*([^*\n]+)\*\*/g, "$1");
+      l = l.replace(/^\s{0,3}#{1,6}\s*/, "");
       l = l.replace(/^\s*[-*]\s+/, "• ");
-      l = l.replace(/\*\*([^*\n]+)\*\*/g, "$1");
       l = l.replace(/__([^_\n]+)__/g, "$1");
       l = l.replace(/`([^`\n]+)`/g, "$1");
       return l;
@@ -172,7 +173,12 @@ export function parseClinicalAiBlocks(aiRes = "") {
     if (!trimmed) continue;
     if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) continue;
 
-    const hMatch = trimmed.match(/^(#{1,6})\s*(.+)$/);
+    // Títulos podem vir como "# Título" ou "**# Título**" (modelo em negrito).
+    const headingLine = trimmed
+      .replace(/^\*{1,2}(?=\s*#)/, "")
+      .replace(/\*{1,2}$/, "")
+      .trim();
+    const hMatch = headingLine.match(/^(#{1,6})\s*(.+)$/);
     if (hMatch) {
       const level = hMatch[1].length;
       const headingText = hMatch[2].replace(/\*\*([^*\n]+)\*\*/g, "$1").trim();
