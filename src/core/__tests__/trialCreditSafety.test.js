@@ -227,7 +227,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     expect(result.model).toBe("gemini-3.5-flash-lite");
   });
 
-  it("carrega última análise salva do servidor ao abrir avaliação (sem gerar/consumir)", async () => {
+  it("carrega última análise salva do servidor ao abrir avaliação (sem gerar/consumir), mesmo antiga", async () => {
     const savedText =
       "# Resumo do caso\n- Entorse em MID com suspeita de LCA, EVA 7/10 e limitação funcional.\n\n" +
       "# Conduta e plano de tratamento\n- Fase 1: controle álgico e ganho de ADM; Fase 2: fortalecimento.";
@@ -242,7 +242,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
               found: true,
               responseText: savedText,
               model: "gemini-3.5-flash-lite",
-              createdAt: new Date().toISOString(),
+              createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), // 3h atrás
             }),
           };
         }

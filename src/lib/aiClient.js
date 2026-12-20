@@ -213,7 +213,7 @@ async function callProxy(payload, signal) {
  * crédito. Usada (a) na recuperação pós-falha e (b) ao ABRIR avaliação/relatório
  * para exibir a análise já existente.
  */
-export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = null, signal = null, maxAgeMs = RECOVERY_WINDOW_MS } = {}) {
+export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = null, signal = null, maxAgeMs = null } = {}) {
   try {
     const token = await getSupabaseAccessToken();
     const headers = { "Content-Type": "application/json" };
@@ -226,8 +226,12 @@ export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = nu
     if (!res.ok) return null;
     const d = await res.json().catch(() => ({}));
     if (!d?.found || !isValidAiText(d.responseText)) return null;
-    const ageMs = d.createdAt ? Date.now() - new Date(d.createdAt).getTime() : Infinity;
-    if (ageMs < 0 || ageMs > maxAgeMs) return null;
+    // Sem limite de idade por padrão (exibir histórico do paciente ao abrir).
+    // Callers de recuperação pós-falha passam maxAgeMs para aceitar só o recente.
+    if (maxAgeMs != null) {
+      const ageMs = d.createdAt ? Date.now() - new Date(d.createdAt).getTime() : Infinity;
+      if (ageMs < 0 || ageMs > maxAgeMs) return null;
+    }
     return {
       text: stripRawUrls(d.responseText),
       inputTokens: 0,
@@ -241,7 +245,7 @@ export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = nu
 }
 
 async function recoverLatestAnalysis(signal) {
-  return fetchLatestSavedAnalysis({ signal });
+  return fetchLatestSavedAnalysis({ signal, maxAgeMs: RECOVERY_WINDOW_MS });
 }
 
 export async function runAIAnalysis(payload, signal) {

@@ -334,7 +334,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         {
           status: "ok",
           runtime: "cloudflare-workers",
-          codeVersion: "trial-credit-fix-v5",
+          codeVersion: "trial-credit-fix-v6",
           provider: primary.provider,
           keyConfigured: providers.length > 0,
           supabaseAuthConfigured: Boolean(supabaseAdmin),

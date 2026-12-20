@@ -214,3 +214,14 @@ Fix:
   análise e preenche \iRes\ se vazio (sem gerar, sem consumir).
 
 Testes novos: \etchLatestSavedAnalysis\ devolve análise ao abrir (moduleId/patientId).
+
+---
+
+## 5ª rodada (2026-12-20): análise salva não aparecia ao abrir (janela de idade)
+
+Causa exata: \etchLatestSavedAnalysis\ tinha \maxAgeMs = RECOVERY_WINDOW_MS\
+(2min) por padrão, então ao abrir avaliação/relatório (horas depois) rejeitava a
+análise já gravada (created_at antigo). Corrigido: \maxAgeMs = null\ (sem limite)
+por padrão; \ecoverLatestAnalysis\ (pós-falha) passa \maxAgeMs: 2min\.
+
+Teste: carregar análise salva antiga (3h) ao abrir continua retornando.
