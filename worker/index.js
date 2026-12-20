@@ -279,6 +279,41 @@ async function readJsonBody(request) {
   }
 }
 
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), geolocation=()",
+};
+
+// Garante os headers de segurança e o Cache-Control dos assets mesmo quando o
+// Cloudflare dropa o arquivo `_headers` (workers-sdk#17192: deploys sem asset
+// novo logam "No updated asset files to upload" e revertem o `_headers`). Como
+// o Worker roda primeiro (run_worker_first = ["/*"]), aplicamos aqui de forma
+// idempotente — HTML nunca é cacheado; /assets/* (hasheado) é imutável.
+function applyAssetHeaders(request, res) {
+  const path = new URL(request.url).pathname;
+  const headers = new Headers(res.headers);
+
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+
+  const contentType = headers.get("content-type") || "";
+  if (contentType.includes("text/html") || path === "/sw.js") {
+    headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+  } else if (path.startsWith("/assets/")) {
+    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  }
+
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
+
 export async function handleWorkerRequest(request, env = {}, _ctx = null, deps = {}) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -860,7 +895,8 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
   }
 
   if (env?.ASSETS && typeof env.ASSETS.fetch === "function") {
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    return applyAssetHeaders(request, assetRes);
   }
 
   return new Response("Not Found", { status: 404 });
