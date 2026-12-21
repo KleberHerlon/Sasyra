@@ -4,7 +4,7 @@ import { fetchAllCloudClinicalData } from "../../data/supabaseService";
 import { computeClinicalRecordHash, formatShortHash } from "../../utils/integrityHash";
 import { SASYRA_LOGO_PRINT_SVG } from "../../components/SasyraLogo";
 import { AI_CLINICAL_DISCLAIMER_PT, SITE_COMPANY, SITE_EMAILS } from "../../config/site";
-import { escapeHtml, extractSpecialTestsRows, formatEva, safeList, safeText, sanitizeAiForReport } from "./reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatEva, formatScaleScore, safeList, safeText, sanitizeAiForReport } from "./reportSanitizer";
 
 function formatTimestampPtBr(isoOrDate) {
   if (!isoOrDate) return "—";
@@ -280,7 +280,7 @@ function renderCloudModuleRecordsHtml(moduleRecords = [], existingModuleIds = ne
           ${queixa ? `<p><strong>Queixa Principal:</strong> ${escapeHtml(queixa)}</p>` : ""}
           ${hda ? `<p><strong>HDA:</strong> ${escapeHtml(hda)}</p>` : ""}
           ${diag ? `<p><strong>Diagnóstico Clínico/Cinesiofuncional:</strong> ${escapeHtml(diag)}</p>` : ""}
-          ${scales.length > 0 ? `<p><strong>Escalas Aplicadas:</strong> ${escapeHtml(scales.map((s) => `${safeText(s.name || s.shortName || s.scale)}: ${safeText(s.score ?? s.pct ?? s.total)} ${s.interpretation || s.level || ""}`).join(" ; "))}</p>` : ""}
+          ${scales.length > 0 ? `<p><strong>Escalas Aplicadas:</strong> ${escapeHtml(scales.map((s) => `${safeText(s.name || s.shortName || s.scale)}: ${formatScaleScore(s)} ${s.interpretation || s.level || ""}`).join(" ; "))}</p>` : ""}
         </div>`;
     })
     .join("");

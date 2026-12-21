@@ -48,7 +48,7 @@ import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, formatScaleScore, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -834,7 +834,7 @@ export default function Orthopedics({
   };
 
   const handleScaleSave = (result) => {
-    const str = `${result.shortName}: ${result.pct}% — ${result.interpretation}`;
+    const str = `${result.shortName}: ${formatScaleScore(result)} — ${result.interpretation}`;
     setDf(f => {
       const sessionScales = [...(f.sessionScales || [])];
       const idx = sessionScales.findIndex(s => (s.scale || s.shortName) === (result.scale || result.shortName) || s.shortName === result.shortName);
@@ -846,7 +846,7 @@ export default function Orthopedics({
   };
 
   const setSessionScales = (next) => {
-    setDf(f => ({ ...f, sessionScales: next, escalaData: next?.length ? next[next.length - 1] : null, escalas: next?.length ? `${next[next.length - 1].shortName}: ${next[next.length - 1].pct}% — ${next[next.length - 1].interpretation}` : "" }));
+    setDf(f => ({ ...f, sessionScales: next, escalaData: next?.length ? next[next.length - 1] : null, escalas: next?.length ? `${next[next.length - 1].shortName}: ${formatScaleScore(next[next.length - 1])} — ${next[next.length - 1].interpretation}` : "" }));
   };
 
   const handlePrintFullReport = () => {
@@ -888,7 +888,7 @@ export default function Orthopedics({
       lines.push("Escalas aplicadas:");
       assessmentScales.forEach(s => {
         const name = safeText(s.scaleName || s.shortName || s.scale);
-        const score = s.pct !== undefined ? `${s.pct}%` : safeText(s.score ?? s.raw);
+        const score = formatScaleScore(s);
         const cls = s.interpretation || s.classification || "";
         lines.push(`  - ${name}: ${score}${cls ? ` (${cls})` : ""}`);
       });
@@ -1453,13 +1453,13 @@ export default function Orthopedics({
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
                     {df.sessionScales.map((s, i) => (
                       <span key={`${s.shortName}-${i}`} style={{ fontSize: 11, color: "var(--green)", fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "4px 10px", border: "1px solid var(--border)" }}>
-                        {s.shortName || s.scaleName}: {s.pct}% — {s.interpretation}
+                        {s.shortName || s.scaleName}: {formatScaleScore(s)} — {s.interpretation}
                       </span>
                     ))}
                   </div>
                 )}
                 {df.sessionScales?.length === 0 && df.escalaData && (
-                  <div style={{ fontSize: 11, color: "var(--green)", marginTop: 6, fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border)" }}> {df.escalaData.shortName || df.escalaData.scaleName}: {df.escalaData.pct}% — {df.escalaData.interpretation}
+                  <div style={{ fontSize: 11, color: "var(--green)", marginTop: 6, fontWeight: 700, background: "var(--card)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border)" }}> {df.escalaData.shortName || df.escalaData.scaleName}: {formatScaleScore(df.escalaData)} — {df.escalaData.interpretation}
                   </div>
                 )}
               </Field>
@@ -1828,7 +1828,7 @@ export default function Orthopedics({
                             {safeText(s.name)}
                             {s.source && <div style={{ fontSize: 9.5, fontWeight: 400, color: "#94A3B8" }}>{safeText(s.source)}</div>}
                           </td>
-                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{s.scoreDisplay || (s.pct !== undefined ? `${s.pct}%` : safeText(s.score))}</td>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{formatScaleScore(s)}</td>
                           <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(s.classification)}</td>
                         </tr>
                       ))}
@@ -1907,7 +1907,7 @@ export default function Orthopedics({
                       {adms.length > 0 && <div style={{ fontSize: 11, color: "#2563EB", marginBottom: 3 }}><strong>Goniometria:</strong> {adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")}</div>}
                       {mrcs.length > 0 && <div style={{ fontSize: 11, color: "#7C3AED", marginBottom: 3 }}><strong>Força (MRC):</strong> {mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")}</div>}
                       {scales.length > 0 && (
-                        <div style={{ fontSize: 11, color: "#6B46C1", marginBottom: 3 }}><strong>Escalas aplicadas:</strong> {scales.map(s => `${s.shortName || s.scaleName}: ${s.pct}%${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")}</div>
+                        <div style={{ fontSize: 11, color: "#6B46C1", marginBottom: 3 }}><strong>Escalas aplicadas:</strong> {scales.map(s => `${s.shortName || s.scaleName}: ${formatScaleScore(s)}${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")}</div>
                       )}
                       {l.evolucao && <div style={{ fontSize: 12, color: "#374151", margin: "3px 0" }}>{l.evolucao}</div>}
                       {l.metas && <div style={{ fontSize: 11, color: "#7C8FA6", marginTop: 3 }}>→ Próxima: {l.metas}</div>}

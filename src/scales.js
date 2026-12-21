@@ -10,7 +10,26 @@ function simpleScale(name, short, aliases, range, dir, fn, mcid, mdc){
     else if (range[1] <= 10) { mcid = 1.5; mdc = 1; }
     else { mcid = 10; mdc = 6; }
   } else { if (mdc === undefined) mdc = Math.round(mcid * 0.6); }
-  return {id:short.toLowerCase(), shortName:short, aliases, simple:true, range, goodDirection:dir, interpret:fn, mcid, mdc};
+  return {id:String(name || short).toLowerCase(), shortName:short, aliases, simple:true, range, goodDirection:dir, interpret:fn, mcid, mdc};
+}
+
+// Calcula escore invertido (0 = melhor/sem sintoma -> 100%, max = pior -> 0%)
+// respeitando itens faltantes (normaliza pelo máximo apenas dos itens respondidos).
+function invertedSumCalculate(maxPerQ) {
+  return function calculate(answers = {}) {
+    let sum = 0;
+    let max = 0;
+    (this.questions || []).forEach((q, i) => {
+      const qMax = Array.isArray(maxPerQ) ? maxPerQ[i] : (maxPerQ ?? ((q.o?.length || 1) - 1));
+      const v = answers[q.id];
+      if (v !== undefined && v !== null) {
+        const num = Math.max(0, Math.min(qMax, Number(v) || 0));
+        sum += (qMax - num);
+        max += qMax;
+      }
+    });
+    return { raw: sum, max, pct: max > 0 ? Math.round((sum / max) * 100) : 0 };
+  };
 }
 
 const OPTS_5 = ["Nenhuma","Leve","Moderada","Forte","Muito forte"];
@@ -208,6 +227,7 @@ const SCALES = {
       ...[["Com que frequência pensa no joelho?","qol_aware"],["Modificou estilo de vida?","qol_modify"],["Confiança no joelho?","qol_trust"],["Joelho é um problema difícil?","qol_tough"]]
         .map(([t,i])=>({id:`koos_${i}`,label:`Qualidade de Vida: ${t}`,o:["Nunca","Raramente","Às vezes","Frequentemente","Sempre"]})),
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "Numeric Pain Rating Scale (NPRS)": simpleScale("nprs","NPRS",["NPRS","VAS / NPRS","VAS"], [0,10], "highIsBad", s=>{
@@ -329,13 +349,19 @@ const SCALES = {
       {id:"ikdc_current",label:"Nível de atividade ATUAL",o:["Muito intenso (saltos, cortes)","Intenso (corrida, academia)","Moderado (caminhada, bike)","Leve (AVDs)","Sedentário"]},
       {id:"ikdc_func",label:"Função geral do joelho (0 = pior, 10 = melhor)",o:["0 – Incapacitante","1","2","3","4","5","6","7","8","9","10 – Normal"]},
     ],
-    calculate(answers){
-      let sum = 0; let count = 0;
+    calculate(answers = {}){
       const qMap = {ikdc_dor:4, ikdc_dor_freq:4, ikdc_inch:4, ikdc_lock:4, ikdc_give:4, ikdc_stairs:4, ikdc_squat:4, ikdc_sit:4, ikdc_rise:4, ikdc_run:4, ikdc_jump:4, ikdc_stop:4, ikdc_preinjury:4, ikdc_current:4, ikdc_func:10};
-      Object.values(answers).forEach((v)=>{ if (v !== undefined) { sum += v; count++; } });
-      const maxPos = Object.values(qMap).reduce((a,b)=>a+b, 0);
-      const pct = count > 0 ? Math.round((sum / maxPos) * 100) : 0;
-      return {raw:sum, pct};
+      let sum = 0; let max = 0;
+      for (const [k, qMax] of Object.entries(qMap)) {
+        const v = answers[k];
+        if (v !== undefined && v !== null) {
+          const num = Math.max(0, Math.min(qMax, Number(v) || 0));
+          sum += (k === "ikdc_func" ? num : (qMax - num));
+          max += qMax;
+        }
+      }
+      const pct = max > 0 ? Math.round((sum / max) * 100) : 0;
+      return {raw:sum, max, pct};
     },
   },
 
@@ -350,16 +376,17 @@ const SCALES = {
     },
     questions:[
       ...[["Confiança de que o joelho não falhará","confidence"],["Medo de re-lesão","fear"],["Frustração com o joelho","frustration"],["Desconforto / pressão no joelho","discomfort"],["Dificuldade de confiar no joelho","trust"]]
-        .map(([t,i])=>({id:`acl_${i}`,label:t,o:["Muito confiante / Sem medo (10)","(9)","(8)","(7)","(6)","(5)","(4)","(3)","(2)","Nada confiante / Muito medo (0)"]})),
+        .map(([t,i])=>({id:`acl_${i}`,label:t,o:["10 — Muito confiante / Sem medo","9","8","7","6","5","4","3","2","1","0 — Nada confiante / Muito medo"]})),
       ...[["Sente que pode voltar a jogar igual?","return"],["Consegue se concentrar no jogo?","focus"],["Sente menos seguro no joelho?","unsafe"]]
-        .map(([t,i])=>({id:`acl_${i}`,label:t,o:["Sim, totalmente (10)","(9)","(8)","(7)","(6)","(5)","(4)","(3)","(2)","Não, nada (0)"]})),
+        .map(([t,i])=>({id:`acl_${i}`,label:t,o:["10 — Sim, totalmente","9","8","7","6","5","4","3","2","1","0 — Não, nada"]})),
       ...[["Medo de sofrer nova lesão no joelho","reinjure"],["Medo de não voltar ao mesmo nível","level"],["Preocupação com dor ao jogar","pain_play"],["Confiança em fazer esforço máximo no joelho","max_effort"]]
-        .map(([t,i])=>({id:`acl_${i}`,label:t,o:["Extremamente confiante (10)","(9)","(8)","(7)","(6)","(5)","(4)","(3)","(2)","Nada confiante (0)"]})),
+        .map(([t,i])=>({id:`acl_${i}`,label:t,o:["10 — Extremamente confiante","9","8","7","6","5","4","3","2","1","0 — Nada confiante"]})),
     ],
-    calculate(answers){
-      const sum = Object.keys(answers).reduce((t,k)=>t+(answers[k]??0),0);
-      const max = Object.keys(answers).length * 10;
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+    calculate(answers = {}){
+      const vals = Object.values(answers).filter(v => v !== undefined && v !== null);
+      const sum = vals.reduce((t,v)=>t+(Number(v)||0),0);
+      const max = vals.length * 10;
+      return {raw:sum, max: max || 120, pct:max>0?Math.round(sum/max*100):0};
     },
   },
 
@@ -382,6 +409,7 @@ const SCALES = {
       ...[["Limitação na vida social","social"],["Dependência de outras pessoas","dependence"],["Impacto no estilo de vida","lifestyle"]]
         .map(([t,i])=>({id:`worc_${i}`,label:`Estilo de vida: ${t}`,o:["Nenhum","Leve","Moderado","Grande","Extremo"]})),
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "ASES (American Shoulder and Elbow Surgeons)": {
@@ -398,14 +426,24 @@ const SCALES = {
       ...[["Vestir um casaco","func_coat"],["Dormir sobre o lado afetado","func_sleep"],["Lavar as costas","func_back"],["Usar o banheiro","func_toilet"],["Pentear o cabelo","func_comb"],["Alcançar prateleira alta","func_reach"],["Levantar 5kg acima do ombro","func_lift"],["Carregar objetos pesados","func_carry"],["Atividades de arremesso","func_throw"],["Trabalho com braço elevado","func_overhead"],["Trabalho braçal pesado","func_heavy"],["Atividades esportivas","func_sport"]]
         .map(([t,i])=>({id:`ases_${i}`,label:t,o:OPTS_5_DIF})),
     ],
-    calculate(answers){
-      const maxPerQ = [10,4,4,4,4,4,4,4,4,4,4,4,4];
-      let sum = 0; let max = 0;
-      this.questions.forEach((q,i) => {
-        const v = answers[q.id]; if (v !== undefined) { sum += v; }
-        max += maxPerQ[i];
+    calculate(answers = {}){
+      const pain = answers.ases_dor !== undefined && answers.ases_dor !== null
+        ? Math.max(0, Math.min(10, Number(answers.ases_dor) || 0))
+        : null;
+      let funcSum = 0; let funcMax = 0;
+      this.questions.slice(1).forEach((q) => {
+        const v = answers[q.id];
+        if (v !== undefined && v !== null) {
+          funcSum += Math.max(0, Math.min(4, Number(v) || 0));
+          funcMax += 4;
+        }
       });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+      const painPct = pain !== null ? 50 * (1 - pain / 10) : 0;
+      const funcPct = funcMax > 0 ? 50 * (1 - funcSum / funcMax) : 0;
+      const score = pain !== null && funcMax > 0
+        ? Math.round(painPct + funcPct)
+        : (pain !== null ? Math.round(painPct * 2) : (funcMax > 0 ? Math.round(funcPct * 2) : 0));
+      return {raw:score, max:100, pct:score};
     },
   },
 
@@ -491,6 +529,7 @@ const SCALES = {
       {id:"visaa_pular",label:"Consegue pular/saltar?",o:["Sim, totalmente","Sim, com leve dor","Sim, com moderada dor","Com muita dor","Não consigo"]},
       {id:"visaa_treino",label:"Consegue treinar normalmente?",o:["Sim, totalmente","Sim, com adaptação","Com limitação moderada","Com grande limitação","Não consigo"]},
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "VISA-P (Victorian Institute of Sport Assessment – Patellar)": {
@@ -512,6 +551,7 @@ const SCALES = {
       {id:"visap_pular",label:"Consegue pular/saltar?",o:["Sim, totalmente","Sim, com leve dor","Sim, com moderada dor","Com muita dor","Não consigo"]},
       {id:"visap_treino",label:"Consegue treinar normalmente?",o:["Sim, totalmente","Sim, com adaptação","Com limitação moderada","Com grande limitação","Não consigo"]},
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "AKPS (Anterior Knee Pain Scale)": {
@@ -538,15 +578,7 @@ const SCALES = {
       {id:"akps_estalo",label:"Estalos / rangidos",o:["Nunca","Raramente","Às vezes","Frequentemente"]},
       {id:"akps_dor_sentar",label:"Dor ao levantar de sentado",o:["Nenhuma","Leve","Moderada","Forte"]},
     ],
-    calculate(answers){
-      const maxPerQ = [3,2,2,3,2,3,3,3,2,2,3,3,3];
-      let sum = 0; let max = 0;
-      this.questions.forEach((q,i) => {
-        const v = answers[q.id]; if (v !== undefined) { sum += v; }
-        max += maxPerQ[i];
-      });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
-    },
+    calculate: invertedSumCalculate([3,2,2,3,2,3,3,3,2,2,3,3,3]),
   },
 
   "VISA-G (Victorian Institute of Sport Assessment – Gluteal)": {
@@ -568,14 +600,18 @@ const SCALES = {
       {id:"visag_treino",label:"Consegue treinar normalmente?",o:["Sim, totalmente","Sim, com adaptação","Com limitação moderada","Com grande limitação","Não consigo"]},
       {id:"visag_geral",label:"Avaliação geral da função glútea (0=pior, 10=melhor)",o:["0 - Péssima","1","2","3","4","5","6","7","8","9","10 - Excelente"]},
     ],
-    calculate(answers){
+    calculate(answers = {}){
       const maxPerQ = [4,4,4,4,4,4,4,10];
       let sum = 0; let max = 0;
       this.questions.forEach((q,i) => {
-        const v = answers[q.id]; if (v !== undefined) { sum += v; }
-        max += maxPerQ[i];
+        const v = answers[q.id];
+        if (v !== undefined && v !== null) {
+          const num = Math.max(0, Math.min(maxPerQ[i], Number(v) || 0));
+          sum += (i < 7 ? (maxPerQ[i] - num) : num);
+          max += maxPerQ[i];
+        }
       });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+      return {raw:sum, max: max || 38, pct:max>0?Math.round(sum/max*100):0};
     },
   },
 
@@ -602,6 +638,7 @@ const SCALES = {
       {id:"ihot_humor",label:"Impacto no humor / confiança",o:["Nenhum","Leve","Moderado","Grande","Muito grande"]},
       {id:"ihot_geral",label:"Satisfação geral com o quadril",o:["Muito satisfeito","Satisfeito","Neutro","Insatisfeito","Muito insatisfeito"]},
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "HOS (Hip Outcome Score)": {
@@ -619,6 +656,7 @@ const SCALES = {
       ...[["Subir escadas correndo","sport_stairs"],["Descer escadas correndo","sport_desc"],["Correr","sport_run"],["Pular","sport_jump"],["Mudar de direção rapidamente","sport_cut"]]
         .map(([t,i])=>({id:`hos_${i}`,label:`Esporte: ${t}`,o:OPTS_5_DIF})),
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "HOOS (Hip disability and Osteoarthritis Outcome Score)": {
@@ -642,6 +680,7 @@ const SCALES = {
       ...[["Pensa no quadril com frequência?","qol_aware"],["Modificou estilo de vida?","qol_modify"],["Confiança no quadril?","qol_trust"],["Problema difícil de lidar?","qol_tough"]]
         .map(([t,i])=>({id:`hoos_${i}`,label:`QV: ${t}`,o:["Nunca","Raramente","Às vezes","Frequentemente","Sempre"]})),
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "Swiss Spinal Stenosis Questionnaire": {
@@ -797,6 +836,7 @@ const SCALES = {
       {id:"srs_futuro",label:"Preocupação com o futuro da coluna",o:["Nenhuma","Leve","Moderada","Grande","Muito grande"]},
       {id:"srs_tratamento",label:"Satisfação com o tratamento",o:["Muito satisfeito","Satisfeito","Neutro","Insatisfeito","Muito insatisfeito"]},
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "Limb Symmetry Index": simpleScale("lsi","LSI",["Limb Symmetry Index"], [0,100], "highIsGood", s=>{
@@ -825,6 +865,7 @@ const SCALES = {
       ...[["Com que frequência pensa no quadril?","qol_aware"],["Modificou estilo de vida?","qol_modify"],["Confiança no quadril?","qol_trust"],["Problema difícil de lidar?","qol_tough"]]
         .map(([t,i])=>({id:`hagos_${i}`,label:`QV: ${t}`,o:["Nunca","Raramente","Às vezes","Frequentemente","Sempre"]})),
     ],
+    calculate: invertedSumCalculate(4),
   },
 
   "Fibromyalgia Impact Questionnaire Revised (FIQ-R)": {
@@ -1073,15 +1114,7 @@ const SCALES = {
       {id:"cait_pular",label:"Pular / Aterrissar",o:["Sem dificuldade","Leve dificuldade","Moderada dificuldade","Muita dificuldade","Incapaz"]},
       {id:"cait_incha",label:"O tornozelo incha após atividade?",o:["Nunca","Após atividade intensa","Após atividade moderada","Após atividade leve","Constantemente"]},
     ],
-    calculate(answers){
-      const maxPerQ = [5,4,4,4,4,4,4,4,4];
-      let sum = 0; let max = 0;
-      this.questions.forEach((q,i) => {
-        const v = answers[q.id]; if (v !== undefined) { sum += v; }
-        max += maxPerQ[i];
-      });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
-    },
+    calculate: invertedSumCalculate([5,4,4,4,4,4,4,4,4]),
   },
 
   // ════════════════════ NEURO ════════════════════
@@ -1279,15 +1312,18 @@ const SCALES = {
 
   "Barthel Index": {
     id:"barthel", shortName:"Barthel", aliases:["Barthel Index","Barthel"], sections:10, maxPerSection:null, mcid:10, mdc:6,
-    calculate(answers){
+    goodDirection:"highIsGood",
+    calculate(answers = {}){
       const map = {
         b_alim: [0,5,10], b_banho: [0,5], b_higiene: [0,5], b_vestir: [0,5,10], b_intest: [0,5,10], b_bexiga: [0,5,10],
         b_vaso: [0,5,10], b_transf: [0,5,10,15], b_mobil: [0,5,10,15], b_escada: [0,5,10],
       };
       let sum = 0;
       for (const [k, w] of Object.entries(map)) {
-        const idx = Number(answers[k]);
-        if (!isNaN(idx) && w[idx] !== undefined) sum += w[idx];
+        const val = Number(answers[k]);
+        if (!Number.isNaN(val)) {
+          sum += w.includes(val) ? val : Math.max(0, Math.min(w[w.length - 1], val));
+        }
       }
       return {raw:sum, max:100, pct:sum};
     },
@@ -1313,7 +1349,8 @@ const SCALES = {
 
   "SCIM (Spinal Cord Independence Measure)": {
     id:"scim", shortName:"SCIM", aliases:["SCIM","Spinal Cord Independence Measure"], sections:15, maxPerSection:null, mcid:8, mdc:5,
-    calculate(answers){
+    goodDirection:"highIsGood",
+    calculate(answers = {}){
       const map = {
         s_alim: [0,1,2,3], s_banho_s: [0,1,2,3], s_banho_i: [0,1,2,3], s_vestir_s: [0,1,2,3], s_vestir_i: [0,1,2,3],
         s_higiene: [0,1,2,3], s_resp: [0,2,4,6,8,10], s_esfinct: [0,3,6,9,12,15],
@@ -1323,8 +1360,10 @@ const SCALES = {
       };
       let sum = 0, max = 0;
       for (const [k, w] of Object.entries(map)) {
-        const idx = Number(answers[k]);
-        if (!isNaN(idx) && w[idx] !== undefined) sum += w[idx];
+        const val = Number(answers[k]);
+        if (!Number.isNaN(val)) {
+          sum += w.includes(val) ? val : Math.max(0, Math.min(w[w.length - 1], val));
+        }
         max += w[w.length-1];
       }
       return {raw:sum, max, pct:max>0?Math.round((sum/max)*100):0};
@@ -1466,17 +1505,18 @@ const SCALES = {
   "Duke Activity Status Index (DASI)": {
     id:"dasi", shortName:"DASI", aliases:["DASI","Duke Activity Status Index","Duke Activity Status Index (DASI)"], sections:12, maxPerSection:1, mcid:10, mdc:6,
     goodDirection: "highIsGood",
-    calculate(answers){
+    calculate(answers = {}){
       const weights = {
         dasi_1: 2.75, dasi_2: 1.75, dasi_3: 2.75, dasi_4: 5.50,
-        dasi_5: 8.00, dasi_6: 8.00, dasi_7: 8.00, dasi_8: 2.70,
-        dasi_9: 3.50, dasi_10: 8.00, dasi_11: 4.50, dasi_12: 5.25,
+        dasi_5: 8.00, dasi_6: 2.70, dasi_7: 3.50, dasi_8: 8.00,
+        dasi_9: 4.50, dasi_10: 5.25, dasi_11: 6.00, dasi_12: 7.50,
       };
       const max = 58.2;
       let total = 0;
       for (const [key, val] of Object.entries(answers)) {
         total += val ? (weights[key] || 0) : 0;
       }
+      total = Math.round(total * 100) / 100;
       const pct = Math.round((total / max) * 100);
       return { raw: total, pct, max };
     },
@@ -1743,7 +1783,7 @@ const SCALES = {
         if(!isNaN(idx) && arr[idx]!==undefined) sum+=arr[idx];
         max+=maxw[k]||1;
       }
-      return {raw:sum, max:28, pct:Math.round(sum/28*100)};
+      return {raw:sum, max, pct:max>0?Math.round(sum/max*100):0};
     },
     interpret(pct){
       if(pct>=89) return {level:"Baixo risco de queda", desc:"Mobilidade e equilíbrio preservados.", color:"#16A34A"};
@@ -1805,7 +1845,7 @@ const SCALES = {
   "MNA (Mini Nutritional Assessment)": {
     id:"mna", shortName:"MNA", aliases:["MNA","Mini Nutritional Assessment"], sections:18, maxPerSection:null, mcid:4, mdc:3,
     goodDirection:"highIsGood",
-    calculate(answers){
+    calculate(answers = {}){
       const weights = {
         mna_a:[0,1,2], mna_b:[0,1,2,3], mna_c:[0,1,2], mna_d:[0,2], mna_e:[0,1,2], mna_f:[0,1,2,3],
         mna_g:[0,1], mna_h:[0,1], mna_i:[0,1], mna_j:[0,1,2], mna_k:[0,0.5,1], mna_l:[0,1],
@@ -1813,8 +1853,10 @@ const SCALES = {
       };
       let sum = 0;
       for(const [k, w] of Object.entries(weights)) {
-        const idx = Number(answers[k]);
-        if(!isNaN(idx) && w[idx] !== undefined) sum += w[idx];
+        const val = Number(answers[k]);
+        if(!Number.isNaN(val)) {
+          sum += w.includes(val) ? val : Math.max(0, Math.min(w[w.length - 1], val));
+        }
       }
       return {raw:sum, max:30, pct:Math.round(sum/30*100)};
     },

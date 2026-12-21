@@ -2,6 +2,7 @@ import { useState, useRef, useImperativeHandle, forwardRef } from "react";
 import { Ruler, Plus, X, Check, TrendingDown, TrendingUp } from "lucide-react";
 import ScaleModal from "../ScaleModal";
 import ScalePickerDropdown, { resolveScale } from "./ScalePickerDropdown";
+import { formatScaleScore } from "../core/reports/reportSanitizer";
 
 const F = "'Inter','Segoe UI',system-ui,-apple-system,sans-serif";
 
@@ -169,6 +170,8 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
                 const baseIdx = compareTo ? findIn(compareTo, item.shortName || item.scaleName || item.scale) : -1;
                 const base = baseIdx >= 0 ? compareTo[baseIdx] : null;
                 const delta = base && typeof base.pct === "number" && typeof item.pct === "number" ? item.pct - base.pct : null;
+                const scoreText = formatScaleScore(item);
+                const baseScoreText = base ? formatScaleScore(base) : null;
                 return (
                   <div key={`${appliedId(item)}-${i}`} style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -180,17 +183,17 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
                           <span style={{ fontSize: 11, color: C.textMuted }}>{(item.scaleName || item.scale) && item.shortName && item.shortName !== item.scaleName ? item.scaleName : ""}</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-                          {typeof item.pct === "number" && (
+                          {scoreText && scoreText !== "—" && (
                             <span style={{ fontSize: 15, fontWeight: 800, color: C.text, lineHeight: 1 }}>
-                              {item.pct}%
+                              {scoreText}
                             </span>
                           )}
                           {item.interpretation && (
                             <span style={{ fontSize: 11, color: C.textSub }}>{item.interpretation}</span>
                           )}
-                          {base && (
+                          {baseScoreText && baseScoreText !== "—" && (
                             <span style={{ fontSize: 10, color: C.textMuted }}>
-                              {mode === "evolucao" ? <>Inicial: {base.pct}%</> : <>Anterior: {base.pct}%</>}
+                              {mode === "evolucao" ? <>Inicial: {baseScoreText}</> : <>Anterior: {baseScoreText}</>}
                             </span>
                           )}
                           {delta !== null && (
