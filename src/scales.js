@@ -87,6 +87,7 @@ const SCALES = {
 
   "Lysholm Knee Score": {
     id:"lysholm", shortName:"Lysholm", aliases:["Lysholm","Lysholm Knee Score"], sections:8, maxPerSection:null, mcid:10, mdc:8,
+    goodDirection:"highIsGood",
     interpret(raw){
       if(raw>=95) return {level:"Excelente", desc:"Função normal ou quase normal do joelho.", color:"#16A34A"};
       if(raw>=84) return {level:"Bom", desc:"Leve limitação funcional.", color:"#D97706"};
@@ -443,7 +444,7 @@ const SCALES = {
       const score = pain !== null && funcMax > 0
         ? Math.round(painPct + funcPct)
         : (pain !== null ? Math.round(painPct * 2) : (funcMax > 0 ? Math.round(funcPct * 2) : 0));
-      return {raw:score, max:100, pct:score};
+      return {raw:score, max:100, pct:score, formulaVersion:2};
     },
   },
 
@@ -1203,6 +1204,7 @@ const SCALES = {
   "Fugl-Meyer Assessment": {
     id:"fugl", shortName:"Fugl-Meyer", name:"Escala de Fugl-Meyer (Versão Abreviada — 15 itens / 0–30 pts)", aliases:["Fugl-Meyer","FMA","Fugl-Meyer Assessment"],
     sections:15, maxPerSection:2, mcid:10, mdc:6,
+    goodDirection:"highIsGood",
     interpret(pct){
       if(pct>=80) return {level:"Função motora preservada", desc:"Boa recuperação motora.", color:"#16A34A"};
       if(pct>=60) return {level:"Déficit motor moderado", desc:"Limitação motora parcial.", color:"#D97706"};
@@ -1817,6 +1819,19 @@ const SCALES = {
   "FES-I (Falls Efficacy Scale)": {
     id:"fesi", shortName:"FES-I", aliases:["FES-I","Falls Efficacy Scale"], sections:16, maxPerSection:4, mcid:5, mdc:3,
     goodDirection:"highIsBad",
+    calculate(answers = {}){
+      let sum = 0; let count = 0;
+      (this.questions || []).forEach((q) => {
+        const v = answers[q.id];
+        if (v !== undefined && v !== null) {
+          const pts = Math.max(1, Math.min(4, Number(v) + 1));
+          sum += pts;
+          count += 1;
+        }
+      });
+      const max = count > 0 ? count * 4 : 64;
+      return { raw: sum, max, pct: max > 0 ? Math.round((sum / max) * 100) : 0 };
+    },
     interpret(pct){
       if(pct<=30) return {level:"Baixa preocupação", desc:"Pouco medo de cair.", color:"#16A34A"};
       if(pct<=43) return {level:"Preocupação moderada", desc:"Medo moderado de cair.", color:"#D97706"};

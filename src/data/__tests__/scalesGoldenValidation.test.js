@@ -60,6 +60,7 @@ describe("Validação Dourada — Escalas Prioritárias (NPRS, ASES, Berg, Barth
     const s = SCALES["ASES (American Shoulder and Elbow Surgeons)"];
     const best = s.calculate(buildAnswers(s, "min"));
     expect(best.pct).toBe(100);
+    expect(best.formulaVersion).toBe(2);
     expect(s.interpret(best.pct).level).toBe("Excelente");
 
     const worst = s.calculate(buildAnswers(s, "max"));
@@ -207,6 +208,27 @@ describe("Validação Dourada — Escalas Invertidas, Pesos e Faixas Corrigidas"
     expect(parseOptScore("5-15 min")).toBeNull();
     expect(parseOptScore("1-2x/mês")).toBeNull();
     expect(parseOptScore("10 — Independente")).toBe(10);
+
+    // FES-I: 16 itens pontuados 1..4 (total 16..64) e cortes 16-19 / 20-27 / >=28
+    const fesi = SCALES["FES-I (Falls Efficacy Scale)"];
+    const fesiMin = fesi.calculate(buildAnswers(fesi, "min"));
+    expect(fesiMin.raw).toBe(16);
+    expect(fesiMin.max).toBe(64);
+    expect(fesi.interpret(fesiMin.pct).level).toBe("Baixa preocupação");
+
+    const fesiModAns = Object.fromEntries(fesi.questions.map((q, i) => [q.id, i < 8 ? 1 : 0])); // 8*2 + 8*1 = 24 pts
+    const fesiMod = fesi.calculate(fesiModAns);
+    expect(fesiMod.raw).toBe(24);
+    expect(fesi.interpret(fesiMod.pct).level).toBe("Preocupação moderada");
+
+    const fesiMax = fesi.calculate(buildAnswers(fesi, "max"));
+    expect(fesiMax.raw).toBe(64);
+    expect(fesiMax.pct).toBe(100);
+    expect(fesi.interpret(fesiMax.pct).level).toBe("Alta preocupação");
+
+    // Fugl-Meyer e Lysholm: goodDirection = highIsGood
+    expect(SCALES["Fugl-Meyer Assessment"].goodDirection).toBe("highIsGood");
+    expect(SCALES["Lysholm Knee Score"].goodDirection).toBe("highIsGood");
   });
 });
 
