@@ -97,7 +97,7 @@ function resolveBasePrompt(patientInfo) {
 // servidor já ter gravado a cota — causando "erro" no frontend com crédito descontado.
 const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"];
-const GEMINI_TIMEOUT_MS = 15000;
+const GEMINI_TIMEOUT_MS = 30000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
@@ -450,7 +450,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, textLength: res?.text?.length || 0 }));
         } catch (err) {
           lastErr = err;
-          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, status: err?.status || null, message: err?.message || "" }));
+          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, specialty: body?.specialty || null, moduleId: body?._moduleId || null, status: err?.status || null, message: err?.message || "" }));
           if (err.status === 429 && providers.length === 1) break;
         }
       }
@@ -470,7 +470,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           );
         }
         const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
-        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
+        console.error(JSON.stringify({ event: "ai_provider_failed", specialty: body?.specialty || null, moduleId: body?._moduleId || null, status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
         return jsonResponse(
           {
             error: CLINICAL_AI_UNAVAILABLE_MSG,

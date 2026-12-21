@@ -482,12 +482,12 @@ export default function SubscriptionSettings({ onNavigate }) {
                 <div style={{ background:C.surface, borderRadius:8, padding:"10px 12px", border:`1px solid ${C.borderLight}` }}>
                   <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Mês Atual</div>
                   <div style={{ fontSize:18, fontWeight:800, color:C.amber }}>{Number(tokenSummary.currentMonth?.totalTokens ?? ((tokenSummary.currentMonth?.inputTokens || 0) + (tokenSummary.currentMonth?.outputTokens || 0))).toLocaleString("pt-BR")}</div>
-                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({Number(tokenSummary.currentMonth?.totalAnalyses ?? tokenSummary.currentMonth?.analyses ?? 0)} análises)</div>
+                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({Math.max(Number(tokenSummary.currentMonth?.totalAnalyses ?? tokenSummary.currentMonth?.analyses ?? 0), Number(aiAnalysesUsed || 0))} análises)</div>
                 </div>
                 <div style={{ background:C.surface, borderRadius:8, padding:"10px 12px", border:`1px solid ${C.borderLight}` }}>
                   <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Total Acumulado</div>
                   <div style={{ fontSize:18, fontWeight:800, color:C.green }}>{Number(tokenSummary.allTime?.totalTokens ?? ((tokenSummary.allTime?.inputTokens || 0) + (tokenSummary.allTime?.outputTokens || 0))).toLocaleString("pt-BR")}</div>
-                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({Number(tokenSummary.allTime?.totalAnalyses ?? tokenSummary.allTime?.analyses ?? 0)} análises)</div>
+                  <div style={{ fontSize:10, color:C.textDim }}>tokens ({Math.max(Number(tokenSummary.allTime?.totalAnalyses ?? tokenSummary.allTime?.analyses ?? 0), Number(aiAnalysesUsed || 0))} análises)</div>
                 </div>
               </div> {tokenSummary.months && tokenSummary.months.length > 0 && (
                 <div style={{ maxHeight:160, overflowY:"auto" }}> {tokenSummary.months.map(m => {

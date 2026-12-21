@@ -120,7 +120,7 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
 // Modelo comprovadamente disponível (validado em staging): gemini-3.5-flash-lite.
 const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"];
-const GEMINI_TIMEOUT_MS = 15000;
+const GEMINI_TIMEOUT_MS = 30000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
