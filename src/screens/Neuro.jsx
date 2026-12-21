@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { fetchModuleJsonData, saveModuleJsonData, fetchLogsByPatient } from "../data/supabaseService";
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "../utils/numericInput";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
@@ -9,7 +10,7 @@ import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { detectCaraterDorChips } from "../utils/clinicalDetection.js";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
-import { formatDateBR, formatScaleScore, todayBR } from "../core/reports/reportSanitizer";
+import { formatDateBR, formatScaleScore, isEnglishLang, sanitizeGlasgowInText, todayBR } from "../core/reports/reportSanitizer";
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
@@ -17,7 +18,7 @@ import ClinicalScalesSection from "../components/ClinicalScalesSection";
 import GeneralAssessment from "../components/GeneralAssessment";
 import { calcMAS, calcBBS, calcMIF, calcGlasgow, calcTIS } from "../data/neuroScales";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
+import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import LogoSVG from "../components/LogoSVG";
 import StopwatchField from "../components/StopwatchField";
 import PatientIdentification from "../components/PatientIdentification";
@@ -486,6 +487,9 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   plan, onUpgrade, canUseFeature, tryFeature, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, currentModuleId, allPatients,
   onAgenda, onFinanceiro, onSubscription, planLabel, canExportFullReport = true, onPaywallExport,
 }) {
+  const { i18n } = useTranslation();
+  const language = i18n?.language || "pt-BR";
+  const en = isEnglishLang(language);
   const resolvedUser = useMemo(() => {
     if (user?.id || user?.nome) return user;
     try {
@@ -599,7 +603,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   const [regiao, setRegiao] = useState("");
 
   // ── Hooks ─────────────────────────────────────────────────────────────────────
-  const { entities, dcSuggestion } = useClinicalScan(queixa);
+  const { entities, dcSuggestion } = useClinicalScan(queixa, localDor);
   const { detected, handleComorbidChange, handleAntecChange } = useSemanticScanner(queixa, { setComorbid: setComorbidadesNeuro, setAntec: setComorbidadesNeuro });
   const enhancer = useEnhancer("neurofuncional", sid, `neuro_enhancer_${sid}`);
   const neuroColors = { ...C, accent: C.purple, font: F };
@@ -1284,7 +1288,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   const obsDone = Boolean(obs || palpacao);
   const metasDone = metasCurtoPrazo.length > 0;
   const escalasDone = savedScales.length > 0;
-  const iaDone = Boolean(enhancer.aiRes);
+  const iaDone = Boolean(enhancer.aiRes && enhancer.aiRes !== "Carregando...");
 
   // ── ──────────────────────────────────────────────────────────────────────────
   //  MAIN VIEW
@@ -1777,7 +1781,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.6}}>Preencha os campos da avaliação e clique em analisar. A IA cruzará os dados com evidências científicas atualizadas para sugerir intervenções, prognosticar e gerar relatório.</div>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <button onClick={()=>{
-                const opts = { summaryText: neuroSummary, appliedScales, queixa };
+                const opts = { summaryText: neuroSummary, appliedScales, queixa, language };
                 if (aiRemaining <= 0 && !canUseFeature?.("ai")) {
                   if (plan==="trial") { onUpgrade?.(); return; }
                   enhancer.runAI({ ...opts, forceOverage: true });
@@ -1817,14 +1821,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                   <span style={{fontSize:15,lineHeight:1,color:C.red}}>⚠</span>
                   <span style={{fontSize:12.5,color:C.text,lineHeight:1.5}}>{enhancer.aiError}</span>
                 </div>
-                <button onClick={()=>enhancer.runAI({ summaryText: neuroSummary, appliedScales, queixa })} style={{...primaryBtn({padding:"8px 16px",fontSize:12})}}>Tentar novamente</button>
+                <button onClick={()=>enhancer.runAI({ summaryText: neuroSummary, appliedScales, queixa, language })} style={{...primaryBtn({padding:"8px 16px",fontSize:12})}}>{en ? "Try again" : "Tentar novamente"}</button>
               </div>
             )} {enhancer.aiRes && enhancer.aiRes !== "Carregando..." && (
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
-                <div style={{fontSize:10,fontWeight:800,color:enhancer.aiFallback?C.amber:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>{enhancer.aiFallback ? "CONTINGÊNCIA CLÍNICA LOCAL (SEM IA)" : "ANÁLISE CLÍNICA — SASYRA IA"}</div>
-                <ClinicalAiFormattedText text={enhancer.aiRes} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} showDisclaimer={false} />
+                <div style={{fontSize:10,fontWeight:800,color:enhancer.aiFallback?C.amber:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>{enhancer.aiFallback ? (en ? "LOCAL CLINICAL CONTINGENCY (NO AI)" : "CONTINGÊNCIA CLÍNICA LOCAL (SEM IA)") : (en ? "CLINICAL ANALYSIS — SASYRA AI" : "ANÁLISE CLÍNICA — SASYRA IA")}</div>
+                <ClinicalAiFormattedText text={sanitizeGlasgowInText(enhancer.aiRes, gcsResult?.total ?? null)} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} showDisclaimer={false} />
                 <div style={{marginTop:10,padding:"8px 10px",borderRadius:8,background:C.amberBg,border:`1px solid ${C.amber}40`,color:C.amber,fontSize:11,lineHeight:1.5}}>
-                  {AI_CLINICAL_DISCLAIMER_PT}
+                  {en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT}
                 </div>
               </div>
             )}
@@ -1879,7 +1883,8 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             }}
             scales={appliedScales}
             cifList={cifAuto}
-            moduleLabel="Neurofuncional"
+            moduleLabel={en ? "Neurofunctional Physical Therapy" : "Neurofuncional"}
+            gcsScore={gcsResult?.total ?? null}
             colors={neuroColors}
             canExportFullReport={canExportFullReport}
             onPaywallExport={onPaywallExport}

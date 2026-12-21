@@ -57,11 +57,17 @@ function createMockSupabase({ modulesCount = 14, userId = "user-cf-1", plan = "t
         };
       }
       if (table === "ai_analyses") {
+        const filters = [];
         const builder = {
-          eq: () => builder,
+          eq: (col, val) => { filters.push([col, val]); return builder; },
           order: () => builder,
           limit: () => builder,
-          then: (resolve) => resolve({ data: aiAnalysesRows, error: null }),
+          then: (resolve) => {
+            const filtered = aiAnalysesRows.filter((r) =>
+              filters.every(([col, val]) => col === "user_id" || r[col] === val)
+            );
+            return resolve({ data: filtered, error: null });
+          },
         };
         return {
           insert: vi.fn(async (payload) => {
@@ -536,7 +542,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(supabaseClient.subUpdates).toHaveLength(1);
   });
 
-  it("GET /api/ai/latest devolve a última análise gravada (moduleId/patientId) com texto válido", async () => {
+  it("GET /api/ai/latest devolve a última análise gravada (moduleId/patientId) e nunca vaza análise de outro paciente", async () => {
     const savedText =
       "# Resumo do caso\n- Entorse em MID com suspeita de LCA, EVA 7/10 e limitação funcional.\n\n" +
       "# Conduta e plano de tratamento\n- Fase 1: controle álgico e ganho de ADM; Fase 2: fortalecimento.";
@@ -544,7 +550,7 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
       aiAnalysesRows: [
         {
           id: 1,
-          patient_id: null,
+          patient_id: 123,
           module_id: "ortopedica",
           model: "gemini-3.5-flash-lite",
           response_text: savedText,
@@ -568,6 +574,19 @@ describe("Cloudflare Worker Entrypoint (/api/* & Static Assets SPA)", () => {
     expect(body.found).toBe(true);
     expect(body.responseText).toContain("Resumo do caso");
     expect(body.moduleId).toBe("ortopedica");
+
+    const resNewPatient = await handleWorkerRequest(
+      new Request("https://sasyra-app.workers.dev/api/ai/latest?moduleId=ortopedica&patientId=999", {
+        method: "GET",
+        headers: { Authorization: "Bearer valid-jwt" },
+      }),
+      {},
+      null,
+      { supabaseClient }
+    );
+    expect(resNewPatient.status).toBe(200);
+    const bodyNew = await resNewPatient.json();
+    expect(bodyNew.found).toBe(false);
   });
 
   it("responde GET /api/tokens com HTTP 200 e resumo estruturado sem retornar 404", async () => {
