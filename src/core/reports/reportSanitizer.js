@@ -2,6 +2,7 @@ import { SASYRA_LOGO_PRINT_SVG } from "../../components/SasyraLogo";
 import { groupCifByDomain } from "../../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../../config/site.js";
 import { NEURO_TESTES } from "../../data/clinicalVideos.js";
+import SCALES from "../../scales.js";
 
 const NEURO_TEST_NAME_PT = {
   minimental: "Mini Exame do Estado Mental (MEEM)",
@@ -50,9 +51,31 @@ export function formatScaleScore(s) {
   if (!s) return "—";
   if (s.scoreDisplay) return s.scoreDisplay;
   const score = s.score ?? s.raw;
-  if (s.max != null && score != null && score !== "") return `${score}/${s.max}`;
+  const max = s.max != null ? s.max : lookupScaleMax(s);
+  if (max != null && score != null && score !== "") return `${score}/${max}`;
   if (s.pct != null && s.pct !== "") return `${s.pct}%`;
   return safeText(score);
+}
+
+// Escalas por pontos (ex.: BODE 0-10) que foram salvas em formato legado
+// (sem `max`) precisam exibir pontos, nunca percentual. Resolve o máximo a
+// partir do registro da escala.
+function lookupScaleMax(s) {
+  if (!s) return null;
+  const byName = SCALES[s.scaleName || s.name];
+  if (byName && Array.isArray(byName.range)) return byName.range[1];
+  if (s.scale || s.shortName) {
+    for (const def of Object.values(SCALES)) {
+      if (
+        def.id === s.scale ||
+        def.shortName === s.shortName ||
+        (Array.isArray(def.aliases) && def.aliases.includes(s.shortName))
+      ) {
+        if (Array.isArray(def.range)) return def.range[1];
+      }
+    }
+  }
+  return null;
 }
 
 export function sessaoLabel(n) {

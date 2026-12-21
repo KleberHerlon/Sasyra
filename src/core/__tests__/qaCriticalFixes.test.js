@@ -76,7 +76,7 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     expect(resetSrc).toContain("getSession");
     expect(resetSrc).toContain("updateUser");
 
-    expect(swSrc).toContain('CACHE_NAME = "sasyra-v4"');
+    expect(swSrc).toContain('CACHE_NAME = "sasyra-v5"');
     expect(swSrc).toContain('event.request.mode === "navigate"');
     expect(headersSrc).toContain("/index.html");
     expect(headersSrc).toContain("/sw.js");
