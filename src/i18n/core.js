@@ -30,7 +30,7 @@ export const CORE_DICTIONARY = {
       },
       heroBadge: "Prontuário Clínico & Inteligência Baseada em Evidências",
       heroHeadline: "Avaliação padronizada em 5 minutos.",
-      heroLead: "A partir da queixa, o sistema sugere os testes certos com vídeo e passo a passo, calcula 96 escalas automaticamente, classifica CIF e gera o relatório pronto para o paciente e a equipe de saúde.",
+      heroLead: "A partir da queixa, o sistema sugere os testes certos com vídeo e passo a passo, calcula 115 escalas automaticamente, classifica CIF e gera o relatório pronto para o paciente e a equipe de saúde.",
       heroCta: "Testar grátis — 7 dias ou 5 avaliações com IA, sem cartão",
       heroCtaMicrocopy: "Sem cartão de crédito • 7 dias ou 5 avaliações com IA • Até 2 módulos",
       benchmarkSectionTitle: "Do prontuário lento ao laudo clínico completo em minutos",
@@ -74,7 +74,7 @@ export const CORE_DICTIONARY = {
       trustLine: "COFFITO & LGPD Compliant · Ditado por Voz · Gráficos Evolutivos",
       trustSeals: {
         compliance: "COFFITO & LGPD Compliant",
-        scalesCount: "96 Escalas e Questionários Autocalculáveis",
+        scalesCount: "115 Escalas e Questionários Autocalculáveis",
         automatedReport: "Laudo & CIF Automatizados",
       },
       differentialNumbers: {
@@ -430,7 +430,7 @@ export const CORE_DICTIONARY = {
       },
       heroBadge: "Clinical EHR & Evidence-Based Intelligence",
       heroHeadline: "Standardized assessment in 5 minutes.",
-      heroLead: "From the chief complaint, the system suggests the right tests with video and step-by-step, auto-calculates 96 scales, classifies ICF and generates a ready report for the patient and the care team.",
+      heroLead: "From the chief complaint, the system suggests the right tests with video and step-by-step, auto-calculates 115 scales, classifies ICF and generates a ready report for the patient and the care team.",
       heroCta: "Try free — 5 assessments, no card",
       heroCtaMicrocopy: "No credit card required • 7 days free",
       benchmarkSectionTitle: "From slow paperwork to a complete clinical report in minutes",
@@ -474,7 +474,7 @@ export const CORE_DICTIONARY = {
       trustLine: "COFFITO & LGPD Compliant · Voice Dictation · Progress Charts",
       trustSeals: {
         compliance: "COFFITO / LGPD & HIPAA Compliant",
-        scalesCount: "96 Auto-Calculated Scales & Questionnaires",
+        scalesCount: "115 Auto-Calculated Scales & Questionnaires",
         automatedReport: "Automated ICF & Clinical Reports",
       },
       differentialNumbers: {

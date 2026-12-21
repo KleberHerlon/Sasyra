@@ -1265,11 +1265,15 @@ const SCALES = {
   },
 
   "Glasgow Coma Scale (GCS)": {
-    id:"gcs", shortName:"GCS", aliases:["Glasgow Coma Scale","GCS","Escala de Coma de Glasgow"], sections:3, maxPerSection:null, mcid:2, mdc:1.3,
+    id:"gcs", shortName:"GCS", aliases:["Glasgow Coma Scale","GCS","Escala de Coma de Glasgow"], sections:3, maxPerSection:null, mcid:2, mdc:1.3, unit:"pts", hidePercentage:true,
     goodDirection:"highIsGood",
-    calculate(answers){
-      const sum = Object.values(answers).reduce((t,v)=>t+(Number(v)||0),0);
-      const raw = Math.max(3, Math.min(15, sum));
+    calculate(answers = {}){
+      const qIds = (this.questions || []).map(q => q.id);
+      const answeredCount = qIds.filter(id => answers?.[id] !== undefined && answers?.[id] !== null).length;
+      const sum = Object.values(answers || {}).reduce((t,v)=>t+(Number(v)||0),0);
+      if (answeredCount === 0 && sum === 0) return {raw:null, max:15, pct:null};
+      const allDone = qIds.length > 0 ? answeredCount === qIds.length : sum >= 3;
+      const raw = allDone ? Math.max(3, Math.min(15, sum)) : Math.min(15, sum);
       return {raw, max:15, pct:Math.round(raw/15*100)};
     },
     interpret(pct){
@@ -1305,12 +1309,12 @@ const SCALES = {
     ],
   },
 
-  "Timed Up and Go (TUG)": simpleScale("tug","TUG",["Timed Up and Go (TUG)","TUG","Timed Up and Go"], [0,120], "highIsBad", s=>{
+  "Timed Up and Go (TUG)": { ...simpleScale("tug","TUG",["Timed Up and Go (TUG)","TUG","Timed Up and Go"], [0,120], "highIsBad", s=>{
     if(s<=10) return pct({level:"Normal", desc:"Mobilidade funcional preservada.", color:"#16A34A"});
     if(s<=20) return pct({level:"Risco moderado de queda", desc:"Mobilidade reduzida.", color:"#D97706"});
     if(s<=30) return pct({level:"Alto risco de queda", desc:"Mobilidade significativamente comprometida.", color:"#DC2626"});
     return pct({level:"Muito alto risco", desc:"Mobilidade severamente comprometida.", color:"#BE185D"});
-  }),
+  }, 3, 2), unit:"s" },
 
   "Barthel Index": {
     id:"barthel", shortName:"Barthel", aliases:["Barthel Index","Barthel"], sections:10, maxPerSection:null, mcid:10, mdc:6,
@@ -1573,12 +1577,53 @@ const SCALES = {
     return pct({level:"Alto risco", desc:"Pior prognóstico. Mortalidade elevada.", color:"#DC2626"});
   }),
 
-  "6 Minute Walk Test (6MWT)": simpleScale("mwt6","6MWT",["6 Minute Walk Test","6MWT","Teste de Caminhada 6 min"], [0,800], "highIsGood", s=>{
+  "6 Minute Walk Test (6MWT)": { ...simpleScale("mwt6","6MWT",["6 Minute Walk Test","6MWT","Teste de Caminhada 6 min"], [0,800], "highIsGood", s=>{
     if(s>=500) return pct({level:"Normal", desc:"Capacidade funcional preservada.", color:"#16A34A"});
     if(s>=350) return pct({level:"Leve redução", desc:"Capacidade funcional levemente reduzida.", color:"#D97706"});
     if(s>=200) return pct({level:"Redução moderada", desc:"Capacidade funcional moderadamente reduzida.", color:"#DC2626"});
     return pct({level:"Redução grave", desc:"Capacidade funcional severamente reduzida.", color:"#BE185D"});
-  }),
+  }, 30, 20), unit:"m" },
+
+  "Minnesota Living with Heart Failure Questionnaire (MLHFQ)": {
+    id:"mlhfq", shortName:"MLHFQ", aliases:["MLHFQ","Minnesota Living with Heart Failure","Minnesota Living with Heart Failure (MLHFQ)","Minnesota"], sections:21, maxPerSection:5, mcid:5, mdc:3, unit:"pts",
+    goodDirection:"highIsBad",
+    calculate(answers = {}){
+      const sum = Object.values(answers || {}).reduce((t,v)=>t+(Number(v)||0),0);
+      const raw = Math.max(0, Math.min(105, sum));
+      return { raw, max:105, pct:Math.round((raw/105)*100) };
+    },
+    interpret(pct, rawOverride){
+      const score = rawOverride != null ? rawOverride : Math.round((pct / 100) * 105);
+      if(score<=5) return {level:"Impacto mínimo", desc:"Qualidade de vida preservada na insuficiência cardíaca.", color:"#16A34A"};
+      if(score<=30) return {level:"Impacto leve", desc:"Impacto leve da insuficiência cardíaca na qualidade de vida.", color:"#22C55E"};
+      if(score<=60) return {level:"Impacto moderado", desc:"Impacto moderado na qualidade de vida.", color:"#D97706"};
+      if(score<=90) return {level:"Impacto grave", desc:"Impacto grave na qualidade de vida.", color:"#DC2626"};
+      return {level:"Impacto muito grave", desc:"Impacto muito grave na qualidade de vida.", color:"#BE185D"};
+    },
+    questions:[
+      {id:"mlhfq_1",label:"Causou inchaço nos tornozelos/pernas?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_2",label:"Dificultou seu trabalho ou suas atividades domésticas?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_3",label:"Dificultou sua locomoção (caminhadas, subir escadas)?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_4",label:"Dificultou seu trabalho no período noturno?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_5",label:"Causou cansaço/fadiga durante o dia?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_6",label:"Causou falta de ar durante o dia?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_7",label:"Obrigou você a deitar para descansar durante o dia?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_8",label:"Dificultou sua vida sexual?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_9",label:"Dificultou sua participação em atividades de lazer/esportes?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_10",label:"Dificultou seu convívio com amigos/familiares?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_11",label:"Dificultou seu apetite ou digestão?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_12",label:"Causou preocupação com custos médicos?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_13",label:"Causou efeitos colaterais das medicações?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_14",label:"Fez você se sentir um peso para os outros?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_15",label:"Causou dificuldade de concentração/memória?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_16",label:"Causou falta de ar ao deitar?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_17",label:"Causou dificuldade para dormir?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_18",label:"Causou sentimentos de preocupação/depressão?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_19",label:"Causou palpitações/taquicardia?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_20",label:"Causou tontura/vertigem?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+      {id:"mlhfq_21",label:"Causou cansaço extremo aos pequenos esforços?",o:["0 — Não","1 — Muito pouco","2 — Pouco","3 — Moderado","4 — Muito","5 — Muitíssimo"]},
+    ],
+  },
 
   // ════════════════════ URO-GINECOLÓGICA ════════════════════
 

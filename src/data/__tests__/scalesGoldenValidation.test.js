@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import SCALES from "../../scales.js";
+import ScaleModal from "../../ScaleModal.jsx";
+import { resolveScale } from "../../components/ScalePickerDropdown.jsx";
 import { formatScaleScore, extractSpecialTestsRows } from "../../core/reports/reportSanitizer.js";
 import { buildReportWhatsAppText, buildEvolutionWhatsAppText } from "../../utils/whatsappShare.js";
 import { calcMinnesota, calcTC6MPredito, calcDASI } from "../cardioScales.js";
@@ -262,5 +268,75 @@ describe("Validação Global — 115 Escalas (IDs únicos) e 81 Testes/Manobras"
     expect(rows).toHaveLength(2);
     expect(rows[0].result).toBe("Positivo");
     expect(rows[1].name).toContain("Romberg");
+  });
+
+  it("ScaleModal: troca entre escalas simples não herda valor anterior nem exibe fora da faixa", () => {
+    const nprs = SCALES["Numeric Pain Rating Scale (NPRS)"];
+    const gmfcs = SCALES["GMFCS (Gross Motor Function Classification System)"];
+    const modalSrc = readFileSync(resolve(process.cwd(), "src/ScaleModal.jsx"), "utf8");
+    expect(modalSrc).toContain("if (scaleKey !== prevKey)");
+    expect(modalSrc).toContain('setSimpleVal("")');
+
+    const htmlNprs = renderToStaticMarkup(createElement(ScaleModal, { scale: nprs, open: true, initial: { raw: 8 }, onClose: () => {}, onSave: () => {} }));
+    expect(htmlNprs).toContain('value="8"');
+
+    // Ao abrir GMFCS [1,5] sem initial, inicia vazio e nunca exibe 8/5
+    const htmlGmfcsEmpty = renderToStaticMarkup(createElement(ScaleModal, { scale: gmfcs, open: true, onClose: () => {}, onSave: () => {} }));
+    expect(htmlGmfcsEmpty).toContain('value=""');
+    expect(htmlGmfcsEmpty).not.toContain("8/5");
+
+    // Mesmo com initial legado fora da faixa, faz clamp para [1,5]
+    const htmlGmfcsClamped = renderToStaticMarkup(createElement(ScaleModal, { scale: gmfcs, open: true, initial: { raw: 8 }, onClose: () => {}, onSave: () => {} }));
+    expect(htmlGmfcsClamped).toContain("5/5");
+    expect(htmlGmfcsClamped).not.toContain("8/5");
+  });
+
+  it("ScaleModal + SCALES: GCS sem % indevido e sem pré-preencher antes de responder; 6MWT e TUG com unidades m/s no MCID; MLHFQ acessível", () => {
+    const gcs = SCALES["Glasgow Coma Scale (GCS)"];
+    expect(gcs.calculate({}).raw).toBeNull();
+    expect(gcs.calculate({}).pct).toBeNull();
+
+    const gcsEmptyHtml = renderToStaticMarkup(createElement(ScaleModal, { scale: gcs, open: true, onClose: () => {}, onSave: () => {} }));
+    expect(gcsEmptyHtml).toContain("GCS: —/15 pts");
+    expect(gcsEmptyHtml).not.toContain("15/15");
+    expect(gcsEmptyHtml).not.toContain("3/15");
+    expect(gcsEmptyHtml).not.toContain("(100%)");
+
+    const gcsFullHtml = renderToStaticMarkup(createElement(ScaleModal, {
+      scale: gcs,
+      open: true,
+      initial: { gcs_ocular: 4, gcs_verbal: 5, gcs_motora: 6 },
+      onClose: () => {},
+      onSave: () => {},
+    }));
+    expect(gcsFullHtml).toContain("GCS: 15/15 pts");
+    expect(gcsFullHtml).not.toContain("(100%)");
+    expect(gcsFullHtml).toContain("MCID: ±2 pts");
+
+    // 6MWT com unidade m e MCID ±30 m
+    const mwt6 = SCALES["6 Minute Walk Test (6MWT)"];
+    expect(mwt6.unit).toBe("m");
+    expect(mwt6.mcid).toBe(30);
+    const mwt6Html = renderToStaticMarkup(createElement(ScaleModal, { scale: mwt6, open: true, initial: { raw: 450 }, onClose: () => {}, onSave: () => {} }));
+    expect(mwt6Html).toContain("450 m");
+    expect(mwt6Html).toContain("MCID: ±30 m");
+
+    // TUG com unidade s
+    const tug = SCALES["Timed Up and Go (TUG)"];
+    const tugHtml = renderToStaticMarkup(createElement(ScaleModal, { scale: tug, open: true, initial: { raw: 12 }, onClose: () => {}, onSave: () => {} }));
+    expect(tugHtml).toContain("12 s");
+    expect(tugHtml).toContain("MCID: ±3 s");
+
+    // MLHFQ acessível no seletor e calculável
+    const mlhfq = resolveScale("MLHFQ");
+    expect(mlhfq).toBeTruthy();
+    expect(mlhfq.id).toBe("mlhfq");
+    expect(mlhfq.questions).toHaveLength(21);
+    const ans30 = Object.fromEntries(mlhfq.questions.slice(0, 6).map((q) => [q.id, 5]));
+    const res30 = mlhfq.calculate(ans30);
+    expect(res30.raw).toBe(30);
+    expect(res30.max).toBe(105);
+    expect(mlhfq.interpret(res30.pct, res30.raw).level).toBe("Impacto leve");
+    expect(Object.keys(SCALES).length).toBeGreaterThanOrEqual(115);
   });
 });

@@ -33,10 +33,43 @@ function maxOptionScore(opts) {
   return m;
 }
 
+function formatMcidUnit(scale) {
+  if (scale?.unit) return ` ${scale.unit}`;
+  if (scale?.simple) return " pts";
+  return scale?.maxPerSection ? " ppt" : " pts";
+}
+
 export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
-  const [answers, setAnswers] = useState(initial || {});
-  const [simpleVal, setSimpleVal] = useState(initial?.raw ?? "");
+  const scaleKey = open && scale ? `${scale.id}::${JSON.stringify(initial ?? null)}` : null;
+  const [prevKey, setPrevKey] = useState(scaleKey);
+  const [answers, setAnswers] = useState(initial && typeof initial === "object" && !Array.isArray(initial) ? initial : {});
+  const [simpleVal, setSimpleVal] = useState(() => {
+    if (!scale?.simple) return "";
+    const [minR, maxR] = scale.range || [0, 100];
+    const initRaw = initial?.raw ?? initial?.value;
+    return initRaw !== undefined && initRaw !== null && initRaw !== "" && Number.isFinite(Number(initRaw))
+      ? Math.max(minR, Math.min(maxR, Number(initRaw)))
+      : "";
+  });
   const [saved, setSaved] = useState(false);
+
+  if (scaleKey !== prevKey) {
+    setPrevKey(scaleKey);
+    setSaved(false);
+    if (scale?.simple) {
+      const [minR, maxR] = scale.range || [0, 100];
+      const initRaw = initial?.raw ?? initial?.value;
+      if (initRaw !== undefined && initRaw !== null && initRaw !== "" && Number.isFinite(Number(initRaw))) {
+        setSimpleVal(Math.max(minR, Math.min(maxR, Number(initRaw))));
+      } else {
+        setSimpleVal("");
+      }
+      setAnswers({});
+    } else {
+      setAnswers(initial && typeof initial === "object" && !Array.isArray(initial) ? initial : {});
+      setSimpleVal("");
+    }
+  }
 
   if (!open || !scale) return null;
 
@@ -91,12 +124,12 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
                   }}
                   placeholder="—"
                   style={{ width:100, textAlign:"center", fontSize:28, fontWeight:800, color:"var(--text)", background:"transparent", border:"none", outline:"none", fontFamily:F }} />
-                {hasValue && <span style={{ fontSize:13, fontWeight:700, color:"var(--textMuted)" }}>/ {maxR}</span>}
+                {hasValue && <span style={{ fontSize:13, fontWeight:700, color:"var(--textMuted)" }}>{scale.unit ? scale.unit : `/ ${maxR}`}</span>}
               </div>
             </div>
 
             {hasValue && (
-              <div style={{ fontSize:12, color:"var(--textMuted)", fontWeight:700, marginBottom:8 }}>{raw}/{maxR}</div>
+              <div style={{ fontSize:12, color:"var(--textMuted)", fontWeight:700, marginBottom:8 }}>{scale.unit ? `${raw} ${scale.unit}` : `${raw}/${maxR}`}</div>
             )}
             <div style={{ height:8, background:"var(--border)", borderRadius:4, overflow:"hidden", marginBottom:8 }}>
               <div style={{ height:"100%", width:`${displayScore}%`, background:barColor, borderRadius:4, transition:"width 0.3s" }} />
@@ -105,7 +138,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
               </div>
             )}
             {scale.mcid !== undefined && (
-              <div style={{ marginTop:6, fontSize:10, color:"var(--textMuted)", lineHeight:1.5 }}> MCID: ±{scale.mcid}{scale.range?.[1] <= 10 ? " pts" : " ppt"} &middot; MDC: ±{scale.mdc ?? Math.round(scale.mcid * 0.6)}{scale.range?.[1] <= 10 ? " pts" : " ppt"}
+              <div style={{ marginTop:6, fontSize:10, color:"var(--textMuted)", lineHeight:1.5 }}> MCID: ±{scale.mcid}{formatMcidUnit(scale)} &middot; MDC: ±{scale.mdc ?? Math.round(scale.mcid * 0.6)}{formatMcidUnit(scale)}
               </div>
             )}
           </div>
@@ -139,7 +172,8 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
   const allAnswered = scale.questions.every(q => answers[q.id] !== undefined);
   const result = calcScale(scale, answers);
   const pct = result.pct;
-  const interpretation = scale.interpret(pct);
+  const hasComputedResult = result.raw != null && pct != null;
+  const interpretation = hasComputedResult ? scale.interpret(pct, result.raw) : null;
 
   const handleAnswer = (qId, val) => {
     setAnswers(p => ({ ...p, [qId]: val }));
@@ -154,9 +188,9 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
       raw: result.raw,
       max: result.max ?? null,
       maxRaw: result.maxRaw ?? null,
-      pct: result.pct ?? null,
+      pct: scale.hidePercentage ? null : (result.pct ?? null),
       ...(result.formulaVersion != null ? { formulaVersion: result.formulaVersion } : {}),
-      interpretation: interpretation.level,
+      interpretation: interpretation?.level || "",
       mcid: scale.mcid,
       mdc: scale.mdc ?? (scale.mcid ? Math.round(scale.mcid * 0.6) : undefined),
       answers,
@@ -165,7 +199,15 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
     setSaved(true);
   };
 
-  const barColor = allAnswered ? interpretation.color : "var(--border)";
+  const barColor = allAnswered && interpretation ? interpretation.color : "var(--border)";
+  const fullMax = result.max ?? result.maxRaw ?? (scale.questions.length * scale.maxPerSection);
+  const fullSummaryText = !hasComputedResult
+    ? `${scale.shortName}: —/${fullMax} pts`
+    : scale.hidePercentage
+      ? `${scale.shortName}: ${result.raw}/${fullMax} pts`
+      : result.raw !== undefined
+        ? `${scale.shortName}: ${result.raw}/${fullMax} pts (${pct}%)`
+        : `${pct}%`;
 
   return (
     <div style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", padding:16, fontFamily:F }}>
@@ -179,16 +221,16 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
         </div>
 
         <div style={{ background:"var(--card)", borderRadius:10, padding:"12px 16px", marginBottom:18 }}>
-          <div style={{ fontSize:11, color:"var(--textMuted)", marginBottom:8 }}> {scale.shortName}: {result.raw !== undefined ? `${result.raw}/${result.max ?? result.maxRaw ?? (scale.questions.length * scale.maxPerSection)} pts (${pct}%)` : `${pct}%`}
+          <div style={{ fontSize:11, color:"var(--textMuted)", marginBottom:8 }}> {fullSummaryText}
           </div>
           <div style={{ height:8, background:"var(--border)", borderRadius:4, overflow:"hidden" }}>
-            <div style={{ height:"100%", width:`${pct}%`, background:barColor, borderRadius:4, transition:"width 0.3s" }} />
-          </div> {allAnswered && (
+            <div style={{ height:"100%", width:`${hasComputedResult ? pct : 0}%`, background:barColor, borderRadius:4, transition:"width 0.3s" }} />
+          </div> {allAnswered && interpretation && (
             <div style={{ marginTop:8, fontSize:12, color:interpretation.color, fontWeight:700 }}> {interpretation.level} — {interpretation.desc}
             </div>
           )}
           {allAnswered && scale.mcid !== undefined && (
-            <div style={{ marginTop:6, fontSize:10, color:"var(--textMuted)", lineHeight:1.5 }}> MCID: ±{scale.mcid} ppt &middot; MDC: ±{scale.mdc ?? Math.round(scale.mcid * 0.6)} ppt
+            <div style={{ marginTop:6, fontSize:10, color:"var(--textMuted)", lineHeight:1.5 }}> MCID: ±{scale.mcid}{formatMcidUnit(scale)} &middot; MDC: ±{scale.mdc ?? Math.round(scale.mcid * 0.6)}{formatMcidUnit(scale)}
             </div>
           )}
         </div>
