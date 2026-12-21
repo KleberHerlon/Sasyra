@@ -2,6 +2,7 @@ import { useState, useRef, useImperativeHandle, forwardRef } from "react";
 import { Ruler, Plus, X, Check, TrendingDown, TrendingUp } from "lucide-react";
 import ScaleModal from "../ScaleModal";
 import ScalePickerDropdown, { resolveScale } from "./ScalePickerDropdown";
+import { formatScaleScore } from "../core/reports/reportSanitizer";
 
 const F = "'Inter','Segoe UI',system-ui,-apple-system,sans-serif";
 
@@ -180,11 +181,14 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
                           <span style={{ fontSize: 11, color: C.textMuted }}>{(item.scaleName || item.scale) && item.shortName && item.shortName !== item.scaleName ? item.scaleName : ""}</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-                          {typeof item.pct === "number" && (
-                            <span style={{ fontSize: 15, fontWeight: 800, color: C.text, lineHeight: 1 }}>
-                              {item.pct}%
-                            </span>
-                          )}
+                          {(() => {
+                            const scoreLabel = formatScaleScore(item);
+                            return scoreLabel && scoreLabel !== "—" ? (
+                              <span style={{ fontSize: 15, fontWeight: 800, color: C.text, lineHeight: 1 }}>
+                                {scoreLabel}
+                              </span>
+                            ) : null;
+                          })()}
                           {item.interpretation && (
                             <span style={{ fontSize: 11, color: C.textSub }}>{item.interpretation}</span>
                           )}

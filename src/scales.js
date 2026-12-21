@@ -359,7 +359,7 @@ const SCALES = {
     calculate(answers){
       const sum = Object.keys(answers).reduce((t,k)=>t+(answers[k]??0),0);
       const max = Object.keys(answers).length * 10;
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+      return {raw:sum, maxRaw:max, pct:max>0?Math.round(sum/max*100):0};
     },
   },
 
@@ -405,7 +405,7 @@ const SCALES = {
         const v = answers[q.id]; if (v !== undefined) { sum += v; }
         max += maxPerQ[i];
       });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+      return {raw:sum, maxRaw:max, pct:max>0?Math.round(sum/max*100):0};
     },
   },
 
@@ -545,7 +545,7 @@ const SCALES = {
         const v = answers[q.id]; if (v !== undefined) { sum += v; }
         max += maxPerQ[i];
       });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+      return {raw:sum, maxRaw:max, pct:max>0?Math.round(sum/max*100):0};
     },
   },
 
@@ -575,7 +575,7 @@ const SCALES = {
         const v = answers[q.id]; if (v !== undefined) { sum += v; }
         max += maxPerQ[i];
       });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+      return {raw:sum, maxRaw:max, pct:max>0?Math.round(sum/max*100):0};
     },
   },
 
@@ -1080,7 +1080,7 @@ const SCALES = {
         const v = answers[q.id]; if (v !== undefined) { sum += v; }
         max += maxPerQ[i];
       });
-      return {raw:sum, pct:max>0?Math.round(sum/max*100):0};
+      return {raw:sum, maxRaw:max, pct:max>0?Math.round(sum/max*100):0};
     },
   },
 

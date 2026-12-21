@@ -544,11 +544,14 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         }
         const patientId = url.searchParams.get("patientId");
         const moduleId = url.searchParams.get("moduleId");
-        const numericPid = Number(patientId);
+        const hasPatientParam = patientId != null && String(patientId).trim() !== "";
+        const numericPid = hasPatientParam ? Number(patientId) : null;
+        const noStoreHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
 
-        // Preferência: mesma module_id (+ patient_id se numérico). Como registros
-        // antigos têm patient_id NULL, não excluímos por patient_id — filtramos por
-        // module_id e, se houver patient_id numérico, priorizamos via ordenação.
+        if (hasPatientParam && (!Number.isInteger(numericPid) || numericPid <= 0)) {
+          return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
+        }
+
         let query = supabaseAdmin
           .from("ai_analyses")
           .select("id, patient_id, module_id, model, response_text, created_at")
@@ -558,27 +561,10 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         if (moduleId) {
           query = query.eq("module_id", moduleId);
         }
-        if (Number.isInteger(numericPid) && numericPid > 0) {
+        if (hasPatientParam) {
           query = query.eq("patient_id", numericPid);
         }
-        let { data: rows, error } = await query;
-        if (error) {
-          rows = null;
-        }
-        // Fallback: se filtrou por patient_id e nada veio, busca só por module_id.
-        if ((!Array.isArray(rows) || rows.length === 0) && Number.isInteger(numericPid) && numericPid > 0) {
-          let fb = supabaseAdmin
-            .from("ai_analyses")
-            .select("id, patient_id, module_id, model, response_text, created_at")
-            .eq("user_id", userData.user.id)
-            .order("created_at", { ascending: false })
-            .limit(1);
-          if (moduleId) fb = fb.eq("module_id", moduleId);
-          const fbRes = await fb;
-          rows = fbRes.data;
-          error = fbRes.error;
-        }
-        const noStoreHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
+        const { data: rows, error } = await query;
         if (error || !Array.isArray(rows) || rows.length === 0) {
           return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
         }

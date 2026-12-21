@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { formatDateBR, formatDecimalBR, formatScaleScore, todayBR } from "../core/reports/reportSanitizer";
+import { useTranslation } from "react-i18next";
+import { formatDateBR, formatDecimalBR, formatScaleScore, isEnglishLang, todayBR } from "../core/reports/reportSanitizer";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
@@ -196,6 +197,9 @@ function generateCIFCardio({ evaMov, sintomas, limitacoes }) {
 }
 
 export default function CardioRespiratory({ user, student, students, allPatients, currentModuleId, onSelectStudent, onAddStudent, onUpdateStudent, onDeleteStudent, onUpdateStudentById, plan, onAgenda, onFinanceiro, onSubscription, planLabel, canExportFullReport = true, onPaywallExport }) {
+  const { i18n } = useTranslation();
+  const language = i18n?.language || "pt-BR";
+  const en = isEnglishLang(language);
   const resolvedUser = useMemo(() => {
     if (user?.id || user?.nome) return user;
     try {
@@ -1048,17 +1052,17 @@ export default function CardioRespiratory({ user, student, students, allPatients
               gasometria: gasoVentResumo.gasometria,
               ventilacao: gasoVentResumo.ventilacao,
               examFindings: [
-                fc ? ["FC (bpm)", fc] : null,
-                fr ? ["FR (irpm)", fr] : null,
-                (paSist || paDiast) ? ["PA (mmHg)", `${paSist || "—"}/${paDiast || "—"}`] : null,
+                fc ? [en ? "HR (bpm)" : "FC (bpm)", fc] : null,
+                fr ? [en ? "RR (brpm)" : "FR (irpm)", fr] : null,
+                (paSist || paDiast) ? [en ? "BP (mmHg)" : "PA (mmHg)", `${paSist || "—"}/${paDiast || "—"}`] : null,
                 spo2 ? ["SpO₂ (%)", spo2] : null,
                 nyha ? ["NYHA", nyha] : null,
                 borg ? ["Borg", borg] : null,
                 mrcDispneia ? ["mMRC", mrcDispneia] : null,
-                tc6mDistancia ? ["TC6M", `${tc6mDistancia} m`] : null,
+                tc6mDistancia ? [en ? "6MWT" : "TC6M", `${tc6mDistancia} m`] : null,
               ].filter(Boolean),
             }}
-            moduleLabel="Fisioterapia Cardiorrespiratória" colors={cardioColors}
+            moduleLabel={en ? "Cardiorespiratory Physical Therapy" : "Fisioterapia Cardiorrespiratória"} colors={cardioColors}
             canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} />
         )}
 

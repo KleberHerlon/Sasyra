@@ -88,8 +88,11 @@ function dateStr(d) {
 
 function ApptCard({ appt, compact, onContextMenu, onOpen }) {
   const s = STATUS_MAP[appt.status] || STATUS_MAP.agendado;
+  const fullLabel = `${appt.patientName || ""}${appt.start ? ` (${appt.start}${appt.end ? `–${appt.end}` : ""})` : ""}`;
   return (
     <div
+      title={fullLabel}
+      aria-label={fullLabel}
       onContextMenu={(e) => { e.preventDefault(); onContextMenu?.(appt, e); }}
       draggable
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", appt.id); e.currentTarget.style.opacity = "0.4"; }}
@@ -97,17 +100,21 @@ function ApptCard({ appt, compact, onContextMenu, onOpen }) {
       onClick={() => onOpen?.(appt)}
       style={{
         background: s.bg, borderLeft: `3px solid ${s.color}`, borderRadius: 6,
-        padding: compact ? "2px 6px" : "4px 8px", cursor: "pointer",
+        padding: compact ? "2px 5px" : "4px 8px", cursor: "pointer",
         fontSize: compact ? 10 : 11, color: C.text, marginBottom: 1,
         textDecoration: s.strikethrough ? "line-through" : "none",
         opacity: s.strikethrough ? 0.6 : 1, transition: "all 0.1s",
         userSelect: "none", position: "relative", overflow: "hidden",
-        minHeight: compact ? 16 : 20,
+        minHeight: compact ? 18 : 20, minWidth: 0,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 4 }}> {appt.hasRedFlag && <span style={{ color: C.red, fontSize: 10, flexShrink: 0 }}>Red Flag: </span>}
-        <span style={{ fontWeight: 700, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}> {appt.patientName}
-        </span> {!compact && appt.type && (
+      <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}> {appt.hasRedFlag && <span style={{ color: C.red, fontSize: 10, flexShrink: 0 }}>Red Flag: </span>}
+        <span style={{
+          fontWeight: 700, flex: 1, minWidth: 0, overflow: "hidden",
+          ...(compact
+            ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", lineHeight: 1.2, wordBreak: "break-word" }
+            : { textOverflow: "ellipsis", whiteSpace: "nowrap" }),
+        }}>{appt.patientName}</span> {!compact && appt.type && (
           <span style={{
             fontSize: 8, fontWeight: 700, padding: "1px 5px", borderRadius: 4,
             background: appt.type === "avaliacao" ? C.purpleBg : C.greenBg,
@@ -844,7 +851,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
 
       {view === "month" && (
         <div style={{ flex: 1, overflow: "auto", padding: 8 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 1 }}> {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(d => (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 1 }}> {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(d => (
               <div key={d} style={{
                 fontSize: 10, fontWeight: 700, color: C.textMuted,
                 textTransform: "uppercase", textAlign: "center",
