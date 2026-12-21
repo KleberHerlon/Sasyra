@@ -348,10 +348,19 @@ export default function Nutrition({ student, students, onSelectStudent, onAddStu
 
   // Auto TMB/GET
   useEffect(() => {
-    const p = parseFloat(pesoAtual), a = parseFloat(alturaCM), id = parseInt(student?.dataNasc?.split("-")[0]) || 30;
+    const p = parseFloat(pesoAtual), a = parseFloat(alturaCM);
     const sex = student?.sexo === "Masculino" ? "M" : student?.sexo === "Feminino" ? "F" : "";
     if (!p || !a || !sex) { setTmbResult(null); return; }
-    const idade = 2026 - id;
+    const birth = student?.dataNasc ? new Date(student.dataNasc) : null;
+    let idade;
+    if (birth && !Number.isNaN(birth.getTime())) {
+      const hoje = new Date();
+      idade = hoje.getFullYear() - birth.getFullYear();
+      const m = hoje.getMonth() - birth.getMonth();
+      if (m < 0 || (m === 0 && hoje.getDate() < birth.getDate())) idade--;
+    } else {
+      idade = 30;
+    }
     const h = a;
     let tmb = 0;
     if (tmrFormula === "mifflin") {

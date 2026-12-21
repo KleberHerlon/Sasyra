@@ -1,6 +1,14 @@
 import { SASYRA_LOGO_PRINT_SVG } from "../../components/SasyraLogo";
 import { groupCifByDomain } from "../../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../../config/site.js";
+import { NEURO_TESTES } from "../../data/clinicalVideos.js";
+
+const NEURO_TEST_NAME_PT = {
+  minimental: "Mini Exame do Estado Mental (MEEM)",
+  tinel: "Teste de Tinel",
+  phalen: "Teste de Phalen",
+  gowers: "Sinal de Gowers",
+};
 
 /**
  * Motor seguro de geração e sanitização de relatórios clínicos do Sasyra.
@@ -34,6 +42,17 @@ export function safeList(arr, fallback = "—") {
 export function formatEva(eva) {
   if (eva === null || eva === undefined || eva === "" || Number.isNaN(Number(eva))) return "—";
   return `${Number(eva)}/10`;
+}
+
+// Pontuação de escala: exibe "pontos/máx" quando há máximo (ex.: BODE 4/10),
+// senão percentual quando disponível (ex.: ODI 40%), senão o valor bruto.
+export function formatScaleScore(s) {
+  if (!s) return "—";
+  if (s.scoreDisplay) return s.scoreDisplay;
+  const score = s.score ?? s.raw;
+  if (s.max != null && score != null && score !== "") return `${score}/${s.max}`;
+  if (s.pct != null && s.pct !== "") return `${s.pct}%`;
+  return safeText(score);
 }
 
 export function formatDateBR(value) {
@@ -271,9 +290,12 @@ export function extractSpecialTestsRows(tests) {
   return Object.entries(tests)
     .filter(([, result]) => Boolean(result && String(result).trim()))
     .map(([key, result]) => {
-      const cleanName = key.includes("|") ? key.split("|").slice(1).join(" — ") : key;
+      const parts = key.includes("|") ? key.split("|") : [key];
+      const testKey = parts[parts.length - 1];
+      const rawName = parts.length > 1 ? parts.slice(1).join(" — ") : key;
+      const name = NEURO_TESTES[testKey]?.nome || NEURO_TEST_NAME_PT[testKey] || rawName;
       return {
-        name: cleanName.trim(),
+        name: String(name).trim(),
         result: String(result).trim(),
       };
     });
@@ -457,7 +479,7 @@ export function buildModuleReportHTML({
           <thead><tr><th>Escala</th><th>Pontuação</th><th>Classificação / Interpretação</th></tr></thead>
           <tbody>
             ${safeScales.map((s) => {
-              const scoreText = s.scoreDisplay || (s.max ? `${s.score ?? s.raw ?? "—"}/${s.max}${s.pct !== undefined ? ` (${s.pct}%)` : ""}` : (s.pct !== undefined ? `${s.pct}%` : safeText(s.score ?? s.raw)));
+              const scoreText = formatScaleScore(s);
               return `<tr><td><strong>${escapeHtml(safeText(s.name || s.scaleName || s.shortName))}</strong></td><td>${escapeHtml(scoreText)}</td><td>${escapeHtml(safeText(s.classification || s.interpretation || s.level))}</td></tr>`;
             }).join("")}
           </tbody>

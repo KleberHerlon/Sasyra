@@ -4,7 +4,7 @@
 // >=13 sem rebaixamento / 9-12 rebaixamento moderado / 4-8 rebaixamento grave / <4 coma.
 // Não assume etiologia traumática (TCE), pois o GCS também é usado em AVC e outras causas.
 export function calcGlasgow(scores) {
-  const total = Object.values(scores).reduce((a, b) => a + (Number(b) || 0), 0);
+  const total = Math.min(15, Object.values(scores || {}).reduce((a, b) => a + (Number(b) || 0), 0));
   const level = total >= 13 ? "Sem rebaixamento do nível de consciência" : total >= 9 ? "Rebaixamento moderado do nível de consciência" : total >= 4 ? "Rebaixamento grave do nível de consciência" : "Coma";
   const color = total >= 13 ? "#4ADE80" : total >= 9 ? "#FBBF24" : total >= 4 ? "#F87171" : "#BE185D";
   return { total, level, color, max: 15 };

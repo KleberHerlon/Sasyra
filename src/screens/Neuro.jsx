@@ -9,7 +9,7 @@ import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
 import { detectCaraterDorChips } from "../utils/clinicalDetection.js";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
-import { formatDateBR, todayBR } from "../core/reports/reportSanitizer";
+import { formatDateBR, formatScaleScore, todayBR } from "../core/reports/reportSanitizer";
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
@@ -1118,11 +1118,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
       list.push({ name: "Teste Timed Up and Go (TUG)", score: tugSegundos, scoreDisplay: `${tugSegundos}s`, classification: tugClass });
     }
     for (const r of savedScales || []) {
+      const isGcs = r?.scale === "gcs" || r?.shortName === "GCS" || /glasgow/i.test(r?.scaleName || "");
+      const raw = isGcs && r?.raw != null ? Math.max(3, Math.min(15, Number(r.raw) || 0)) : (r.raw ?? null);
+      const pct = isGcs && r?.pct != null ? Math.max(0, Math.min(100, Number(r.pct) || 0)) : r.pct;
       list.push({
         name: translateNeuroScaleName(r.scaleName || r.shortName || r.scale),
-        score: r.raw ?? null,
-        max: r.scale === "fugl" ? 30 : null,
-        pct: r.pct,
+        score: raw,
+        max: r.max != null ? r.max : (r.scale === "fugl" ? 30 : null),
+        pct,
         classification: r.interpretation || "",
       });
     }
@@ -1762,7 +1765,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
                 <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                     <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
-                      <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
+                      <span><strong>{r.shortName || r.scaleName}</strong>: {formatScaleScore(r)} — {r.interpretation}</span>
                       <span style={{fontSize:9,color:C.textMuted}}>{formatDateBR(r.savedAt || r.date)}</span>
                     </div>
                   ))}
@@ -1818,7 +1821,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
               </div>
             )} {enhancer.aiRes && enhancer.aiRes !== "Carregando..." && (
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
-                <div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div>
+                <div style={{fontSize:10,fontWeight:800,color:enhancer.aiFallback?C.amber:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>{enhancer.aiFallback ? "CONTINGÊNCIA CLÍNICA LOCAL (SEM IA)" : "ANÁLISE CLÍNICA — SASYRA IA"}</div>
                 <ClinicalAiFormattedText text={enhancer.aiRes} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} showDisclaimer={false} />
                 <div style={{marginTop:10,padding:"8px 10px",borderRadius:8,background:C.amberBg,border:`1px solid ${C.amber}40`,color:C.amber,fontSize:11,lineHeight:1.5}}>
                   {AI_CLINICAL_DISCLAIMER_PT}

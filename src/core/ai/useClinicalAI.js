@@ -35,11 +35,21 @@ export function useClinicalAI({
   const [loading, setLoading] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState(null);
+  const [fallback, setFallback] = useState(false);
   const abortRef = useRef(null);
 
   useEffect(() => {
+    // Troca de paciente/módulo: aborta requisição em voo e zera o estado,
+    // evitando que a análise do paciente anterior vaze para o novo.
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
     setAiResState(readSavedAIAnalysis(moduleId, patientId, legacyStorageKey));
     setError(null);
+    setLoading(false);
+    setRecovering(false);
+    setFallback(false);
   }, [moduleId, patientId, legacyStorageKey]);
 
   // Ao abrir, carrega a última análise já gravada no servidor (ai_analyses) para o
@@ -113,6 +123,7 @@ export function useClinicalAI({
 
     setLoading(true);
     setError(null);
+    setFallback(false);
     setAiResState("Carregando...");
 
     try {
@@ -134,6 +145,7 @@ export function useClinicalAI({
       if (!controller.signal.aborted) {
         const text = result && typeof result.text === "string" ? result.text : "";
         setAiResState(text);
+        setFallback(Boolean(result?.fallback));
       }
       return result;
     } catch (err) {
@@ -159,6 +171,7 @@ export function useClinicalAI({
     loading,
     recovering,
     error,
+    fallback,
     runAI,
     abort,
   };
