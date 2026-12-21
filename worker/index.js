@@ -544,27 +544,36 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         }
         const patientId = url.searchParams.get("patientId");
         const moduleId = url.searchParams.get("moduleId");
+        const assessmentId = url.searchParams.get("assessmentId");
         const hasPatientParam = patientId != null && String(patientId).trim() !== "";
         const numericPid = hasPatientParam ? Number(patientId) : null;
+        const hasAssessmentParam = assessmentId != null && String(assessmentId).trim() !== "";
         const noStoreHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
 
         if (hasPatientParam && (!Number.isInteger(numericPid) || numericPid <= 0)) {
           return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
         }
 
-        let query = supabaseAdmin
-          .from("ai_analyses")
-          .select("id, patient_id, module_id, model, response_text, created_at")
-          .eq("user_id", userData.user.id)
-          .order("created_at", { ascending: false })
-          .limit(1);
-        if (moduleId) {
-          query = query.eq("module_id", moduleId);
+        const runLatestQuery = async (withAssessmentFilter) => {
+          let query = supabaseAdmin
+            .from("ai_analyses")
+            .select("id, patient_id, module_id, model, response_text, created_at")
+            .eq("user_id", userData.user.id)
+            .order("created_at", { ascending: false })
+            .limit(1);
+          if (moduleId) query = query.eq("module_id", moduleId);
+          if (hasPatientParam) query = query.eq("patient_id", numericPid);
+          if (withAssessmentFilter && hasAssessmentParam) {
+            query = query.eq("assessment_id", String(assessmentId));
+          }
+          return await query;
+        };
+
+        let { data: rows, error } = await runLatestQuery(hasAssessmentParam);
+        // Se a coluna assessment_id ainda não existir no schema, repete mantendo patient_id + module_id.
+        if (error && hasAssessmentParam) {
+          ({ data: rows, error } = await runLatestQuery(false));
         }
-        if (hasPatientParam) {
-          query = query.eq("patient_id", numericPid);
-        }
-        const { data: rows, error } = await query;
         if (error || !Array.isArray(rows) || rows.length === 0) {
           return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
         }
@@ -576,6 +585,8 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             responseText: row.response_text || "",
             model: row.model || null,
             moduleId: row.module_id || null,
+            patientId: row.patient_id ?? null,
+            assessmentId: row.assessment_id ?? null,
             createdAt: row.created_at || null,
             serverNow: new Date().toISOString(),
             quota,

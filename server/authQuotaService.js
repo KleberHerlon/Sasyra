@@ -193,13 +193,20 @@ export async function recordAIUsage({
       input_tokens: result.inputTokens || 0,
       output_tokens: result.outputTokens || 0,
       response_text: result.text || "",
+      ...(payload._assessmentId != null ? { assessment_id: String(payload._assessmentId) } : {}),
     };
 
     let insertRes = await supabaseClient.from("ai_analyses").insert(baseRow);
+    // Se a coluna assessment_id ainda não existir no schema, tenta novamente sem ela.
+    if (insertRes?.error && baseRow.assessment_id !== undefined) {
+      const { assessment_id: _ignored, ...rowWithoutAssessment } = baseRow;
+      insertRes = await supabaseClient.from("ai_analyses").insert(rowWithoutAssessment);
+    }
     // Se o patient_id local ainda não existir na tabela patients (FK 23503),
     // grava com patient_id NULL para não perder a análise nem divergir da cota.
     if (insertRes?.error && validPatientId !== null) {
-      insertRes = await supabaseClient.from("ai_analyses").insert({ ...baseRow, patient_id: null });
+      const { assessment_id: _ignored, ...rowWithoutAssessment } = baseRow;
+      insertRes = await supabaseClient.from("ai_analyses").insert({ ...rowWithoutAssessment, patient_id: null });
     }
     if (insertRes?.error) {
       console.error(

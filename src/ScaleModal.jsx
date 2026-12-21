@@ -148,6 +148,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
       scaleName: scale.name || scale.shortName,
       raw: result.raw,
       max: result.max ?? null,
+      maxRaw: result.maxRaw ?? null,
       pct: result.max != null ? null : pct,
       interpretation: interpretation.level,
       mcid: scale.mcid,

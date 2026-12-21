@@ -8,7 +8,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { getSasyraLogoPrintSvg } from "./SasyraLogo";
@@ -598,9 +598,9 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                   ))}
                 </div>
               )}
-              {log.resposta && <p style={{ margin: "4px 0", fontSize: 11, color: colors.amber }}> {log.resposta}</p>}
-              {log.evolucao && <p style={{ margin: "4px 0", fontSize: 12, color: colors.text, lineHeight: 1.5 }}>{log.evolucao}</p>}
-              {log.metas && <p style={{ margin: "4px 0 0", fontSize: 10, color: colors.textMuted }}>→ {log.metas}</p>}
+              {log.resposta && <p style={{ margin: "4px 0", fontSize: 11, color: colors.amber }}> {sanitizeGlasgowInText(log.resposta)}</p>}
+              {log.evolucao && <p style={{ margin: "4px 0", fontSize: 12, color: colors.text, lineHeight: 1.5 }}>{sanitizeGlasgowInText(log.evolucao)}</p>}
+              {log.metas && <p style={{ margin: "4px 0 0", fontSize: 10, color: colors.textMuted }}>→ {sanitizeGlasgowInText(log.metas)}</p>}
               {(log.adms?.length > 0 || log.mrcs?.length > 0) && (
                 <div style={{ marginTop: 6, display: "flex", gap: 8, fontSize: 10, color: colors.textMuted }}> {log.adms?.length > 0 && <span> {log.adms.filter(a => a.value).map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(", ")}</span>}
                   {log.mrcs?.length > 0 && <span> {log.mrcs.filter(m => m.value).map(m => `${m.muscle}: ${m.value}`).join(", ")}</span>}
@@ -968,10 +968,10 @@ export function ReportSection({
           <div className="report-block" style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
             {pt.dataNasc && <span><strong>{en ? "DOB" : "Nasc."}:</strong> {formatDateBR(pt.dataNasc, language)}</span>}
             {pt.sexo && <span><strong>{en ? "Sex" : "Sexo"}:</strong> {translateClinicalTerm(pt.sexo, language)}</span>}
-            {pt.profissao && <span><strong>{en ? "Occupation" : "Profissão"}:</strong> {pt.profissao}</span>}
+            {pt.profissao && <span><strong>{en ? "Occupation" : "Profissão"}:</strong> {translateClinicalTerm(pt.profissao, language)}</span>}
             {pt.convenio && <span><strong>{en ? "Insurance" : "Convênio"}:</strong> {pt.convenio}</span>}
             {pt.peso && <span><strong>{en ? "Weight" : "Peso"}:</strong> {formatDecimalBR(pt.peso, 1, language)} kg</span>}
-            {pt.altura && <span><strong>{en ? "Height" : "Altura"}:</strong> {pt.altura} cm</span>}
+            {pt.altura && <span><strong>{en ? "Height" : "Altura"}:</strong> {formatEnNumericText(pt.altura, language)} cm</span>}
           </div>
         )}
 
@@ -1001,7 +1001,7 @@ export function ReportSection({
             <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Vital Signs & Measurements" : "Sinais Vitais e Medidas"}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
               {cd.examFindings.map(([k, v], i) => (
-                <span key={`${k}-${i}`}><strong>{k}:</strong> {safeText(v)}</span>
+                <span key={`${k}-${i}`}><strong>{translateClinicalTerm(k, language)}:</strong> {safeText(formatEnNumericText(sanitizeGlasgowInText(translateClinicalTerm(v, language), resolvedGcs), language))}</span>
               ))}
             </div>
           </div>
@@ -1014,8 +1014,8 @@ export function ReportSection({
               <tbody>
                 {cd.gasometria.map(([k, v], i) => (
                   <tr key={`${k}-${i}`}>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{k}</td>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(v)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{translateClinicalTerm(k, language)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(formatEnNumericText(translateClinicalTerm(v, language), language))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1030,8 +1030,8 @@ export function ReportSection({
               <tbody>
                 {cd.ventilacao.map(([k, v], i) => (
                   <tr key={`${k}-${i}`}>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{k}</td>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(v)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{translateClinicalTerm(k, language)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(formatEnNumericText(translateClinicalTerm(v, language), language))}</td>
                   </tr>
                 ))}
               </tbody>
