@@ -17,6 +17,7 @@ const C = {
 };
 const F = "'Inter','Segoe UI',system-ui,sans-serif";
 const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const sessaoLabel = (n) => `${n} ${n === 1 ? "sessão" : "sessões"}`;
 
 const CREFITO_REGIOES = {
   "Sul (RS/SC/PR)":         { consulta: 180, sessao: 160, avaliacao: 250, relatorio: 120 },
@@ -127,7 +128,11 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
   }, []);
 
   const logsInPeriod = useMemo(() => {
-    return allLogs.filter(l => l.data && l.data.startsWith(period));
+    return allLogs.filter(l => {
+      if (l?.isExpressVital) return false;
+      const data = l.data || l.date;
+      return data && data.startsWith(period);
+    });
   }, [allLogs, period]);
 
   const despesasNoPeriodo = useMemo(() => {
@@ -207,7 +212,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
   const totalRecebido = useMemo(() => Object.entries(pagamentos).reduce((acc, [id, pago]) => {
       if (!pago) return acc;
       const log = allLogs.find(l => l.id === Number(id));
-      if (log && log.data && log.data.startsWith(period)) {
+      if (log && !log.isExpressVital && (log.data || log.date) && (log.data || log.date).startsWith(period)) {
         const p = resolvePatient(log.patientId);
         return acc + calcSessionValue(p?.convenio, log.patientId);
       }
@@ -410,7 +415,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       }}>{p.nome[0]?.toUpperCase()}</div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: 13, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
-                        <div style={{ fontSize: 10, color: C.textMuted }}>{p.convenio || "—"} · {p.sessions} sessões</div> {p.valorConvenio && (
+                        <div style={{ fontSize: 10, color: C.textMuted }}>{p.convenio || "—"} · {sessaoLabel(p.sessions)}</div> {p.valorConvenio && (
                           <div style={{ fontSize: 10, color: C.blue, fontWeight: 600, marginTop: 2 }}> Repasse: R$ {brl(Number(p.valorConvenio))}{p.dataPrevistaConvenio ? ` · Previsto: ${formatDateBR(p.dataPrevistaConvenio)}` : ""}
                           </div>
                         )}
@@ -469,7 +474,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                         </div>
                         <div style={{ textAlign: "right" }}>
                           <div style={{ fontSize: 14, fontWeight: 800, color: C.green }}>R$ {brl(prof.recebido)}</div>
-                          <div style={{ fontSize: 10, color: C.textMuted }}>{prof.sessions} sessões · R$ {brl(prof.total)}</div>
+                          <div style={{ fontSize: 10, color: C.textMuted }}>{sessaoLabel(prof.sessions)} · R$ {brl(prof.total)}</div>
                         </div>
                       </div>
                       <div style={{ height: 3, background: C.surface, borderRadius: 99, overflow: "hidden" }}>
@@ -596,7 +601,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: C.text }}>{showModal.nome}</div>
-                <div style={{ fontSize: 11, color: C.textMuted }}>{showModal.convenio || "—"} · {showModal.sessions} sessões</div>
+                <div style={{ fontSize: 11, color: C.textMuted }}>{showModal.convenio || "—"} · {sessaoLabel(showModal.sessions)}</div>
               </div>
               <button onClick={() => setShowModal(null)} style={{ background: "none", border: "none", color: C.textMuted, fontSize: 20, cursor: "pointer" }}>×</button>
             </div>

@@ -302,6 +302,7 @@ export default function Orthopedics({
   const [aiRecovering, setAiRecovering] = useState(false);
   const [aiRes, setAiRes] = useState("");
   const [aiError, setAiError] = useState(null);
+  const [aiFallback, setAiFallback] = useState(false);
   const [impressaoClinica, setImpressaoClinica] = useState("");
 
   const [signatures, setSignatures] = useState(() => {
@@ -607,7 +608,7 @@ export default function Orthopedics({
   };
 
   const runAI = async (payPerUse = false) => {
-    setAiLoad(true); setAiRes(""); setAiError(null);
+    setAiLoad(true); setAiRes(""); setAiError(null); setAiFallback(false);
     try {
       const unified = pid ? getUnifiedPatientRecord(pt) : null;
       const snapshot = unified ? extractClinicalSnapshot(unified, "ortopedica") : null;
@@ -695,8 +696,9 @@ export default function Orthopedics({
       });
       const text = result && typeof result.text === "string" ? result.text : "";
       setAiRes(text);
+      setAiFallback(Boolean(result?.fallback));
       if (text) {
-        setAiToast("Análise por IA concluída!");
+        setAiToast(result?.fallback ? "Análise de contingência local gerada (sem IA) — nenhum crédito descontado." : "Análise por IA concluída!");
         setTimeout(() => setAiToast(null), 5000);
       }
     } catch (err) {
@@ -1338,7 +1340,7 @@ export default function Orthopedics({
               gonio={gonio} addG={addG} updG={updG} remG={remG}
               tests={tests} setTests={setTests}
               obs={obs} setObs={setObs}
-              aiLoad={aiLoad} aiRecovering={aiRecovering} runAI={runAI} aiRes={aiRes} aiError={aiError}
+              aiLoad={aiLoad} aiRecovering={aiRecovering} runAI={runAI} aiRes={aiRes} aiError={aiError} aiFallback={aiFallback}
               kb={kb} kbList={kbList} queixaKeys={queixaKeys}
               evidence={evidence} cifSuggestions={cifSuggestions} autoCIF={autoCIF} imc={imc}
               selectedCif={selectedCif} toggleCif={toggleCif}

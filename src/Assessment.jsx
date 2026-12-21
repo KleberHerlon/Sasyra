@@ -118,7 +118,7 @@ export default function Assessment({
   gonio, addG, updG, remG,
   tests, setTests,
   obs, setObs,
-  aiLoad, aiRecovering, runAI, aiRes, aiError,
+  aiLoad, aiRecovering, runAI, aiRes, aiError, aiFallback,
   kb, kbList, queixaKeys, cifSuggestions, autoCIF, imc, selectedCif, toggleCif,
   mergedRedFlags, mergedEscalas, appliedScales, onRecommendScale,
   progSteps, detectKB,
@@ -1001,7 +1001,7 @@ export default function Assessment({
           </div>
         )} {aiRes && (
           <div style={{ marginTop: 16, background: C.surface, border: `1px solid ${C.green}30`, borderRadius: 10, padding: 18 }}>
-            <div style={{ fontSize: 10, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}>ANÁLISE CLÍNICA — SASYRA IA</div>
+            <div style={{ fontSize: 10, fontWeight: 800, color: aiFallback ? C.amber : C.green, letterSpacing: "0.1em", marginBottom: 12 }}>{aiFallback ? "CONTINGÊNCIA CLÍNICA LOCAL (SEM IA)" : "ANÁLISE CLÍNICA — SASYRA IA"}</div>
             <ClinicalAiFormattedText text={aiRes} fontSize={13} lineHeight={1.8} textColor={C.text} headingColor={C.green} />
           </div>
         )}

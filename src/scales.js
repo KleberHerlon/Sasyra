@@ -1234,7 +1234,8 @@ const SCALES = {
     goodDirection:"highIsGood",
     calculate(answers){
       const sum = Object.values(answers).reduce((t,v)=>t+(Number(v)||0),0);
-      return {raw:sum, max:15, pct:Math.round(sum/15*100)};
+      const raw = Math.max(3, Math.min(15, sum));
+      return {raw, max:15, pct:Math.round(raw/15*100)};
     },
     interpret(pct){
       if(pct>=87) return {level:"Sem rebaixamento do nível de consciência", desc:"Nível de consciência preservado.", color:"#16A34A"};

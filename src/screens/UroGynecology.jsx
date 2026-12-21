@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { formatDateBR } from "../core/reports/reportSanitizer";
+import { formatDateBR, formatScaleScore } from "../core/reports/reportSanitizer";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import PatientIdentification from "../components/PatientIdentification";
@@ -679,7 +679,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
                   <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
                   <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
                       <div key={i} style={{background:C.greenBg,borderRadius:6,padding:"6px 10px",fontSize:10,color:C.text,display:"flex",justifyContent:"space-between",alignItems:"center",border:`1px solid ${C.green}30`}}>
-                        <span><strong>{r.shortName || r.scaleName}</strong>: {r.pct}% — {r.interpretation}</span>
+                        <span><strong>{r.shortName || r.scaleName}</strong>: {formatScaleScore(r)} — {r.interpretation}</span>
                         <span style={{fontSize:9,color:C.textMuted}}>{formatDateBR(r.savedAt || r.date)}</span>
                       </div>
                     ))}

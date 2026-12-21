@@ -7,7 +7,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, todayBR } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, formatScaleScore, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, todayBR } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -194,6 +194,7 @@ export function useEnhancer(moduleName, studentId, storageKey) {
     aiLoading: ai.loading,
     aiRecovering: ai.recovering,
     aiError: ai.error,
+    aiFallback: ai.fallback,
   };
 }
 
@@ -638,18 +639,20 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   );
 }
 
-export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false, error: errorProp = null }) {
+export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false, error: errorProp = null, fallback = false }) {
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
   const [localError, setLocalError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
+  const isGenerating = loading || aiRes === "Carregando...";
+
   useEffect(() => {
-    if (!loading) { setSlow(false); return; }
+    if (!isGenerating) { setSlow(false); return; }
     const t = setTimeout(() => setSlow(true), 60000);
     return () => clearTimeout(t);
-  }, [loading]);
+  }, [isGenerating]);
 
   const handleRun = async () => {
     setLoading(true);
@@ -662,6 +665,7 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   };
 
   const displayError = errorProp || localError;
+  const isFallback = fallback || /MODO DE CONTINGÊNCIA|LOCAL CLINICAL CONTINGENCY|Síntese padrão-ouro local|sasyra-clinical-contingency/i.test(aiRes || "");
 
   const handleCopy = () => {
     const cleanText = sanitizeAiForReport(aiRes || "");
@@ -777,14 +781,14 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
       </h3>
       <p style={{ fontSize: 11, color: colors.textMuted, margin: "0 0 12px", lineHeight: 1.6 }}> A IA cruzará os dados preenchidos com evidências científicas e gerará hipótese diagnóstica, plano de tratamento e prognóstico.
       </p>
-      <button type="button" onClick={handleRun} disabled={loading}
+      <button type="button" onClick={handleRun} disabled={isGenerating}
         style={{
           background: colors.accent || colors.green, color: "#fff", border: "none",
           borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
-          cursor: loading ? "wait" : "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          opacity: loading ? 0.6 : 1,
-        }}> {loading ? (<><Loader2 size={14} strokeWidth={2} style={{ animation: "sasyra-spin 1s linear infinite" }} /> Gerando análise…</>) : " Gerar análise"}
-      </button> {loading && (
+          cursor: isGenerating ? "wait" : "pointer", fontFamily: colors.font || "'Inter',sans-serif",
+          opacity: isGenerating ? 0.6 : 1,
+        }}> {isGenerating ? (<><Loader2 size={14} strokeWidth={2} style={{ animation: "sasyra-spin 1s linear infinite" }} /> Gerando análise…</>) : " Gerar análise"}
+      </button> {isGenerating && (
         <div style={{ marginTop: 14, background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <Loader2 size={20} strokeWidth={2} style={{ color: colors.accent || colors.green, animation: "sasyra-spin 1s linear infinite", flexShrink: 0 }} />
           <div>
@@ -821,7 +825,9 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
           <div style={{ background: `linear-gradient(135deg, ${colors.accent || "#0f6e56"}15, ${colors.accent || "#0f6e56"}08)`, borderBottom: `1px solid ${(colors.accent || colors.green)}30`, padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap:"wrap", gap:8 }}>
             <div>
               <div style={{ fontSize: 14, fontWeight: 800, color: colors.accent || "#0f6e56", letterSpacing: "-0.3px" }}>SASYRA</div>
-              <div style={{ fontSize: 8, fontWeight: 700, color: colors.textMuted, letterSpacing: "2px", textTransform: "uppercase" }}>Análise Clínica Baseada em Evidências</div>
+              <div style={{ fontSize: 8, fontWeight: 700, color: isFallback ? "#d97706" : colors.textMuted, letterSpacing: "2px", textTransform: "uppercase" }}>
+                {isFallback ? "Contingência Clínica Local (sem IA)" : "Análise Clínica Baseada em Evidências"}
+              </div>
             </div>
             <div style={{ textAlign: "right", fontSize: 10, color: colors.textMuted }}> {patientName || "—"}<br/>{new Date().toLocaleDateString("pt-BR")}
             </div>
@@ -1056,7 +1062,7 @@ export function ReportSection({
               </thead>
               <tbody>
                 {safeScales.map((s, idx) => {
-                  const scoreText = s.scoreDisplay || (s.max ? `${s.score ?? s.raw ?? "—"}/${s.max}${s.pct !== undefined ? ` (${s.pct}%)` : ""}` : (s.pct !== undefined ? `${s.pct}%` : safeText(s.score ?? s.raw)));
+                  const scoreText = formatScaleScore(s);
                   return (
                     <tr key={`${s.name || s.scaleName || idx}-${idx}`}>
                       <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0", fontWeight: 600 }}>{safeText(s.name || s.scaleName || s.shortName)}</td>
