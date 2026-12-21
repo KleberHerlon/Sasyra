@@ -258,47 +258,101 @@ export function formatEva(eva) {
   return `${Number(eva)}/10`;
 }
 
-// Pontuação de escala: exibe "pontos/máx" quando há máximo (ex.: BODE 4/10),
-// senão percentual quando disponível (ex.: ODI 40%), senão o valor bruto.
-export function formatScaleScore(s) {
-  if (!s) return "—";
-  if (s.scoreDisplay) return sanitizeGlasgowInText(s.scoreDisplay);
-  const score = s.score ?? s.raw;
-  const isGcs = s.scale === "gcs" || s.shortName === "GCS" || /glasgow/i.test(s.name || s.scaleName || "");
-  if (isGcs && score != null && score !== "" && Number.isFinite(Number(score))) {
-    const clamped = Math.min(15, Math.max(3, Math.round(Number(score))));
-    return `${clamped}/15`;
-  }
-  const isAses = s.scale === "ases" || s.shortName === "ASES" || /\bases\b/i.test(s.name || s.scaleName || "");
-  const maxRaw = s.maxRaw ?? (isAses ? 58 : null);
-  if (s.pct != null && s.pct !== "" && score != null && score !== "" && maxRaw != null) {
-    return `${s.pct}% (${score}/${maxRaw} pts)`;
-  }
-  const max = s.max != null ? s.max : lookupScaleMax(s);
-  if (max != null && score != null && score !== "") return `${score}/${max}`;
-  if (s.pct != null && s.pct !== "") return `${s.pct}%`;
-  return safeText(score);
-}
+// Pontuação de escala: exibe unidade do instrumento (m, s, pontos/máx ou %),
+// nunca "null%", "undefined" ou "NaN".
+const PERCENT_SCALE_IDS = new Set([
+  "odi", "ndi", "womac", "faam", "quickdash", "koos", "ikdc", "acl-rsi",
+  "worc", "ases", "prtee", "ffi", "visa-a", "visa-p", "akps", "visa-g",
+  "ihot12", "hos", "hoos", "prwe", "auscan", "hagos", "fiq", "haq",
+  "spadi", "wosi", "aos", "lcadl", "basfi", "lsi", "ybalance", "kps",
+  "pedi", "rts", "gmfm", "mabc2", "denver2", "oabq", "udi6", "pisq12",
+  "srs22",
+]);
 
-// Escalas por pontos (ex.: BODE 0-10) que foram salvas em formato legado
-// (sem `max`) precisam exibir pontos, nunca percentual. Resolve o máximo a
-// partir do registro da escala.
-function lookupScaleMax(s) {
+function lookupScaleDef(s) {
   if (!s) return null;
   const byName = SCALES[s.scaleName || s.name];
-  if (byName && Array.isArray(byName.range)) return byName.range[1];
+  if (byName) return byName;
   if (s.scale || s.shortName) {
+    const targetId = String(s.scale || "").toLowerCase();
+    const targetShort = String(s.shortName || "").toLowerCase();
     for (const def of Object.values(SCALES)) {
       if (
-        def.id === s.scale ||
-        def.shortName === s.shortName ||
-        (Array.isArray(def.aliases) && def.aliases.includes(s.shortName))
+        (targetId && String(def.id || "").toLowerCase() === targetId) ||
+        (targetShort && String(def.shortName || "").toLowerCase() === targetShort) ||
+        (Array.isArray(def.aliases) && def.aliases.some(a => String(a).toLowerCase() === targetShort))
       ) {
-        if (Array.isArray(def.range)) return def.range[1];
+        return def;
       }
     }
   }
   return null;
+}
+
+const LEGACY_MAX_BY_ID = {
+  gcs: 15,
+  tis: 23,
+  barthel: 100,
+  scim: 82,
+  edss: 10,
+  nihss: 42,
+  dasi: 58.2,
+  katz: 6,
+  tinetti: 29,
+  mna: 30,
+  sppb: 12,
+  sledai: 105,
+  bpi: 110,
+  akps: 32,
+  cait: 37,
+  "visa-g": 38,
+};
+
+function lookupScaleMax(s) {
+  const def = lookupScaleDef(s);
+  if (def) {
+    if (Array.isArray(def.range)) return def.range[1];
+    if (def.maxScore != null) return def.maxScore;
+    if (typeof def.sections === "number" && typeof def.maxPerSection === "number") {
+      return def.sections * def.maxPerSection;
+    }
+    if (def.id && LEGACY_MAX_BY_ID[def.id] != null) return LEGACY_MAX_BY_ID[def.id];
+  }
+  const idKey = String(s?.scale || s?.shortName || "").toLowerCase();
+  return LEGACY_MAX_BY_ID[idKey] ?? null;
+}
+
+export function formatScaleScore(s) {
+  if (!s) return "—";
+  if (s.scoreDisplay && !/null|undefined|NaN/i.test(String(s.scoreDisplay))) {
+    return sanitizeGlasgowInText(String(s.scoreDisplay));
+  }
+  const def = lookupScaleDef(s);
+  const score = s.score ?? s.raw;
+  const hasScore = score !== null && score !== undefined && score !== "" && !Number.isNaN(Number(score));
+  const isGcs = def?.id === "gcs" || s.scale === "gcs" || s.shortName === "GCS" || /glasgow/i.test(s.name || s.scaleName || "");
+  if (isGcs && hasScore) {
+    const clamped = Math.min(15, Math.max(3, Math.round(Number(score))));
+    return `${clamped}/15`;
+  }
+
+  const pctVal = s.pct !== null && s.pct !== undefined && s.pct !== "" && !Number.isNaN(Number(s.pct)) ? Number(s.pct) : null;
+  const isAses = def?.id === "ases" || s.scale === "ases" || s.shortName === "ASES" || /\bases\b/i.test(s.name || s.scaleName || "");
+  const isAsesLegacy = isAses && s.formulaVersion == null && s.max == null && hasScore;
+  if (isAsesLegacy && pctVal !== null) {
+    const maxRaw = s.maxRaw ?? 58;
+    return `${pctVal}% (${score}/${maxRaw} pts)`;
+  }
+
+  const max = s.max != null ? s.max : lookupScaleMax(s);
+  if (def?.id === "mwt6" && hasScore) return `${score} m`;
+  if ((def?.id === "tug" || def?.id === "tug_ped") && hasScore) return `${score} s`;
+
+  const isPercent = def ? PERCENT_SCALE_IDS.has(def.id) : false;
+  if (isPercent && pctVal !== null) return `${pctVal}%`;
+  if (max != null && hasScore) return `${score}/${max}`;
+  if (pctVal !== null) return `${pctVal}%`;
+  return safeText(score);
 }
 
 export function sessaoLabel(n, language = "pt-BR") {

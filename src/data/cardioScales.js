@@ -73,14 +73,15 @@ export function calcLCADL(scores) {
 export function calcDASI(scores) {
   const weights = {
     dasi_1: 2.75, dasi_2: 1.75, dasi_3: 2.75, dasi_4: 5.50,
-    dasi_5: 8.00, dasi_6: 8.00, dasi_7: 8.00, dasi_8: 2.70,
-    dasi_9: 3.50, dasi_10: 8.00, dasi_11: 4.50, dasi_12: 5.25,
+    dasi_5: 8.00, dasi_6: 2.70, dasi_7: 3.50, dasi_8: 8.00,
+    dasi_9: 4.50, dasi_10: 5.25, dasi_11: 6.00, dasi_12: 7.50,
   };
   const max = 58.2;
   let total = 0;
   for (const [key, val] of Object.entries(scores)) {
     total += (Number(val) && weights[key]) ? weights[key] : 0;
   }
+  total = Math.round(total * 100) / 100;
   const pct = Math.round((total / max) * 100);
   const level = pct >= 80 ? "Excelente" : pct >= 60 ? "Moderado" : pct >= 40 ? "Reduzido" : "Muito reduzido";
   const color = pct >= 80 ? G : pct >= 60 ? GD : pct >= 40 ? A : R;

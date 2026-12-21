@@ -170,6 +170,8 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
                 const baseIdx = compareTo ? findIn(compareTo, item.shortName || item.scaleName || item.scale) : -1;
                 const base = baseIdx >= 0 ? compareTo[baseIdx] : null;
                 const delta = base && typeof base.pct === "number" && typeof item.pct === "number" ? item.pct - base.pct : null;
+                const scoreText = formatScaleScore(item);
+                const baseScoreText = base ? formatScaleScore(base) : null;
                 return (
                   <div key={`${appliedId(item)}-${i}`} style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 12px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -192,9 +194,9 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
                           {item.interpretation && (
                             <span style={{ fontSize: 11, color: C.textSub }}>{item.interpretation}</span>
                           )}
-                          {base && (
+                          {baseScoreText && baseScoreText !== "—" && (
                             <span style={{ fontSize: 10, color: C.textMuted }}>
-                              {mode === "evolucao" ? <>Inicial: {base.pct}%</> : <>Anterior: {base.pct}%</>}
+                              {mode === "evolucao" ? <>Inicial: {baseScoreText}</> : <>Anterior: {baseScoreText}</>}
                             </span>
                           )}
                           {delta !== null && (

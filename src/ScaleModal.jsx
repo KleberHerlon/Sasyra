@@ -3,19 +3,24 @@ import { useState } from "react";
 const F = "'Inter',-apple-system,BlinkMacSystemFont,sans-serif";
 
 function calcScale(scale, answers) {
-  if (scale.calculate) return scale.calculate(answers);
+  if (scale.calculate) {
+    const res = scale.calculate(answers) || {};
+    const max = res.max ?? (scale.maxPerSection ? scale.questions.length * scale.maxPerSection : null);
+    return { ...res, max };
+  }
   const maxItems = scale.questions.length;
   const sum = scale.questions.reduce((t, q) => t + (answers[q.id] ?? 0), 0);
   const maxRaw = maxItems * scale.maxPerSection;
-  const pct = Math.round((sum / maxRaw) * 100);
-  return { raw: sum, pct };
+  const pct = maxRaw > 0 ? Math.round((sum / maxRaw) * 100) : 0;
+  return { raw: sum, max: maxRaw, pct };
 }
 
 // Opções em string carregam o escore no próprio texto (ex.: "4 — Abertura espontânea").
 // Extrai o valor numérico para que a resposta armazenada seja o ESCORE, não o índice.
+// Exige fim de string, dois-pontos, travessão ou espaço antes de hífen para não confundir faixas ("15-30 min", "1-2x/mês").
 function parseOptionScore(opt) {
   if (typeof opt !== "string") return null;
-  const m = opt.match(/^\s*(\d+(?:[.,]\d+)?)\s*(?:[-—–:]|$)/);
+  const m = opt.match(/^\s*(\d+(?:[.,]\d+)?)(?:\s*$|\s*[:—–]|\s+-)/);
   return m ? parseFloat(m[1].replace(",", ".")) : null;
 }
 
@@ -91,7 +96,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
             </div>
 
             {hasValue && (
-              <div style={{ fontSize:12, color:"var(--textMuted)", fontWeight:700, marginBottom:8 }}>{raw}/{maxR} · {displayScore}%</div>
+              <div style={{ fontSize:12, color:"var(--textMuted)", fontWeight:700, marginBottom:8 }}>{raw}/{maxR}</div>
             )}
             <div style={{ height:8, background:"var(--border)", borderRadius:4, overflow:"hidden", marginBottom:8 }}>
               <div style={{ height:"100%", width:`${displayScore}%`, background:barColor, borderRadius:4, transition:"width 0.3s" }} />
@@ -149,7 +154,8 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
       raw: result.raw,
       max: result.max ?? null,
       maxRaw: result.maxRaw ?? null,
-      pct: result.max != null ? null : pct,
+      pct: result.pct ?? null,
+      ...(result.formulaVersion != null ? { formulaVersion: result.formulaVersion } : {}),
       interpretation: interpretation.level,
       mcid: scale.mcid,
       mdc: scale.mdc ?? (scale.mcid ? Math.round(scale.mcid * 0.6) : undefined),
