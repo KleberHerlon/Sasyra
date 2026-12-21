@@ -48,7 +48,7 @@ import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, todayBR } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -1508,7 +1508,7 @@ export default function Orthopedics({
               <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
             )}
           </Section> {currentLogs.length > 0 && (
-            <Section title={`Histórico — ${currentLogs.length} sessão(ões)`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map((log, idx) => {
+            <Section title={`Histórico — ${sessaoLabel(currentLogs.length)}`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map((log, idx) => {
                 const sessaoNum = idx + 1;
                 const ec = (log.eva ?? 0) <= 3 ? C.green : (log.eva ?? 0) <= 6 ? C.amber : C.red;
                 const ageMin = logAgeMinutes(log);
@@ -1887,7 +1887,7 @@ export default function Orthopedics({
 
               {currentLogs.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {currentLogs.length} sessão(ões)</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx) => {
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>Evolução — {sessaoLabel(currentLogs.length)}</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx) => {
                     const sessaoNum = currentLogs.length - revIdx;
                     const procs = Array.isArray(l?.procedimentos) ? l.procedimentos.filter(Boolean) : [];
                     const scales = (Array.isArray(l?.sessionScales) && l.sessionScales.length > 0) ? l.sessionScales : (l?.escalaData ? [l.escalaData] : []);

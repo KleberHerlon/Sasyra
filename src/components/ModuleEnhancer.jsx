@@ -7,7 +7,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, formatScaleScore, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, todayBR } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, formatScaleScore, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -532,7 +532,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
       {/* Logs History */}
       {logs.length > 0 && (
         <div style={{ marginTop: 16 }}>
-          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}> Histórico — {logs.length} {sessionLabel.toLowerCase()}(ões)
+          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}> Histórico — {logs.length} {logs.length === 1 ? sessionLabel.toLowerCase() : sessionLabel.toLowerCase().replace(/ão$/, "ões")}
           </span> {logs.map((log) => (
             <div key={log.id} style={{
               background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10,
@@ -1097,7 +1097,7 @@ export function ReportSection({
         {safeFlags.length > 0 && <div className="report-block" style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flags:</strong> {safeFlags.join(" • ")}</div>}
         {safeLogs.length > 0 && (
           <div className="report-block" style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}> {safeLogs.length} sessão(ões)</strong> {[...safeLogs].reverse().map((l, idx) => {
+            <strong style={{ color: "#0f6e56" }}> {sessaoLabel(safeLogs.length)}</strong> {[...safeLogs].reverse().map((l, idx) => {
               const sessaoNum = safeLogs.length - idx;
               const rows = buildSessionFieldRows(l);
               return (
@@ -1135,7 +1135,7 @@ export function ReportSection({
         </button>
         <button type="button" onClick={() => {
           const scalesTxt = safeScales.length > 0
-            ? `\nEscalas Aplicadas:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${s.scoreDisplay || (s.max ? `${s.score ?? s.raw ?? "—"}/${s.max}` : `${s.pct ?? "—"}%`)} — ${safeText(s.classification || s.interpretation || s.level)}`).join("\n")}\n`
+            ? `\nEscalas Aplicadas:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(s.classification || s.interpretation || s.level)}`).join("\n")}\n`
             : "";
           const sessionsTxt = safeLogs.length > 0
             ? `\nSessões (${safeLogs.length}):\n${[...safeLogs].reverse().map((l, idx) => {
