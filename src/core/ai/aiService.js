@@ -126,6 +126,7 @@ export async function analyzeClinicalSnapshot({
   snapshot = null,
   appliedScales = [],
   escalas_aplicadas = null,
+  redFlags = [],
   quotaHandler = null,
   forceOverage = false,
   allowFallback = true,
@@ -174,6 +175,13 @@ export async function analyzeClinicalSnapshot({
     ? summaryText
     : (snapshot ? JSON.stringify(snapshot, null, 2) : (isEnglish ? "No additional data provided." : "Sem dados adicionais fornecidos."));
   const contextText = anonymizeClinicalText(rawContext, knownPii);
+  const registeredFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean).map(String).filter((s) => s.trim()) : [];
+  const redFlagsSection = registeredFlags.length > 0
+    ? (isEnglish
+        ? `\n\nRECORDED RED FLAGS: ${registeredFlags.join(", ")}. Acknowledge these explicitly in the safety alerts section; do NOT state that no red flags were reported.`
+        : `\n\nRED FLAGS REGISTRADAS: ${registeredFlags.join(", ")}. Considere-as explicitamente na seção de alertas de segurança; NÃO afirme ausência de red flags.`)
+    : "";
+  const contextWithFlags = contextText + redFlagsSection;
   const cleanComplaint = anonymizeClinicalText(
     queixa || snapshot?.conditions?.[0]?.label || "",
     knownPii
@@ -202,8 +210,8 @@ export async function analyzeClinicalSnapshot({
       messages: [{
         role: "user",
         content: isEnglish
-          ? `Based on the anonymized read-only clinical EHR data below, generate a complete evidence-based clinical analysis:\n\nCLINICAL DATA:\n${contextText}${scalesPromptSection}`
-          : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário), gere uma análise completa baseada em evidências científicas:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextText}${scalesPromptSection}`,
+          ? `Based on the anonymized read-only clinical EHR data below, generate a complete evidence-based clinical analysis:\n\nCLINICAL DATA:\n${contextWithFlags}${scalesPromptSection}`
+          : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário), gere uma análise completa baseada em evidências científicas:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextWithFlags}${scalesPromptSection}`,
       }],
     }, signal, onRecovering, { pollTimeoutMs: recoveryPollTimeoutMs, pollIntervalMs: recoveryPollIntervalMs });
   } catch (err) {
@@ -231,6 +239,7 @@ export async function analyzeClinicalSnapshot({
       summaryText: contextText,
       snapshot,
       appliedScales: escalasAplicadas,
+      redFlags: registeredFlags,
       reason: isEnglish
         ? "Temporary clinical analysis server instability. Please try again in a few seconds — no credits were deducted."
         : "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.",

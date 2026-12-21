@@ -1111,7 +1111,7 @@ export function PaywallModal({ open, onClose, featureName, featureDesc, onUpgrad
 }
 
 // ── PlanCard ──────────────────────────────────────────────────────────────────
-export function PlanCard({ plan, billingCycle, isAnnual, onSelect, isCurrent }) {
+export function PlanCard({ plan, billingCycle, isAnnual, onSelect, isCurrent, hideBadge }) {
   const { t, i18n } = useTranslation();
   const isPt = String(i18n?.language || "pt-BR").toLowerCase().startsWith("pt");
   const fmtPrice = (val) => Number(val || 0).toLocaleString(isPt ? "pt-BR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1141,7 +1141,7 @@ export function PlanCard({ plan, billingCycle, isAnnual, onSelect, isCurrent }) 
       borderRadius:16, padding:"28px 22px", display:"flex", flexDirection:"column",
       position:"relative", overflow:"hidden",
       boxShadow: plan.highlight ? `0 0 30px ${C3.green}15` : "none",
-    }}> {plan.badge && (
+    }}> {plan.badge && !hideBadge && (
         <div style={{
           position:"absolute", top:12, right:-28, background:"var(--primary)", color:"var(--primaryText)",
           fontSize:10, fontWeight:700, padding:"4px 32px", transform:"rotate(45deg)",

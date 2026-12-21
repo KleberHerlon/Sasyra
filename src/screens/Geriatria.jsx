@@ -569,7 +569,7 @@ export default function Geriatria({ student, students, allPatients, currentModul
               </div>
             </Section>
 
-            <GeneralAssessment storageKey="geriatria" studentId={sid} colors={{ ...C, accent: C.green }} initialBodyPain={localDor} sex={student?.sexo} />
+            <GeneralAssessment storageKey="geriatria" studentId={sid} colors={{ ...C, accent: C.green }} initialBodyPain={localDor} onBodyPainChange={setLocalDor} sex={student?.sexo} />
 
             <CifSection cifSuggestions={cifSuggestionsGeriatria} autoCif={autoCifGeriatria} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 

@@ -15,6 +15,7 @@ import {
 } from "../core/reports/fullBackupExport";
 import { formatShortHash } from "../utils/integrityHash";
 import { supabase } from "../lib/supabase";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 
 const C = {
   bg:          "var(--bg)",
@@ -394,7 +395,7 @@ export default function SubscriptionSettings({ onNavigate }) {
               <div style={{ background:C.surface, borderRadius:8, padding:"10px 12px", border:`1px solid ${C.borderLight}` }}>
                 <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Utilizadas</div>
                 <div style={{ fontSize:22, fontWeight:800, color: aiRemaining <= 0 ? C.red : C.text }}>{aiAnalysesUsed}</div>
-                <div style={{ fontSize:10, color:C.textDim }}>de {aiLimit} disponíveis</div>
+                <div style={{ fontSize:10, color:C.textDim }}>de {aiLimit} no total</div>
               </div>
               <div style={{ background:C.surface, borderRadius:8, padding:"10px 12px", border:`1px solid ${C.borderLight}` }}>
                 <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>Disponíveis</div>
@@ -516,10 +517,13 @@ export default function SubscriptionSettings({ onNavigate }) {
             <div style={{ fontSize:12, color:C.textDim }}>Nenhuma fatura encontrada. As faturas aparecerão aqui após o primeiro ciclo de cobrança.</div>
           ) : (
             <div style={{ display:"flex", flexDirection:"column", gap:6 }}> {invoices.map((inv, i) => (
-                <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", background:C.surface, borderRadius:8, padding:"8px 12px", border:`1px solid ${C.borderLight}` }}>
-                  <div style={{ fontSize:12, color:C.text }}>{new Date(inv.date).toLocaleDateString("pt-BR")}</div>
-                  <div style={{ fontSize:12, fontWeight:700, color:C.green }}>R$ {inv.amount?.toFixed(2)}</div>
-                  <div style={{ fontSize:11, color:C.textMuted }}>{inv.status || "Pago"}</div>
+                <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, background:C.surface, borderRadius:8, padding:"8px 12px", border:`1px solid ${C.borderLight}` }}>
+                  <div style={{ minWidth:0, flex:1 }}>
+                    <div style={{ fontSize:12, color:C.text }}>{formatDateBR(inv.date)}</div>
+                    {inv.desc && <div style={{ fontSize:10, color:C.textDim, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{inv.desc}</div>}
+                  </div>
+                  <div style={{ fontSize:12, fontWeight:700, color:C.green, whiteSpace:"nowrap" }}>R$ {Number(inv.amount || 0).toFixed(2)}</div>
+                  <div style={{ fontSize:11, color:C.textMuted, whiteSpace:"nowrap" }}>{inv.status || "Pago"}</div>
                 </div>
               ))}
             </div>

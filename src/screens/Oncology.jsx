@@ -490,7 +490,7 @@ export default function Oncology({ student, students, onSelectStudent, onAddStud
               </div>
             </Section>
 
-            <GeneralAssessment storageKey="oncology" studentId={sid} colors={{ ...C, accent: C.amber }} initialBodyPain={localDor} sex={student?.sexo} />
+            <GeneralAssessment storageKey="oncology" studentId={sid} colors={{ ...C, accent: C.amber }} initialBodyPain={localDor} onBodyPainChange={setLocalDor} sex={student?.sexo} />
 
             <CifSection cifSuggestions={cifSuggestionsOnco} autoCif={autoCifOnco} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 

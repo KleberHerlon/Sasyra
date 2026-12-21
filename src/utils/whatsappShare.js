@@ -46,7 +46,7 @@ export function buildEvolutionWhatsAppText({
   const lines = [
     `*SASYRA — Evolução Clínica (${safeText(moduleLabel)})*`,
     `*Paciente:* ${safeText(patientName)}`,
-    `*Sessão:* ${log?.sessaoNum ? `#${log.sessaoNum}` : "Registro"} · *Data:* ${safeText(log?.data || log?.date)}`,
+    `*Sessão:* ${log?.sessaoNum ? `#${log.sessaoNum}` : "Registro"} · *Data:* ${formatDateBR(log?.data || log?.date)}`,
     `*EVA:* ${formatEva(log?.eva)}${log?.resposta ? ` · *Resposta:* ${log.resposta}` : ""}`,
   ];
 
@@ -240,7 +240,7 @@ export function buildReportWhatsAppText({
     const last = safeLogs[0];
     lines.push(
       "",
-      `*Última Evolução (${safeLogs.length} sessão(ões)):* ${safeText(last.data || last.date)} — EVA ${formatEva(last.eva)}${last.resposta ? ` · ${last.resposta}` : ""}`
+      `*Última Evolução (${safeLogs.length} sessão(ões)):* ${formatDateBR(last.data || last.date)} — EVA ${formatEva(last.eva)}${last.resposta ? ` · ${last.resposta}` : ""}`
     );
     const lastProcs = safeList(last?.procedimentos, "");
     if (lastProcs) lines.push(`*Procedimentos:* ${lastProcs}`);

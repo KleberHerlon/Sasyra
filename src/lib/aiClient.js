@@ -12,8 +12,8 @@ export { isValidAiText, stripRawUrls };
 const GEMINI_DIRECT_TIMEOUT_MS = 20000;
 const DEEPSEEK_DIRECT_TIMEOUT_MS = 30000;
 const PROXY_TIMEOUT_MS = 60000;
-const RECOVERY_WINDOW_MS = 180000;
-const RECOVERY_POLL_TIMEOUT_MS = 90000;
+const RECOVERY_WINDOW_MS = 300000;
+const RECOVERY_POLL_TIMEOUT_MS = 300000;
 const RECOVERY_POLL_INTERVAL_MS = 2000;
 
 function withTimeout(promise, ms, label) {
@@ -266,7 +266,7 @@ async function recoverLatestAnalysis(
   { moduleId = null, patientId = null } = {},
 ) {
   // O Worker pode gravar a análise DEPOIS de o proxy ter respondido/timeout.
-  // Faz polling de /api/ai/latest por até 90s para exibir a análise recém-gravada
+  // Faz polling de /api/ai/latest por até 5 minutos para exibir a análise recém-gravada
   // sem re-gerar e sem consumir outro crédito.
   if (typeof onRecovering === "function") onRecovering(true);
   const deadline = Date.now() + timeoutMs;

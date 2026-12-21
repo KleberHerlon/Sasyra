@@ -9,6 +9,7 @@ import {
 import { fetchModuleJsonData, saveModuleJsonData, saveLog, fetchLogsByPatient } from "../../data/supabaseService";
 import { computeClinicalRecordHash } from "../../utils/integrityHash";
 import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../licensing/trialWriteGuard";
+import { todayBR } from "../reports/reportSanitizer";
 
 function readStoredUser() {
   try {
@@ -159,6 +160,7 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
   const addLog = useCallback((entry) => {
     try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return null; }
     const nowIso = new Date().toISOString();
+    const localDate = todayBR();
     const savedAuth = readStoredUser() || {};
     const authorMeta = (savedAuth?.nome || savedAuth?.crefito)
       ? {
@@ -170,8 +172,8 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
     const logBase = {
       id: Date.now(),
       moduleId: canonicalModule,
-      date: nowIso.slice(0, 10),
-      data: entry?.data || nowIso.slice(0, 10),
+      date: localDate,
+      data: entry?.data || localDate,
       recordedAt: nowIso,
       recordedBy: authorMeta,
       immutableNotice: true,

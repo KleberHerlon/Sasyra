@@ -492,7 +492,7 @@ export default function DermatoFunctional({ student, students, onSelectStudent, 
               </div>
             </Section>
 
-            <GeneralAssessment storageKey="dermato" studentId={sid} colors={{ ...C, accent: C.amber }} initialBodyPain={localDor} sex={student?.sexo} />
+            <GeneralAssessment storageKey="dermato" studentId={sid} colors={{ ...C, accent: C.amber }} initialBodyPain={localDor} onBodyPainChange={setLocalDor} sex={student?.sexo} />
 
             <CifSection cifSuggestions={cifSuggestionsDermato} autoCif={autoCifDermato} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 

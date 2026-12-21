@@ -95,6 +95,7 @@ export function useClinicalAI({
     const forceOverage = optsObj ? Boolean(optsObj.forceOverage) : (summaryOrOpts === true);
     let summaryText = optsObj ? String(optsObj.summaryText || "") : (typeof summaryOrOpts === "string" ? summaryOrOpts : "");
     const appliedScales = optsObj && Array.isArray(optsObj.appliedScales) ? optsObj.appliedScales : [];
+    const redFlags = optsObj && Array.isArray(optsObj.redFlags) ? optsObj.redFlags : [];
     const queixaOverride = optsObj?.queixa || undefined;
     let snapshot = null;
 
@@ -124,6 +125,7 @@ export function useClinicalAI({
         summaryText,
         snapshot,
         appliedScales,
+        redFlags,
         quotaHandler,
         forceOverage,
         onRecovering: (v) => setRecovering(v),

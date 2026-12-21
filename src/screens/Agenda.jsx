@@ -86,7 +86,7 @@ function dateStr(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function ApptCard({ appt, compact, onContextMenu }) {
+function ApptCard({ appt, compact, onContextMenu, onOpen }) {
   const s = STATUS_MAP[appt.status] || STATUS_MAP.agendado;
   return (
     <div
@@ -94,7 +94,7 @@ function ApptCard({ appt, compact, onContextMenu }) {
       draggable
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", appt.id); e.currentTarget.style.opacity = "0.4"; }}
       onDragEnd={(e) => { e.currentTarget.style.opacity = "1"; }}
-      onClick={() => onContextMenu?.(appt)}
+      onClick={() => onOpen?.(appt)}
       style={{
         background: s.bg, borderLeft: `3px solid ${s.color}`, borderRadius: 6,
         padding: compact ? "2px 6px" : "4px 8px", cursor: "pointer",
@@ -433,7 +433,7 @@ function MiniForm({ patients, date, startTime, onSave, onClose, existingAppt }) 
   );
 }
 
-function DayColumn({ date, appointments, onDrop, onApptClick, compact, weekend }) {
+function DayColumn({ date, appointments, onDrop, onApptClick, onApptOpen, compact, weekend }) {
   const hours = Array.from({ length: TOTAL_HOURS }, (_, i) => START_HOUR + i);
   const dayAppts = useMemo(() => appointments.filter(a => a.date === dateStr(date) && a.status !== "bloqueado"),
     [appointments, date]
@@ -515,7 +515,7 @@ function DayColumn({ date, appointments, onDrop, onApptClick, compact, weekend }
                 </div>
               )}
               {apptsInSlot.map(a => (
-                <ApptCard key={a.id} appt={a} compact={compact} onContextMenu={onApptClick} />
+                <ApptCard key={a.id} appt={a} compact={compact} onContextMenu={onApptClick} onOpen={onApptOpen} />
               ))}
             </div>
           );
@@ -525,7 +525,7 @@ function DayColumn({ date, appointments, onDrop, onApptClick, compact, weekend }
   );
 }
 
-function MonthCell({ date, appointments, onApptClick, onDrop }) {
+function MonthCell({ date, appointments, onApptClick, onApptOpen, onDrop }) {
   const today = isSameDay(new Date(), date);
   const dayAppts = useMemo(() => appointments.filter(a => a.date === dateStr(date)),
     [appointments, date]
@@ -554,7 +554,7 @@ function MonthCell({ date, appointments, onApptClick, onDrop }) {
         marginBottom: 2,
       }}> {date.getDate()}
       </div> {dayAppts.slice(0, 3).map(a => (
-        <ApptCard key={a.id} appt={a} compact onContextMenu={onApptClick} />
+        <ApptCard key={a.id} appt={a} compact onContextMenu={onApptClick} onOpen={onApptOpen} />
       ))}
       {dayAppts.length > 3 && (
         <div style={{ fontSize: 9, color: C.textMuted, marginTop: 1 }}> +{dayAppts.length - 3} mais
@@ -760,7 +760,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
             <button onClick={handleToday} style={primaryBtn({ padding: "4px 12px", fontSize: 11 })}>Hoje</button>
             <button onClick={handlePrev} style={ghostBtn({ padding: "4px 8px", fontSize: 13 })}>◀</button>
             <button onClick={handleNext} style={ghostBtn({ padding: "4px 8px", fontSize: 13 })}>▶</button>
-            <span style={{ fontWeight: 700, fontSize: 14, color: C.text }}>{navTitle}</span>
+            <span style={{ fontWeight: 700, fontSize: 14, color: C.text, whiteSpace: "nowrap", flexShrink: 0, minWidth: 150 }}>{navTitle}</span>
           </div>
           <div style={{ display: "flex", gap: 3 }}> {[
               { k: "day", l: "Dia" },
@@ -809,6 +809,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
             appointments={filtered}
             onDrop={handleDrop}
             onApptClick={(d, t) => handleDoubleClickSlot(d, t)}
+            onApptOpen={handleApptClick}
             compact={false}
             weekend={refDate.getDay() === 0 || refDate.getDay() === 6}
           />
@@ -833,6 +834,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
               appointments={filtered}
               onDrop={handleDrop}
               onApptClick={handleDoubleClickSlot}
+              onApptOpen={handleApptClick}
               compact={false}
               weekend={d.getDay() === 0 || d.getDay() === 6}
             />
@@ -856,6 +858,7 @@ export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
                   date={d}
                   appointments={appointments}
                   onApptClick={handleDoubleClickSlot}
+                  onApptOpen={handleApptClick}
                   onDrop={handleDrop}
                 />
               ) : (

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { AudioField, BodyMap, useMediaQuery } from "../components";
+import { AudioField, BodyMap, EvaSlider, useMediaQuery } from "../components";
 import { REGIAO_CIF, PATOLOGIA_ESCALAS, HONORARIO_DEFAULT } from "../data/expressDefaults";
 import { EVIDENCE } from "../data/evidence";
 import { detectKB } from "../utils/clinicalDetection";
@@ -33,6 +33,7 @@ export default function ExpressAssessment({
   pt, up, queixa, setQueixa, setQueixaKey,
   localDor, setLocalDor, setRegiao,
   impressaoClinica, setImpressaoClinica,
+  evaMov, setEvaMov, evaRep, setEvaRep,
   onSave, onCancel,
 }) {
   const isMobile = useMediaQuery("(max-width:767px)");
@@ -94,6 +95,8 @@ export default function ExpressAssessment({
       vitalSigns: vital,
       redFlags,
       impressaoClinica,
+      evaMov,
+      evaRep,
       patologiaSlug,
       autoCIF: cifCodes.map(code => ({ code, qualifier: null, status: "rascunho" })),
       recommendedScales,
@@ -203,6 +206,13 @@ export default function ExpressAssessment({
           <div style={{ marginTop: 8, fontSize: 10, color: C.textDim }}> CIFs associados: {cifSuggestions.join(" · ")}
           </div>
         )}
+      </div> {/* ── 4.5 Dor — EVA ────────────────────────────────────────────────*/}
+      <div style={card()}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}> INTENSIDADE DA DOR (EVA)</div>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>
+          <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
+          <EvaSlider label="EVA — Repouso" value={evaRep} onChange={setEvaRep} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
+        </div>
       </div> {/* ── 5. Critical Safety Card (Red Flags) ───────────────────────────*/}
       <div style={card()}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>

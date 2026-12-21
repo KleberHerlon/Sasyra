@@ -315,7 +315,7 @@ describe("Bloqueio integral de escrita no saldo 0 / 7 dias e alinhamento comerci
     const plansPage = read("src/screens/Plans.jsx");
     expect(plansPage).toContain("const hasSession =");
     expect(plansPage).toContain("{hasSession && (");
-    expect(plansPage).toContain("const isCurrent = hasSession && key === currentPlan;");
+    expect(plansPage).toContain("const isCurrent = hasSession && key === currentPlan && key !== \"trial\";");
 
     const legal = read("src/screens/LegalPage.jsx");
     expect(legal).toContain("R$ 69,90/mês");
