@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { OnboardingDica } from "../components";
 import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
+import { formatDateBR } from "../core/reports/reportSanitizer";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", cardAlt: "var(--cardAlt)",
@@ -118,6 +119,9 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
     try { const d = localStorage.getItem("sasyra_patients"); return d ? JSON.parse(d) : []; } catch { return []; }
   }, []);
 
+  const resolvePatient = (pid) => patients.find(pt => String(pt.id) === String(pid) || (pt.nome && pt.nome === pid));
+  const resolvePatientName = (pid) => resolvePatient(pid)?.nome || "Paciente sem nome";
+
   const allLogs = useMemo(() => {
     try { const d = localStorage.getItem("sasyra_logs"); return d ? JSON.parse(d) : []; } catch { return []; }
   }, []);
@@ -182,9 +186,9 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
     logsInPeriod.forEach(log => {
       const pid = log.patientId;
       if (!map[pid]) map[pid] = { patientId: pid, nome: "", convenio: "", sessions: 0, logIds: [], valorConvenio: null, dataPrevistaConvenio: null };
-      const p = patients.find(pt => pt.id === pid || pt.nome === pid);
+      const p = resolvePatient(pid);
       if (p) { map[pid].nome = p.nome; map[pid].convenio = p.convenio || ""; }
-      else map[pid].nome = typeof pid === "string" ? pid : `ID ${pid}`;
+      else map[pid].nome = resolvePatientName(pid);
       map[pid].sessions++;
       map[pid].logIds.push(log.id);
     });
@@ -204,7 +208,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
       if (!pago) return acc;
       const log = allLogs.find(l => l.id === Number(id));
       if (log && log.data && log.data.startsWith(period)) {
-        const p = patients.find(pt => pt.id === log.patientId || pt.nome === log.patientId);
+        const p = resolvePatient(log.patientId);
         return acc + calcSessionValue(p?.convenio, log.patientId);
       }
       return acc;
@@ -259,8 +263,9 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
     const map = {};
     logsInPeriod.forEach(l => {
       const pid = l.patientId;
-      const nome = patients.find(p => p.id === pid)?.nome || `ID ${pid}`;
-      const valor = calcSessionValue(l.convenio, pid);
+      const p = resolvePatient(pid);
+      const nome = p?.nome || resolvePatientName(pid);
+      const valor = calcSessionValue(p?.convenio, pid);
       const recebido = pagamentos[String(l.id)] ? valor : 0;
       if (!map[pid]) map[pid] = { nome, sessions: 0, total: 0, recebido: 0 };
       map[pid].sessions++;
@@ -268,7 +273,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
       map[pid].recebido += recebido;
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [logsInPeriod, pagamentos]);
+  }, [logsInPeriod, pagamentos, patients, valoresPaciente]);
 
   const handleAddDespesa = () => {
     if (!editDespesa?.descricao?.trim() || !editDespesa?.valor) return;
@@ -336,7 +341,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
           { icon: "", titulo: "Bem-vindo ao Financeiro", texto: "Acompanhe recebimentos, despesas e comissões. Use as abas acima para navegar entre resumo, pacientes, despesas e comissão." },
           { icon: "", titulo: "Registrando Recebimentos", texto: "Na aba Pacientes, clique em cada sessão para marcar como recebida. Clique novamente para estornar (com confirmação)." },
           { icon: "", titulo: "Exportando Dados", texto: "Use o botão 'Exportar CSV' para baixar relatório financeiro em planilha. Ideal para contabilidade e análise." },
-          { icon: "", titulo: "Comissão Automática", texto: "A aba Comissão calcula automaticamente 40% sobre os recebimentos de cada profissional." },
+          { icon: "", titulo: "Comissão Automática", texto: "A aba Comissão calcula automaticamente 40% sobre os recebimentos de cada paciente." },
         ]} /> {tab === "resumo" && (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
@@ -374,7 +379,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
         {tab === "pacientes" && (
           <>
             <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
-              <button onClick={() => marcarTodas(true)} style={primaryBtn({ padding: "5px 14px", fontSize: 11 })}>Pagar Todas</button>
+              <button onClick={() => marcarTodas(true)} style={primaryBtn({ padding: "5px 14px", fontSize: 11 })}>Pagar Todas as Sessões</button>
               <button onClick={() => marcarTodas(false)} style={{ ...ghostBtn({ padding: "5px 14px", fontSize: 11 }), color: C.textMuted }}>Desmarcar Todas</button>
             </div> {patientSummary.length === 0 && (
               <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
@@ -406,7 +411,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: 13, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
                         <div style={{ fontSize: 10, color: C.textMuted }}>{p.convenio || "—"} · {p.sessions} sessões</div> {p.valorConvenio && (
-                          <div style={{ fontSize: 10, color: C.blue, fontWeight: 600, marginTop: 2 }}> Repasse: R$ {brl(Number(p.valorConvenio))}{p.dataPrevistaConvenio ? ` · Prev: ${new Date(p.dataPrevistaConvenio+"T00:00:00").toLocaleDateString("pt-BR")}` : ""}
+                          <div style={{ fontSize: 10, color: C.blue, fontWeight: 600, marginTop: 2 }}> Repasse: R$ {brl(Number(p.valorConvenio))}{p.dataPrevistaConvenio ? ` · Previsto: ${formatDateBR(p.dataPrevistaConvenio)}` : ""}
                           </div>
                         )}
                       </div>
@@ -449,7 +454,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
         {tab === "comissao" && (
           <>
             <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 16px", marginBottom: 12 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}> Comissão por Profissional</div> {comissaoProfissionais.length === 0 ? (
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}> Comissão por Paciente</div> {comissaoProfissionais.length === 0 ? (
                 <div style={{ fontSize: 12, color: C.textMuted, textAlign: "center", padding: 16 }}>Nenhuma sessão no período.</div>
               ) : (
                 comissaoProfissionais.map((prof, i) => {
@@ -478,7 +483,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
               )}
             </div>
             <div style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "12px 14px" }}>
-              <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.6 }}> A comissão é calculada com base no valor recebido por profissional. A porcentagem padrão sugerida é 40% (configurável).<br />
+              <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.6 }}> A comissão é calculada com base no valor recebido por paciente. A porcentagem padrão sugerida é 40%.<br />
                 <strong style={{ color: C.amber }}>Total em comissões: R$ {brl((comissaoProfissionais.reduce((a, p) => a + p.recebido * 0.4, 0)))}</strong>
               </div>
             </div>
@@ -560,7 +565,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                     {d.isAuto && <span style={{ fontSize: 9, color: C.blue, marginLeft: 6, fontWeight: 500 }}>⟳ automático</span>}
                   </div>
                   <div style={{ fontSize: 10, color: C.textMuted, display: "flex", gap: 8 }}>
-                    <span>{d.data}</span>
+                    <span>{formatDateBR(d.data)}</span>
                     <span>{d.categoria}</span> {d.recorrencia && d.recorrencia !== "none" && <span style={{ color: C.blue, fontWeight: 600 }}>{d.recorrencia === "mensal" ? " Mensal" : " Semanal"}</span>}
                   </div>
                 </div>
@@ -616,7 +621,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                       justifyContent: "center", color: "#fff", fontSize: 10, fontWeight: 700, flexShrink: 0,
                     }}>{pago && ""}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}> {log.data} · Sessão {log.sessaoNum || ""}
+                      <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}> {formatDateBR(log.data)} · Sessão {log.sessaoNum || ""}
                       </div> {log.evolucao && <div style={{ fontSize: 10, color: C.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{log.evolucao}</div>}
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 800, color: pago ? C.green : C.amber, flexShrink: 0 }}> R$ {brl(valor)}

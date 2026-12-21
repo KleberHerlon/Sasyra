@@ -8,7 +8,7 @@ const YELLOW_FLAGS = [
   "Isolamento social", "Fadiga crônica", "Sobrecarga do cuidador",
 ];
 
-export default function GeneralAssessment({ storageKey, studentId, colors, onSave, initialBodyPain, pediatric, sex, resetSignal = 0, bare = false }) {
+export default function GeneralAssessment({ storageKey, studentId, colors, onSave, initialBodyPain, onBodyPainChange, pediatric, sex, resetSignal = 0, bare = false }) {
   const [bodyPain, setBodyPain] = useState([]);
   const [caraterDor, setCaraterDor] = useState([]);
   const [tempoDor, setTempoDor] = useState("");
@@ -79,7 +79,7 @@ export default function GeneralAssessment({ storageKey, studentId, colors, onSav
   const fields = (
     <>
       <div style={{ marginBottom:14 }}> {renderLabel("Localização da dor")}
-        <BodyMap value={bodyPain} onChange={setBodyPain} colors={{ mark:accent, ...colors }} pediatric={pediatric} sex={sex} />
+        <BodyMap value={bodyPain} onChange={(v) => { setBodyPain(v); onBodyPainChange?.(v); }} colors={{ mark:accent, ...colors }} pediatric={pediatric} sex={sex} />
       </div>
 
       <div style={{ marginBottom:12 }}> {renderLabel("Caráter da dor")}

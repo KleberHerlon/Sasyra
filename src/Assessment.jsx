@@ -29,7 +29,7 @@ import {
 import { AudioField, NumericDrum, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, SessionCounter, HonorariosCard, Section, Row, Field, BodyMap, useMediaQuery, useSaveFeedback, SaveToast } from "./components";
 import { useClinicalScan } from "./hooks/useClinicalScan";
 import { useSemanticScanner } from "./hooks/useSemanticScanner";
-import { detectLocalDor, detectCaraterDorChips } from "./utils/clinicalDetection";
+import { detectCaraterDorChips } from "./utils/clinicalDetection";
 import { formatDateBR } from "./core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
 
@@ -134,19 +134,18 @@ export default function Assessment({
   };
   const { entities, dcSuggestion } = useClinicalScan(queixa);
   const { handleComorbidChange, handleAntecChange, detected: medicalDetected } = useSemanticScanner(queixa, { setComorbid, setAntec });
+  const [aiSlow, setAiSlow] = useState(false);
+  useEffect(() => {
+    if (!aiLoad) { setAiSlow(false); return; }
+    const t = setTimeout(() => setAiSlow(true), 60000);
+    return () => clearTimeout(t);
+  }, [aiLoad]);
 
-  // Varredura Semântica → Body Map + chips de Caráter da Dor (sempre aditivo,
+  // Varredura Semântica → chips de Caráter da Dor (sempre aditivo,
   // nunca remove escolhas manuais; dispara apenas quando a queixa muda).
+  // O Body Map é preenchido exclusivamente por cliques manuais do avaliador.
   useEffect(() => {
     if (!queixa) return;
-    const regions = detectLocalDor(queixa);
-    if (regions.length > 0) {
-      setLocalDor(prev => {
-        const base = Array.isArray(prev) ? prev : [];
-        const merged = [...new Set([...base, ...regions])];
-        return merged.length === base.length ? prev : merged;
-      });
-    }
     const chips = detectCaraterDorChips(queixa);
     if (chips.length > 0) {
       setCaraterDor(prev => {
@@ -962,10 +961,15 @@ export default function Assessment({
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>Verificando análise no servidor…</div>
                     <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>A análise já pode ter sido gerada. Aguarde alguns segundos — não feche esta tela.</div>
                   </>
+                ) : aiSlow ? (
+                  <>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>Ainda processando…</div>
+                    <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Análises completas podem levar até 5 minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                  </>
                 ) : (
                   <>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>Gerando análise clínica…</div>
-                    <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Isso pode levar até 1 minuto. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                    <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Isso pode levar alguns minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
                   </>
                 )}
               </div>

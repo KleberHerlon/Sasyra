@@ -11,6 +11,23 @@ function calcScale(scale, answers) {
   return { raw: sum, pct };
 }
 
+// Opções em string carregam o escore no próprio texto (ex.: "4 — Abertura espontânea").
+// Extrai o valor numérico para que a resposta armazenada seja o ESCORE, não o índice.
+function parseOptionScore(opt) {
+  if (typeof opt !== "string") return null;
+  const m = opt.match(/^\s*(\d+(?:[.,]\d+)?)\s*(?:[-—–:]|$)/);
+  return m ? parseFloat(m[1].replace(",", ".")) : null;
+}
+
+function maxOptionScore(opts) {
+  let m = null;
+  for (const o of opts || []) {
+    const s = parseOptionScore(o);
+    if (s != null && (m == null || s > m)) m = s;
+  }
+  return m;
+}
+
 export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
   const [answers, setAnswers] = useState(initial || {});
   const [simpleVal, setSimpleVal] = useState(initial?.raw ?? "");
@@ -174,18 +191,22 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
                 <div style={{ fontSize:11, fontWeight:700, color:"var(--text)", marginBottom:8 }}> {qi + 1}. {q.label}
                   {answers[q.id] !== undefined && (
                     <span style={{ color:"var(--green)", marginLeft:6, fontSize:10 }}>
-                      ({typeof answers[q.id] === "number" ? `${answers[q.id]}/${q.max ?? (opts.length - 1)}` : ""})
+                      ({typeof answers[q.id] === "number" ? `${answers[q.id]}/${q.max ?? maxOptionScore(opts) ?? (opts.length - 1)}` : ""})
                     </span>
                   )}
                 </div>
                 <div style={{ display:"flex", flexDirection:"column", gap:4 }}> {opts.length > 0 && typeof opts[0] === "string" ? (
-                    opts.map((opt, oi) => (
-                      <label key={oi} style={{ display:"flex", alignItems:"center", gap:8, padding:"4px 0", cursor:"pointer", fontSize:11, color:"var(--textSub)", lineHeight:1.4 }}>
-                        <input type="radio" name={q.id} checked={answers[q.id] === oi} onChange={() => handleAnswer(q.id, oi)}
-                          style={{ accentColor:"var(--green)", flexShrink:0 }} />
-                        <span>{oi}. {opt}</span>
-                      </label>
-                    ))
+                    opts.map((opt, oi) => {
+                      const score = parseOptionScore(opt);
+                      const val = score != null ? score : oi;
+                      return (
+                        <label key={oi} style={{ display:"flex", alignItems:"center", gap:8, padding:"4px 0", cursor:"pointer", fontSize:11, color:"var(--textSub)", lineHeight:1.4 }}>
+                          <input type="radio" name={q.id} checked={answers[q.id] === val} onChange={() => handleAnswer(q.id, val)}
+                            style={{ accentColor:"var(--green)", flexShrink:0 }} />
+                          <span>{opt}</span>
+                        </label>
+                      );
+                    })
                   ) : (
                     opts.map((opt, oi) => (
                       <label key={oi} style={{ display:"flex", alignItems:"center", gap:8, padding:"4px 0", cursor:"pointer", fontSize:11, color:"var(--textSub)", lineHeight:1.4 }}>

@@ -1228,13 +1228,9 @@ export default function Sasyra() {
     if (p.hasExpress) {
       setShowExpressModal(true);
     }
-    // Abertura inteligente: paciente com sessões registradas abre em "Evolução",
-    // paciente novo abre em "Avaliação". Nunca abre preso em "Relatório".
-    const pid = p?.id || p?.nome;
-    const hasSessions = Array.isArray(logs) && logs.some(l => (l?.patientId || l?.id || l?.nome) === pid || l?.patientId === pid);
-    const hasAssessment = Array.isArray(assessmentHistory) && assessmentHistory.some(a => (a?.id || a?.patientId) === pid || a?.patientId === pid);
-    const targetTab = hasSessions || hasAssessment ? "diario" : "avaliacao";
-    setTab(targetTab);
+    // Ao trocar de paciente, retorna sempre para a aba "Avaliação" (nunca abre
+    // preso em "Relatório" nem salta direto para "Evolução").
+    setTab("avaliacao");
     setPatientView(false);
   };
 
@@ -1498,6 +1494,7 @@ export default function Sasyra() {
       queixa: expressData.queixa, localDor: expressData.localDor, regiao: expressData.regiao,
       vitalSigns: expressData.vitalSigns, redFlags: expressData.redFlags,
       impressaoClinica: expressData.impressaoClinica,
+      evaMov: expressData.evaMov ?? null, evaRep: expressData.evaRep ?? null,
       autoCIF: expressData.autoCIF, recommendedScales: expressData.recommendedScales,
       honorario: expressData.honorario,
       recordedBy: { nome: user?.nome || "Fisioterapeuta", crefito: user?.crefito || "" },

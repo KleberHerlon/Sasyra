@@ -522,7 +522,7 @@ export default function UroGynecology({ student, students, allPatients, currentM
               </div>
             </Section>
 
-            <GeneralAssessment storageKey="uro" studentId={sid} colors={{ ...C, accent: C.amber }} initialBodyPain={localDor} sex={student?.sexo} />
+            <GeneralAssessment storageKey="uro" studentId={sid} colors={{ ...C, accent: C.amber }} initialBodyPain={localDor} onBodyPainChange={setLocalDor} sex={student?.sexo} />
 
             <PelvicFloorMap value={pelvicFloorMap} onChange={setPelvicFloorMap} sexo={student?.sexo} colors={{ ...C, accent: C.amber, font: F }} />
 

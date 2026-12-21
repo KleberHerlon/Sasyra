@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { Loader2 } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES, AudioField } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import { evaluateTrialStatus } from "../core/licensing/moduleEntitlements";
@@ -7,7 +7,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, todayBR } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -181,7 +181,16 @@ export function useEnhancer(moduleName, studentId, storageKey) {
     setRedFlags: ehr.setRedFlags,
     aiRes: ai.aiRes,
     setAiRes: ai.setAiRes,
-    runAI: ai.runAI,
+    runAI: (opts) => {
+      const flags = Array.isArray(ehr.redFlags) ? ehr.redFlags : [];
+      if (opts && typeof opts === "object") {
+        return ai.runAI({ redFlags: flags, ...opts });
+      }
+      if (typeof opts === "string") {
+        return ai.runAI({ summaryText: opts, redFlags: flags });
+      }
+      return ai.runAI(opts);
+    },
     aiLoading: ai.loading,
     aiRecovering: ai.recovering,
     aiError: ai.error,
@@ -292,11 +301,11 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
   const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
   const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
-  const [f, setF] = useState({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+  const [f, setF] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
 
   const handleSave = () => {
     addLog({ ...f });
-    setF({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+    setF({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
     setShowForm(false);
   };
 
@@ -531,7 +540,7 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 10, fontWeight: 700, color: colors.accent || colors.green, background: `${colors.accent || colors.green}0C`, padding: "2px 8px", borderRadius: 6 }}>{sessionLabel}</span>
-                  <span style={{ fontSize: 11, color: colors.textMuted }}>{log.data || log.date}</span>
+                  <span style={{ fontSize: 11, color: colors.textMuted }}>{formatDateBR(log.data || log.date)}</span>
                   {log.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime()) && (
                     <span style={{ fontSize: 10, color: colors.textDim }}>
                       · Reg. {new Date(log.recordedAt).toLocaleString("pt-BR")}
@@ -629,16 +638,30 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   );
 }
 
-export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false }) {
+export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false, error: errorProp = null }) {
   const [loading, setLoading] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [localError, setLocalError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
+  useEffect(() => {
+    if (!loading) { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), 60000);
+    return () => clearTimeout(t);
+  }, [loading]);
+
   const handleRun = async () => {
     setLoading(true);
-    await runAI(summaryText);
+    setLocalError(null);
+    const res = await runAI(summaryText);
     setLoading(false);
+    if (res == null) {
+      setLocalError("Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.");
+    }
   };
+
+  const displayError = errorProp || localError;
 
   const handleCopy = () => {
     const cleanText = sanitizeAiForReport(aiRes || "");
@@ -770,13 +793,28 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
                 <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Verificando análise no servidor…</div>
                 <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>A análise já pode ter sido gerada. Aguarde alguns segundos — não feche esta tela.</div>
               </>
+            ) : slow ? (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Ainda processando…</div>
+                <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>Análises completas podem levar até 5 minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+              </>
             ) : (
               <>
                 <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Gerando análise clínica…</div>
-                <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>Isso pode levar até 1 minuto. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>Isso pode levar alguns minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
               </>
             )}
           </div>
+        </div>
+      )} {displayError && !aiRes && (
+        <div style={{ marginTop: 14, background: "#fef2f2", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 10, padding: "14px 16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <AlertTriangle size={15} strokeWidth={1.75} style={{ color: "#ef4444", flexShrink: 0 }} />
+            <span style={{ fontSize: 12, color: colors.text, lineHeight: 1.5 }}>{displayError}</span>
+          </div>
+          <button type="button" onClick={handleRun} style={{ background: colors.accent || colors.green, color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <RotateCcw size={13} strokeWidth={1.75} /> Tentar novamente
+          </button>
         </div>
       )} {aiRes && aiRes !== "Carregando..." && (
         <div style={{ marginTop: 16, background: "#fff", border: `1px solid ${(colors.accent || colors.green)}40`, borderRadius: 12, overflow: "hidden" }}>
@@ -1058,7 +1096,7 @@ export function ReportSection({
               const rows = buildSessionFieldRows(l);
               return (
                 <div key={l.id || `${l.data || l.date}-${idx}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
-                  <div style={{ fontSize: 11, color: "#7c8fa6", fontWeight: 700 }}>Sessão {sessaoNum} · {safeText(l.data || l.date)} — EVA {formatEva(l.eva)}</div>
+                  <div style={{ fontSize: 11, color: "#7c8fa6", fontWeight: 700 }}>Sessão {sessaoNum} · {formatDateBR(l.data || l.date)} — EVA {formatEva(l.eva)}</div>
                   {rows.map(([k, v]) => (
                     <div key={k} style={{ fontSize: 12, margin: "2px 0" }}><strong style={{ color: "#0f6e56" }}>{k}:</strong> {safeText(v)}</div>
                   ))}
@@ -1097,7 +1135,7 @@ export function ReportSection({
             ? `\nSessões (${safeLogs.length}):\n${[...safeLogs].reverse().map((l, idx) => {
                 const sessaoNum = safeLogs.length - idx;
                 const rows = buildSessionFieldRows(l);
-                return `• Sessão ${sessaoNum} — ${safeText(l.data || l.date)} — EVA ${formatEva(l.eva)}\n${rows.map(([k, v]) => `   ${k}: ${safeText(v)}`).join("\n")}`;
+                return `• Sessão ${sessaoNum} — ${formatDateBR(l.data || l.date)} — EVA ${formatEva(l.eva)}\n${rows.map(([k, v]) => `   ${k}: ${safeText(v)}`).join("\n")}`;
               }).join("\n")}\n`
             : `Sessões: ${safeLogs.length}\n`;
           const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${cd.queixa}\n` : ""}${cd.hda ? `HDA: ${cd.hda}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\nAnálise IA:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;

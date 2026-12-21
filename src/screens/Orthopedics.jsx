@@ -48,7 +48,7 @@ import { analyzeClinicalSnapshot } from "../core/ai/aiService";
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatEva, formatDateBR, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, todayBR } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -312,7 +312,7 @@ export default function Orthopedics({
     try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch { /* ignore */ }
   };
 
-  const [df, setDf] = useState({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   const [expandedCats, setExpandedCats] = useState([]);
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -364,7 +364,7 @@ export default function Orthopedics({
     setTests({}); setObs(""); setRegiao("Centro-Oeste");
     setDiagnosticoCinesio(""); setAiRes(""); setImpressaoClinica("");
     setAssessmentScales([]); setSelectedCif([]);
-    setDf({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const lastPidRef = useRef(null);
@@ -810,7 +810,7 @@ export default function Orthopedics({
     setEditingLog(log);
     setEditLogId(log.id);
     setDf({
-      data: log.data || log.date || new Date().toISOString().slice(0, 10),
+      data: log.data || log.date || todayBR(),
       eva: log.eva ?? "",
       procedimentos: Array.isArray(log.procedimentos) ? log.procedimentos : [],
       resposta: log.resposta || "",
@@ -828,7 +828,7 @@ export default function Orthopedics({
   const cancelEditLog = () => {
     setEditLogId(null);
     setEditingLog(null);
-    setDf({ data: new Date().toISOString().slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
   };
 
   const handleScaleSave = (result) => {
@@ -1302,6 +1302,7 @@ export default function Orthopedics({
               localDor={localDor} setLocalDor={setLocalDor}
               setRegiao={setRegiao}
               impressaoClinica={impressaoClinica} setImpressaoClinica={setImpressaoClinica}
+              evaMov={evaMov} setEvaMov={setEvaMov} evaRep={evaRep} setEvaRep={setEvaRep}
               onSave={saveExpressAssessment}
               onCancel={() => setIsExpress(false)}
             />

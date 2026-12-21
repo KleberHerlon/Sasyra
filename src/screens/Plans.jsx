@@ -53,7 +53,7 @@ const ghostBtn = (extra = {}) => ({
 export default function Plans({ onNavigate }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { sub, plan: currentPlan, trialStatus } = useSubscription();
+  const { sub, plan: currentPlan, trialStatus, aiRemaining, aiLimit, aiAnalysesUsed } = useSubscription();
   const [billingCycle, setBillingCycle] = useState(
     ["monthly", "quarterly", "yearly"].includes(sub.billing) ? sub.billing : "monthly"
   );
@@ -124,7 +124,9 @@ export default function Plans({ onNavigate }) {
               background: C.greenBg, padding: "5px 12px", borderRadius: 999,
             }}>
               <Star size={13} strokeWidth={1.75} /> {PLANS[currentPlan]?.name || currentPlan}
-              {trialStatus.isTrial && ` (${trialStatus.evaluationsRemaining}/${trialStatus.maxEvaluations})`}
+              {trialStatus.isTrial
+                ? ` (${trialStatus.evaluationsRemaining}/${trialStatus.maxEvaluations})`
+                : (aiLimit > 0 ? ` — ${aiAnalysesUsed} usadas / ${aiRemaining} disponíveis` : "")}
             </span>
           )}
         </div>
@@ -179,11 +181,11 @@ export default function Plans({ onNavigate }) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center", alignItems: "stretch" }}> {PLAN_ORDER.map(key => {
             const plan = PLANS[key];
             if (!plan) return null;
-            const isCurrent = hasSession && key === currentPlan;
+            const isCurrent = hasSession && key === currentPlan && key !== "trial";
             const aiLimit = AI_LIMITS[key] || 0;
             return (
               <div key={key} style={{ flex: 1, minWidth: 250, position: "relative", display: "flex" }}>
-                <PlanCard plan={plan} billingCycle={billingCycle} isAnnual={billingCycle === "yearly"} isCurrent={isCurrent} onSelect={handleSelect} aiLimit={aiLimit} />
+                <PlanCard plan={plan} billingCycle={billingCycle} isAnnual={billingCycle === "yearly"} isCurrent={isCurrent} hideBadge={!hasSession && key === "trial"} onSelect={handleSelect} aiLimit={aiLimit} />
               </div>
             );
           })}

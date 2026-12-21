@@ -6,10 +6,10 @@ import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysi
 import { AudioField, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, Section, useSaveFeedback, SaveToast } from "../components";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
-import { detectLocalDor, detectCaraterDorChips } from "../utils/clinicalDetection.js";
+import { detectCaraterDorChips } from "../utils/clinicalDetection.js";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
-import { formatDateBR } from "../core/reports/reportSanitizer";
+import { formatDateBR, todayBR } from "../core/reports/reportSanitizer";
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
@@ -603,6 +603,12 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   const { detected, handleComorbidChange, handleAntecChange } = useSemanticScanner(queixa, { setComorbid: setComorbidadesNeuro, setAntec: setComorbidadesNeuro });
   const enhancer = useEnhancer("neurofuncional", sid, `neuro_enhancer_${sid}`);
   const neuroColors = { ...C, accent: C.purple, font: F };
+  const [aiSlow, setAiSlow] = useState(false);
+  useEffect(() => {
+    if (!enhancer.aiLoading) { setAiSlow(false); return; }
+    const t = setTimeout(() => setAiSlow(true), 60000);
+    return () => clearTimeout(t);
+  }, [enhancer.aiLoading]);
   // Fallback direto: lê as evoluções imutáveis da tabela `logs` do Supabase
   // (mesma fonte usada pelo contador da lista de pacientes) e as mescla ao EHR.
   // Evita depender apenas do blob `module_data` do EHR (que pode estar vazio
@@ -683,7 +689,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     assessmentHistory, savedScales,
     pain: { ...enhancer.pain, evaMov, evaRep, localDor, caraterDor, melhora, piora },
     logs: enhancer.logs, redFlags: enhancer.redFlags, aiRes: enhancer.aiRes,
-    data: new Date().toISOString().slice(0, 10),
+    data: todayBR(),
     gcsScores, gcsResult, orientacao, comunicacao,
     tisScores, tisResult, tugSegundos,
     reflexosMatriz, sensibilidadeMap,
@@ -733,20 +739,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     if (matched.length > 0) setDiagnosticoMedico(prev => prev || matched[0].label);
   }, [queixa]);
 
-  // ── Auto-detect pain location and character from queixa ───────────────────────
-  // A Varredura Semântica preenche o Body Map (localDor) e os chips de Caráter da
-  // Dor. Para déficit motor (AVC/hemiparesia), preenche o Lado Afetado em vez de
-  // marcar o mapa de dor — distinguindo clinicamente déficit motor de dor.
+  // ── Auto-detect character from queixa ────────────────────────────────────────
+  // O Body Map (localDor) é preenchido exclusivamente por cliques manuais do
+  // avaliador. Para déficit motor (AVC/hemiparesia), preenche o Lado Afetado em
+  // vez de marcar o mapa de dor — distinguindo clinicamente déficit motor de dor.
   useEffect(() => {
     if (!queixa) return;
     const chips = detectCaraterDorChips(queixa);
     if (chips.length > 0) setCaraterDor(prev => [...new Set([...(prev || []), ...chips])]);
-
-    const hasPain = /dor|algia|latejant|queimac|pontada|pressao|facada|formig|peso|caimbra|choque|inflamat|neuropat/i.test(queixa);
-    if (hasPain) {
-      const regions = detectLocalDor(queixa);
-      if (regions.length > 0) setLocalDor(prev => [...new Set([...(prev || []), ...regions])]);
-    }
 
     const isMotorDeficit = /hemiparesi|hemiplegi|avc|\bave\b|acidente vascular|derrame/i.test(queixa);
     if (isMotorDeficit && entities.laterality) {
@@ -1080,10 +1080,23 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     : ["Cefaleia súbita e intensa (hemorragia)","Déficit motor focal súbito (AVC)","Perda de consciência","Piora progressiva","Febre + rigidez nucal (meningite)","Trauma craniano recente","Tumor cerebral suspeito","Disfagia progressiva"];
   const mergedEscalas = kbList.length > 0 ? [...new Set(kbList.flatMap(k=>k.escalas||[]))] : [];
 
+  const NEURO_SCALE_NAME_PT = {
+    "Berg Balance Scale (BBS)": "Escala de Equilíbrio de Berg (BBS)",
+    "Trunk Impairment Scale (TIS)": "Escala de Comprometimento de Tronco (TIS)",
+    "Timed Up and Go (TUG)": "Teste Timed Up and Go (TUG)",
+    "Glasgow Coma Scale (GCS)": "Escala de Coma de Glasgow (GCS)",
+    "Fugl-Meyer Assessment": "Avaliação de Fugl-Meyer",
+    "NIH Stroke Scale (NIHSS)": "Escala de AVC do NIH (NIHSS)",
+    "SCIM III": "Medida de Independência da Medula Espinhal (SCIM III)",
+    "EDSS": "Escala Expandida do Estado de Incapacidade (EDSS)",
+    "Barthel Index": "Índice de Barthel",
+  };
+  const translateNeuroScaleName = (name) => NEURO_SCALE_NAME_PT[name] || name;
+
   const appliedScales = useMemo(() => {
     const list = [];
     if (bbsResult) {
-      list.push({ name: "Berg Balance Scale (BBS)", score: bbsResult.total, max: bbsResult.max || 56, pct: Math.round((bbsResult.total / (bbsResult.max || 56)) * 100), classification: bbsResult.level });
+      list.push({ name: "Escala de Equilíbrio de Berg (BBS)", score: bbsResult.total, max: bbsResult.max || 56, pct: Math.round((bbsResult.total / (bbsResult.max || 56)) * 100), classification: bbsResult.level });
     }
     if (masResult) {
       list.push({ name: "Escala Modificada de Ashworth (MAS)", score: masResult.total, max: masResult.max, classification: masResult.level });
@@ -1095,18 +1108,18 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
       list.push({ name: "Escala de Coma de Glasgow (GCS)", score: gcsResult.total, max: 15, classification: gcsResult.level });
     }
     if (tisResult) {
-      list.push({ name: "Trunk Impairment Scale (TIS)", score: tisResult.total, max: tisResult.max || 23, classification: tisResult.level });
+      list.push({ name: "Escala de Comprometimento de Tronco (TIS)", score: tisResult.total, max: tisResult.max || 23, classification: tisResult.level });
     }
     if (tugSegundos !== "" && tugSegundos !== null && tugSegundos !== undefined) {
       const tugNum = Number(tugSegundos);
       const tugClass = Number.isFinite(tugNum)
         ? (tugNum <= 10 ? "Normal (<10s)" : tugNum <= 20 ? "Risco moderado de queda (10–20s)" : "Alto risco de queda (>20s)")
         : "";
-      list.push({ name: "Timed Up and Go (TUG)", score: tugSegundos, scoreDisplay: `${tugSegundos}s`, classification: tugClass });
+      list.push({ name: "Teste Timed Up and Go (TUG)", score: tugSegundos, scoreDisplay: `${tugSegundos}s`, classification: tugClass });
     }
     for (const r of savedScales || []) {
       list.push({
-        name: r.scaleName || r.shortName || r.scale,
+        name: translateNeuroScaleName(r.scaleName || r.shortName || r.scale),
         score: r.raw ?? null,
         max: r.scale === "fugl" ? 30 : null,
         pct: r.pct,
@@ -1115,6 +1128,20 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     }
     return list;
   }, [bbsResult, masResult, mifResult, gcsResult, tisResult, tugSegundos, savedScales]);
+
+  const neuroSummary = useMemo(() => [
+    `Especialidade: Fisioterapia Neurofuncional`,
+    `Queixa: ${queixa}`,
+    hda ? `HDA: ${hda}` : "",
+    diagnosticoMedico ? `Diagnóstico Médico: ${diagnosticoMedico}` : "",
+    ladoAfetado ? `Lado Afetado: ${ladoAfetado}` : "",
+    tempoLesao ? `Tempo de Lesão: ${tempoLesao}` : "",
+    `EVA Mov: ${evaMov}/10 | EVA Rep: ${evaRep}/10`,
+    tono ? `Tônus: ${tono}` : "",
+    tipoMarcha.length ? `Marcha: ${tipoMarcha.join(", ")}` : "",
+    orteses.length ? `Órteses: ${orteses.join(", ")}` : "",
+    cifAuto.length ? `CIF auto: ${cifAuto.map(c => c.formatted).join(", ")}` : "",
+  ].filter(Boolean).join("\n"), [queixa, hda, diagnosticoMedico, ladoAfetado, tempoLesao, evaMov, evaRep, tono, tipoMarcha, orteses, cifAuto]);
 
   // ── Toggle section ────────────────────────────────────────────────────────────
   const toggleSection = (key) => {
@@ -1355,7 +1382,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
               </div>
               <AudioField value={queixa} onChange={v=>{const t=typeof v==="function"?v(queixa):v;setQueixa(t)}} placeholder="Ex: Hemiparesia espástica esquerda pós-AVC isquêmico..." rows={2} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
             </div>
-            <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} resetSignal={generalResetSignal} bare />
+            <GeneralAssessment storageKey="neuro" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} onBodyPainChange={setLocalDor} sex={student?.sexo} resetSignal={generalResetSignal} bare />
             {entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
               <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px", margin:"12px 0" }}>
                 <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>
@@ -1747,32 +1774,49 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.6}}>Preencha os campos da avaliação e clique em analisar. A IA cruzará os dados com evidências científicas atualizadas para sugerir intervenções, prognosticar e gerar relatório.</div>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
               <button onClick={()=>{
-                const buildNeuroSummary = () => [
-                  `Especialidade: Fisioterapia Neurofuncional`,
-                  `Queixa: ${queixa}`,
-                  hda ? `HDA: ${hda}` : "",
-                  diagnosticoMedico ? `Diagnóstico Médico: ${diagnosticoMedico}` : "",
-                  ladoAfetado ? `Lado Afetado: ${ladoAfetado}` : "",
-                  tempoLesao ? `Tempo de Lesão: ${tempoLesao}` : "",
-                  `EVA Mov: ${evaMov}/10 | EVA Rep: ${evaRep}/10`,
-                  tono ? `Tônus: ${tono}` : "",
-                  tipoMarcha.length ? `Marcha: ${tipoMarcha.join(", ")}` : "",
-                  orteses.length ? `Órteses: ${orteses.join(", ")}` : "",
-                  cifAuto.length ? `CIF auto: ${cifAuto.map(c => c.formatted).join(", ")}` : "",
-                ].filter(Boolean).join("\n");
-                const opts = { summaryText: buildNeuroSummary(), appliedScales, queixa };
+                const opts = { summaryText: neuroSummary, appliedScales, queixa };
                 if (aiRemaining <= 0 && !canUseFeature?.("ai")) {
                   if (plan==="trial") { onUpgrade?.(); return; }
                   enhancer.runAI({ ...opts, forceOverage: true });
                   return;
                 }
                 enhancer.runAI(opts);
-              }} style={primaryBtn({padding:"10px 20px"})}> Gerar análise clínica</button> {canUseFeature?.("ai") && <span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}> {aiRemaining}/{aiLimit} análises restantes</span>}
+              }} disabled={enhancer.aiLoading} style={{ ...primaryBtn({padding:"10px 20px"}), opacity: enhancer.aiLoading ? 0.6 : 1, cursor: enhancer.aiLoading ? "wait" : "pointer" }}> {enhancer.aiLoading ? "Gerando análise…" : "Gerar análise clínica"}</button> {canUseFeature?.("ai") && <span style={{fontSize:11,color:aiRemaining<10?C.amber:C.textMuted}}> {aiRemaining}/{aiLimit} análises restantes</span>}
               {!canUseFeature?.("ai") && <span style={{fontSize:11,color:C.textMuted}}> {hasExpansion && aiRemaining > 0 ? `${aiRemaining} crédito(s) restante(s)` :
                   plan==="trial" ? <><span style={{color:C.amber,fontWeight:600}}> Fim do teste. </span><button onClick={()=>onUpgrade?.()} style={{background:"none",border:"none",color:C.green,fontWeight:700,cursor:"pointer",fontSize:11,fontFamily:F,textDecoration:"underline",padding:0}}>Escolher plano</button></> :
                   <span>Ao clicar, será cobrado <strong>R$ 5,90</strong> por esta análise avulsa.</span>}
               </span>}
-            </div> {enhancer.aiRes && (
+            </div> {enhancer.aiLoading && (
+              <div style={{marginTop:12, background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"12px 14px", display:"flex", alignItems:"center", gap:10}}>
+                <span style={{ width:16, height:16, borderRadius:"50%", border:`2px solid ${C.purple}30`, borderTopColor:C.purple, animation:"sasyra-spin 1s linear infinite", flexShrink:0 }} />
+                <div>
+                  {enhancer.aiRecovering ? (
+                    <>
+                      <div style={{fontSize:12.5,fontWeight:700,color:C.text}}>Verificando análise no servidor…</div>
+                      <div style={{fontSize:11,color:C.textMuted,marginTop:2}}>A análise já pode ter sido gerada. Aguarde alguns segundos — não feche esta tela.</div>
+                    </>
+                  ) : aiSlow ? (
+                    <>
+                      <div style={{fontSize:12.5,fontWeight:700,color:C.text}}>Ainda processando…</div>
+                      <div style={{fontSize:11,color:C.textMuted,marginTop:2}}>Análises completas podem levar até 5 minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{fontSize:12.5,fontWeight:700,color:C.text}}>Gerando análise clínica…</div>
+                      <div style={{fontSize:11,color:C.textMuted,marginTop:2}}>Isso pode levar alguns minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )} {enhancer.aiError && !enhancer.aiRes && (
+              <div style={{marginTop:12, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:10, padding:"14px 16px"}}>
+                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+                  <span style={{fontSize:15,lineHeight:1,color:C.red}}>⚠</span>
+                  <span style={{fontSize:12.5,color:C.text,lineHeight:1.5}}>{enhancer.aiError}</span>
+                </div>
+                <button onClick={()=>enhancer.runAI({ summaryText: neuroSummary, appliedScales, queixa })} style={{...primaryBtn({padding:"8px 16px",fontSize:12})}}>Tentar novamente</button>
+              </div>
+            )} {enhancer.aiRes && enhancer.aiRes !== "Carregando..." && (
               <div style={{marginTop:12,background:C.greenBg,border:`1px solid ${C.green}40`,borderRadius:10,padding:"14px 16px"}}>
                 <div style={{fontSize:10,fontWeight:800,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:8}}>ANÁLISE CLÍNICA — SASYRA IA</div>
                 <ClinicalAiFormattedText text={enhancer.aiRes} fontSize={13} lineHeight={1.7} textColor={C.text} headingColor={C.green} showDisclaimer={false} />

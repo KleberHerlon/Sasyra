@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { formatDateBR, formatDecimalBR } from "../core/reports/reportSanitizer";
+import { formatDateBR, formatDecimalBR, todayBR } from "../core/reports/reportSanitizer";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
@@ -19,7 +19,6 @@ import GeneralAssessment from "../components/GeneralAssessment";
 import PatientIdentification from "../components/PatientIdentification";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
-import { detectLocalDor } from "../utils/clinicalDetection.js";
 import LogoSVG from "../components/LogoSVG";
 import BridgeAlerts from "../components/BridgeAlerts";
 import HelpTips from "../components/HelpTips";
@@ -285,7 +284,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
     evolucaoCardio, localDor, savedScales,
     fcAlvo, pctFcReserva, borgAlvo, tipoExercicio, duracaoExercicio, freqExercicio, spo2Alvo, obsExercicio,
     pain: enhancer.pain, logs: enhancer.logs, redFlags: enhancer.redFlags, aiRes: enhancer.aiRes,
-    data: new Date().toISOString().slice(0, 10),
+    data: todayBR(),
     ...overrides,
   });
 
@@ -531,24 +530,17 @@ export default function CardioRespiratory({ user, student, students, allPatients
   const { entities } = useClinicalScan(queixaCardio);
   const { detected } = useSemanticScanner(queixaCardio, {});
 
-  // Varredura Semântica → Body Map (LOCALIZAÇÃO DA DOR) quando a queixa
-  // menciona região/dor. Aditivo: nunca remove seleções manuais.
-  useEffect(() => {
-    if (!queixaCardio) return;
-    const regions = detectLocalDor(queixaCardio);
-    if (regions.length > 0) {
-      setLocalDor(prev => {
-        const base = Array.isArray(prev) ? prev : [];
-        const merged = [...new Set([...base, ...regions])];
-        return merged.length === base.length ? prev : merged;
-      });
-    }
-  }, [queixaCardio]);
+  // O Body Map (localDor) é preenchido exclusivamente por cliques manuais do avaliador.
 
   const { saving, toast, run: runSave } = useSaveFeedback();
   const handleSave = () => {
     runSave(async () => { await persistCardio(); });
   };
+
+  const filteredCardioStudents = useMemo(() => {
+    const q = String(studentSearch || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return [...(students || [])].filter(p => !q || String(p.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q));
+  }, [students, studentSearch]);
 
   if (studentListView) return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding:24 }}>
@@ -606,7 +598,12 @@ export default function CardioRespiratory({ user, student, students, allPatients
           </div>
         )}
 
-        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {[...(students||[])].filter(p => !studentSearch.trim() || String(p.nome||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(studentSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""))).reverse().map(p => (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}> {(students||[]).length > 0 && filteredCardioStudents.length === 0 && (
+            <div style={{ ...card(), textAlign:"center", padding:"36px 24px" }}>
+              <div style={{ fontSize:14, fontWeight:700, color:C.text, marginBottom:6 }}>Nenhum paciente encontrado para o termo buscado</div>
+              <div style={{ fontSize:12, color:C.textMuted }}>Tente buscar por outro nome.</div>
+            </div>
+          )} {[...filteredCardioStudents].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
               <button onClick={() => {
                 onSelectStudent(p);
@@ -744,7 +741,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 </div>
                 <AudioField value={queixaCardio} onChange={v => setQueixaCardio(typeof v === "function" ? v(queixaCardio) : v)} placeholder="Ex: ICC descompensada, DPOC exacerbação, Pós-IAM..." rows={2} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,fontSize:13,padding:"9px 12px",fontFamily:F,lineHeight:1.5}} />
               </div>
-              <GeneralAssessment storageKey="cardio" studentId={sid} colors={{ ...C, accent: C.red }} initialBodyPain={localDor} sex={student?.sexo} bare />
+              <GeneralAssessment storageKey="cardio" studentId={sid} colors={{ ...C, accent: C.red }} initialBodyPain={localDor} onBodyPainChange={setLocalDor} sex={student?.sexo} bare />
               {queixaCardio && entities && (entities.muscles?.length>0||entities.laterality||entities.painChars?.length>0) && (
                 <div style={{ background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:10, padding:"10px 14px", margin:"0 0 12px 0" }}>
                   <div style={{ fontSize:10, fontWeight:800, color:C.blue, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:8 }}> Varredura Semântica</div>

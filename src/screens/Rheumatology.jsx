@@ -591,7 +591,7 @@ export default function Rheumatology({ student, students, allPatients, currentMo
               </div>
             </Section>
 
-            <GeneralAssessment storageKey="reumato" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} sex={student?.sexo} />
+            <GeneralAssessment storageKey="reumato" studentId={sid} colors={{ ...C, accent: C.purple }} initialBodyPain={localDor} onBodyPainChange={setLocalDor} sex={student?.sexo} />
 
             <CifSection cifSuggestions={cifSuggestionsReuma} autoCif={autoCifReuma} colors={{ ...C, green: C.green, blue: C.blue, blueBg: C.blueBg, purple: C.purple, purpleBg: C.purpleBg, surface: C.surface, card: C.card, textMuted: C.textMuted }} />
 

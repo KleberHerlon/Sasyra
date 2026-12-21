@@ -64,6 +64,7 @@ export function buildClinicalFallbackAnalysis({
   snapshot = null,
   appliedScales = [],
   reason = "",
+  redFlags = [],
 } = {}) {
   void specialty;
   const isEnglish = String(language).toLowerCase().startsWith("en");
@@ -195,6 +196,7 @@ export function buildClinicalFallbackAnalysis({
       : [],
     moduleId
   );
+  const registeredRedFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean).map(String).filter((s) => s.trim()) : [];
 
   const bbsAppliedVal = bbsNumFromApplied ?? parseNumberMetric(combinedText, /BBS\s*[:=]?\s*(\d{1,2})/i);
   const fallRiskAlertPt = (bbsAppliedVal !== null && bbsAppliedVal < 45)
@@ -311,7 +313,7 @@ export function buildClinicalFallbackAnalysis({
         `- Official 4-Domain ICF (b, s, d, e): ${cifFormatted}`,
         "",
         "2. SAFETY ALERTS (RED FLAGS / YELLOW FLAGS)",
-        `- ${redFlagEval.urgentReferral ? redFlagEval.bannerMessage : "No immediate acute Red Flags detected in structured text; maintain continuous monitoring of vital signs, neurological status, and load response."}`,
+        `- ${redFlagEval.urgentReferral ? redFlagEval.bannerMessage : (registeredRedFlags.length > 0 ? `Recorded Red Flags: ${registeredRedFlags.join(", ")}. Maintain continuous monitoring of vital signs, neurological status, and load response.` : "No immediate acute Red Flags detected in structured text; maintain continuous monitoring of vital signs, neurological status, and load response.")}`,
         ...(fallRiskAlertEn ? [`- ${fallRiskAlertEn}`] : []),
         "",
         "3. RECOMMENDED CLINICAL TESTS & VALIDATED SCALES",
@@ -342,7 +344,7 @@ export function buildClinicalFallbackAnalysis({
         `- Classificação CIF (b, s, d, e): ${cifFormatted}`,
         "",
         "# Alertas de segurança",
-        `- ${redFlagEval.urgentReferral ? redFlagEval.bannerMessage : "Sem Red Flags agudas explícitas no resumo textual; monitorar resposta sintomática, sinais vitais e sinais neurológicos durante toda a evolução."}`,
+        `- ${redFlagEval.urgentReferral ? redFlagEval.bannerMessage : (registeredRedFlags.length > 0 ? `Red Flags registradas: ${registeredRedFlags.join(", ")}. Monitorar resposta sintomática, sinais vitais e sinais neurológicos durante toda a evolução.` : "Sem Red Flags agudas explícitas no resumo textual; monitorar resposta sintomática, sinais vitais e sinais neurológicos durante toda a evolução.")}`,
         ...(fallRiskAlertPt ? [`- ${fallRiskAlertPt}`] : []),
         "",
         "# Evidência científica",
