@@ -55,6 +55,11 @@ export function formatScaleScore(s) {
   return safeText(score);
 }
 
+export function sessaoLabel(n) {
+  const v = Number(n) || 0;
+  return `${v} ${v === 1 ? "sessão" : "sessões"}`;
+}
+
 export function formatDateBR(value) {
   if (value === null || value === undefined || value === "") return "—";
   const s = String(value).trim();
@@ -316,7 +321,7 @@ export function buildSessionFieldRows(log = {}) {
     ? log.sessionScales
     : (log.escalaData ? [log.escalaData] : []);
   if (scales.length) {
-    rows.push(["Escalas", scales.map(s => `${s.shortName || s.scaleName || s.scale || ""}: ${s.pct !== undefined ? `${s.pct}%` : (s.score ?? "")}${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")]);
+    rows.push(["Escalas", scales.map(s => `${s.shortName || s.scaleName || s.scale || ""}: ${formatScaleScore(s)}${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")]);
   }
   const vitals = [];
   if (log.pa) vitals.push(`PA ${log.pa}`);
@@ -629,7 +634,7 @@ export function buildReferralSummary(unifiedRecord, targetSpecialty = "Equipe M�
   const pt = unifiedRecord?.patient || {};
   const conditions = (unifiedRecord?.conditions || []).map(c => `${c.label} (${c.sourceTitle})`);
   const flags = (unifiedRecord?.activeRedFlags || []).map(f => `${f.flag} [${f.sourceTitle}]`);
-  const specs = (unifiedRecord?.specialties || []).map(s => `${s.title}: ${s.logs?.length || 0} sessão(ões), EVA ${formatEva(s.evaMov)}`);
+  const specs = (unifiedRecord?.specialties || []).map(s => `${s.title}: ${sessaoLabel(s.logs?.length || 0)}, EVA ${formatEva(s.evaMov)}`);
 
   return [
     `RESUMO CLÍNICO PARA ENCAMINHAMENTO — SASYRA`,

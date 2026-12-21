@@ -1,6 +1,6 @@
 import { groupCifByDomain } from "../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site.js";
-import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, safeList, safeText, sanitizeAiForReport } from "../core/reports/reportSanitizer.js";
+import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, safeList, safeText, sanitizeAiForReport, sessaoLabel } from "../core/reports/reportSanitizer.js";
 
 /**
  * Formata telefone brasileiro para link oficial `wa.me/` (apenas dígitos com DDI 55).
@@ -240,7 +240,7 @@ export function buildReportWhatsAppText({
     const last = safeLogs[0];
     lines.push(
       "",
-      `*Última Evolução (${safeLogs.length} sessão(ões)):* ${formatDateBR(last.data || last.date)} — EVA ${formatEva(last.eva)}${last.resposta ? ` · ${last.resposta}` : ""}`
+      `*Última Evolução (${sessaoLabel(safeLogs.length)}):* ${formatDateBR(last.data || last.date)} — EVA ${formatEva(last.eva)}${last.resposta ? ` · ${last.resposta}` : ""}`
     );
     const lastProcs = safeList(last?.procedimentos, "");
     if (lastProcs) lines.push(`*Procedimentos:* ${lastProcs}`);
