@@ -242,12 +242,17 @@ async function callDeepSeek({ apiKey, model, messages, maxTokens, patientInfo, f
   const anonymizedMessages = anonymizeMessagesForExternalAI(messages || [], knownPii);
 
   const deepseekModel = model || "deepseek-chat";
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(60000)
+      : undefined;
   const res = await fetchImpl("https://api.deepseek.com/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
+    ...(signal ? { signal } : {}),
     body: JSON.stringify({
       model: deepseekModel,
       max_tokens: maxTokens,
@@ -420,7 +425,8 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         const model =
           candidate.provider === "gemini"
             ? (body.model?.startsWith("gemini") ? body.model : GEMINI_PRIMARY_MODEL)
-            : (body.model || "deepseek-chat");
+            : "deepseek-chat";
+        const providerStartedAt = Date.now();
         try {
           const res =
             candidate.provider === "gemini"
@@ -447,10 +453,10 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           }
           // Resposta vazia/inválida NÃO interrompe: tenta o próximo provedor.
           lastErr = new Error(`${candidate.provider} retornou conteúdo vazio/inválido`);
-          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, textLength: res?.text?.length || 0 }));
+          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, model, specialty: body?.specialty || null, elapsedMs: Date.now() - providerStartedAt, textLength: res?.text?.length || 0 }));
         } catch (err) {
           lastErr = err;
-          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, specialty: body?.specialty || null, moduleId: body?._moduleId || null, status: err?.status || null, message: err?.message || "" }));
+          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, model, specialty: body?.specialty || null, moduleId: body?._moduleId || null, elapsedMs: Date.now() - providerStartedAt, status: err?.status || null, timeout: err?.name === "TimeoutError" || err?.name === "AbortError", message: err?.message || "" }));
           if (err.status === 429 && providers.length === 1) break;
         }
       }
