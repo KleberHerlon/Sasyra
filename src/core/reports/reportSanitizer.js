@@ -62,23 +62,73 @@ const CLINICAL_TERM_EN = {
   "Alterado": "Altered",
   "Presente": "Present",
   "Ausente": "Absent",
-  // Pain / interpretations
+  // Pain / interpretations / risk / support / professions / BMI
+  "Dor": "Pain",
   "Dor leve": "Mild pain",
   "Dor moderada": "Moderate pain",
   "Dor intensa": "Severe pain",
   "Dor insuportável": "Unbearable pain",
   "Excelente": "Excellent",
   "Moderado": "Moderate",
+  "Moderada": "Moderate",
+  "Leve": "Mild",
+  "Grave": "Severe",
+  "Severo": "Severe",
+  "Severa": "Severe",
   "Ruim": "Poor",
   "Muito ruim": "Very poor",
   "Incapacidade mínima": "Minimal disability",
   "Incapacidade moderada": "Moderate disability",
   "Incapacidade severa": "Severe disability",
   "Incapacidade grave": "Crippling disability",
+  "Sem rebaixamento": "No impairment",
   "Sem rebaixamento do nível de consciência": "No impairment of consciousness",
   "Rebaixamento moderado do nível de consciência": "Moderate impairment of consciousness",
   "Rebaixamento grave do nível de consciência": "Severe impairment of consciousness",
   "Coma": "Coma",
+  "Baixo risco": "Low risk",
+  "Baixo risco de queda": "Low fall risk",
+  "Baixo risco de sarcopenia": "Low sarcopenia risk",
+  "Baixo risco de TEA": "Low ASD risk",
+  "Médio risco": "Moderate risk",
+  "Médio risco de queda": "Moderate fall risk",
+  "Risco moderado": "Moderate risk",
+  "Alto risco": "High risk",
+  "Alto risco de queda": "High fall risk",
+  "Alto risco de sarcopenia": "High sarcopenia risk",
+  "Risco elevado": "High risk",
+  "Risco elevado de lesão": "High injury risk",
+  "Sem suporte": "No support",
+  "Com suporte": "With support",
+  "Fisioterapeuta": "Physical Therapist",
+  "Fisioterapeuta Responsável": "Responsible Physical Therapist",
+  "Sobrepeso": "Overweight",
+  "Obesidade": "Obesity",
+  "Obesidade Grau I": "Obesity Class I",
+  "Obesidade Grau II": "Obesity Class II",
+  "Obesidade Grau III": "Obesity Class III",
+  "Abaixo do peso": "Underweight",
+  "Independente": "Independent",
+  "Dependente": "Dependent",
+  "Supervisão": "Supervision",
+  "Melhora": "Improvement",
+  "Melhora importante": "Significant improvement",
+  "Melhora leve": "Mild improvement",
+  "Sem mudança": "No change",
+  "Piora": "Worsening",
+  "Piora leve": "Mild worsening",
+  "Piora importante": "Significant worsening",
+  "Estável": "Stable",
+  "Nenhum": "None",
+  "Nenhuma": "None",
+  "Não informado": "Not provided",
+  "Sim": "Yes",
+  "Não": "No",
+  "Equilíbrio ácido-base": "Acid-base balance",
+  "Pressão de distensão": "Driving pressure",
+  "Índice de Tobin": "Tobin index",
+  "Complacência": "Compliance",
+  "Relação PaO2/FiO2": "PaO2/FiO2 ratio",
   // Body regions
   "Cabeça": "Head",
   "Cervical": "Cervical",
@@ -111,17 +161,29 @@ const CLINICAL_TERM_EN = {
   "Pé E": "Left Foot",
 };
 
+export function formatEnNumericText(value, language = "pt-BR") {
+  if (value === null || value === undefined) return value;
+  if (!isEnglishLang(language)) return value;
+  return String(value).replace(/(\d),(\d)/g, "$1.$2");
+}
+
 export function translateClinicalTerm(value, language = "pt-BR") {
   if (value === null || value === undefined) return value;
   if (!isEnglishLang(language)) return value;
   const s = String(value).trim();
   if (!s) return value;
   if (CLINICAL_TERM_EN[s]) return CLINICAL_TERM_EN[s];
-  // Partial / case-insensitive common results
+  // Partial / case-insensitive common results & classifications
   if (/^positivo\b/i.test(s)) return s.replace(/^positivo/i, "Positive");
   if (/^negativo\b/i.test(s)) return s.replace(/^negativo/i, "Negative");
   if (/^inconclusivo\b/i.test(s)) return s.replace(/^inconclusivo/i, "Inconclusive");
-  return value;
+  if (/^sem rebaixamento\b/i.test(s)) return "No impairment of consciousness";
+  if (/^baixo risco\b/i.test(s)) return s.replace(/^baixo risco/i, "Low risk");
+  if (/^m[eé]dio risco\b/i.test(s)) return s.replace(/^m[eé]dio risco/i, "Moderate risk");
+  if (/^alto risco\b/i.test(s)) return s.replace(/^alto risco/i, "High risk");
+  if (/^sem suporte\b/i.test(s)) return s.replace(/^sem suporte/i, "No support");
+  if (/^(\d+)\s*anos?$/i.test(s)) return s.replace(/^(\d+)\s*anos?$/i, "$1 years");
+  return formatEnNumericText(value, language);
 }
 
 export function translateCifHeading(heading = "", language = "pt-BR") {
@@ -149,7 +211,7 @@ export function sanitizeGlasgowInText(text, correctGcsScore = null) {
     : 15;
 
   return text.replace(
-    /\b(Escala\s+de\s+Coma\s+de\s+Glasgow|Glasgow\s+Coma\s+Scale|Glasgow|GCS)\b(\s*(?:\([A-Za-z]+\))?\s*[:=\-]?\s*)(\d{1,3})(\s*\/\s*(\d{1,3}))?(\s*(?:pts?|pontos))?/gi,
+    /\b(Escala\s+de\s+Coma\s+de\s+Glasgow|Glasgow\s+Coma\s+Scale|Glasgow|GCS)\b(\s*(?:\([A-Za-z]+\))?\s*(?:de\s+|[:=\-]?\s*))(\d{1,3})(\s*\/\s*(\d{1,3}))?(\s*(?:pts?|pontos))?/gi,
     (full, label, sep, rawNum, slashPart, rawDenom, ptsSuffix) => {
       const n = Number(rawNum);
       const denom = rawDenom != null ? Number(rawDenom) : null;
@@ -200,8 +262,18 @@ export function formatEva(eva) {
 // senão percentual quando disponível (ex.: ODI 40%), senão o valor bruto.
 export function formatScaleScore(s) {
   if (!s) return "—";
-  if (s.scoreDisplay) return s.scoreDisplay;
+  if (s.scoreDisplay) return sanitizeGlasgowInText(s.scoreDisplay);
   const score = s.score ?? s.raw;
+  const isGcs = s.scale === "gcs" || s.shortName === "GCS" || /glasgow/i.test(s.name || s.scaleName || "");
+  if (isGcs && score != null && score !== "" && Number.isFinite(Number(score))) {
+    const clamped = Math.min(15, Math.max(3, Math.round(Number(score))));
+    return `${clamped}/15`;
+  }
+  const isAses = s.scale === "ases" || s.shortName === "ASES" || /\bases\b/i.test(s.name || s.scaleName || "");
+  const maxRaw = s.maxRaw ?? (isAses ? 58 : null);
+  if (s.pct != null && s.pct !== "" && score != null && score !== "" && maxRaw != null) {
+    return `${s.pct}% (${score}/${maxRaw} pts)`;
+  }
   const max = s.max != null ? s.max : lookupScaleMax(s);
   if (max != null && score != null && score !== "") return `${score}/${max}`;
   if (s.pct != null && s.pct !== "") return `${s.pct}%`;
@@ -612,10 +684,10 @@ export function buildModuleReportHTML({
     [en ? "Name" : "Nome", safeText(pt.nome || patientName)],
     pt.dataNasc ? [en ? "Date of Birth" : "Nascimento", formatDateBR(pt.dataNasc, language)] : null,
     pt.sexo ? [en ? "Sex" : "Sexo", safeText(translateClinicalTerm(pt.sexo, language))] : null,
-    pt.profissao ? [en ? "Occupation" : "Profissão", safeText(pt.profissao)] : null,
+    pt.profissao ? [en ? "Occupation" : "Profissão", safeText(translateClinicalTerm(pt.profissao, language))] : null,
     pt.convenio ? [en ? "Insurance" : "Convênio", safeText(pt.convenio)] : null,
     pt.peso ? [en ? "Weight" : "Peso", `${safeText(formatDecimalBR(pt.peso, 1, language))} kg`] : null,
-    pt.altura ? [en ? "Height" : "Altura", `${safeText(pt.altura)} cm`] : null,
+    pt.altura ? [en ? "Height" : "Altura", `${safeText(formatEnNumericText(pt.altura, language))} cm`] : null,
     imcValue ? [en ? "BMI" : "IMC", imcValue] : null,
   ].filter(Boolean);
 
@@ -627,7 +699,8 @@ export function buildModuleReportHTML({
       </div>
     </div>`;
 
-  const cleanTextField = (val) => sanitizeGlasgowInText(val, resolvedGcs);
+  const cleanTextField = (val) => formatEnNumericText(sanitizeGlasgowInText(val, resolvedGcs), language);
+  const trField = (val) => cleanTextField(translateClinicalTerm(val, language));
   const anamneseItems = [
     cd.queixa ? `<p><strong>${en ? "Chief Complaint" : "Queixa Principal"}:</strong> ${escapeHtml(cleanTextField(cd.queixa))}</p>` : "",
     cd.hda ? `<p><strong>${en ? "History of Present Illness (HPI)" : "História da Doença Atual (HDA)"}:</strong> ${escapeHtml(cleanTextField(cd.hda))}</p>` : "",
@@ -664,15 +737,15 @@ export function buildModuleReportHTML({
   const specialTestRows = extractSpecialTestsRows(cd.tests, language);
 
   const examFindingsHtml = Array.isArray(cd.examFindings) && cd.examFindings.length > 0
-    ? `<div class="report-block"><h2>${en ? "Vital Signs & Measurements" : "Sinais Vitais e Medidas"}</h2><table><tbody>${cd.examFindings.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="report-block"><h2>${en ? "Vital Signs & Measurements" : "Sinais Vitais e Medidas"}</h2><table><tbody>${cd.examFindings.map(([k, v]) => `<tr><td><strong>${escapeHtml(translateClinicalTerm(k, language))}</strong></td><td>${escapeHtml(safeText(trField(v)))}</td></tr>`).join("")}</tbody></table></div>`
     : "";
 
   const gasometriaHtml = Array.isArray(cd.gasometria) && cd.gasometria.length > 0
-    ? `<div class="report-block"><h2>${en ? "Arterial Blood Gas" : "Gasometria"}</h2><table><tbody>${cd.gasometria.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="report-block"><h2>${en ? "Arterial Blood Gas" : "Gasometria"}</h2><table><tbody>${cd.gasometria.map(([k, v]) => `<tr><td><strong>${escapeHtml(translateClinicalTerm(k, language))}</strong></td><td>${escapeHtml(safeText(trField(v)))}</td></tr>`).join("")}</tbody></table></div>`
     : "";
 
   const ventilacaoHtml = Array.isArray(cd.ventilacao) && cd.ventilacao.length > 0
-    ? `<div class="report-block"><h2>${en ? "Mechanical Ventilation" : "Ventilação Mecânica"}</h2><table><tbody>${cd.ventilacao.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="report-block"><h2>${en ? "Mechanical Ventilation" : "Ventilação Mecânica"}</h2><table><tbody>${cd.ventilacao.map(([k, v]) => `<tr><td><strong>${escapeHtml(translateClinicalTerm(k, language))}</strong></td><td>${escapeHtml(safeText(trField(v)))}</td></tr>`).join("")}</tbody></table></div>`
     : "";
 
   const examHtml = (examTableRows.length > 0 || specialTestRows.length > 0)

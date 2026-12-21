@@ -33,11 +33,12 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     globalThis.localStorage = createMemoryStorage();
   });
 
-  it("1) Isolamento de análise IA: paciente novo não herda análise de outro paciente nos 3 módulos", () => {
+  it("1) Isolamento de análise IA: paciente novo e avaliação nova não herdam análise antiga", () => {
     const sampleAnalysis = "# Resumo do caso\n- Dor lombar crônica.\n\n# Conduta e plano de tratamento\n- Controle motor.";
     for (const mod of ["ortopedica", "neuro", "cardiorespiratorio"]) {
-      saveAIAnalysisResult(mod, "patient-A", sampleAnalysis);
-      expect(readSavedAIAnalysis(mod, "patient-A")).toBe(sampleAnalysis);
+      saveAIAnalysisResult(mod, "patient-A", sampleAnalysis, { assessmentId: 101 });
+      expect(readSavedAIAnalysis(mod, "patient-A", null, 101)).toBe(sampleAnalysis);
+      expect(readSavedAIAnalysis(mod, "patient-A", null, 202)).toBe("");
       expect(readSavedAIAnalysis(mod, "patient-B-novo")).toBe("");
       expect(readSavedAIAnalysis(mod, "")).toBe("");
     }
@@ -72,8 +73,8 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     expect(calc.raw).toBe(40);
     expect(calc.maxRaw).toBe(58);
     expect(calc.pct).toBe(69);
-    const asesSaved = { scale: "ases", shortName: "ASES", scaleName: "ASES (American Shoulder and Elbow Surgeons)", raw: 40, max: null, pct: 69, interpretation: "Moderado" };
-    expect(formatScaleScore(asesSaved)).toBe("69%");
+    const asesSaved = { scale: "ases", shortName: "ASES", scaleName: "ASES (American Shoulder and Elbow Surgeons)", raw: 40, max: null, maxRaw: 58, pct: 69, interpretation: "Moderado" };
+    expect(formatScaleScore(asesSaved)).toBe("69% (40/58 pts)");
 
     const html = buildModuleReportHTML({
       moduleLabel: "Fisioterapia Ortopédica",
@@ -81,7 +82,7 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
       scales: [nprsNew, asesSaved],
     });
     expect(html).toContain("8/10");
-    expect(html).toContain("69%");
+    expect(html).toContain("69% (40/58 pts)");
     expect(html).not.toContain("null%");
   });
 
@@ -108,32 +109,40 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
         patients: [{ id: 101, nome: "Maria Fernanda Oliveira" }],
         onNavigateToPatient: () => {},
         onNavigate: () => {},
+        initialView: "month",
       })
     );
     expect(html).toContain("Maria Fernanda Oliveira");
     expect(html).toContain("title=\"Maria Fernanda Oliveira (09:00–09:50)\"");
+    expect(html).toContain("minmax(0, 1fr)");
   });
 
-  it("5) Neuro Express legado: GCS/Glasgow > 15 em texto salvo é exibido <= 15/15 sem reescrever o registro original", () => {
+  it("5) Neuro Express legado: GCS/Glasgow > 15 (ex. 'GCS 26 pontos') é exibido <= 15/15 sem reescrever o registro original", () => {
     const originalRecord = {
       queixa: "AVE isquêmico com Glasgow 18/15 na admissão e GCS: 20 em evolução antiga",
       evolucao: "Paciente estável, Escala de Coma de Glasgow: 17 pontos.",
+      achado: "GCS 26 pontos na triagem express",
     };
     const sanitized = sanitizeGlasgowInText(originalRecord.queixa, 14);
     expect(sanitized).toContain("Glasgow 14/15");
     expect(sanitized).toContain("GCS: 14/15");
     expect(sanitized).not.toMatch(/18\/15|20/);
+    expect(sanitizeGlasgowInText(originalRecord.achado, 15)).toBe("GCS 15/15 pontos na triagem express");
     // Registro original intacto
     expect(originalRecord.queixa).toContain("18/15");
+    expect(originalRecord.achado).toContain("26 pontos");
 
     const html = buildModuleReportHTML({
       moduleLabel: "Neurofuncional",
       patientName: "Carlos Neuro",
-      clinicalData: { queixa: originalRecord.queixa },
-      scales: [{ scale: "gcs", shortName: "GCS", score: 15, max: 15, classification: "Sem rebaixamento do nível de consciência" }],
+      clinicalData: {
+        queixa: originalRecord.queixa,
+        examFindings: [["Achados", originalRecord.achado]],
+      },
+      scales: [{ scale: "gcs", shortName: "GCS", score: 26, max: 26, classification: "Sem rebaixamento do nível de consciência" }],
       logs: [{ data: "2026-12-20", eva: 2, evolucao: originalRecord.evolucao }],
     });
-    expect(html).not.toMatch(/Glasgow\s*1[6-9]|Glasgow\s*20|18\/15|17\s*pontos/i);
+    expect(html).not.toMatch(/Glasgow\s*1[6-9]|Glasgow\s*2\d|GCS\s*26|18\/15|17\s*pontos/i);
     expect(html).toContain("15/15");
   });
 
@@ -148,14 +157,21 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
 
     const commonArgs = {
       patientName: "Alice Smith",
-      patient: { nome: "Alice Smith", dataNasc: "1990-05-10", sexo: "Feminino", peso: 65.5, altura: 170 },
+      patient: { nome: "Alice Smith", dataNasc: "1990-05-10", sexo: "Feminino", profissao: "Fisioterapeuta", peso: 65.5, altura: "1,72" },
       professional: { nome: "Dr. Bob", crefito: "CREFITO-12345" },
       clinicalData: {
         queixa: "Shoulder pain",
         tests: { fingerToNose: "Positivo", neer: "Positivo" },
+        gasometria: [["Equilíbrio ácido-base", "Normal (pH 7,42)"]],
+        examFindings: [["Suporte", "Sem suporte"]],
       },
       pain: { evaMov: 7, evaRep: 2, localDor: ["Ombro D"] },
-      scales: [{ scale: "nprs", shortName: "NPRS", raw: 7, max: 10, classification: "Dor intensa" }],
+      scales: [
+        { scale: "nprs", shortName: "NPRS", raw: 7, max: 10, classification: "Dor intensa" },
+        { scale: "ases", shortName: "ASES", raw: 40, maxRaw: 58, pct: 69, classification: "Moderado" },
+        { scale: "gcs", shortName: "GCS", score: 15, max: 15, classification: "Sem rebaixamento" },
+        { scale: "bbs", shortName: "BBS", score: 52, max: 56, classification: "Baixo risco" },
+      ],
       cifList: [{ code: "b28016", qualifier: "2", formatted: "b28016.2", desc: "Pain in joints" }],
       logs: [{ data: "2026-12-21", eva: 5, procedimentos: ["Mobilization"], resposta: "Normal", evolucao: "Improved ROM" }],
       aiRes: "# Clinical Summary\n- Shoulder impingement.",
@@ -166,13 +182,19 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     expect(htmlEn).toContain("Patient Information");
     expect(htmlEn).toContain("05/10/1990");
     expect(htmlEn).toContain("65.5 kg");
+    expect(htmlEn).toContain("1.72 cm");
+    expect(htmlEn).toContain("7.42");
     expect(htmlEn).toContain("Finger-to-Nose Test");
     expect(htmlEn).toContain("Neer Impingement Test");
     expect(htmlEn).toContain("Positive");
     expect(htmlEn).toContain("Right Shoulder");
     expect(htmlEn).toContain("Severe pain");
+    expect(htmlEn).toContain("Moderate");
+    expect(htmlEn).toContain("No impairment");
+    expect(htmlEn).toContain("Low risk");
+    expect(htmlEn).toContain("No support");
     expect(htmlEn).toContain(escapeHtml(AI_CLINICAL_DISCLAIMER_EN));
-    expect(htmlEn).not.toMatch(/Dados do Paciente|Avaliação da Dor|Histórico de Sessões|Fisioterapeuta Responsável|Nenhum sinal de alerta|Sistema de Assistência|Documento gerado em/);
+    expect(htmlEn).not.toMatch(/Moderado|Sem rebaixamento|Baixo risco|Sem suporte|7,42|1,72|Dados do Paciente|Avaliação da Dor|Histórico de Sessões|Fisioterapeuta Responsável|Nenhum sinal de alerta|Sistema de Assistência|Documento gerado em/);
 
     const waEn = buildReportWhatsAppText({ ...commonArgs, moduleLabel: "Orthopedic Physical Therapy", language: "en" });
     expect(waEn).toContain("Physical Therapy Report");

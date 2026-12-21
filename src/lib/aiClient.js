@@ -216,7 +216,7 @@ async function callProxy(payload, signal) {
  * crédito. Usada (a) na recuperação pós-falha e (b) ao ABRIR avaliação/relatório
  * para exibir a análise já existente.
  */
-export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = null, signal = null, maxAgeMs = null } = {}) {
+export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = null, assessmentId = null, signal = null, maxAgeMs = null } = {}) {
   try {
     const token = await getSupabaseAccessToken();
     const headers = { "Content-Type": "application/json" };
@@ -224,6 +224,7 @@ export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = nu
     const params = new URLSearchParams();
     if (moduleId) params.set("moduleId", moduleId);
     if (patientId != null && patientId !== "") params.set("patientId", String(patientId));
+    if (assessmentId != null && assessmentId !== "") params.set("assessmentId", String(assessmentId));
     const qs = params.toString();
     const res = await fetch(`/api/ai/latest${qs ? `?${qs}` : ""}`, {
       method: "GET",
@@ -249,6 +250,8 @@ export async function fetchLatestSavedAnalysis({ moduleId = null, patientId = nu
       outputTokens: 0,
       model: d.model || "recovered",
       recovered: true,
+      patientId: d.patientId ?? null,
+      assessmentId: d.assessmentId ?? null,
       quota: d.quota || null,
       createdAt: d.createdAt || null,
       serverNow: d.serverNow || null,

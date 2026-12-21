@@ -44,11 +44,11 @@ import { formatDisplayName } from "../components/ClinicalIcon";
 import { detectKB, detectMultipleKB, detectLocalDor, resolveKBWithTests } from "../utils/clinicalDetection";
 import { computeClinicalRecordHash, formatShortHash } from "../utils/integrityHash";
 import { getUnifiedPatientRecord, extractClinicalSnapshot, formatSnapshotForPrompt } from "../core/ehr/centralRecord";
-import { analyzeClinicalSnapshot } from "../core/ai/aiService";
+import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } from "../core/ai/aiService";
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -350,7 +350,8 @@ export default function Orthopedics({
     setDiagnosticoCinesio(a.diagnosticoCinesio || "");
     setAssessmentScales(Array.isArray(a.scales) ? a.scales : []);
     setSelectedCif(Array.isArray(a.selectedCif) ? a.selectedCif : []);
-    setAiRes(a.aiRes || a.impressaoClinica || "");
+    const cachedAi = a.aiRes || a.impressaoClinica || readSavedAIAnalysis("ortopedica", pid, null, a.id) || "";
+    setAiRes(cachedAi);
   };
 
   const resetAssessment = () => {
@@ -400,18 +401,50 @@ export default function Orthopedics({
   }, [pid, assessmentHistory]);
 
   // Ao abrir a avaliação/relatório, carrega a última análise já gravada no servidor
-  // (ai_analyses) para o paciente/módulo — exibe formatada SEM gerar e SEM consumir.
+  // (ai_analyses) para o paciente/avaliação/módulo — exibe formatada SEM gerar e SEM consumir.
   useEffect(() => {
     if (!pid) return;
     let active = true;
-    fetchLatestSavedAnalysis({ moduleId: "ortopedica", patientId: pid })
+    const targetAssessmentId = editingAssessmentIdRef.current;
+    const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+    const activeAssessment = targetAssessmentId != null
+      ? patientAssessments.find(a => a.id === targetAssessmentId)
+      : (patientAssessments.length > 0
+          ? [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0))[0]
+          : null);
+    fetchLatestSavedAnalysis({
+      moduleId: "ortopedica",
+      patientId: pid,
+      assessmentId: activeAssessment?.id ?? targetAssessmentId,
+    })
       .then((saved) => {
         if (!active || !saved?.text) return;
+        if (saved.patientId != null && String(saved.patientId) !== String(pid)) return;
+        if (
+          activeAssessment?.id != null &&
+          saved.assessmentId != null &&
+          String(saved.assessmentId) !== String(activeAssessment.id)
+        ) {
+          return;
+        }
+        // Se a avaliação ativa foi criada depois da análise retornada (e não tem aiRes próprio),
+        // essa análise pertence a uma avaliação anterior — não misturar no relatório atual.
+        const assessCreatedMs = activeAssessment?.createdAt
+          ? new Date(activeAssessment.createdAt).getTime()
+          : NaN;
+        const savedCreatedMs = saved.createdAt ? new Date(saved.createdAt).getTime() : NaN;
+        if (
+          Number.isFinite(assessCreatedMs) &&
+          Number.isFinite(savedCreatedMs) &&
+          savedCreatedMs < assessCreatedMs - 60000
+        ) {
+          return;
+        }
         setAiRes((prev) => (prev ? prev : saved.text));
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [pid]);
+  }, [pid, assessmentHistory]);
 
   useEffect(() => {
     if (!queixa) return;
@@ -654,10 +687,13 @@ export default function Orthopedics({
       const pushScale = (s) => {
         if (!s) return;
         const hasPctScore = s.pct != null && s.pct !== "" && s.max == null;
+        const isAses = s.scale === "ases" || s.shortName === "ASES" || /\bases\b/i.test(s.scaleName || "");
         appliedOrthoScales.push({
           name: s.scaleName || s.shortName || s.scale,
           score: hasPctScore ? s.pct : (s.raw ?? s.score ?? null),
           max: hasPctScore ? 100 : (s.max ?? null),
+          rawScore: s.raw ?? null,
+          rawMax: s.maxRaw ?? (isAses ? 58 : null),
           pct: s.pct ?? null,
           classification: s.interpretation || "",
         });
@@ -675,6 +711,7 @@ export default function Orthopedics({
         specialty: "ortopedica",
         language: i18n.language || "pt-BR",
         patientId: pid,
+        assessmentId: editingAssessmentIdRef.current,
         patientName: pt.nome,
         queixa,
         snapshot,
@@ -704,6 +741,18 @@ export default function Orthopedics({
       const text = result && typeof result.text === "string" ? result.text : "";
       setAiRes(text);
       setAiFallback(Boolean(result?.fallback));
+      if (text && pid) {
+        const activeAssessId = editingAssessmentIdRef.current;
+        saveAIAnalysisResult("ortopedica", pid, text, { model: result?.model, assessmentId: activeAssessId });
+        if (activeAssessId != null && !isTrialReadOnly()) {
+          const existingEntry = assessmentHistory.find(a => a.id === activeAssessId);
+          if (existingEntry) {
+            const updated = { ...existingEntry, aiRes: text, updatedAt: new Date().toISOString() };
+            setAssessmentHistory(prev => prev.map(a => (a.id === activeAssessId ? updated : a)));
+            onPersistAssessment?.(updated);
+          }
+        }
+      }
       if (text) {
         setAiToast(result?.fallback ? "Análise de contingência local gerada (sem IA) — nenhum crédito descontado." : "Análise por IA concluída!");
         setTimeout(() => setAiToast(null), 5000);
@@ -1676,7 +1725,9 @@ export default function Orthopedics({
               orthoScalesForReport.push({ name: en ? "Session Scale" : "Escala da Sessão", scoreDisplay: l.escalas, classification: l.data || l.date || "" });
             }
           });
-          const profRole = PROF_LABELS[user?.prof] || user?.prof || (en ? "Physical Therapist" : "Fisioterapeuta");
+          const profRole = en
+            ? (user?.prof === "fisio" ? "Physical Therapist" : translateClinicalTerm(user?.prof || "Physical Therapist", lang))
+            : (PROF_LABELS[user?.prof] || user?.prof || "Fisioterapeuta");
           return (
           <Section title={en ? "Orthopedic Clinical Report" : "Relatório Clínico Ortopédico"} icon={<BarChart3 size={15} strokeWidth={1.75} />}>
             {!user?.crefito && (
@@ -1707,9 +1758,9 @@ export default function Orthopedics({
                     [en ? "Date of birth" : "Data de nascimento", formatDateBR(pt.dataNasc, lang)],
                     [en ? "Sex" : "Sexo", safeText(translateClinicalTerm(pt.sexo, lang))],
                     [en ? "Laterality" : "Lateralidade", safeText(translateClinicalTerm(pt.lateralidade, lang))],
-                    [en ? "Occupation" : "Profissão", safeText(pt.profissao)],
+                    [en ? "Occupation" : "Profissão", safeText(translateClinicalTerm(pt.profissao, lang))],
                     [en ? "Insurance" : "Convênio", safeText(pt.convenio)],
-                    [en ? "Age" : "Idade", calcIdade],
+                    [en ? "Age" : "Idade", translateClinicalTerm(calcIdade, lang)],
                   ].map(([k, v]) => (
                     <div key={k} style={{ display: "flex", gap: 4 }}>
                       <span style={{ fontWeight: 700, color: "#7C8FA6", fontSize: 11 }}>{k}:</span>
@@ -1718,8 +1769,8 @@ export default function Orthopedics({
                   ))}
                 </div> {(pt.peso || pt.altura) && (
                   <div style={{ display: "flex", gap: 16, marginTop: 8, fontSize: 12 }}> {pt.peso && <span><strong style={{ color: "#7C8FA6" }}>{en ? "Weight" : "Peso"}:</strong> {formatDecimalBR(pt.peso, 1, lang)} kg</span>}
-                    {pt.altura && <span><strong style={{ color: "#7C8FA6" }}>{en ? "Height" : "Altura"}:</strong> {pt.altura} cm</span>}
-                    {imc && <span><strong style={{ color: "#7C8FA6" }}>{en ? "BMI" : "IMC"}:</strong> {formatDecimalBR(imc.value, 1, lang)} ({imc.l})</span>}
+                    {pt.altura && <span><strong style={{ color: "#7C8FA6" }}>{en ? "Height" : "Altura"}:</strong> {formatEnNumericText(pt.altura, lang)} cm</span>}
+                    {imc && <span><strong style={{ color: "#7C8FA6" }}>{en ? "BMI" : "IMC"}:</strong> {formatDecimalBR(imc.value, 1, lang)} ({translateClinicalTerm(imc.l, lang)})</span>}
                   </div>
                 )}
               </div> {queixa && (

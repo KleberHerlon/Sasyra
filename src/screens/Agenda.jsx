@@ -571,8 +571,8 @@ function MonthCell({ date, appointments, onApptClick, onApptOpen, onDrop }) {
   );
 }
 
-export default function Agenda({ patients, onNavigateToPatient, onNavigate }) {
-  const [view, setView] = useState("week");
+export default function Agenda({ patients, onNavigateToPatient, onNavigate, initialView = "week" }) {
+  const [view, setView] = useState(initialView);
   const [refDate, setRefDate] = useState(new Date());
   const [appointments, setAppointments] = useState(() => {
     try { return JSON.parse(localStorage.getItem("sasyra_appointments") || "[]"); }
