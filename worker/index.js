@@ -544,41 +544,36 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         }
         const patientId = url.searchParams.get("patientId");
         const moduleId = url.searchParams.get("moduleId");
-        const numericPid = Number(patientId);
+        const assessmentId = url.searchParams.get("assessmentId");
+        const hasPatientParam = patientId != null && String(patientId).trim() !== "";
+        const numericPid = hasPatientParam ? Number(patientId) : null;
+        const hasAssessmentParam = assessmentId != null && String(assessmentId).trim() !== "";
+        const noStoreHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
 
-        // Preferência: mesma module_id (+ patient_id se numérico). Como registros
-        // antigos têm patient_id NULL, não excluímos por patient_id — filtramos por
-        // module_id e, se houver patient_id numérico, priorizamos via ordenação.
-        let query = supabaseAdmin
-          .from("ai_analyses")
-          .select("id, patient_id, module_id, model, response_text, created_at")
-          .eq("user_id", userData.user.id)
-          .order("created_at", { ascending: false })
-          .limit(1);
-        if (moduleId) {
-          query = query.eq("module_id", moduleId);
+        if (hasPatientParam && (!Number.isInteger(numericPid) || numericPid <= 0)) {
+          return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
         }
-        if (Number.isInteger(numericPid) && numericPid > 0) {
-          query = query.eq("patient_id", numericPid);
-        }
-        let { data: rows, error } = await query;
-        if (error) {
-          rows = null;
-        }
-        // Fallback: se filtrou por patient_id e nada veio, busca só por module_id.
-        if ((!Array.isArray(rows) || rows.length === 0) && Number.isInteger(numericPid) && numericPid > 0) {
-          let fb = supabaseAdmin
+
+        const runLatestQuery = async (withAssessmentFilter) => {
+          let query = supabaseAdmin
             .from("ai_analyses")
             .select("id, patient_id, module_id, model, response_text, created_at")
             .eq("user_id", userData.user.id)
             .order("created_at", { ascending: false })
             .limit(1);
-          if (moduleId) fb = fb.eq("module_id", moduleId);
-          const fbRes = await fb;
-          rows = fbRes.data;
-          error = fbRes.error;
+          if (moduleId) query = query.eq("module_id", moduleId);
+          if (hasPatientParam) query = query.eq("patient_id", numericPid);
+          if (withAssessmentFilter && hasAssessmentParam) {
+            query = query.eq("assessment_id", String(assessmentId));
+          }
+          return await query;
+        };
+
+        let { data: rows, error } = await runLatestQuery(hasAssessmentParam);
+        // Se a coluna assessment_id ainda não existir no schema, repete mantendo patient_id + module_id.
+        if (error && hasAssessmentParam) {
+          ({ data: rows, error } = await runLatestQuery(false));
         }
-        const noStoreHeaders = { ...corsHeaders, "Cache-Control": "no-store" };
         if (error || !Array.isArray(rows) || rows.length === 0) {
           return jsonResponse({ found: false, serverNow: new Date().toISOString() }, 200, noStoreHeaders);
         }
@@ -590,6 +585,8 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             responseText: row.response_text || "",
             model: row.model || null,
             moduleId: row.module_id || null,
+            patientId: row.patient_id ?? null,
+            assessmentId: row.assessment_id ?? null,
             createdAt: row.created_at || null,
             serverNow: new Date().toISOString(),
             quota,

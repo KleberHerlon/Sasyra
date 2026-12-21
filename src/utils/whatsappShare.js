@@ -1,6 +1,6 @@
 import { groupCifByDomain } from "../data/cifEngine.js";
-import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site.js";
-import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, safeList, safeText, sanitizeAiForReport, sessaoLabel } from "../core/reports/reportSanitizer.js";
+import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site.js";
+import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, isEnglishLang, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer.js";
 
 /**
  * Formata telefone brasileiro para link oficial `wa.me/` (apenas dígitos com DDI 55).
@@ -190,76 +190,97 @@ export function buildReportWhatsAppText({
   aiRes = "",
   professional = null,
   canExportFullReport = true,
+  language = "pt-BR",
+  gcsScore = null,
 } = {}) {
+  const en = isEnglishLang(language);
+  const locale = en ? "en-US" : "pt-BR";
   const cd = clinicalData || {};
-  const profName = safeText(professional?.nome, "Fisioterapeuta Responsável");
+  const profName = safeText(professional?.nome, en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável");
   const profCrefito = professional?.crefito
     ? ` · ${professional.crefito}`
-    : " · CREFITO não informado";
-
-  const lines = [
-    `*SASYRA — Relatório Fisioterapêutico (${safeText(moduleLabel)})*`,
-    `*Paciente:* ${safeText(patientName)}`,
-    `*Data:* ${new Date().toLocaleDateString("pt-BR")}`,
-  ];
-
-  if (cd.queixa) lines.push(`*Queixa Principal:* ${cd.queixa}`);
-  if (cd.diagnosticoCinesio) lines.push(`*Diagnóstico Cinesioterapêutico:* ${cd.diagnosticoCinesio}`);
-  lines.push(`*Dor (EVA):* Movimento ${formatEva(pain?.evaMov)} | Repouso ${formatEva(pain?.evaRep)}`);
-
-  if ((pain?.localDor || []).length > 0) {
-    lines.push(`*Localização:* ${safeList(pain.localDor)}`);
-  }
-
-  const testRows = extractSpecialTestsRows(cd.tests);
-  if (testRows.length > 0) {
-    lines.push(`*Testes Especiais:* ${testRows.slice(0, 6).map((t) => `${t.name}: ${t.result}`).join("; ")}`);
-  }
+    : (en ? " · License not provided" : " · CREFITO não informado");
 
   const safeScales = Array.isArray(scales) ? scales.filter(Boolean) : [];
+  const resolvedGcs = gcsScore != null
+    ? gcsScore
+    : (() => {
+        const gcsEntry = safeScales.find(s => s?.scale === "gcs" || s?.shortName === "GCS" || /glasgow/i.test(s?.name || s?.scaleName || ""));
+        return gcsEntry ? (gcsEntry.score ?? gcsEntry.raw ?? null) : null;
+      })();
+
+  const lines = [
+    `*SASYRA — ${en ? "Physical Therapy Report" : "Relatório Fisioterapêutico"} (${safeText(moduleLabel)})*`,
+    `*${en ? "Patient" : "Paciente"}:* ${safeText(patientName)}`,
+    `*${en ? "Date" : "Data"}:* ${new Date().toLocaleDateString(locale)}`,
+  ];
+
+  if (cd.queixa) lines.push(`*${en ? "Chief Complaint" : "Queixa Principal"}:* ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}`);
+  if (cd.diagnosticoCinesio) lines.push(`*${en ? "Physical Therapy Diagnosis" : "Diagnóstico Cinesioterapêutico"}:* ${sanitizeGlasgowInText(cd.diagnosticoCinesio, resolvedGcs)}`);
+  lines.push(`*${en ? "Pain (VAS/NPRS)" : "Dor (EVA)"}:* ${en ? "Movement" : "Movimento"} ${formatEva(pain?.evaMov)} | ${en ? "Rest" : "Repouso"} ${formatEva(pain?.evaRep)}`);
+
+  if ((pain?.localDor || []).length > 0) {
+    const locs = (pain.localDor || []).map((l) => translateClinicalTerm(l, language));
+    lines.push(`*${en ? "Location" : "Localização"}:* ${safeList(locs)}`);
+  }
+
+  const testRows = extractSpecialTestsRows(cd.tests, language);
+  if (testRows.length > 0) {
+    lines.push(`*${en ? "Special Tests" : "Testes Especiais"}:* ${testRows.slice(0, 6).map((t) => `${t.name}: ${t.result}`).join("; ")}`);
+  }
+
   if (safeScales.length > 0) {
     const scaleLines = safeScales.map((s) => {
       const name = safeText(s.name || s.scaleName || s.shortName);
       const score = formatScaleScore(s);
-      const cls = s.classification || s.interpretation || s.level;
+      const rawCls = s.classification || s.interpretation || s.level;
+      const cls = rawCls ? translateClinicalTerm(rawCls, language) : "";
       return `• ${name}: ${score}${cls ? ` (${cls})` : ""}`;
     });
-    lines.push("", "*Escalas Clínicas Aplicadas:*", ...scaleLines);
+    lines.push("", `*${en ? "Applied Clinical Scales" : "Escalas Clínicas Aplicadas"}:*`, ...scaleLines);
   }
 
   const cifGroups = groupCifByDomain(Array.isArray(cifList) ? cifList : [], { maxTotal: 10 });
   if (cifGroups.length > 0) {
-    lines.push("", "*Classificação CIF (OMS):*");
+    lines.push("", `*${en ? "ICF Classification (WHO)" : "Classificação CIF (OMS)"}:*`);
     for (const grp of cifGroups) {
-      lines.push(`• *${grp.heading}:* ${grp.items.map((c) => `${c.formatted || c.code} (${safeText(c.label || c.desc)})`).join("; ")}`);
+      lines.push(`• *${translateCifHeading(grp.heading, language)}:* ${grp.items.map((c) => `${c.formatted || c.code} (${safeText(c.label || c.desc)})`).join("; ")}`);
     }
   }
 
   const safeLogs = Array.isArray(logs) ? logs : [];
   if (safeLogs.length > 0) {
     const last = safeLogs[0];
+    const resp = last.resposta ? translateClinicalTerm(last.resposta, language) : "";
     lines.push(
       "",
-      `*Última Evolução (${sessaoLabel(safeLogs.length)}):* ${formatDateBR(last.data || last.date)} — EVA ${formatEva(last.eva)}${last.resposta ? ` · ${last.resposta}` : ""}`
+      `*${en ? "Latest Progress" : "Última Evolução"} (${sessaoLabel(safeLogs.length, language)}):* ${formatDateBR(last.data || last.date, language)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(last.eva)}${resp ? ` · ${resp}` : ""}`
     );
     const lastProcs = safeList(last?.procedimentos, "");
-    if (lastProcs) lines.push(`*Procedimentos:* ${lastProcs}`);
-    const lastRows = buildSessionFieldRows(last).filter(([k]) => !["Procedimentos", "Resposta", "Evolução", "Meta próxima sessão"].includes(k));
+    if (lastProcs) lines.push(`*${en ? "Procedures" : "Procedimentos"}:* ${lastProcs}`);
+    const excluded = en
+      ? ["Procedures", "Response", "Progress", "Next session goal"]
+      : ["Procedimentos", "Resposta", "Evolução", "Meta próxima sessão"];
+    const lastRows = buildSessionFieldRows(last, language, resolvedGcs).filter(([k]) => !excluded.includes(k));
     for (const [k, v] of lastRows) lines.push(`*${k}:* ${safeText(v)}`);
-    if (last.evolucao) lines.push(`*Evolução:* ${last.evolucao.slice(0, 220)}`);
+    if (last.evolucao) lines.push(`*${en ? "Progress" : "Evolução"}:* ${sanitizeGlasgowInText(last.evolucao, resolvedGcs).slice(0, 220)}`);
   }
 
-  const cleanAi = sanitizeAiForReport(aiRes);
+  const cleanAi = sanitizeGlasgowInText(sanitizeAiForReport(aiRes), resolvedGcs);
   if (cleanAi) {
-    lines.push("", `_${AI_CLINICAL_DISCLAIMER_PT}_`);
+    lines.push("", `_${en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT}_`);
   }
 
   lines.push(
     "",
-    `*Fisioterapeuta Responsável:* ${profName}${profCrefito}`
+    `*${en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável"}:* ${profName}${profCrefito}`
   );
   if (canExportFullReport) {
-    lines.push("_Caso necessário, encaminhe também o arquivo PDF completo gerado pelo SASYRA em anexo._");
+    lines.push(
+      en
+        ? "_If needed, please also attach the full PDF report generated by SASYRA._"
+        : "_Caso necessário, encaminhe também o arquivo PDF completo gerado pelo SASYRA em anexo._"
+    );
   }
 
   return lines.join("\n");

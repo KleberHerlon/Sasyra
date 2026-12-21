@@ -31,7 +31,7 @@ function expandLaterality(t) {
 
 // ── DOR_KEYWORDS: mapeia texto da queixa a regiões anatômicas ────────────────
 const DOR_KEYWORDS = [
-  { parts: ["Cabeça"],      pat: /cabeca|cefaleia|cranio|\batm\b|dtm|mandibular|temporal|occipital|parietal|\bface\b(?!\s+(?:posterior|anterior|lateral|medial|interna|externa|dorsal|ventral|plantar|palmar)\b)|facial|hemiface|paralisia\s*facial/i },
+  { parts: ["Cabeça"],      pat: /cabeca(?!\s+(?:do\s+|da\s+)?(?:umero|umeral|femur|femoral|radio|radial|fibula|fibular|metatarso|metatarsica|longa|curta|medial|lateral|obliqua|transversa))|cefaleia|cranio|\batm\b|dtm|mandibular|temporal|occipital|parietal|\bface\b(?!\s+(?:posterior|anterior|lateral|medial|interna|externa|dorsal|ventral|plantar|palmar)\b)|facial|hemiface|paralisia\s*facial/i },
   { parts: ["Cervical"],    pat: /cervical|pescoco|nuca|cervicalgia|radiculopatia\s*cervical|cervicobraquialgia|cervicobraquial/i },
   { parts: ["Trapézio"],    pat: /trapezio|cintura\s*escapular/i },
   { parts: ["Torácica"],    pat: /toracica|dorsal|coluna\s*toracica|toracica\s*alta|dorsalgia|desfiladeiro|precordial|dor\s*toracica|aperto\s*no\s*peito|dpoc/i },
@@ -566,7 +566,7 @@ function detectMuscles(txt) {
 }
 
 // ── Generate Diagnóstico Cinesioterapêutico suggestion ─────────────────────
-function genDCSuggestion({ regions, muscles, laterality, conditionKey }) {
+function genDCSuggestion({ regions, muscles, laterality, conditionKey }, clickedRegions = null) {
   const parts = [];
   if (conditionKey) {
     const nameMap = {
@@ -599,11 +599,26 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }) {
     };
     parts.push(nameMap[conditionKey] || conditionKey.replace(/-/g, ""));
   }
-  if (muscles.length > 0) {
-    parts.push(`envolvendo ${muscles.join(" e ")}`);
+  const hasClicked = Array.isArray(clickedRegions) && clickedRegions.length > 0;
+  const effectiveRegions = hasClicked
+    ? (() => {
+        const matched = (regions || []).filter((r) => clickedRegions.includes(r));
+        return matched.length > 0 ? matched : clickedRegions;
+      })()
+    : (regions || []);
+  const effectiveMuscles = hasClicked
+    ? (muscles || []).filter((m) => {
+        const key = String(m || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "_");
+        const mappedBase = MUSCLE_TO_REGION[key];
+        if (!mappedBase) return false;
+        return clickedRegions.some((cr) => cr === mappedBase || cr.startsWith(`${mappedBase} `));
+      })
+    : (muscles || []);
+  if (effectiveMuscles.length > 0) {
+    parts.push(`envolvendo ${effectiveMuscles.join(" e ")}`);
   }
-  if (regions.length > 0) {
-    const regStr = regions.map(r => laterality === "Bilateral"
+  if (effectiveRegions.length > 0) {
+    const regStr = effectiveRegions.map(r => laterality === "Bilateral"
       ? r.replace(/ [DE]$/, "") : r).join(", ");
     parts.push(`em ${regStr}`);
   }

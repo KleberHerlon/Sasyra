@@ -1,8 +1,12 @@
-import { SASYRA_LOGO_PRINT_SVG } from "../../components/SasyraLogo";
+import { SASYRA_LOGO_PRINT_SVG, getSasyraLogoPrintSvg } from "../../components/SasyraLogo";
 import { groupCifByDomain } from "../../data/cifEngine.js";
-import { AI_CLINICAL_DISCLAIMER_PT } from "../../config/site.js";
+import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../../config/site.js";
 import { NEURO_TESTES } from "../../data/clinicalVideos.js";
 import SCALES from "../../scales.js";
+
+export function isEnglishLang(language = "pt-BR") {
+  return String(language || "pt-BR").toLowerCase().startsWith("en");
+}
 
 const NEURO_TEST_NAME_PT = {
   minimental: "Mini Exame do Estado Mental (MEEM)",
@@ -10,6 +14,215 @@ const NEURO_TEST_NAME_PT = {
   phalen: "Teste de Phalen",
   gowers: "Sinal de Gowers",
 };
+
+const NEURO_TEST_NAME_EN = {
+  minimental: "Mini-Mental State Examination (MMSE)",
+  tinel: "Tinel's Sign",
+  phalen: "Phalen's Test",
+  gowers: "Gowers' Sign",
+  fingerToNose: "Finger-to-Nose Test",
+  romberg: "Romberg Test",
+  marchaTandem: "Tandem Gait Test",
+  babinski: "Babinski Sign",
+  clonus: "Ankle Clonus",
+  hoffmann: "Hoffmann's Sign",
+  lasègue: "Straight Leg Raise (Lasègue)",
+  lasegue: "Straight Leg Raise (Lasègue)",
+  neer: "Neer Impingement Test",
+  hawkins: "Hawkins-Kennedy Test",
+  jobe: "Empty Can (Jobe) Test",
+  speed: "Speed's Test",
+  yergason: "Yergason's Test",
+  lachman: "Lachman Test",
+  mcmurray: "McMurray Test",
+  phalenInvertido: "Reverse Phalen's Test",
+};
+
+const CLINICAL_TERM_EN = {
+  // Sex
+  "Masculino": "Male",
+  "Feminino": "Female",
+  "Outro": "Other",
+  // Laterality
+  "Direito": "Right",
+  "Direita": "Right",
+  "Esquerdo": "Left",
+  "Esquerda": "Left",
+  "Destro": "Right-handed",
+  "Canhoto": "Left-handed",
+  "Ambidestro": "Ambidextrous",
+  "Bilateral": "Bilateral",
+  // Test results
+  "Positivo": "Positive",
+  "Negativo": "Negative",
+  "Inconclusivo": "Inconclusive",
+  "Não testado": "Not tested",
+  "Normal": "Normal",
+  "Limitado": "Limited",
+  "Alterado": "Altered",
+  "Presente": "Present",
+  "Ausente": "Absent",
+  // Pain / interpretations / risk / support / professions / BMI
+  "Dor": "Pain",
+  "Dor leve": "Mild pain",
+  "Dor moderada": "Moderate pain",
+  "Dor intensa": "Severe pain",
+  "Dor insuportável": "Unbearable pain",
+  "Excelente": "Excellent",
+  "Moderado": "Moderate",
+  "Moderada": "Moderate",
+  "Leve": "Mild",
+  "Grave": "Severe",
+  "Severo": "Severe",
+  "Severa": "Severe",
+  "Ruim": "Poor",
+  "Muito ruim": "Very poor",
+  "Incapacidade mínima": "Minimal disability",
+  "Incapacidade moderada": "Moderate disability",
+  "Incapacidade severa": "Severe disability",
+  "Incapacidade grave": "Crippling disability",
+  "Sem rebaixamento": "No impairment",
+  "Sem rebaixamento do nível de consciência": "No impairment of consciousness",
+  "Rebaixamento moderado do nível de consciência": "Moderate impairment of consciousness",
+  "Rebaixamento grave do nível de consciência": "Severe impairment of consciousness",
+  "Coma": "Coma",
+  "Baixo risco": "Low risk",
+  "Baixo risco de queda": "Low fall risk",
+  "Baixo risco de sarcopenia": "Low sarcopenia risk",
+  "Baixo risco de TEA": "Low ASD risk",
+  "Médio risco": "Moderate risk",
+  "Médio risco de queda": "Moderate fall risk",
+  "Risco moderado": "Moderate risk",
+  "Alto risco": "High risk",
+  "Alto risco de queda": "High fall risk",
+  "Alto risco de sarcopenia": "High sarcopenia risk",
+  "Risco elevado": "High risk",
+  "Risco elevado de lesão": "High injury risk",
+  "Sem suporte": "No support",
+  "Com suporte": "With support",
+  "Fisioterapeuta": "Physical Therapist",
+  "Fisioterapeuta Responsável": "Responsible Physical Therapist",
+  "Sobrepeso": "Overweight",
+  "Obesidade": "Obesity",
+  "Obesidade Grau I": "Obesity Class I",
+  "Obesidade Grau II": "Obesity Class II",
+  "Obesidade Grau III": "Obesity Class III",
+  "Abaixo do peso": "Underweight",
+  "Independente": "Independent",
+  "Dependente": "Dependent",
+  "Supervisão": "Supervision",
+  "Melhora": "Improvement",
+  "Melhora importante": "Significant improvement",
+  "Melhora leve": "Mild improvement",
+  "Sem mudança": "No change",
+  "Piora": "Worsening",
+  "Piora leve": "Mild worsening",
+  "Piora importante": "Significant worsening",
+  "Estável": "Stable",
+  "Nenhum": "None",
+  "Nenhuma": "None",
+  "Não informado": "Not provided",
+  "Sim": "Yes",
+  "Não": "No",
+  "Equilíbrio ácido-base": "Acid-base balance",
+  "Pressão de distensão": "Driving pressure",
+  "Índice de Tobin": "Tobin index",
+  "Complacência": "Compliance",
+  "Relação PaO2/FiO2": "PaO2/FiO2 ratio",
+  // Body regions
+  "Cabeça": "Head",
+  "Cervical": "Cervical",
+  "Trapézio": "Trapezius",
+  "Torácica": "Thoracic",
+  "Peitoral": "Pectoral",
+  "Abdômen": "Abdomen",
+  "Lombar": "Lumbar",
+  "Sacroilíaca": "Sacroiliac",
+  "Glúteos": "Gluteal",
+  "Ombro D": "Right Shoulder",
+  "Ombro E": "Left Shoulder",
+  "Braço D": "Right Arm",
+  "Braço E": "Left Arm",
+  "Antebraço D": "Right Forearm",
+  "Antebraço E": "Left Forearm",
+  "Mão D": "Right Hand",
+  "Mão E": "Left Hand",
+  "Quadril D": "Right Hip",
+  "Quadril E": "Left Hip",
+  "Adutores D": "Right Adductors",
+  "Adutores E": "Left Adductors",
+  "Joelho D": "Right Knee",
+  "Joelho E": "Left Knee",
+  "Perna D": "Right Leg",
+  "Perna E": "Left Leg",
+  "Tornozelo D": "Right Ankle",
+  "Tornozelo E": "Left Ankle",
+  "Pé D": "Right Foot",
+  "Pé E": "Left Foot",
+};
+
+export function formatEnNumericText(value, language = "pt-BR") {
+  if (value === null || value === undefined) return value;
+  if (!isEnglishLang(language)) return value;
+  return String(value).replace(/(\d),(\d)/g, "$1.$2");
+}
+
+export function translateClinicalTerm(value, language = "pt-BR") {
+  if (value === null || value === undefined) return value;
+  if (!isEnglishLang(language)) return value;
+  const s = String(value).trim();
+  if (!s) return value;
+  if (CLINICAL_TERM_EN[s]) return CLINICAL_TERM_EN[s];
+  // Partial / case-insensitive common results & classifications
+  if (/^positivo\b/i.test(s)) return s.replace(/^positivo/i, "Positive");
+  if (/^negativo\b/i.test(s)) return s.replace(/^negativo/i, "Negative");
+  if (/^inconclusivo\b/i.test(s)) return s.replace(/^inconclusivo/i, "Inconclusive");
+  if (/^sem rebaixamento\b/i.test(s)) return "No impairment of consciousness";
+  if (/^baixo risco\b/i.test(s)) return s.replace(/^baixo risco/i, "Low risk");
+  if (/^m[eé]dio risco\b/i.test(s)) return s.replace(/^m[eé]dio risco/i, "Moderate risk");
+  if (/^alto risco\b/i.test(s)) return s.replace(/^alto risco/i, "High risk");
+  if (/^sem suporte\b/i.test(s)) return s.replace(/^sem suporte/i, "No support");
+  if (/^(\d+)\s*anos?$/i.test(s)) return s.replace(/^(\d+)\s*anos?$/i, "$1 years");
+  return formatEnNumericText(value, language);
+}
+
+export function translateCifHeading(heading = "", language = "pt-BR") {
+  if (!isEnglishLang(language)) return heading;
+  const h = String(heading || "");
+  if (/fun[çc][õo]es do corpo/i.test(h)) return "Body Functions (b)";
+  if (/estruturas do corpo/i.test(h)) return "Body Structures (s)";
+  if (/atividades e participa/i.test(h)) return "Activities & Participation (d)";
+  if (/fatores ambientais/i.test(h)) return "Environmental Factors (e)";
+  return h;
+}
+
+/**
+ * Sanitiza citações legadas de Glasgow/GCS acima de 15 em texto livre apenas
+ * para exibição em tela/relatório, sem alterar o registro original salvo.
+ */
+export function sanitizeGlasgowInText(text, correctGcsScore = null) {
+  if (!text || typeof text !== "string") return text;
+  const hasValidCorrect =
+    correctGcsScore != null &&
+    correctGcsScore !== "" &&
+    Number.isFinite(Number(correctGcsScore));
+  const clampedCorrect = hasValidCorrect
+    ? Math.min(15, Math.max(3, Math.round(Number(correctGcsScore))))
+    : 15;
+
+  return text.replace(
+    /\b(Escala\s+de\s+Coma\s+de\s+Glasgow|Glasgow\s+Coma\s+Scale|Glasgow|GCS)\b(\s*(?:\([A-Za-z]+\))?\s*(?:de\s+|[:=\-]?\s*))(\d{1,3})(\s*\/\s*(\d{1,3}))?(\s*(?:pts?|pontos))?/gi,
+    (full, label, sep, rawNum, slashPart, rawDenom, ptsSuffix) => {
+      const n = Number(rawNum);
+      const denom = rawDenom != null ? Number(rawDenom) : null;
+      if (n <= 15 && (denom == null || denom <= 15)) {
+        return full;
+      }
+      const targetScore = hasValidCorrect ? clampedCorrect : Math.min(15, n);
+      return `${label}${sep}${targetScore}/15${ptsSuffix || ""}`;
+    }
+  );
+}
 
 /**
  * Motor seguro de geração e sanitização de relatórios clínicos do Sasyra.
@@ -111,13 +324,27 @@ function lookupScaleMax(s) {
 
 export function formatScaleScore(s) {
   if (!s) return "—";
-  if (s.scoreDisplay && !/null|undefined|NaN/i.test(String(s.scoreDisplay))) return String(s.scoreDisplay);
+  if (s.scoreDisplay && !/null|undefined|NaN/i.test(String(s.scoreDisplay))) {
+    return sanitizeGlasgowInText(String(s.scoreDisplay));
+  }
   const def = lookupScaleDef(s);
   const score = s.score ?? s.raw;
   const hasScore = score !== null && score !== undefined && score !== "" && !Number.isNaN(Number(score));
-  const max = s.max != null ? s.max : lookupScaleMax(s);
-  const pctVal = s.pct !== null && s.pct !== undefined && s.pct !== "" && !Number.isNaN(Number(s.pct)) ? Number(s.pct) : null;
+  const isGcs = def?.id === "gcs" || s.scale === "gcs" || s.shortName === "GCS" || /glasgow/i.test(s.name || s.scaleName || "");
+  if (isGcs && hasScore) {
+    const clamped = Math.min(15, Math.max(3, Math.round(Number(score))));
+    return `${clamped}/15`;
+  }
 
+  const pctVal = s.pct !== null && s.pct !== undefined && s.pct !== "" && !Number.isNaN(Number(s.pct)) ? Number(s.pct) : null;
+  const isAses = def?.id === "ases" || s.scale === "ases" || s.shortName === "ASES" || /\bases\b/i.test(s.name || s.scaleName || "");
+  const isAsesLegacy = isAses && s.formulaVersion == null && s.max == null && hasScore;
+  if (isAsesLegacy && pctVal !== null) {
+    const maxRaw = s.maxRaw ?? 58;
+    return `${pctVal}% (${score}/${maxRaw} pts)`;
+  }
+
+  const max = s.max != null ? s.max : lookupScaleMax(s);
   if (def?.id === "mwt6" && hasScore) return `${score} m`;
   if ((def?.id === "tug" || def?.id === "tug_ped") && hasScore) return `${score} s`;
 
@@ -128,19 +355,23 @@ export function formatScaleScore(s) {
   return safeText(score);
 }
 
-export function sessaoLabel(n) {
+export function sessaoLabel(n, language = "pt-BR") {
   const v = Number(n) || 0;
+  if (isEnglishLang(language)) {
+    return `${v} ${v === 1 ? "session" : "sessions"}`;
+  }
   return `${v} ${v === 1 ? "sessão" : "sessões"}`;
 }
 
-export function formatDateBR(value) {
+export function formatDateBR(value, language = "pt-BR") {
   if (value === null || value === undefined || value === "") return "—";
   const s = String(value).trim();
   if (!s || s === "undefined" || s === "NaN") return "—";
+  const en = isEnglishLang(language);
   const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  if (iso) return en ? `${iso[2]}/${iso[3]}/${iso[1]}` : `${iso[3]}/${iso[2]}/${iso[1]}`;
   const d = new Date(s);
-  if (!Number.isNaN(d.getTime())) return d.toLocaleDateString("pt-BR");
+  if (!Number.isNaN(d.getTime())) return d.toLocaleDateString(en ? "en-US" : "pt-BR");
   return s;
 }
 
@@ -154,18 +385,20 @@ export function todayBR() {
   return `${y}-${m}-${day}`;
 }
 
-export function formatDecimalBR(value, digits = 1) {
+export function formatDecimalBR(value, digits = 1, language = "pt-BR") {
   if (value === null || value === undefined || value === "") return "—";
   const n = Number(String(value).replace(",", "."));
   if (Number.isNaN(n)) return "—";
-  return n.toFixed(digits).replace(".", ",");
+  const fixed = n.toFixed(digits);
+  return isEnglishLang(language) ? fixed : fixed.replace(".", ",");
 }
 
-export function imcFromPatient(pt = {}) {
+export function imcFromPatient(pt = {}, language = "pt-BR") {
   const p = parseFloat(String(pt.peso ?? "").replace(",", "."));
   const h = parseFloat(String(pt.altura ?? "").replace(",", ".")) / 100;
   if (!p || !h || h <= 0) return null;
-  return (p / (h * h)).toFixed(1).replace(".", ",");
+  const fixed = (p / (h * h)).toFixed(1);
+  return isEnglishLang(language) ? fixed : fixed.replace(".", ",");
 }
 
 export function replaceLatexSymbols(text = "") {
@@ -354,15 +587,24 @@ export function renderClinicalAiToHtml(aiRes = "") {
   return out.join("\n");
 }
 
-export function extractSpecialTestsRows(tests) {
+export function extractSpecialTestsRows(tests, language = "pt-BR") {
   if (!tests) return [];
+  const en = isEnglishLang(language);
+  const translateTestName = (key, fallbackName) => {
+    if (en && NEURO_TEST_NAME_EN[key]) return NEURO_TEST_NAME_EN[key];
+    return NEURO_TESTES[key]?.nome || NEURO_TEST_NAME_PT[key] || fallbackName;
+  };
   if (Array.isArray(tests)) {
     return tests
       .filter((t) => t && (t.name || t.nome) && (t.result || t.resultado))
-      .map((t) => ({
-        name: String(t.name || t.nome).trim(),
-        result: String(t.result || t.resultado).trim(),
-      }));
+      .map((t) => {
+        const rawN = String(t.name || t.nome).trim();
+        const rawR = String(t.result || t.resultado).trim();
+        return {
+          name: en ? (NEURO_TEST_NAME_EN[rawN] || rawN) : rawN,
+          result: en ? translateClinicalTerm(rawR, language) : rawR,
+        };
+      });
   }
   if (typeof tests !== "object") return [];
   return Object.entries(tests)
@@ -371,10 +613,11 @@ export function extractSpecialTestsRows(tests) {
       const parts = key.includes("|") ? key.split("|") : [key];
       const testKey = parts[parts.length - 1];
       const rawName = parts.length > 1 ? parts.slice(1).join(" — ") : key;
-      const name = NEURO_TESTES[testKey]?.nome || NEURO_TEST_NAME_PT[testKey] || rawName;
+      const name = translateTestName(testKey, rawName);
+      const resStr = String(result).trim();
       return {
         name: String(name).trim(),
-        result: String(result).trim(),
+        result: en ? translateClinicalTerm(resStr, language) : resStr,
       };
     });
 }
@@ -385,38 +628,45 @@ export function extractSpecialTestsRows(tests) {
  * em tela, HTML/PDF e compartilhamento. Inclui os campos neurológicos
  * (fadiga, tônus, tolerância ortostática, MAS, fadiga central, vitais, etc.).
  */
-export function buildSessionFieldRows(log = {}) {
+export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = null) {
+  const en = isEnglishLang(language);
   const rows = [];
   const procs = (Array.isArray(log.procedimentos) ? log.procedimentos : []).filter(Boolean);
-  if (procs.length) rows.push(["Procedimentos", procs.join(", ")]);
-  if (log.resposta) rows.push(["Resposta", log.resposta]);
+  if (procs.length) rows.push([en ? "Procedures" : "Procedimentos", procs.join(", ")]);
+  if (log.resposta) rows.push([en ? "Response" : "Resposta", en ? translateClinicalTerm(log.resposta, language) : log.resposta]);
   const scales = (Array.isArray(log.sessionScales) && log.sessionScales.length > 0)
     ? log.sessionScales
     : (log.escalaData ? [log.escalaData] : []);
   if (scales.length) {
-    rows.push(["Escalas", scales.map(s => `${s.shortName || s.scaleName || s.scale || ""}: ${formatScaleScore(s)}${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")]);
+    rows.push([
+      en ? "Scales" : "Escalas",
+      scales.map(s => {
+        const cls = s.interpretation ? (en ? translateClinicalTerm(s.interpretation, language) : s.interpretation) : "";
+        return `${s.shortName || s.scaleName || s.scale || ""}: ${formatScaleScore(s)}${cls ? ` (${cls})` : ""}`;
+      }).join(" · "),
+    ]);
   }
   const vitals = [];
-  if (log.pa) vitals.push(`PA ${log.pa}`);
-  if (log.heartRate) vitals.push(`FC ${log.heartRate} bpm`);
+  if (log.pa) vitals.push(`${en ? "BP" : "PA"} ${log.pa}`);
+  if (log.heartRate) vitals.push(`${en ? "HR" : "FC"} ${log.heartRate} bpm`);
   if (log.spo2) vitals.push(`SpO₂ ${log.spo2}%`);
-  if (vitals.length) rows.push(["Sinais vitais", vitals.join(" · ")]);
+  if (vitals.length) rows.push([en ? "Vital signs" : "Sinais vitais", vitals.join(" · ")]);
   const adms = (Array.isArray(log.adms) ? log.adms : []).filter(a => a?.value);
-  if (adms.length) rows.push(["Goniometria", adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")]);
+  if (adms.length) rows.push([en ? "Goniometry" : "Goniometria", adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")]);
   const mrcs = (Array.isArray(log.mrcs) ? log.mrcs : []).filter(m => m?.value);
-  if (mrcs.length) rows.push(["Força (MRC)", mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")]);
-  if (log.fadiga) rows.push(["Fadiga", `${log.fadiga}/10`]);
-  if (log.tonusHoje) rows.push(["Tônus", log.tonusHoje]);
-  if (log.toleranciaOrtostatica) rows.push(["Tolerância ortostática", log.toleranciaOrtostatica]);
-  if (log.queixaDia) rows.push(["Queixa do dia", log.queixaDia]);
+  if (mrcs.length) rows.push([en ? "Strength (MRC)" : "Força (MRC)", mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")]);
+  if (log.fadiga) rows.push([en ? "Fatigue" : "Fadiga", `${log.fadiga}/10`]);
+  if (log.tonusHoje) rows.push([en ? "Tone" : "Tônus", en ? translateClinicalTerm(log.tonusHoje, language) : log.tonusHoje]);
+  if (log.toleranciaOrtostatica) rows.push([en ? "Orthostatic tolerance" : "Tolerância ortostática", log.toleranciaOrtostatica]);
+  if (log.queixaDia) rows.push([en ? "Daily complaint" : "Queixa do dia", sanitizeGlasgowInText(log.queixaDia, gcsScore)]);
   const fadigaCentral = (Array.isArray(log.fadigaCentral) ? log.fadigaCentral : []).filter(f => f && f !== "Nenhum");
-  if (fadigaCentral.length) rows.push(["Fadiga central", fadigaCentral.join(", ")]);
+  if (fadigaCentral.length) rows.push([en ? "Central fatigue" : "Fadiga central", fadigaCentral.join(", ")]);
   if (log.masSession && Object.values(log.masSession).some(v => v)) {
     const masTotal = Object.values(log.masSession).filter(v => v).reduce((a, b) => a + Number(b), 0);
-    rows.push(["MAS (espasticidade)", String(masTotal)]);
+    rows.push([en ? "MAS (spasticity)" : "MAS (espasticidade)", String(masTotal)]);
   }
-  if (log.evolucao) rows.push(["Evolução", log.evolucao]);
-  if (log.metas) rows.push(["Meta próxima sessão", log.metas]);
+  if (log.evolucao) rows.push([en ? "Progress" : "Evolução", sanitizeGlasgowInText(log.evolucao, gcsScore)]);
+  if (log.metas) rows.push([en ? "Next session goal" : "Meta próxima sessão", sanitizeGlasgowInText(log.metas, gcsScore)]);
   return rows;
 }
 
@@ -439,13 +689,24 @@ export function buildModuleReportHTML({
   redFlags = [],
   aiRes = "",
   generatedAt = new Date(),
+  language = "pt-BR",
+  gcsScore = null,
 } = {}) {
+  const en = isEnglishLang(language);
+  const locale = en ? "en-US" : "pt-BR";
+  const disclaimer = en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT;
   const safePain = pain || {};
   const safeLogs = Array.isArray(logs) ? logs : [];
   const safeFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean) : [];
   const safeScales = Array.isArray(scales) ? scales.filter(Boolean) : [];
   const safeCif = Array.isArray(cifList) ? cifList.filter(Boolean) : [];
-  const validAiRaw = stripContingencyLines(aiRes);
+  const resolvedGcs = gcsScore != null
+    ? gcsScore
+    : (() => {
+        const gcsEntry = safeScales.find(s => s?.scale === "gcs" || s?.shortName === "GCS" || /glasgow/i.test(s?.name || s?.scaleName || ""));
+        return gcsEntry ? (gcsEntry.score ?? gcsEntry.raw ?? null) : null;
+      })();
+  const validAiRaw = sanitizeGlasgowInText(stripContingencyLines(aiRes), resolvedGcs);
   const validAiHtml = validAiRaw ? renderClinicalAiToHtml(validAiRaw) : "";
   const pt = patient || {};
   const prof = professional || {};
@@ -455,96 +716,98 @@ export function buildModuleReportHTML({
     ? safeLogs.map((l, i) => {
         const evaLabel = formatEva(l?.eva);
         const color = evaColorHex(l?.eva);
-        const dateStr = formatDateBR(l?.data || l?.date);
+        const dateStr = formatDateBR(l?.data || l?.date, language);
         const recordedAtLabel = l?.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime())
-          ? new Date(l.recordedAt).toLocaleString("pt-BR")
+          ? new Date(l.recordedAt).toLocaleString(locale)
           : null;
         const authorLabel = l?.recordedBy?.nome
           ? `${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}`
           : null;
-        const fieldRows = buildSessionFieldRows(l);
+        const fieldRows = buildSessionFieldRows(l, language, resolvedGcs);
         return `
         <div class="report-block" style="border-left:3px solid ${color};padding-left:12px;margin-bottom:12px">
-          <p><strong>Sessão ${safeLogs.length - i}</strong> — ${escapeHtml(dateStr)} — EVA <strong style="color:${color}">${escapeHtml(evaLabel)}</strong></p>
-          ${(recordedAtLabel || authorLabel) ? `<p style="font-size:10.5px;color:#64748b">Registro eletrônico: ${recordedAtLabel ? escapeHtml(recordedAtLabel) : "—"}${authorLabel ? ` · ${escapeHtml(authorLabel)}` : ""}</p>` : ""}
+          <p><strong>${en ? "Session" : "Sessão"} ${safeLogs.length - i}</strong> — ${escapeHtml(dateStr)} — ${en ? "VAS/NPRS" : "EVA"} <strong style="color:${color}">${escapeHtml(evaLabel)}</strong></p>
+          ${(recordedAtLabel || authorLabel) ? `<p style="font-size:10.5px;color:#64748b">${en ? "Electronic record" : "Registro eletrônico"}: ${recordedAtLabel ? escapeHtml(recordedAtLabel) : "—"}${authorLabel ? ` · ${escapeHtml(authorLabel)}` : ""}</p>` : ""}
           ${fieldRows.map(([k, v]) => `<p style="margin:3px 0"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(safeText(v))}</p>`).join("")}
         </div>`;
       }).join("")
-    : "<p>Nenhuma sessão registrada.</p>";
+    : `<p>${en ? "No sessions recorded." : "Nenhuma sessão registrada."}</p>`;
 
-  const imcValue = imcFromPatient(pt);
+  const imcValue = imcFromPatient(pt, language);
   const patientDetails = [
-    ["Nome", safeText(pt.nome || patientName)],
-    pt.dataNasc ? ["Nascimento", formatDateBR(pt.dataNasc)] : null,
-    pt.sexo ? ["Sexo", safeText(pt.sexo)] : null,
-    pt.profissao ? ["Profissão", safeText(pt.profissao)] : null,
-    pt.convenio ? ["Convênio", safeText(pt.convenio)] : null,
-    pt.peso ? ["Peso", `${safeText(pt.peso)} kg`] : null,
-    pt.altura ? ["Altura", `${safeText(pt.altura)} cm`] : null,
-    imcValue ? ["IMC", imcValue] : null,
+    [en ? "Name" : "Nome", safeText(pt.nome || patientName)],
+    pt.dataNasc ? [en ? "Date of Birth" : "Nascimento", formatDateBR(pt.dataNasc, language)] : null,
+    pt.sexo ? [en ? "Sex" : "Sexo", safeText(translateClinicalTerm(pt.sexo, language))] : null,
+    pt.profissao ? [en ? "Occupation" : "Profissão", safeText(translateClinicalTerm(pt.profissao, language))] : null,
+    pt.convenio ? [en ? "Insurance" : "Convênio", safeText(pt.convenio)] : null,
+    pt.peso ? [en ? "Weight" : "Peso", `${safeText(formatDecimalBR(pt.peso, 1, language))} kg`] : null,
+    pt.altura ? [en ? "Height" : "Altura", `${safeText(formatEnNumericText(pt.altura, language))} cm`] : null,
+    imcValue ? [en ? "BMI" : "IMC", imcValue] : null,
   ].filter(Boolean);
 
   const patientHtml = `
     <div class="report-block">
-      <h2>Dados do Paciente</h2>
+      <h2>${en ? "Patient Information" : "Dados do Paciente"}</h2>
       <div class="meta-grid">
         ${patientDetails.map(([k, v]) => `<div><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</div>`).join("")}
       </div>
     </div>`;
 
+  const cleanTextField = (val) => formatEnNumericText(sanitizeGlasgowInText(val, resolvedGcs), language);
+  const trField = (val) => cleanTextField(translateClinicalTerm(val, language));
   const anamneseItems = [
-    cd.queixa ? `<p><strong>Queixa Principal:</strong> ${escapeHtml(cd.queixa)}</p>` : "",
-    cd.hda ? `<p><strong>História da Doença Atual (HDA):</strong> ${escapeHtml(cd.hda)}</p>` : "",
-    cd.diagnosticoMedico ? `<p><strong>Diagnóstico Médico:</strong> ${escapeHtml(cd.diagnosticoMedico)}</p>` : "",
-    cd.diagnosticoCinesio ? `<p><strong>Diagnóstico Cinesioterapêutico (DCT):</strong> ${escapeHtml(cd.diagnosticoCinesio)}</p>` : "",
-    cd.tempoLesao ? `<p><strong>Tempo de Lesão:</strong> ${escapeHtml(cd.tempoLesao)}</p>` : "",
-    cd.ladoAfetado ? `<p><strong>Lado Afetado:</strong> ${escapeHtml(cd.ladoAfetado)}</p>` : "",
+    cd.queixa ? `<p><strong>${en ? "Chief Complaint" : "Queixa Principal"}:</strong> ${escapeHtml(cleanTextField(cd.queixa))}</p>` : "",
+    cd.hda ? `<p><strong>${en ? "History of Present Illness (HPI)" : "História da Doença Atual (HDA)"}:</strong> ${escapeHtml(cleanTextField(cd.hda))}</p>` : "",
+    cd.diagnosticoMedico ? `<p><strong>${en ? "Medical Diagnosis" : "Diagnóstico Médico"}:</strong> ${escapeHtml(cleanTextField(cd.diagnosticoMedico))}</p>` : "",
+    cd.diagnosticoCinesio ? `<p><strong>${en ? "Physical Therapy Diagnosis" : "Diagnóstico Cinesioterapêutico (DCT)"}:</strong> ${escapeHtml(cleanTextField(cd.diagnosticoCinesio))}</p>` : "",
+    cd.tempoLesao ? `<p><strong>${en ? "Injury Duration" : "Tempo de Lesão"}:</strong> ${escapeHtml(cd.tempoLesao)}</p>` : "",
+    cd.ladoAfetado ? `<p><strong>${en ? "Affected Side" : "Lado Afetado"}:</strong> ${escapeHtml(translateClinicalTerm(cd.ladoAfetado, language))}</p>` : "",
   ].filter(Boolean).join("");
 
   const anamneseHtml = anamneseItems
-    ? `<div class="report-block"><h2>Anamnese e História Clínica</h2>${anamneseItems}</div>`
+    ? `<div class="report-block"><h2>${en ? "Anamnesis & Clinical History" : "Anamnese e História Clínica"}</h2>${anamneseItems}</div>`
     : "";
 
   const examTableRows = [
-    cd.tono ? ["Tônus", cd.tono] : null,
-    cd.marchaIndependente ? ["Independência na Marcha", cd.marchaIndependente] : null,
-    Array.isArray(cd.tipoMarcha) && cd.tipoMarcha.length ? ["Padrão de Marcha", safeList(cd.tipoMarcha)] : (typeof cd.marcha === "string" && cd.marcha ? ["Padrão de Marcha", cd.marcha] : null),
-    Array.isArray(cd.orteses) && cd.orteses.length ? ["Órteses / Dispositivos", safeList(cd.orteses)] : null,
-    Array.isArray(cd.postura) && cd.postura.length ? ["Postura", safeList(cd.postura)] : null,
-    Array.isArray(cd.coordenacao) && cd.coordenacao.length ? ["Coordenação", safeList(cd.coordenacao)] : null,
-    cd.edema ? ["Edema", cd.edema] : null,
-    cd.palpacao ? ["Palpação", cd.palpacao] : null,
-    cd.sensib ? ["Sensibilidade", cd.sensib] : null,
-    cd.reflexos ? ["Reflexos", cd.reflexos] : null,
+    cd.tono ? [en ? "Muscle Tone" : "Tônus", translateClinicalTerm(cd.tono, language)] : null,
+    cd.marchaIndependente ? [en ? "Gait Independence" : "Independência na Marcha", translateClinicalTerm(cd.marchaIndependente, language)] : null,
+    Array.isArray(cd.tipoMarcha) && cd.tipoMarcha.length ? [en ? "Gait Pattern" : "Padrão de Marcha", safeList(cd.tipoMarcha)] : (typeof cd.marcha === "string" && cd.marcha ? [en ? "Gait Pattern" : "Padrão de Marcha", cd.marcha] : null),
+    Array.isArray(cd.orteses) && cd.orteses.length ? [en ? "Orthoses / Devices" : "Órteses / Dispositivos", safeList(cd.orteses)] : null,
+    Array.isArray(cd.postura) && cd.postura.length ? [en ? "Posture" : "Postura", safeList(cd.postura)] : null,
+    Array.isArray(cd.coordenacao) && cd.coordenacao.length ? [en ? "Coordination" : "Coordenação", safeList(cd.coordenacao)] : null,
+    cd.edema ? [en ? "Edema" : "Edema", cd.edema] : null,
+    cd.palpacao ? [en ? "Palpation" : "Palpação", cd.palpacao] : null,
+    cd.sensib ? [en ? "Sensibility" : "Sensibilidade", cd.sensib] : null,
+    cd.reflexos ? [en ? "Reflexes" : "Reflexos", cd.reflexos] : null,
     Array.isArray(cd.forcaRows) && cd.forcaRows.some(r => r?.value)
-      ? ["Força Muscular (MRC)", cd.forcaRows.filter(r => r?.value).map(r => `${r.muscle || "Músculo"}: ${r.value}/5`).join(" · ")]
+      ? [en ? "Muscle Strength (MRC)" : "Força Muscular (MRC)", cd.forcaRows.filter(r => r?.value).map(r => `${r.muscle || (en ? "Muscle" : "Músculo")}: ${r.value}/5`).join(" · ")]
       : null,
     Array.isArray(cd.gonioRows) && cd.gonioRows.some(g => g?.value)
-      ? ["Goniometria", cd.gonioRows.filter(g => g?.value).map(g => `${g.joint || ""} ${g.movement || ""}: ${g.value}°`).join(" · ")]
+      ? [en ? "Goniometry (ROM)" : "Goniometria", cd.gonioRows.filter(g => g?.value).map(g => `${g.joint || ""} ${g.movement || ""}: ${g.value}°`).join(" · ")]
       : null,
-    cd.obs ? ["Observações Clínicas", cd.obs] : null,
+    cd.obs ? [en ? "Clinical Notes" : "Observações Clínicas", cleanTextField(cd.obs)] : null,
   ].filter(Boolean);
 
-  const specialTestRows = extractSpecialTestsRows(cd.tests);
+  const specialTestRows = extractSpecialTestsRows(cd.tests, language);
 
   const examFindingsHtml = Array.isArray(cd.examFindings) && cd.examFindings.length > 0
-    ? `<div class="report-block"><h2>Sinais Vitais e Medidas</h2><table><tbody>${cd.examFindings.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="report-block"><h2>${en ? "Vital Signs & Measurements" : "Sinais Vitais e Medidas"}</h2><table><tbody>${cd.examFindings.map(([k, v]) => `<tr><td><strong>${escapeHtml(translateClinicalTerm(k, language))}</strong></td><td>${escapeHtml(safeText(trField(v)))}</td></tr>`).join("")}</tbody></table></div>`
     : "";
 
   const gasometriaHtml = Array.isArray(cd.gasometria) && cd.gasometria.length > 0
-    ? `<div class="report-block"><h2>Gasometria</h2><table><tbody>${cd.gasometria.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="report-block"><h2>${en ? "Arterial Blood Gas" : "Gasometria"}</h2><table><tbody>${cd.gasometria.map(([k, v]) => `<tr><td><strong>${escapeHtml(translateClinicalTerm(k, language))}</strong></td><td>${escapeHtml(safeText(trField(v)))}</td></tr>`).join("")}</tbody></table></div>`
     : "";
 
   const ventilacaoHtml = Array.isArray(cd.ventilacao) && cd.ventilacao.length > 0
-    ? `<div class="report-block"><h2>Ventilação Mecânica</h2><table><tbody>${cd.ventilacao.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="report-block"><h2>${en ? "Mechanical Ventilation" : "Ventilação Mecânica"}</h2><table><tbody>${cd.ventilacao.map(([k, v]) => `<tr><td><strong>${escapeHtml(translateClinicalTerm(k, language))}</strong></td><td>${escapeHtml(safeText(trField(v)))}</td></tr>`).join("")}</tbody></table></div>`
     : "";
 
   const examHtml = (examTableRows.length > 0 || specialTestRows.length > 0)
     ? `<div class="report-block">
-        <h2>Exame Físico e Testes Especiais</h2>
-        ${examTableRows.length > 0 ? `<table><thead><tr><th>Parâmetro</th><th>Achado Clínico</th></tr></thead><tbody>${examTableRows.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table>` : ""}
-        ${specialTestRows.length > 0 ? `<table style="margin-top:10px"><thead><tr><th>Teste Especial</th><th>Resultado</th></tr></thead><tbody>${specialTestRows.map(t => {
-          const color = /positivo/i.test(t.result) ? "#dc2626" : (/negativo/i.test(t.result) ? "#16a34a" : "#64748b");
+        <h2>${en ? "Physical Exam & Special Tests" : "Exame Físico e Testes Especiais"}</h2>
+        ${examTableRows.length > 0 ? `<table><thead><tr><th>${en ? "Parameter" : "Parâmetro"}</th><th>${en ? "Clinical Finding" : "Achado Clínico"}</th></tr></thead><tbody>${examTableRows.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(safeText(v))}</td></tr>`).join("")}</tbody></table>` : ""}
+        ${specialTestRows.length > 0 ? `<table style="margin-top:10px"><thead><tr><th>${en ? "Special Test" : "Teste Especial"}</th><th>${en ? "Result" : "Resultado"}</th></tr></thead><tbody>${specialTestRows.map(t => {
+          const color = /positivo|positive/i.test(t.result) ? "#dc2626" : (/negativo|negative/i.test(t.result) ? "#16a34a" : "#64748b");
           return `<tr><td><strong>${escapeHtml(t.name)}</strong></td><td style="color:${color};font-weight:700">${escapeHtml(t.result)}</td></tr>`;
         }).join("")}</tbody></table>` : ""}
       </div>`
@@ -552,13 +815,14 @@ export function buildModuleReportHTML({
 
   const scalesHtml = safeScales.length > 0
     ? `<div class="report-block">
-        <h2>Escalas Clínicas Aplicadas</h2>
+        <h2>${en ? "Applied Clinical Scales" : "Escalas Clínicas Aplicadas"}</h2>
         <table>
-          <thead><tr><th>Escala</th><th>Pontuação</th><th>Classificação / Interpretação</th></tr></thead>
+          <thead><tr><th>${en ? "Scale" : "Escala"}</th><th>${en ? "Score" : "Pontuação"}</th><th>${en ? "Classification / Interpretation" : "Classificação / Interpretação"}</th></tr></thead>
           <tbody>
             ${safeScales.map((s) => {
               const scoreText = formatScaleScore(s);
-              return `<tr><td><strong>${escapeHtml(safeText(s.name || s.scaleName || s.shortName))}</strong></td><td>${escapeHtml(scoreText)}</td><td>${escapeHtml(safeText(s.classification || s.interpretation || s.level))}</td></tr>`;
+              const cls = translateClinicalTerm(s.classification || s.interpretation || s.level, language);
+              return `<tr><td><strong>${escapeHtml(safeText(s.name || s.scaleName || s.shortName))}</strong></td><td>${escapeHtml(scoreText)}</td><td>${escapeHtml(safeText(cls))}</td></tr>`;
             }).join("")}
           </tbody>
         </table>
@@ -568,11 +832,11 @@ export function buildModuleReportHTML({
   const cifGroups = groupCifByDomain(safeCif, { maxTotal: 10 });
   const cifHtml = cifGroups.length > 0
     ? `<div class="report-block">
-        <h2>Classificação CIF (OMS / COFFITO)</h2>
+        <h2>${en ? "ICF Classification (WHO)" : "Classificação CIF (OMS / COFFITO)"}</h2>
         <div class="cif-grid">
           ${cifGroups.map((group) => `
             <div class="cif-domain">
-              <h4>${escapeHtml(group.heading)}</h4>
+              <h4>${escapeHtml(translateCifHeading(group.heading, language))}</h4>
               <ul>
                 ${group.items.map(c => `<li><strong>${escapeHtml(safeText(c.formatted || `${c.code}.${c.qualifier}`))}</strong> — ${escapeHtml(safeText(c.label || c.desc))}</li>`).join("")}
               </ul>
@@ -581,12 +845,13 @@ export function buildModuleReportHTML({
       </div>`
     : "";
 
-  const profName = safeText(prof.nome, "Fisioterapeuta Responsável");
+  const profName = safeText(prof.nome, en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável");
   const profCrefito = prof.crefito
     ? ` · ${escapeHtml(prof.crefito)}`
-    : " · CREFITO não informado — preencher no perfil profissional (Resolução COFFITO nº 414/2012)";
+    : (en ? " · License not provided — fill in professional profile" : " · CREFITO não informado — preencher no perfil profissional (Resolução COFFITO nº 414/2012)");
+  const painLocations = (safePain.localDor || []).map((loc) => translateClinicalTerm(loc, language));
 
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório SASYRA — ${escapeHtml(safeText(moduleLabel))}</title>
+  return `<!DOCTYPE html><html lang="${en ? "en" : "pt-BR"}"><head><meta charset="UTF-8"><title>${en ? "SASYRA Report" : "Relatório SASYRA"} — ${escapeHtml(safeText(moduleLabel))}</title>
 <style>
 @page { margin: 15mm; }
 body{font-family:Inter,'Segoe UI',sans-serif;padding:32px;color:#0f172a;line-height:1.65;font-size:13px;max-width:860px;margin:0 auto;background:#fff}
@@ -615,23 +880,23 @@ ul{margin:4px 0 0 18px;padding:0;font-size:12px}
 @media print{body{padding:0}.no-print{display:none!important}}
 </style></head><body>
 <div class="report-block" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #0F766E;padding-bottom:12px;margin-bottom:16px">
-  <div>${SASYRA_LOGO_PRINT_SVG}</div>
+  <div>${getSasyraLogoPrintSvg(language)}</div>
   <div style="text-align:right;font-size:12px;color:#475569">
-    <div style="font-size:14px;font-weight:800;color:#0F766E;text-transform:uppercase;letter-spacing:.04em">Relatório Clínico — ${escapeHtml(safeText(moduleLabel, "Fisioterapia"))}</div>
-    <div><strong>Fisioterapeuta:</strong> ${escapeHtml(profName)}${profCrefito}</div>
-    <div><strong>Data:</strong> ${escapeHtml(generatedAt.toLocaleDateString("pt-BR"))}</div>
+    <div style="font-size:14px;font-weight:800;color:#0F766E;text-transform:uppercase;letter-spacing:.04em">${en ? "Clinical Report" : "Relatório Clínico"} — ${escapeHtml(safeText(moduleLabel, en ? "Physical Therapy" : "Fisioterapia"))}</div>
+    <div><strong>${en ? "Physical Therapist" : "Fisioterapeuta"}:</strong> ${escapeHtml(profName)}${profCrefito}</div>
+    <div><strong>${en ? "Date" : "Data"}:</strong> ${escapeHtml(generatedAt.toLocaleDateString(locale))}</div>
   </div>
 </div>
 ${patientHtml}
 ${anamneseHtml}
 <div class="report-block">
-  <h2>Avaliação da Dor (EVA)</h2>
-  <p><strong>EVA Movimento:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaMov)}18;color:${evaColorHex(safePain.evaMov)};font-weight:700">${escapeHtml(formatEva(safePain.evaMov))}</span>
-  &nbsp; <strong>EVA Repouso:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaRep)}18;color:${evaColorHex(safePain.evaRep)};font-weight:700">${escapeHtml(formatEva(safePain.evaRep))}</span>${safePain.evaNoturna !== null && safePain.evaNoturna !== undefined && safePain.evaNoturna !== "" ? `&nbsp; <strong>EVA Noturna:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaNoturna)}18;color:${evaColorHex(safePain.evaNoturna)};font-weight:700">${escapeHtml(formatEva(safePain.evaNoturna))}</span>` : ""}</p>
-  ${(safePain.localDor || []).length ? `<p><strong>Localização (mapa de dor):</strong> ${escapeHtml(safeList(safePain.localDor))}</p>` : ""}
-  ${(safePain.caraterDor || []).length ? `<p><strong>Caráter:</strong> ${escapeHtml(safeList(safePain.caraterDor))}</p>` : ""}
-  ${(safePain.melhora || []).length ? `<p><strong>Melhora com:</strong> ${escapeHtml(safeList(safePain.melhora))}</p>` : ""}
-  ${(safePain.piora || []).length ? `<p><strong>Piora com:</strong> ${escapeHtml(safeList(safePain.piora))}</p>` : ""}
+  <h2>${en ? "Pain Assessment (VAS/NPRS)" : "Avaliação da Dor (EVA)"}</h2>
+  <p><strong>${en ? "Movement Pain" : "EVA Movimento"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaMov)}18;color:${evaColorHex(safePain.evaMov)};font-weight:700">${escapeHtml(formatEva(safePain.evaMov))}</span>
+  &nbsp; <strong>${en ? "Rest Pain" : "EVA Repouso"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaRep)}18;color:${evaColorHex(safePain.evaRep)};font-weight:700">${escapeHtml(formatEva(safePain.evaRep))}</span>${safePain.evaNoturna !== null && safePain.evaNoturna !== undefined && safePain.evaNoturna !== "" ? `&nbsp; <strong>${en ? "Nocturnal Pain" : "EVA Noturna"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaNoturna)}18;color:${evaColorHex(safePain.evaNoturna)};font-weight:700">${escapeHtml(formatEva(safePain.evaNoturna))}</span>` : ""}</p>
+  ${painLocations.length ? `<p><strong>${en ? "Location (body map)" : "Localização (mapa de dor)"}:</strong> ${escapeHtml(safeList(painLocations))}</p>` : ""}
+  ${(safePain.caraterDor || []).length ? `<p><strong>${en ? "Pain Quality" : "Caráter"}:</strong> ${escapeHtml(safeList(safePain.caraterDor))}</p>` : ""}
+  ${(safePain.melhora || []).length ? `<p><strong>${en ? "Relieving Factors" : "Melhora com"}:</strong> ${escapeHtml(safeList(safePain.melhora))}</p>` : ""}
+  ${(safePain.piora || []).length ? `<p><strong>${en ? "Aggravating Factors" : "Piora com"}:</strong> ${escapeHtml(safeList(safePain.piora))}</p>` : ""}
 </div>
 ${examFindingsHtml}
 ${gasometriaHtml}
@@ -640,17 +905,17 @@ ${examHtml}
 ${scalesHtml}
 ${cifHtml}
 <div class="report-block">
-  <h2>Sinais de Alerta (Red Flags)</h2>
-  <p>${safeFlags.length > 0 ? escapeHtml(safeFlags.join(" • ")) : "Nenhum sinal de alerta registrado."}</p>
+  <h2>${en ? "Warning Signs (Red Flags)" : "Sinais de Alerta (Red Flags)"}</h2>
+  <p>${safeFlags.length > 0 ? escapeHtml(safeFlags.join(" • ")) : (en ? "No red flags recorded." : "Nenhum sinal de alerta registrado.")}</p>
 </div>
 <div class="report-block">
-  <h2>Histórico de Sessões (${safeLogs.length})</h2>
+  <h2>${en ? "Session History" : "Histórico de Sessões"} (${safeLogs.length})</h2>
   ${logsHtml}
 </div>
-${validAiHtml ? `<div class="report-block"><h2>Análise Clínica Baseada em Evidências (Apoio IA)</h2><div class="ai-editorial">${validAiHtml}<div class="ai-disclaimer">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div></div></div>` : ""}
+${validAiHtml ? `<div class="report-block"><h2>${en ? "Evidence-Based Clinical Analysis (AI Support)" : "Análise Clínica Baseada em Evidências (Apoio IA)"}</h2><div class="ai-editorial">${validAiHtml}<div class="ai-disclaimer">${escapeHtml(disclaimer)}</div></div></div>` : ""}
 <hr/><p class="report-block" style="text-align:center;color:#64748b;font-size:11px">
-<strong>${escapeHtml(profName)}</strong>${profCrefito} · SASYRA — Sistema de Assistência e Análise em ${escapeHtml(safeText(moduleLabel, "Saúde"))}<br/>
-Documento gerado em ${escapeHtml(generatedAt.toLocaleString("pt-BR"))}
+<strong>${escapeHtml(profName)}</strong>${profCrefito} · ${en ? `SASYRA — Health Assistance and Analysis in ${escapeHtml(safeText(moduleLabel, "Health"))}` : `SASYRA — Sistema de Assistência e Análise em ${escapeHtml(safeText(moduleLabel, "Saúde"))}`}<br/>
+${en ? "Generated on" : "Documento gerado em"} ${escapeHtml(generatedAt.toLocaleString(locale))}
 </p></body></html>`;
 }
 

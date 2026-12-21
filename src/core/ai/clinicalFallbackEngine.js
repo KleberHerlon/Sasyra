@@ -229,7 +229,13 @@ export function buildClinicalFallbackAnalysis({
     : "  - Testes funcionais complementares conforme evolução clínica (escalas principais já registradas no prontuário)";
 
   const appliedScalesLinePt = safeAppliedScales.length > 0
-    ? `- Escalas já aplicadas no prontuário: ${safeAppliedScales.map(s => `${s.name}${s.score !== null && s.score !== undefined ? ` (${s.score}${s.max ? `/${s.max}` : ""}${s.pct !== null && s.pct !== undefined ? ` — ${s.pct}%` : ""})` : (s.pct !== null && s.pct !== undefined ? ` (${s.pct}%)` : "")}${s.classification ? `: ${s.classification}` : ""}`).join("; ")}`
+    ? `- Escalas já aplicadas no prontuário: ${safeAppliedScales.map(s => {
+        const hasRawPair = s.rawScore != null && s.rawMax != null && s.pct != null;
+        const scorePart = hasRawPair
+          ? ` (${s.pct}% — ${s.rawScore}/${s.rawMax} pts)`
+          : (s.score !== null && s.score !== undefined ? ` (${s.score}${s.max ? `/${s.max}` : ""}${s.pct !== null && s.pct !== undefined && !s.max ? ` — ${s.pct}%` : ""})` : (s.pct !== null && s.pct !== undefined ? ` (${s.pct}%)` : ""));
+        return `${s.name}${scorePart}${s.classification ? `: ${s.classification}` : ""}`;
+      }).join("; ")}`
     : null;
 
   const goldConduct = kbResolved?.goldStandard

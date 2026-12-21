@@ -12,8 +12,9 @@ import { anonymizeClinicalText } from "./lgpdAnonymizer";
 
 const AI_STORAGE_PREFIX = "sasyra_ai_analysis";
 
-export function getAIAnalysisStorageKey(moduleId, patientId) {
-  return `${AI_STORAGE_PREFIX}:${moduleId || "geral"}:${patientId || "anon"}`;
+export function getAIAnalysisStorageKey(moduleId, patientId, assessmentId = null) {
+  const base = `${AI_STORAGE_PREFIX}:${moduleId || "geral"}:${patientId || "anon"}`;
+  return assessmentId != null && assessmentId !== "" ? `${base}:assess:${assessmentId}` : base;
 }
 
 function hasStorage() {
@@ -35,9 +36,22 @@ export function isOutdatedAIAnalysis(text = "") {
   return hasOldStructure && !hasNewStructure;
 }
 
-export function readSavedAIAnalysis(moduleId, patientId, legacyEnhancerKey = null) {
+export function readSavedAIAnalysis(moduleId, patientId, legacyEnhancerKey = null, assessmentId = null) {
   if (!patientId || !hasStorage()) return "";
   try {
+    if (assessmentId != null && assessmentId !== "") {
+      const scoped = localStorage.getItem(getAIAnalysisStorageKey(moduleId, patientId, assessmentId));
+      if (scoped) {
+        const parsed = JSON.parse(scoped);
+        const text = typeof parsed === "string" ? parsed : (parsed?.text || "");
+        if (parsed && typeof parsed === "object" && parsed.schemaVersion && parsed.schemaVersion < AI_SCHEMA_VERSION) {
+          return "";
+        }
+        if (isOutdatedAIAnalysis(text)) return "";
+        return text;
+      }
+      return "";
+    }
     const primary = localStorage.getItem(getAIAnalysisStorageKey(moduleId, patientId));
     if (primary) {
       const parsed = JSON.parse(primary);
@@ -67,10 +81,12 @@ export function readSavedAIAnalysis(moduleId, patientId, legacyEnhancerKey = nul
 export function saveAIAnalysisResult(moduleId, patientId, text, meta = {}) {
   if (!patientId || !hasStorage()) return;
   try {
+    const assessmentId = meta.assessmentId ?? null;
     const payload = {
       schemaVersion: AI_SCHEMA_VERSION,
       moduleId: moduleId || "geral",
       patientId,
+      assessmentId,
       text: text || "",
       model: meta.model || null,
       inputTokens: meta.inputTokens || 0,
@@ -78,6 +94,9 @@ export function saveAIAnalysisResult(moduleId, patientId, text, meta = {}) {
       updatedAt: new Date().toISOString(),
     };
     localStorage.setItem(getAIAnalysisStorageKey(moduleId, patientId), JSON.stringify(payload));
+    if (assessmentId != null && assessmentId !== "") {
+      localStorage.setItem(getAIAnalysisStorageKey(moduleId, patientId, assessmentId), JSON.stringify(payload));
+    }
   } catch {}
 }
 
@@ -120,6 +139,7 @@ export async function analyzeClinicalSnapshot({
   specialty = "fisioterapia",
   language,
   patientId,
+  assessmentId = null,
   patientName,
   queixa,
   summaryText,
@@ -201,6 +221,7 @@ export async function analyzeClinicalSnapshot({
       language: activeLanguage,
       _patientName: "Paciente Anonimizado",
       _patientId: patientId,
+      _assessmentId: assessmentId,
       _moduleId: moduleId,
       _queixa: cleanComplaint,
       escalas_aplicadas: escalasAplicadas,

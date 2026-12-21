@@ -107,6 +107,10 @@ export function useClinicalAI({
     const appliedScales = optsObj && Array.isArray(optsObj.appliedScales) ? optsObj.appliedScales : [];
     const redFlags = optsObj && Array.isArray(optsObj.redFlags) ? optsObj.redFlags : [];
     const queixaOverride = optsObj?.queixa || undefined;
+    let activeLanguage = optsObj?.language || undefined;
+    if (!activeLanguage && typeof localStorage !== "undefined") {
+      try { activeLanguage = localStorage.getItem("sasyra_lang") || undefined; } catch {}
+    }
     let snapshot = null;
 
     try {
@@ -130,6 +134,7 @@ export function useClinicalAI({
       const result = await analyzeClinicalSnapshot({
         moduleId,
         specialty: specialty || moduleId,
+        language: activeLanguage || "pt-BR",
         patientId,
         patientName,
         queixa: queixaOverride,

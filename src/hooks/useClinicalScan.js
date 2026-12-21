@@ -1,9 +1,12 @@
 import { useMemo, useRef, useEffect, useCallback } from "react";
 import { extractClinicalEntities, genDCSuggestion } from "../utils/clinicalDetection";
 
-export function useClinicalScan(queixa) {
+export function useClinicalScan(queixa, clickedRegions = null) {
   const entities = useMemo(() => extractClinicalEntities(queixa), [queixa]);
-  const dcSuggestion = useMemo(() => genDCSuggestion(entities), [entities]);
+  const dcSuggestion = useMemo(
+    () => genDCSuggestion(entities, clickedRegions),
+    [entities, clickedRegions]
+  );
 
   return { entities, dcSuggestion };
 }

@@ -153,7 +153,9 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
       scaleName: scale.name || scale.shortName,
       raw: result.raw,
       max: result.max ?? null,
+      maxRaw: result.maxRaw ?? null,
       pct: result.pct ?? null,
+      ...(result.formulaVersion != null ? { formulaVersion: result.formulaVersion } : {}),
       interpretation: interpretation.level,
       mcid: scale.mcid,
       mdc: scale.mdc ?? (scale.mcid ? Math.round(scale.mcid * 0.6) : undefined),
@@ -177,7 +179,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
         </div>
 
         <div style={{ background:"var(--card)", borderRadius:10, padding:"12px 16px", marginBottom:18 }}>
-          <div style={{ fontSize:11, color:"var(--textMuted)", marginBottom:8 }}> {scale.shortName}: {result.raw !== undefined ? `${result.raw}/${result.max ?? (scale.questions.length * scale.maxPerSection)} pts (${pct}%)` : `${pct}%`}
+          <div style={{ fontSize:11, color:"var(--textMuted)", marginBottom:8 }}> {scale.shortName}: {result.raw !== undefined ? `${result.raw}/${result.max ?? result.maxRaw ?? (scale.questions.length * scale.maxPerSection)} pts (${pct}%)` : `${pct}%`}
           </div>
           <div style={{ height:8, background:"var(--border)", borderRadius:4, overflow:"hidden" }}>
             <div style={{ height:"100%", width:`${pct}%`, background:barColor, borderRadius:4, transition:"width 0.3s" }} />

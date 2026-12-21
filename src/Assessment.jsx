@@ -132,7 +132,7 @@ export default function Assessment({
     completed: t("common.statusCompleted"),
     pending: t("common.statusPending"),
   };
-  const { entities, dcSuggestion } = useClinicalScan(queixa);
+  const { entities, dcSuggestion } = useClinicalScan(queixa, localDor);
   const { handleComorbidChange, handleAntecChange, detected: medicalDetected } = useSemanticScanner(queixa, { setComorbid, setAntec });
   const [aiSlow, setAiSlow] = useState(false);
   useEffect(() => {
@@ -221,7 +221,7 @@ export default function Assessment({
     Object.values(neuroPatologicos).some(Boolean)
   );
   const obsDone = Boolean(obs && obs.trim().length > 0);
-  const aiDone = Boolean(aiRes);
+  const aiDone = Boolean(aiRes && aiRes !== "Carregando...");
 
   const { saving, toast, run: runSave } = useSaveFeedback();
   const handleSaveClick = () => runSave(async () => { saveAssessment(); });

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES, AudioField } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
@@ -7,9 +8,10 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatEva, formatScaleScore, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
-import { AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
+import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
+import { getSasyraLogoPrintSvg } from "./SasyraLogo";
 import { buildEvolutionWhatsAppText, buildReportWhatsAppText } from "../utils/whatsappShare";
 import { formatShortHash } from "../utils/integrityHash";
 import ClinicalAiFormattedText from "./ClinicalAiFormattedText";
@@ -596,9 +598,9 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                   ))}
                 </div>
               )}
-              {log.resposta && <p style={{ margin: "4px 0", fontSize: 11, color: colors.amber }}> {log.resposta}</p>}
-              {log.evolucao && <p style={{ margin: "4px 0", fontSize: 12, color: colors.text, lineHeight: 1.5 }}>{log.evolucao}</p>}
-              {log.metas && <p style={{ margin: "4px 0 0", fontSize: 10, color: colors.textMuted }}>→ {log.metas}</p>}
+              {log.resposta && <p style={{ margin: "4px 0", fontSize: 11, color: colors.amber }}> {sanitizeGlasgowInText(log.resposta)}</p>}
+              {log.evolucao && <p style={{ margin: "4px 0", fontSize: 12, color: colors.text, lineHeight: 1.5 }}>{sanitizeGlasgowInText(log.evolucao)}</p>}
+              {log.metas && <p style={{ margin: "4px 0 0", fontSize: 10, color: colors.textMuted }}>→ {sanitizeGlasgowInText(log.metas)}</p>}
               {(log.adms?.length > 0 || log.mrcs?.length > 0) && (
                 <div style={{ marginTop: 6, display: "flex", gap: 8, fontSize: 10, color: colors.textMuted }}> {log.adms?.length > 0 && <span> {log.adms.filter(a => a.value).map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(", ")}</span>}
                   {log.mrcs?.length > 0 && <span> {log.mrcs.filter(m => m.value).map(m => `${m.muscle}: ${m.value}`).join(", ")}</span>}
@@ -640,6 +642,11 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
 }
 
 export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false, error: errorProp = null, fallback = false }) {
+  const { i18n } = useTranslation();
+  const language = i18n?.language || "pt-BR";
+  const en = isEnglishLang(language);
+  const locale = en ? "en-US" : "pt-BR";
+  const disclaimer = en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT;
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
   const [localError, setLocalError] = useState(null);
@@ -657,10 +664,14 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   const handleRun = async () => {
     setLoading(true);
     setLocalError(null);
-    const res = await runAI(summaryText);
+    const res = await runAI({ summaryText, language });
     setLoading(false);
     if (res == null) {
-      setLocalError("Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.");
+      setLocalError(
+        en
+          ? "Temporary instability on the clinical analysis server. Please try again in a few seconds — no credit was deducted."
+          : "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado."
+      );
     }
   };
 
@@ -679,7 +690,7 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
     const editorialHtml = renderClinicalAiToHtml(aiRes || "");
     const w = window.open("", "_blank");
     w.document.write(`
-      <html><head><title>Análise IA — SASYRA</title>
+      <html lang="${en ? "en" : "pt-BR"}"><head><title>${en ? "AI Analysis" : "Análise IA"} — SASYRA</title>
       <style>body{font-family:'Inter','Segoe UI',sans-serif;padding:40px;color:#1a202c;line-height:1.7;font-size:13.5px;max-width:800px;margin:0 auto}
       h1{color:#0e141b;font-size:20px;border-bottom:2px solid #0f6e56;padding-bottom:8px}
       h3{color:#0f6e56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}
@@ -688,11 +699,11 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
       .header{color:#7c8fa6;font-size:12px;margin:8px 0 24px}
       .footer{text-align:center;color:#7c8fa6;font-size:11px;margin-top:40px;padding-top:16px;border-top:1px solid #e2e8f0}
       @media print{body{padding:20px}}</style></head><body>
-      <h1> Análise Clínica — SASYRA IA</h1>
-      <div class="header">Paciente: ${escapeHtml(patientName || "—")} | ${escapeHtml(moduleLabel || "Clínico")} | ${new Date().toLocaleDateString("pt-BR")}</div>
-      ${editorialHtml || "<p>Nenhuma análise disponível.</p>"}
-      <div style="margin-top:16px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div>
-      <div class="footer">SASYRA — Sistema de Assistência e Análise em Saúde<br/>Documento gerado em ${new Date().toLocaleString("pt-BR")}</div>
+      <h1> ${en ? "Clinical Analysis — SASYRA AI" : "Análise Clínica — SASYRA IA"}</h1>
+      <div class="header">${en ? "Patient" : "Paciente"}: ${escapeHtml(patientName || "—")} | ${escapeHtml(moduleLabel || (en ? "Clinical" : "Clínico"))} | ${new Date().toLocaleDateString(locale)}</div>
+      ${editorialHtml || `<p>${en ? "No analysis available." : "Nenhuma análise disponível."}</p>`}
+      <div style="margin-top:16px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e">${escapeHtml(disclaimer)}</div>
+      <div class="footer">${en ? "SASYRA — Health Assistance and Analysis System" : "SASYRA — Sistema de Assistência e Análise em Saúde"}<br/>${en ? "Generated on" : "Documento gerado em"} ${new Date().toLocaleString(locale)}</div>
       </body></html>
     `);
     w.document.close();
@@ -702,8 +713,8 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   const handleDownloadAi = () => {
     const editorialHtml = renderClinicalAiToHtml(aiRes || "");
     const html = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head><meta charset="UTF-8"><title>Análise IA — SASYRA</title>
+<html lang="${en ? "en" : "pt-BR"}">
+<head><meta charset="UTF-8"><title>${en ? "AI Analysis" : "Análise IA"} — SASYRA</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Inter','Segoe UI',sans-serif;color:#1a202c;line-height:1.7;font-size:13.5px}
@@ -726,28 +737,26 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
 <body>
 <div class="page">
   <div class="letterhead">
-    <div class="logo"> SASYRA
-      <span>Reabilitação e Evidência</span>
-    </div>
-    <div class="doc-info"> ANÁLISE CLÍNICA POR IA<br/>
-      ${escapeHtml(moduleLabel || "Clínico")}<br/>
-      ${new Date().toLocaleDateString("pt-BR", {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
+    <div>${getSasyraLogoPrintSvg(language)}</div>
+    <div class="doc-info"> ${en ? "AI CLINICAL ANALYSIS" : "ANÁLISE CLÍNICA POR IA"}<br/>
+      ${escapeHtml(moduleLabel || (en ? "Clinical" : "Clínico"))}<br/>
+      ${new Date().toLocaleDateString(locale, {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
     </div>
   </div>
 
   <div class="patient-bar">
-    <div><strong>Paciente:</strong> ${escapeHtml(patientName || "—")}</div>
-    <div><strong>Módulo:</strong> ${escapeHtml(moduleLabel || "Clínico")}</div>
-    <div><strong>Data:</strong> ${new Date().toLocaleDateString("pt-BR")}</div>
+    <div><strong>${en ? "Patient" : "Paciente"}:</strong> ${escapeHtml(patientName || "—")}</div>
+    <div><strong>${en ? "Module" : "Módulo"}:</strong> ${escapeHtml(moduleLabel || (en ? "Clinical" : "Clínico"))}</div>
+    <div><strong>${en ? "Date" : "Data"}:</strong> ${new Date().toLocaleDateString(locale)}</div>
   </div>
 
   <div class="content">
-    ${editorialHtml || "<p>Nenhuma análise disponível.</p>"}
-    <div style="margin-top:16px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div>
+    ${editorialHtml || `<p>${en ? "No analysis available." : "Nenhuma análise disponível."}</p>`}
+    <div style="margin-top:16px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e">${escapeHtml(disclaimer)}</div>
   </div>
 
   <div class="footer">
-    <strong>SASYRA</strong> — Sistema de Assistência e Análise em Saúde<br/> Documento gerado com apoio de inteligência artificial baseada em evidências científicas (PEDro, Cochrane, CPGs).<br/> ${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}<br/> Gerado em ${new Date().toLocaleString("pt-BR")}
+    <strong>SASYRA</strong> — ${en ? "Health Assistance and Analysis System" : "Sistema de Assistência e Análise em Saúde"}<br/> ${en ? "Document generated with AI support based on scientific evidence (PEDro, Cochrane, CPGs)." : "Documento gerado com apoio de inteligência artificial baseada em evidências científicas (PEDro, Cochrane, CPGs)."}<br/> ${escapeHtml(disclaimer)}<br/> ${en ? "Generated on" : "Gerado em"} ${new Date().toLocaleString(locale)}
   </div>
 </div>
 </body></html>`;
@@ -756,7 +765,7 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `SASYRA_Analise_IA_${patientName || "paciente"}_${new Date().toISOString().slice(0,10)}.html`;
+    a.download = `SASYRA_${en ? "AI_Analysis" : "Analise_IA"}_${patientName || (en ? "patient" : "paciente")}_${new Date().toISOString().slice(0,10)}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -879,7 +888,12 @@ export function ReportSection({
   colors,
   canExportFullReport = true,
   onPaywallExport,
+  gcsScore = null,
 }) {
+  const { i18n } = useTranslation();
+  const language = i18n?.language || "pt-BR";
+  const en = isEnglishLang(language);
+  const locale = en ? "en-US" : "pt-BR";
   const evaColor = (v) => {
     const n = Number(v);
     if (Number.isNaN(n)) return "#64748b";
@@ -895,8 +909,15 @@ export function ReportSection({
   const resolvedProfessional = professional || readStoredClinician() || {};
   const cd = clinicalData || {};
   const pt = patient || {};
-  const cleanAi = sanitizeAiForReport(aiRes);
-  const specialTestRows = extractSpecialTestsRows(cd.tests);
+  const resolvedGcs = gcsScore != null
+    ? gcsScore
+    : (() => {
+        const gcsEntry = safeScales.find(s => s?.scale === "gcs" || s?.shortName === "GCS" || /glasgow/i.test(s?.name || s?.scaleName || ""));
+        return gcsEntry ? (gcsEntry.score ?? gcsEntry.raw ?? null) : null;
+      })();
+  const sanitizedAiDisplay = sanitizeGlasgowInText(aiRes, resolvedGcs);
+  const cleanAi = sanitizeGlasgowInText(sanitizeAiForReport(aiRes), resolvedGcs);
+  const specialTestRows = extractSpecialTestsRows(cd.tests, language);
 
   const handlePrint = () => {
     if (!canExportFullReport && typeof onPaywallExport === "function") {
@@ -917,6 +938,8 @@ export function ReportSection({
       logs: safeLogs,
       redFlags: safeFlags,
       aiRes: cleanAi,
+      language,
+      gcsScore: resolvedGcs,
     }));
     w.document.close();
     setTimeout(() => w.print(), 500);
@@ -925,60 +948,60 @@ export function ReportSection({
   return (
     <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "20px 22px", marginBottom: 14 }}>
       <h3 className="no-print" style={{ margin: "0 0 16px", fontSize: 14, fontWeight: 700, color: colors.text, display: "flex", alignItems: "center", gap: 8 }}>
-        <span></span> Relatório
+        <span></span> {en ? "Report" : "Relatório"}
       </h3>
       <div className="report-sheet" style={{ background: "#fff", borderRadius: 12, padding: 22, color: "#1a202c", fontSize: 12, lineHeight: 1.6, marginBottom: 12 }}>
         <div className="report-block" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, borderBottom: "2px solid #0F766E", paddingBottom: 10, marginBottom: 14 }}>
           <div>
             <div style={{ fontWeight: 800, fontSize: 16, color: "#0e141b" }}>{safeText(moduleLabel)} — SASYRA</div>
             <div style={{ color: "#475569", fontSize: 12 }}>
-              Paciente: <strong>{safeText(pt.nome || patientName)}</strong> | {new Date().toLocaleDateString("pt-BR")}
+              {en ? "Patient" : "Paciente"}: <strong>{safeText(pt.nome || patientName)}</strong> | {new Date().toLocaleDateString(locale)}
             </div>
           </div>
           <div style={{ textAlign: "right", fontSize: 11, color: "#475569" }}>
-            <div><strong>Fisioterapeuta:</strong> {safeText(resolvedProfessional.nome, "Fisioterapeuta Responsável")}</div>
-            {resolvedProfessional.crefito && <div>CREFITO: {resolvedProfessional.crefito}</div>}
+            <div><strong>{en ? "Physical Therapist" : "Fisioterapeuta"}:</strong> {safeText(resolvedProfessional.nome, en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável")}</div>
+            {resolvedProfessional.crefito && <div>{en ? "License" : "CREFITO"}: {resolvedProfessional.crefito}</div>}
           </div>
         </div>
 
         {(pt.dataNasc || pt.sexo || pt.profissao || pt.convenio || pt.peso || pt.altura) && (
           <div className="report-block" style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
-            {pt.dataNasc && <span><strong>Nasc.:</strong> {formatDateBR(pt.dataNasc)}</span>}
-            {pt.sexo && <span><strong>Sexo:</strong> {pt.sexo}</span>}
-            {pt.profissao && <span><strong>Profissão:</strong> {pt.profissao}</span>}
-            {pt.convenio && <span><strong>Convênio:</strong> {pt.convenio}</span>}
-            {pt.peso && <span><strong>Peso:</strong> {pt.peso} kg</span>}
-            {pt.altura && <span><strong>Altura:</strong> {pt.altura} cm</span>}
+            {pt.dataNasc && <span><strong>{en ? "DOB" : "Nasc."}:</strong> {formatDateBR(pt.dataNasc, language)}</span>}
+            {pt.sexo && <span><strong>{en ? "Sex" : "Sexo"}:</strong> {translateClinicalTerm(pt.sexo, language)}</span>}
+            {pt.profissao && <span><strong>{en ? "Occupation" : "Profissão"}:</strong> {translateClinicalTerm(pt.profissao, language)}</span>}
+            {pt.convenio && <span><strong>{en ? "Insurance" : "Convênio"}:</strong> {pt.convenio}</span>}
+            {pt.peso && <span><strong>{en ? "Weight" : "Peso"}:</strong> {formatDecimalBR(pt.peso, 1, language)} kg</span>}
+            {pt.altura && <span><strong>{en ? "Height" : "Altura"}:</strong> {formatEnNumericText(pt.altura, language)} cm</span>}
           </div>
         )}
 
         {(cd.queixa || cd.hda || cd.diagnosticoMedico || cd.diagnosticoCinesio) && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Anamnese e HDA</div>
-            {cd.queixa && <div><strong>Queixa:</strong> {cd.queixa}</div>}
-            {cd.hda && <div><strong>HDA:</strong> {cd.hda}</div>}
-            {cd.diagnosticoMedico && <div><strong>Diagnóstico Médico:</strong> {cd.diagnosticoMedico}</div>}
-            {cd.diagnosticoCinesio && <div><strong>DCT:</strong> {cd.diagnosticoCinesio}</div>}
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Anamnesis & HPI" : "Anamnese e HDA"}</div>
+            {cd.queixa && <div><strong>{en ? "Chief Complaint" : "Queixa"}:</strong> {sanitizeGlasgowInText(cd.queixa, resolvedGcs)}</div>}
+            {cd.hda && <div><strong>{en ? "HPI" : "HDA"}:</strong> {sanitizeGlasgowInText(cd.hda, resolvedGcs)}</div>}
+            {cd.diagnosticoMedico && <div><strong>{en ? "Medical Diagnosis" : "Diagnóstico Médico"}:</strong> {sanitizeGlasgowInText(cd.diagnosticoMedico, resolvedGcs)}</div>}
+            {cd.diagnosticoCinesio && <div><strong>{en ? "PT Diagnosis" : "DCT"}:</strong> {sanitizeGlasgowInText(cd.diagnosticoCinesio, resolvedGcs)}</div>}
             {(cd.tempoLesao || cd.ladoAfetado) && (
               <div>
-                {cd.tempoLesao && <><strong>Tempo de lesão:</strong> {cd.tempoLesao} &nbsp;|&nbsp; </>}
-                {cd.ladoAfetado && <><strong>Lado afetado:</strong> {cd.ladoAfetado}</>}
+                {cd.tempoLesao && <><strong>{en ? "Injury Duration" : "Tempo de lesão"}:</strong> {cd.tempoLesao} &nbsp;|&nbsp; </>}
+                {cd.ladoAfetado && <><strong>{en ? "Affected Side" : "Lado afetado"}:</strong> {translateClinicalTerm(cd.ladoAfetado, language)}</>}
               </div>
             )}
           </div>
         )}
 
         <div className="report-block" style={{ marginBottom: 12 }}>
-          <div><strong style={{ color: "#0f6e56" }}>Dor:</strong> EVA Mov {formatEva(safePain.evaMov)}, EVA Rep {formatEva(safePain.evaRep)}</div>
-          {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>Local:</strong> {safeList(safePain.localDor)}</div>}
+          <div><strong style={{ color: "#0f6e56" }}>{en ? "Pain" : "Dor"}:</strong> {en ? "VAS/NPRS Mov" : "EVA Mov"} {formatEva(safePain.evaMov)}, {en ? "VAS/NPRS Rest" : "EVA Rep"} {formatEva(safePain.evaRep)}</div>
+          {(safePain.localDor || []).length > 0 && <div><strong style={{ color: "#0f6e56" }}>{en ? "Location" : "Local"}:</strong> {safeList((safePain.localDor || []).map(l => translateClinicalTerm(l, language)))}</div>}
         </div>
 
         {(Array.isArray(cd.examFindings) && cd.examFindings.length > 0) && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Sinais Vitais e Medidas</div>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Vital Signs & Measurements" : "Sinais Vitais e Medidas"}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
               {cd.examFindings.map(([k, v], i) => (
-                <span key={`${k}-${i}`}><strong>{k}:</strong> {safeText(v)}</span>
+                <span key={`${k}-${i}`}><strong>{translateClinicalTerm(k, language)}:</strong> {safeText(formatEnNumericText(sanitizeGlasgowInText(translateClinicalTerm(v, language), resolvedGcs), language))}</span>
               ))}
             </div>
           </div>
@@ -986,13 +1009,13 @@ export function ReportSection({
 
         {(Array.isArray(cd.gasometria) && cd.gasometria.length > 0) && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Gasometria</div>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Arterial Blood Gas" : "Gasometria"}</div>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
               <tbody>
                 {cd.gasometria.map(([k, v], i) => (
                   <tr key={`${k}-${i}`}>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{k}</td>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(v)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{translateClinicalTerm(k, language)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(formatEnNumericText(translateClinicalTerm(v, language), language))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1002,13 +1025,13 @@ export function ReportSection({
 
         {(Array.isArray(cd.ventilacao) && cd.ventilacao.length > 0) && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Ventilação Mecânica</div>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Mechanical Ventilation" : "Ventilação Mecânica"}</div>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
               <tbody>
                 {cd.ventilacao.map(([k, v], i) => (
                   <tr key={`${k}-${i}`}>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{k}</td>
-                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(v)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9", width: "45%", fontWeight: 600 }}>{translateClinicalTerm(k, language)}</td>
+                    <td style={{ padding: "4px 8px", borderBottom: "1px solid #f1f5f9" }}>{safeText(formatEnNumericText(translateClinicalTerm(v, language), language))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1018,24 +1041,24 @@ export function ReportSection({
 
         {(cd.tono || cd.marchaIndependente || (cd.tipoMarcha || []).length > 0 || (cd.orteses || []).length > 0 || (cd.coordenacao || []).length > 0 || cd.obs || specialTestRows.length > 0) && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Exame Físico e Testes Especiais</div>
-            {cd.tono && <div><strong>Tônus:</strong> {cd.tono}</div>}
-            {cd.marchaIndependente && <div><strong>Marcha independente:</strong> {cd.marchaIndependente}</div>}
-            {(cd.tipoMarcha || []).length > 0 && <div><strong>Padrão de marcha:</strong> {safeList(cd.tipoMarcha)}</div>}
-            {(cd.orteses || []).length > 0 && <div><strong>Órteses/Dispositivos:</strong> {safeList(cd.orteses)}</div>}
-            {(cd.coordenacao || []).length > 0 && <div><strong>Coordenação:</strong> {safeList(cd.coordenacao)}</div>}
-            {cd.obs && <div><strong>Observações:</strong> {cd.obs}</div>}
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Physical Exam & Special Tests" : "Exame Físico e Testes Especiais"}</div>
+            {cd.tono && <div><strong>{en ? "Muscle Tone" : "Tônus"}:</strong> {translateClinicalTerm(cd.tono, language)}</div>}
+            {cd.marchaIndependente && <div><strong>{en ? "Gait Independence" : "Marcha independente"}:</strong> {translateClinicalTerm(cd.marchaIndependente, language)}</div>}
+            {(cd.tipoMarcha || []).length > 0 && <div><strong>{en ? "Gait Pattern" : "Padrão de marcha"}:</strong> {safeList(cd.tipoMarcha)}</div>}
+            {(cd.orteses || []).length > 0 && <div><strong>{en ? "Orthoses/Devices" : "Órteses/Dispositivos"}:</strong> {safeList(cd.orteses)}</div>}
+            {(cd.coordenacao || []).length > 0 && <div><strong>{en ? "Coordination" : "Coordenação"}:</strong> {safeList(cd.coordenacao)}</div>}
+            {cd.obs && <div><strong>{en ? "Notes" : "Observações"}:</strong> {sanitizeGlasgowInText(cd.obs, resolvedGcs)}</div>}
             {specialTestRows.length > 0 && (
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, marginTop: 6 }}>
                 <thead>
                   <tr style={{ background: "#f8fafc", color: "#475569" }}>
-                    <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Teste Especial</th>
-                    <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0", width: "32%" }}>Resultado</th>
+                    <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{en ? "Special Test" : "Teste Especial"}</th>
+                    <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0", width: "32%" }}>{en ? "Result" : "Resultado"}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {specialTestRows.map((t, idx) => {
-                    const color = /positivo/i.test(t.result) ? "#dc2626" : (/negativo/i.test(t.result) ? "#16a34a" : "#64748b");
+                    const color = /positivo|positive/i.test(t.result) ? "#dc2626" : (/negativo|negative/i.test(t.result) ? "#16a34a" : "#64748b");
                     return (
                       <tr key={`${t.name}-${idx}`}>
                         <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0", fontWeight: 600 }}>{t.name}</td>
@@ -1051,23 +1074,24 @@ export function ReportSection({
 
         {safeScales.length > 0 && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>Escalas Clínicas Aplicadas</div>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Applied Clinical Scales" : "Escalas Clínicas Aplicadas"}</div>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
               <thead>
                 <tr style={{ background: "#f8fafc", color: "#475569" }}>
-                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Escala</th>
-                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Pontuação</th>
-                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>Classificação</th>
+                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{en ? "Scale" : "Escala"}</th>
+                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{en ? "Score" : "Pontuação"}</th>
+                  <th style={{ textAlign: "left", padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{en ? "Classification" : "Classificação"}</th>
                 </tr>
               </thead>
               <tbody>
                 {safeScales.map((s, idx) => {
                   const scoreText = formatScaleScore(s);
+                  const cls = translateClinicalTerm(s.classification || s.interpretation || s.level, language);
                   return (
                     <tr key={`${s.name || s.scaleName || idx}-${idx}`}>
                       <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0", fontWeight: 600 }}>{safeText(s.name || s.scaleName || s.shortName)}</td>
                       <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{scoreText}</td>
-                      <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{safeText(s.classification || s.interpretation || s.level)}</td>
+                      <td style={{ padding: "5px 8px", borderBottom: "1px solid #e2e8f0" }}>{safeText(cls)}</td>
                     </tr>
                   );
                 })}
@@ -1078,11 +1102,11 @@ export function ReportSection({
 
         {safeCif.length > 0 && (
           <div className="report-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 6 }}>Classificação CIF (OMS / COFFITO)</div>
+            <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 6 }}>{en ? "ICF Classification (WHO)" : "Classificação CIF (OMS / COFFITO)"}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
               {groupCifByDomain(safeCif, { maxTotal: 10 }).map((group) => (
                 <div key={group.domain} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 6, padding: "6px 9px" }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 800, color: "#0f6e56", marginBottom: 3 }}>{group.heading}</div>
+                  <div style={{ fontSize: 10.5, fontWeight: 800, color: "#0f6e56", marginBottom: 3 }}>{translateCifHeading(group.heading, language)}</div>
                   {group.items.map((c, idx) => (
                     <div key={`${c.code}-${idx}`} style={{ fontSize: 11 }}>
                       <strong>{c.formatted || `${c.code}.${c.qualifier}`}</strong> — {safeText(c.label || c.desc)}
@@ -1097,12 +1121,12 @@ export function ReportSection({
         {safeFlags.length > 0 && <div className="report-block" style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flags:</strong> {safeFlags.join(" • ")}</div>}
         {safeLogs.length > 0 && (
           <div className="report-block" style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}> {sessaoLabel(safeLogs.length)}</strong> {[...safeLogs].reverse().map((l, idx) => {
+            <strong style={{ color: "#0f6e56" }}> {sessaoLabel(safeLogs.length, language)}</strong> {[...safeLogs].reverse().map((l, idx) => {
               const sessaoNum = safeLogs.length - idx;
-              const rows = buildSessionFieldRows(l);
+              const rows = buildSessionFieldRows(l, language, resolvedGcs);
               return (
                 <div key={l.id || `${l.data || l.date}-${idx}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
-                  <div style={{ fontSize: 11, color: "#7c8fa6", fontWeight: 700 }}>Sessão {sessaoNum} · {formatDateBR(l.data || l.date)} — EVA {formatEva(l.eva)}</div>
+                  <div style={{ fontSize: 11, color: "#7c8fa6", fontWeight: 700 }}>{en ? "Session" : "Sessão"} {sessaoNum} · {formatDateBR(l.data || l.date, language)} — {en ? "VAS/NPRS" : "EVA"} {formatEva(l.eva)}</div>
                   {rows.map(([k, v]) => (
                     <div key={k} style={{ fontSize: 12, margin: "2px 0" }}><strong style={{ color: "#0f6e56" }}>{k}:</strong> {safeText(v)}</div>
                   ))}
@@ -1113,16 +1137,16 @@ export function ReportSection({
         )}
         {cleanAi && (
           <div className="report-block" style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}> Análise Clínica Baseada em Evidências:</strong>
+            <strong style={{ color: "#0f6e56" }}> {en ? "Evidence-Based Clinical Analysis:" : "Análise Clínica Baseada em Evidências:"}</strong>
             <div style={{ marginTop: 6, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "10px 14px" }}>
-              <ClinicalAiFormattedText text={aiRes} fontSize={11.5} lineHeight={1.6} textColor="#374151" headingColor="#0f6e56" />
+              <ClinicalAiFormattedText text={sanitizedAiDisplay} fontSize={11.5} lineHeight={1.6} textColor="#374151" headingColor="#0f6e56" />
             </div>
           </div>
         )}
 
         <div className="report-block" style={{ borderTop: "1px solid #e2e8f0", marginTop: 16, paddingTop: 10, fontSize: 11, color: "#64748b", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-          <span><strong>Fisioterapeuta Responsável:</strong> {safeText(resolvedProfessional.nome, "Profissional")}{resolvedProfessional.crefito ? ` · ${resolvedProfessional.crefito}` : ""}</span>
-          <span>SASYRA · {new Date().toLocaleDateString("pt-BR")}</span>
+          <span><strong>{en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável"}:</strong> {safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}{resolvedProfessional.crefito ? ` · ${resolvedProfessional.crefito}` : ""}</span>
+          <span>SASYRA · {new Date().toLocaleDateString(locale)}</span>
         </div>
       </div>
       <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1131,20 +1155,23 @@ export function ReportSection({
             background: colors.accent || colors.green, color: "#fff", border: "none",
             borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          }}> {canExportFullReport ? " Imprimir / PDF" : "[Pro] Imprimir / PDF (Planos Pagos)"}
+          }}> {canExportFullReport ? (en ? "Print / PDF" : " Imprimir / PDF") : (en ? "[Pro] Print / PDF (Paid Plans)" : "[Pro] Imprimir / PDF (Planos Pagos)")}
         </button>
         <button type="button" onClick={() => {
           const scalesTxt = safeScales.length > 0
-            ? `\nEscalas Aplicadas:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(s.classification || s.interpretation || s.level)}`).join("\n")}\n`
+            ? `\n${en ? "Applied Scales" : "Escalas Aplicadas"}:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(translateClinicalTerm(s.classification || s.interpretation || s.level, language))}`).join("\n")}\n`
             : "";
           const sessionsTxt = safeLogs.length > 0
-            ? `\nSessões (${safeLogs.length}):\n${[...safeLogs].reverse().map((l, idx) => {
+            ? `\n${en ? "Sessions" : "Sessões"} (${safeLogs.length}):\n${[...safeLogs].reverse().map((l, idx) => {
                 const sessaoNum = safeLogs.length - idx;
-                const rows = buildSessionFieldRows(l);
-                return `• Sessão ${sessaoNum} — ${formatDateBR(l.data || l.date)} — EVA ${formatEva(l.eva)}\n${rows.map(([k, v]) => `   ${k}: ${safeText(v)}`).join("\n")}`;
+                const rows = buildSessionFieldRows(l, language, resolvedGcs);
+                return `• ${en ? "Session" : "Sessão"} ${sessaoNum} — ${formatDateBR(l.data || l.date, language)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(l.eva)}\n${rows.map(([k, v]) => `   ${k}: ${safeText(v)}`).join("\n")}`;
               }).join("\n")}\n`
-            : `Sessões: ${safeLogs.length}\n`;
-          const txt = `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${cd.queixa}\n` : ""}${cd.hda ? `HDA: ${cd.hda}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\nAnálise IA:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
+            : `${en ? "Sessions" : "Sessões"}: ${safeLogs.length}\n`;
+          const locs = (safePain.localDor || []).map(l => translateClinicalTerm(l, language));
+          const txt = en
+            ? `SASYRA ${safeText(moduleLabel, "CLINICAL").toUpperCase()} REPORT\nPatient: ${safeText(pt.nome || patientName)}\nPhysical Therapist: ${safeText(resolvedProfessional.nome, "Professional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nDate: ${new Date().toLocaleDateString("en-US")}\n\n${cd.queixa ? `Chief Complaint: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HPI: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}VAS/NPRS Mov: ${formatEva(safePain.evaMov)} | VAS/NPRS Rest: ${formatEva(safePain.evaRep)}\nLocation: ${safeList(locs)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "None"}\n${sessionsTxt}\nAI Analysis:\n${cleanAi || "None"}\n\nSASYRA — Health Assistance and Analysis System`
+            : `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HDA: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\nAnálise IA:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
           navigator.clipboard?.writeText(txt).then(() => {
             setCopiedReport(true);
             setTimeout(() => setCopiedReport(false), 2000);
@@ -1155,7 +1182,7 @@ export function ReportSection({
             border: `1px solid ${(colors.accent || colors.green)}50`,
             borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 600,
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          }}> {copiedReport ? "Copiado!" : " Copiar"}
+          }}> {copiedReport ? (en ? "Copied!" : "Copiado!") : (en ? "Copy" : " Copiar")}
         </button>
         <button
           type="button"
@@ -1176,6 +1203,8 @@ export function ReportSection({
                 logs: safeLogs,
                 aiRes,
                 professional: resolvedProfessional,
+                language,
+                gcsScore: resolvedGcs,
               }),
             });
           }}

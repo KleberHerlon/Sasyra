@@ -183,11 +183,14 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
                           <span style={{ fontSize: 11, color: C.textMuted }}>{(item.scaleName || item.scale) && item.shortName && item.shortName !== item.scaleName ? item.scaleName : ""}</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-                          {scoreText && scoreText !== "—" && (
-                            <span style={{ fontSize: 15, fontWeight: 800, color: C.text, lineHeight: 1 }}>
-                              {scoreText}
-                            </span>
-                          )}
+                          {(() => {
+                            const scoreLabel = formatScaleScore(item);
+                            return scoreLabel && scoreLabel !== "—" ? (
+                              <span style={{ fontSize: 15, fontWeight: 800, color: C.text, lineHeight: 1 }}>
+                                {scoreLabel}
+                              </span>
+                            ) : null;
+                          })()}
                           {item.interpretation && (
                             <span style={{ fontSize: 11, color: C.textSub }}>{item.interpretation}</span>
                           )}
