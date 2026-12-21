@@ -97,7 +97,7 @@ function resolveBasePrompt(patientInfo) {
 // servidor já ter gravado a cota — causando "erro" no frontend com crédito descontado.
 const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"];
-const GEMINI_TIMEOUT_MS = 15000;
+const GEMINI_TIMEOUT_MS = 30000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
@@ -242,12 +242,17 @@ async function callDeepSeek({ apiKey, model, messages, maxTokens, patientInfo, f
   const anonymizedMessages = anonymizeMessagesForExternalAI(messages || [], knownPii);
 
   const deepseekModel = model || "deepseek-chat";
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(60000)
+      : undefined;
   const res = await fetchImpl("https://api.deepseek.com/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
+    ...(signal ? { signal } : {}),
     body: JSON.stringify({
       model: deepseekModel,
       max_tokens: maxTokens,
@@ -420,7 +425,8 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         const model =
           candidate.provider === "gemini"
             ? (body.model?.startsWith("gemini") ? body.model : GEMINI_PRIMARY_MODEL)
-            : (body.model || "deepseek-chat");
+            : "deepseek-chat";
+        const providerStartedAt = Date.now();
         try {
           const res =
             candidate.provider === "gemini"
@@ -447,10 +453,10 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           }
           // Resposta vazia/inválida NÃO interrompe: tenta o próximo provedor.
           lastErr = new Error(`${candidate.provider} retornou conteúdo vazio/inválido`);
-          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, textLength: res?.text?.length || 0 }));
+          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, model, specialty: body?.specialty || null, elapsedMs: Date.now() - providerStartedAt, textLength: res?.text?.length || 0 }));
         } catch (err) {
           lastErr = err;
-          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, status: err?.status || null, message: err?.message || "" }));
+          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, model, specialty: body?.specialty || null, moduleId: body?._moduleId || null, elapsedMs: Date.now() - providerStartedAt, status: err?.status || null, timeout: err?.name === "TimeoutError" || err?.name === "AbortError", message: err?.message || "" }));
           if (err.status === 429 && providers.length === 1) break;
         }
       }
@@ -470,7 +476,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           );
         }
         const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
-        console.error(JSON.stringify({ event: "ai_provider_failed", status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
+        console.error(JSON.stringify({ event: "ai_provider_failed", specialty: body?.specialty || null, moduleId: body?._moduleId || null, status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
         return jsonResponse(
           {
             error: CLINICAL_AI_UNAVAILABLE_MSG,

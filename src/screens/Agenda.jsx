@@ -106,7 +106,7 @@ function ApptCard({ appt, compact, onContextMenu, onOpen }) {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 4 }}> {appt.hasRedFlag && <span style={{ color: C.red, fontSize: 10, flexShrink: 0 }}>Red Flag: </span>}
-        <span style={{ fontWeight: 700, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}> {compact ? appt.patientName?.split("")[0] : appt.patientName}
+        <span style={{ fontWeight: 700, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}> {appt.patientName}
         </span> {!compact && appt.type && (
           <span style={{
             fontSize: 8, fontWeight: 700, padding: "1px 5px", borderRadius: 4,

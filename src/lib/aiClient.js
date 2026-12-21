@@ -339,9 +339,15 @@ export async function runAIAnalysis(payload, signal, onRecovering, poll = {}) {
     ) {
       throw proxyErr;
     }
-    // Qualquer erro de geração (503, 500, timeout, rede) pode ter gravado a análise
-    // no servidor antes de a resposta se perder → faz polling de /api/ai/latest.
-    shouldPoll = true;
+    // Falha DEFINITIVA do provedor (503/502 com código explícito): o servidor não
+    // gravou análise nenhuma, então NÃO há o que recuperar via /api/ai/latest.
+    // Vai direto ao fallback em vez de esperar o polling de recuperação.
+    const definitiveFailure =
+      proxyErr.code === "AI_PROVIDER_UNAVAILABLE" ||
+      proxyErr.code === "AI_PROVIDER_INSUFFICIENT_BALANCE";
+    // Erros de timeout/rede podem ter gravado a análise antes de a resposta se
+    // perder → só nesses casos faz polling de /api/ai/latest.
+    shouldPoll = !definitiveFailure;
     lastStatus = proxyErr.status || null;
     lastCode = proxyErr.code || null;
     console.warn("Serviço principal de IA indisponível, tentando recuperação/fallback:", proxyErr.message);

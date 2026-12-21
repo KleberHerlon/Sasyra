@@ -84,8 +84,14 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
 
   const fullSystem = resolveBasePrompt(patientInfo) + (systemExtra ? "\n\n" + systemExtra : "");
 
+  const deepseekModel = model || "deepseek-chat";
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(60000)
+      : undefined;
+
   const body = {
-    model: model || "deepseek-chat",
+    model: deepseekModel,
     max_tokens: maxTokens,
     messages: [
       { role: "system", content: fullSystem },
@@ -100,6 +106,7 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
+    ...(signal ? { signal } : {}),
     body: JSON.stringify(body),
   });
 
@@ -120,7 +127,7 @@ async function callDeepSeek(model, messages, maxTokens, patientInfo) {
 // Modelo comprovadamente disponível (validado em staging): gemini-3.5-flash-lite.
 const GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"];
-const GEMINI_TIMEOUT_MS = 15000;
+const GEMINI_TIMEOUT_MS = 30000;
 const CLINICAL_AI_UNAVAILABLE_MSG =
   "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.";
 
@@ -269,7 +276,8 @@ app.post("/api/anthropic", async (req, res) => {
     for (const candidate of providers) {
       const model = candidate.provider === "gemini"
         ? (req.body.model?.startsWith("gemini") ? req.body.model : GEMINI_PRIMARY_MODEL)
-        : (req.body.model || "deepseek-chat");
+        : "deepseek-chat";
+      const providerStartedAt = Date.now();
       try {
         result = candidate.provider === "gemini"
           ? await callGeminiWithResilience(model, anonymizedMsgs, maxTokens, req.body)
@@ -277,7 +285,7 @@ app.post("/api/anthropic", async (req, res) => {
         break;
       } catch (err) {
         lastErr = err;
-        console.warn(`Provedor ${candidate.provider} falhou:`, err.message);
+        console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, model, specialty: req.body?.specialty || null, elapsedMs: Date.now() - providerStartedAt, status: err?.status || null, timeout: err?.name === "TimeoutError" || err?.name === "AbortError", message: err?.message || "" }));
         if (err.status === 429 && providers.length === 1) {
           break;
         }
@@ -294,6 +302,7 @@ app.post("/api/anthropic", async (req, res) => {
         });
       }
       const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
+      console.error(JSON.stringify({ event: "ai_provider_failed", specialty: req.body?.specialty || null, moduleId: req.body?._moduleId || null, status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
       return res.status(isInsufficientBalance ? 502 : 503).json({
         error: CLINICAL_AI_UNAVAILABLE_MSG,
         code: isInsufficientBalance ? "AI_PROVIDER_INSUFFICIENT_BALANCE" : "AI_PROVIDER_UNAVAILABLE",
