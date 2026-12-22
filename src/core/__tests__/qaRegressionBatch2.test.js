@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import { readSavedAIAnalysis, saveAIAnalysisResult } from "../ai/aiService";
 import { detectLocalDor, extractClinicalEntities, genDCSuggestion } from "../../utils/clinicalDetection";
 import SCALES from "../../scales";
+import ScalePickerDropdown, { resolveScale } from "../../components/ScalePickerDropdown";
 import {
   buildModuleReportHTML,
   buildSessionFieldRows,
@@ -265,5 +268,31 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     const nightBrInUtc = new Date("2026-12-22T00:30:00.000Z");
     expect(todayBR(nightBrInUtc)).toBe("2026-12-21");
     expect(formatDateBR("2026-12-22T00:30:00.000Z", "pt-BR")).toBe("21/12/2026");
+  });
+
+  it("8) Seletor de escalas mobile: bottom-sheet com busca, lista rolável, fechar claro e seleção NPRS/ASES nos 3 módulos", () => {
+    const pickerSrc = readFileSync(resolve(process.cwd(), "src/components/ScalePickerDropdown.jsx"), "utf8");
+    expect(pickerSrc).toContain('matchMedia("(max-width: 767px)")');
+    expect(pickerSrc).toContain('data-testid="scale-picker-mobile-sheet"');
+    expect(pickerSrc).toContain("createPortal");
+    expect(pickerSrc).toContain("Fechar");
+    expect(pickerSrc).toContain("openUpward");
+    expect(pickerSrc).toContain('overflowY: "auto"');
+    expect(pickerSrc).toContain("minHeight: isMobile ? 46 : 38");
+
+    const triggerHtml = renderToStaticMarkup(createElement(ScalePickerDropdown, { value: "", onSelect: () => {} }));
+    expect(triggerHtml).toContain("Selecionar escala");
+
+    // NPRS e ASES resolvem e existem no seletor (usado por Orto, Neuro e Cardio via ClinicalScalesSection)
+    expect(resolveScale("NPRS")?.id).toBe("nprs");
+    expect(resolveScale("ASES")?.id).toBe("ases");
+
+    const ortoSrc = readFileSync(resolve(process.cwd(), "src/screens/Orthopedics.jsx"), "utf8");
+    const neuroSrc = readFileSync(resolve(process.cwd(), "src/screens/Neuro.jsx"), "utf8");
+    const cardioSrc = readFileSync(resolve(process.cwd(), "src/screens/CardioRespiratory.jsx"), "utf8");
+    expect(ortoSrc).toContain("ClinicalScalesSection");
+    expect(ortoSrc).toContain("ScalePickerDropdown");
+    expect(neuroSrc).toContain("ClinicalScalesSection");
+    expect(cardioSrc).toContain("ClinicalScalesSection");
   });
 });

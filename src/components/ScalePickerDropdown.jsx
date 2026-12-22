@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Search, ChevronDown } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Search, ChevronDown, X } from "lucide-react";
 import SCALES from "../scales";
 
 const F = "'Inter','Segoe UI',system-ui,-apple-system,sans-serif";
@@ -35,16 +36,67 @@ export default function ScalePickerDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false
+  );
+  const [openUpward, setOpenUpward] = useState(false);
   const rootRef = useRef(null);
+  const sheetRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (e) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    if (mq.addEventListener) mq.addEventListener("change", onChange);
+    else mq.addListener?.(onChange);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+      else mq.removeListener?.(onChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    if (isMobile) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.removeEventListener("keydown", onKey);
+        document.body.style.overflow = prevOverflow;
+      };
+    }
     const onDoc = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(e.target) &&
+        (!sheetRef.current || !sheetRef.current.contains(e.target))
+      ) {
+        setOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDoc);
+    };
+  }, [open, isMobile]);
+
+  const handleToggle = () => {
+    if (!open && !isMobile && rootRef.current && typeof window !== "undefined") {
+      const rect = rootRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      setOpenUpward(spaceBelow < 340 && spaceAbove > spaceBelow);
+    }
+    setOpen((o) => !o);
+  };
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -58,11 +110,158 @@ export default function ScalePickerDropdown({
 
   const selected = value ? resolveScale(value) : null;
 
+  const pickerBody = (
+    <>
+      <div style={{ padding: isMobile ? "10px 12px" : 8, borderBottom: `1px solid ${C.border}`, background: C.card, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "0 10px" }}>
+          <Search size={15} strokeWidth={1.75} style={{ color: C.textMuted, flexShrink: 0 }} />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Buscar escala ou questionário…"
+            aria-label="Buscar escala"
+            style={{
+              width: "100%",
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              color: C.text,
+              fontSize: isMobile ? 16 : 13,
+              lineHeight: 1.25,
+              padding: isMobile ? "11px 0" : "9px 0",
+              fontFamily: F,
+            }}
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={() => setQ("")}
+              aria-label="Limpar busca"
+              style={{ background: "transparent", border: "none", color: C.textMuted, cursor: "pointer", padding: 4, display: "flex", alignItems: "center" }}
+            >
+              <X size={14} strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div style={{ overflowY: "auto", WebkitOverflowScrolling: "touch", flex: 1, minHeight: 0, padding: isMobile ? "6px 8px 20px" : 6 }}>
+        {filtered.length === 0 && (
+          <div style={{ padding: "18px 12px", fontSize: 13, color: C.textMuted, textAlign: "center" }}>Nenhuma escala encontrada.</div>
+        )}
+        {filtered.map((name) => {
+          const s = SCALES[name];
+          const active = value && (value === name || (s?.aliases || []).includes(value));
+          return (
+            <button
+              key={name}
+              type="button"
+              onClick={() => {
+                onSelect(name);
+                setOpen(false);
+                setQ("");
+              }}
+              style={{
+                width: "100%",
+                minHeight: isMobile ? 46 : 38,
+                textAlign: "left",
+                background: active ? C.greenBg : "transparent",
+                border: "none",
+                borderRadius: 8,
+                padding: isMobile ? "11px 12px" : "10px 12px",
+                cursor: "pointer",
+                fontFamily: F,
+                display: "flex",
+                alignItems: "baseline",
+                gap: 8,
+              }}
+            >
+              <span style={{ fontSize: 13, fontWeight: 700, color: active ? C.green : C.text, whiteSpace: "nowrap", flexShrink: 0, lineHeight: 1.25 }}>
+                {s?.shortName || name}
+              </span>
+              <span style={{ fontSize: 12, color: C.textSub, lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {name}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  const mobileSheet = open && isMobile ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Selecionar escala"
+      data-testid="scale-picker-mobile-sheet"
+      onClick={() => setOpen(false)}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 9998,
+        background: "rgba(0,0,0,0.62)",
+        display: "flex",
+        alignItems: "flex-end",
+        justifyContent: "center",
+        fontFamily: F,
+      }}
+    >
+      <div
+        ref={sheetRef}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "100%",
+          maxWidth: 540,
+          height: "82dvh",
+          maxHeight: "88dvh",
+          background: C.card,
+          borderTop: `1px solid ${C.border}`,
+          borderRadius: "18px 18px 0 0",
+          boxShadow: "0 -12px 32px rgba(0,0,0,0.35)",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px 10px", borderBottom: `1px solid ${C.border}`, flexShrink: 0 }}>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: C.text }}>Selecionar escala</div>
+            <div style={{ fontSize: 11, color: C.textMuted }}>{filtered.length} disponíveis</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Fechar seletor de escalas"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              background: C.cardAlt,
+              border: `1px solid ${C.border}`,
+              borderRadius: 8,
+              color: C.text,
+              fontSize: 12,
+              fontWeight: 700,
+              padding: "7px 12px",
+              cursor: "pointer",
+              fontFamily: F,
+            }}
+          >
+            <X size={14} strokeWidth={2} />
+            <span>Fechar</span>
+          </button>
+        </div>
+        {pickerBody}
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div ref={rootRef} style={{ position: "relative", width: "100%", fontFamily: F, ...style }}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={handleToggle}
+        aria-expanded={open}
         style={{
           width: "100%",
           boxSizing: "border-box",
@@ -94,11 +293,11 @@ export default function ScalePickerDropdown({
         <ChevronDown size={14} strokeWidth={1.75} style={{ color: C.textMuted, flexShrink: 0, transition: "transform 0.15s", transform: open ? "rotate(180deg)" : "none" }} />
       </button>
 
-      {open && (
+      {open && !isMobile && (
         <div
           style={{
             position: "absolute",
-            top: "calc(100% + 6px)",
+            ...(openUpward ? { bottom: "calc(100% + 6px)" } : { top: "calc(100% + 6px)" }),
             left: 0,
             right: 0,
             zIndex: 120,
@@ -112,69 +311,11 @@ export default function ScalePickerDropdown({
             flexDirection: "column",
           }}
         >
-          <div style={{ padding: 8, borderBottom: `1px solid ${C.border}`, position: "sticky", top: 0, background: C.card, zIndex: 1 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 8, padding: "0 10px" }}>
-              <Search size={14} strokeWidth={1.75} style={{ color: C.textMuted, flexShrink: 0 }} />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Buscar escala…"
-                style={{
-                  width: "100%",
-                  border: "none",
-                  outline: "none",
-                  background: "transparent",
-                  color: C.text,
-                  fontSize: 13,
-                  lineHeight: 1.25,
-                  padding: "9px 0",
-                  fontFamily: F,
-                }}
-              />
-            </div>
-          </div>
-          <div style={{ overflowY: "auto", padding: 6 }}>
-            {filtered.length === 0 && (
-              <div style={{ padding: "14px 12px", fontSize: 13, color: C.textMuted, textAlign: "center" }}>Nenhuma escala encontrada.</div>
-            )}
-            {filtered.map((name) => {
-              const s = SCALES[name];
-              const active = value && (value === name || (s?.aliases || []).includes(value));
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => {
-                    onSelect(name);
-                    setOpen(false);
-                    setQ("");
-                  }}
-                  style={{
-                    width: "100%",
-                    textAlign: "left",
-                    background: active ? C.greenBg : "transparent",
-                    border: "none",
-                    borderRadius: 8,
-                    padding: "10px 12px",
-                    cursor: "pointer",
-                    fontFamily: F,
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: 8,
-                  }}
-                >
-                  <span style={{ fontSize: 13, fontWeight: 700, color: active ? C.green : C.text, whiteSpace: "nowrap", flexShrink: 0, lineHeight: 1.25 }}>
-                    {s?.shortName || name}
-                  </span>
-                  <span style={{ fontSize: 12, color: C.textSub, lineHeight: 1.25, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {pickerBody}
         </div>
       )}
+
+      {mobileSheet && (typeof document !== "undefined" && document.body ? createPortal(mobileSheet, document.body) : mobileSheet)}
     </div>
   );
 }
