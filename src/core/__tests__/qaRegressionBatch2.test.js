@@ -70,16 +70,20 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
       ases_func_comb: 3, ases_func_reach: 3, ases_func_lift: 3, ases_func_carry: 3,
       ases_func_throw: 3, ases_func_overhead: 3, ases_func_heavy: 3, ases_func_sport: 3,
     });
-    expect(calc.raw).toBe(40);
-    expect(calc.maxRaw).toBe(58);
-    expect(calc.pct).toBe(69);
-    const asesSaved = { scale: "ases", shortName: "ASES", scaleName: "ASES (American Shoulder and Elbow Surgeons)", raw: 40, max: null, maxRaw: 58, pct: 69, interpretation: "Moderado" };
-    expect(formatScaleScore(asesSaved)).toBe("69% (40/58 pts)");
+    expect(calc.raw).toBe(43);
+    expect(calc.max).toBe(100);
+    expect(calc.pct).toBe(43);
+    expect(calc.formulaVersion).toBe(2);
+
+    const asesLegacySaved = { scale: "ases", shortName: "ASES", scaleName: "ASES (American Shoulder and Elbow Surgeons)", raw: 40, max: null, maxRaw: 58, pct: 69, interpretation: "Moderado" };
+    expect(formatScaleScore(asesLegacySaved)).toBe("69% (40/58 pts)");
+    const asesV2Saved = { scale: "ases", shortName: "ASES", scaleName: "ASES (American Shoulder and Elbow Surgeons)", raw: 43, max: 100, pct: 43, formulaVersion: 2, interpretation: "Ruim" };
+    expect(formatScaleScore(asesV2Saved)).toBe("43%");
 
     const html = buildModuleReportHTML({
       moduleLabel: "Fisioterapia Ortopédica",
       patientName: "João Orto",
-      scales: [nprsNew, asesSaved],
+      scales: [nprsNew, asesLegacySaved],
     });
     expect(html).toContain("8/10");
     expect(html).toContain("69% (40/58 pts)");

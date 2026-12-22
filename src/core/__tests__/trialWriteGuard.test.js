@@ -306,7 +306,7 @@ describe("Bloqueio integral de escrita no saldo 0 / 7 dias e alinhamento comerci
     expect(core).not.toMatch(/IA ilimitada/i);
     expect(core).toContain("81 testes");
     expect(core).toContain("42");
-    expect(core).toContain("96");
+    expect(core).toContain("116");
     expect(core).toContain("Verifique seu e-mail para confirmar");
     expect(core).toContain("30 análises IA/mês");
     expect(core).toContain("60 análises IA/mês");

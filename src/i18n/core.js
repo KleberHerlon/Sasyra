@@ -30,7 +30,7 @@ export const CORE_DICTIONARY = {
       },
       heroBadge: "Prontuário Clínico & Inteligência Baseada em Evidências",
       heroHeadline: "Avaliação padronizada em 5 minutos.",
-      heroLead: "A partir da queixa, o sistema sugere os testes certos com vídeo e passo a passo, calcula 96 escalas automaticamente, classifica CIF e gera o relatório pronto para o paciente e a equipe de saúde.",
+      heroLead: "A partir da queixa, o sistema sugere os testes certos com vídeo e passo a passo, calcula 116 escalas e questionários automaticamente, classifica CIF e gera o relatório pronto para o paciente e a equipe de saúde.",
       heroCta: "Testar grátis — 7 dias ou 5 avaliações com IA, sem cartão",
       heroCtaMicrocopy: "Sem cartão de crédito • 7 dias ou 5 avaliações com IA • Até 2 módulos",
       benchmarkSectionTitle: "Do prontuário lento ao laudo clínico completo em minutos",
@@ -52,7 +52,7 @@ export const CORE_DICTIONARY = {
       benchmarkSasyraItems: {
         step1Label: "Cadastro, Anamnese e Exame Físico",
         step1Time: "~1 min 40 s",
-        step2Label: "Escalas Funcionais Autocalculáveis (Oswestry, Berg, Fugl-Meyer e +45)",
+        step2Label: "116 Escalas Funcionais e Questionários Autocalculáveis (Oswestry, Berg, Fugl-Meyer e mais)",
         step2Time: "~22 s a 1 min 12 s",
         step3Label: "Raciocínio Clínico e Classificação CIF/OMS",
         step3Time: "Segundos com apoio de IA",
@@ -74,7 +74,7 @@ export const CORE_DICTIONARY = {
       trustLine: "COFFITO & LGPD Compliant · Ditado por Voz · Gráficos Evolutivos",
       trustSeals: {
         compliance: "COFFITO & LGPD Compliant",
-        scalesCount: "96 Escalas e Questionários Autocalculáveis",
+        scalesCount: "116 Escalas e Questionários Autocalculáveis",
         automatedReport: "Laudo & CIF Automatizados",
       },
       differentialNumbers: {
@@ -430,7 +430,7 @@ export const CORE_DICTIONARY = {
       },
       heroBadge: "Clinical EHR & Evidence-Based Intelligence",
       heroHeadline: "Standardized assessment in 5 minutes.",
-      heroLead: "From the chief complaint, the system suggests the right tests with video and step-by-step, auto-calculates 96 scales, classifies ICF and generates a ready report for the patient and the care team.",
+      heroLead: "From the chief complaint, the system suggests the right tests with video and step-by-step, auto-calculates 116 scales and questionnaires, classifies ICF and generates a ready report for the patient and the care team.",
       heroCta: "Try free — 5 assessments, no card",
       heroCtaMicrocopy: "No credit card required • 7 days free",
       benchmarkSectionTitle: "From slow paperwork to a complete clinical report in minutes",
@@ -452,7 +452,7 @@ export const CORE_DICTIONARY = {
       benchmarkSasyraItems: {
         step1Label: "Registration, Anamnesis & Physical Exam",
         step1Time: "~1 min 40 s",
-        step2Label: "Auto-Calculated Functional Scales (Oswestry, Berg, Fugl-Meyer & +45)",
+        step2Label: "116 Auto-Calculated Functional Scales & Questionnaires (Oswestry, Berg, Fugl-Meyer & more)",
         step2Time: "~22 s to 1 min 12 s",
         step3Label: "Clinical Reasoning & WHO ICF Classification",
         step3Time: "Seconds with AI support",
@@ -474,7 +474,7 @@ export const CORE_DICTIONARY = {
       trustLine: "COFFITO & LGPD Compliant · Voice Dictation · Progress Charts",
       trustSeals: {
         compliance: "COFFITO / LGPD & HIPAA Compliant",
-        scalesCount: "96 Auto-Calculated Scales & Questionnaires",
+        scalesCount: "116 Auto-Calculated Scales & Questionnaires",
         automatedReport: "Automated ICF & Clinical Reports",
       },
       differentialNumbers: {
