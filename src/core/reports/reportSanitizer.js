@@ -547,13 +547,26 @@ function renameConductPlanHeadingText(text = "") {
   return text;
 }
 
+export function normalizeConductPlanLabelForDisplay(text = "") {
+  return String(text ?? "")
+    .replace(/conduta\s+e\s+plano\s+de\s+tratamento/gi, (match, offset, str) => {
+      const before = str.slice(Math.max(0, offset - 20), offset);
+      if (/sugest[aã]o\s+de\s*$/i.test(before)) return match;
+      return SUGGESTION_HEADING_PT;
+    })
+    .replace(/conduct\s+and\s+treatment\s+plan/gi, (match, offset, str) => {
+      const before = str.slice(Math.max(0, offset - 15), offset);
+      if (/suggested\s*$/i.test(before)) return match;
+      return SUGGESTION_HEADING_EN;
+    });
+}
+
 export function sanitizeAiForReport(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
   if (!stripped) return "";
-  const cleaned = cleanMarkdownAndLatex(stripped);
-  return cleaned
-    .replace(/^(\s*(?:\d+[.)]\s*)?)conduta\s+e\s+plano\s+de\s+tratamento(\s*:?\s*)$/gim, `$1${SUGGESTION_HEADING_PT}$2`)
-    .replace(/^(\s*(?:\d+[.)]\s*)?)conduct\s+and\s+treatment\s+plan(\s*:?\s*)$/gim, `$1${SUGGESTION_HEADING_EN}$2`);
+  const normalized = normalizeConductPlanLabelForDisplay(stripped)
+    .replace(/([^\n])\s+(#{1,6}\s*(?:Sugestão de Conduta e Plano de Tratamento|Suggested Conduct and Treatment Plan|Resumo do caso|Achados principais|Alertas de segurança|Prognóstico e pontos de atenção|Próximos passos))/gi, "$1\n$2");
+  return normalizeConductPlanLabelForDisplay(cleanMarkdownAndLatex(normalized));
 }
 
 function splitInlineBoldRuns(line = "") {
@@ -578,7 +591,8 @@ function splitInlineBoldRuns(line = "") {
 export function parseClinicalAiBlocks(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
   if (!stripped) return [];
-  const normalized = replaceLatexSymbols(stripped);
+  const normalized = normalizeConductPlanLabelForDisplay(replaceLatexSymbols(stripped))
+    .replace(/([^\n])\s+(#{1,6}\s*(?:Sugestão de Conduta e Plano de Tratamento|Suggested Conduct and Treatment Plan|Resumo do caso|Achados principais|Alertas de segurança|Prognóstico e pontos de atenção|Próximos passos))/gi, "$1\n$2");
   const lines = normalized.split(/\r?\n/);
   const blocks = [];
 
