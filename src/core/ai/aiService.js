@@ -32,7 +32,7 @@ const AI_SCHEMA_VERSION = 3;
 export function isOutdatedAIAnalysis(text = "") {
   const t = String(text || "").trim();
   if (!t) return false;
-  const hasNewStructure = /resumo do caso|achados principais|conduta e plano de tratamento/i.test(t);
+  const hasNewStructure = /resumo do caso|achados principais|(?:sugest[aã]o\s+de\s+)?conduta e plano de tratamento/i.test(t);
   const hasOldStructure = /hip[óo]tese diagn[óo]stica funcional|metas smart & plano/i.test(t);
   return hasOldStructure && !hasNewStructure;
 }

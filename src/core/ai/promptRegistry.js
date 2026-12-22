@@ -85,7 +85,7 @@ FORMATAÇÃO DA RESPOSTA — SIGA RIGOROSAMENTE ESTA ESTRUTURA COM OS TÍTULOS E
 - Red Flags, Yellow Flags, risco de queda (Berg < 45) e necessidade de encaminhamento médico, se aplicável.
 # Evidência científica
 - Bases consultadas (apenas fontes permitidas) e nível de evidência quando verificável.
-# Conduta e plano de tratamento
+# Sugestão de Conduta e Plano de Tratamento
 - Este é o tópico principal. Divida em FASES numeradas, cada fase em bloco separado com:
   * Nome da fase e período (ex.: Fase 1 — Semanas 1 a 2).
   * Objetivo da fase.
@@ -224,7 +224,7 @@ TREATMENT PLAN STRUCTURE — FOLLOW THIS FORMAT STRICTLY:
 1. Functional Physical Therapy Diagnosis (primary functional diagnosis, differentials, contributing factors, 4-domain ICF codes with qualifiers).
 2. Safety Alerts (identified Red Flags / Yellow Flags and physician referral criteria if applicable).
 3. Recommended Clinical Tests & Validated Scales aligned to complaint and laterality.
-4. Sequentially Phased Treatment Plan (Phase name, Sessions, Frequency, Duration in weeks, Goals, Interventions with sets/reps/load/dosage, Scientific Source or Clinical Consensus).
+4. Suggested Conduct and Treatment Plan (Sequentially Phased: Phase name, Sessions, Frequency, Duration in weeks, Goals, Interventions with sets/reps/load/dosage, Scientific Source or Clinical Consensus).
 5. Summary & Discharge Criteria: total sessions, optimal interval, progression criteria, return-to-function / RTS criteria, prognosis, and patient education.`;
 
 const MULTIESPECIALIDADE_PROMPT_EN = `You are a multidisciplinary evidence-based clinical physical therapy board (Orthopedics, Neurofunctional, and Cardiorespiratory).

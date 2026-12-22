@@ -14,11 +14,15 @@ import {
   formatDateBR,
   formatDecimalBR,
   formatScaleScore,
+  renderClinicalAiToHtml,
   resolveScaleInterpretation,
+  sanitizeAiForReport,
   sanitizeGlasgowInText,
   sessaoLabel,
   todayBR,
 } from "../reports/reportSanitizer";
+import ClinicalAiFormattedText from "../../components/ClinicalAiFormattedText";
+import { getSystemPromptForSpecialty } from "../ai/promptRegistry";
 import { buildReportWhatsAppText } from "../../utils/whatsappShare";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../../config/site";
 import Agenda from "../../screens/Agenda";
@@ -294,5 +298,38 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     expect(ortoSrc).toContain("ScalePickerDropdown");
     expect(neuroSrc).toContain("ClinicalScalesSection");
     expect(cardioSrc).toContain("ClinicalScalesSection");
+  });
+
+  it("9) Análise por IA exibe 'Sugestão de Conduta e Plano de Tratamento' / 'Suggested Conduct and Treatment Plan' sem mutar análises antigas salvas", () => {
+    const oldSavedPt = "# Resumo do caso\n- Dor lombar.\n\n# Conduta e plano de tratamento\n- Controle motor.";
+    const oldSavedEn = "# Case Summary\n- Low back pain.\n\n# Conduct and Treatment Plan\n- Motor control.";
+
+    saveAIAnalysisResult("ortopedica", "patient-legacy", oldSavedPt);
+    expect(readSavedAIAnalysis("ortopedica", "patient-legacy")).toBe(oldSavedPt);
+
+    // Avaliação (ClinicalAiFormattedText), Relatório/PDF (renderClinicalAiToHtml + buildModuleReportHTML) e WhatsApp/Sanitizer
+    const evalHtmlPt = renderToStaticMarkup(createElement(ClinicalAiFormattedText, { text: oldSavedPt }));
+    expect(evalHtmlPt).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(evalHtmlPt).not.toContain(">Conduta e plano de tratamento<");
+
+    const evalHtmlEn = renderToStaticMarkup(createElement(ClinicalAiFormattedText, { text: oldSavedEn, language: "en" }));
+    expect(evalHtmlEn).toContain("Suggested Conduct and Treatment Plan");
+
+    expect(renderClinicalAiToHtml(oldSavedPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(renderClinicalAiToHtml(oldSavedEn)).toContain("Suggested Conduct and Treatment Plan");
+    expect(sanitizeAiForReport(oldSavedPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(sanitizeAiForReport(oldSavedEn)).toContain("Suggested Conduct and Treatment Plan");
+
+    const reportHtmlPt = buildModuleReportHTML({
+      moduleLabel: "Fisioterapia Ortopédica",
+      patient: { nome: "Paciente Legado" },
+      assessment: { queixa: "Lombar" },
+      aiRes: oldSavedPt,
+      language: "pt-BR",
+    });
+    expect(reportHtmlPt).toContain("Sugestão de Conduta e Plano de Tratamento");
+
+    expect(getSystemPromptForSpecialty("fisioterapia", "pt-BR")).toContain("# Sugestão de Conduta e Plano de Tratamento");
+    expect(getSystemPromptForSpecialty("fisioterapia", "en")).toContain("Suggested Conduct and Treatment Plan");
   });
 });

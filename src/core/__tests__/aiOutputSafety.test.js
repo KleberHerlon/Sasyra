@@ -60,7 +60,7 @@ describe("Item 2 — Segurança e formato da análise por IA", () => {
     });
 
     expect(res.text).toContain("Resumo do caso");
-    expect(res.text).toContain("Conduta e plano de tratamento");
+    expect(res.text).toContain("Sugestão de Conduta e Plano de Tratamento");
     // Não pode sugerir testes de tornozelo/pé para lombalgia
     expect(res.text).not.toContain("Talar Tilt");
     expect(res.text).not.toContain("Anterior Drawer");

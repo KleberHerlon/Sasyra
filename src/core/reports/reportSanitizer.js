@@ -533,9 +533,27 @@ function stripContingencyLines(aiRes = "") {
   return cleanedLines.join("\n").replace(/^\s*\n+/, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+const SUGGESTION_HEADING_PT = "Sugestão de Conduta e Plano de Tratamento";
+const SUGGESTION_HEADING_EN = "Suggested Conduct and Treatment Plan";
+
+function renameConductPlanHeadingText(text = "") {
+  const clean = String(text || "").trim();
+  if (/^(?:\d+[.)]\s*)?conduta\s+e\s+plano\s+de\s+tratamento\s*:?$/i.test(clean)) {
+    return SUGGESTION_HEADING_PT;
+  }
+  if (/^(?:\d+[.)]\s*)?conduct\s+and\s+treatment\s+plan\s*:?$/i.test(clean)) {
+    return SUGGESTION_HEADING_EN;
+  }
+  return text;
+}
+
 export function sanitizeAiForReport(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
-  return stripped ? cleanMarkdownAndLatex(stripped) : "";
+  if (!stripped) return "";
+  const cleaned = cleanMarkdownAndLatex(stripped);
+  return cleaned
+    .replace(/^(\s*(?:\d+[.)]\s*)?)conduta\s+e\s+plano\s+de\s+tratamento(\s*:?\s*)$/gim, `$1${SUGGESTION_HEADING_PT}$2`)
+    .replace(/^(\s*(?:\d+[.)]\s*)?)conduct\s+and\s+treatment\s+plan(\s*:?\s*)$/gim, `$1${SUGGESTION_HEADING_EN}$2`);
 }
 
 function splitInlineBoldRuns(line = "") {
@@ -583,13 +601,14 @@ export function parseClinicalAiBlocks(aiRes = "") {
         .replace(/\*\*([^*\n]+)\*\*/g, "$1")
         .trim();
       if (headingText) {
-        blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: headingText, bold: true }] });
+        blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: renameConductPlanHeadingText(headingText), bold: true }] });
       }
       continue;
     }
 
     if (/^(?:\d+[.)]\s+[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ]{3,}|[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ0-9 .—-]{6,}:)$/.test(trimmed)) {
-      blocks.push({ type: "h3", runs: [{ text: trimmed.replace(/\*\*([^*\n]+)\*\*/g, "$1"), bold: true }] });
+      const hText = trimmed.replace(/\*\*([^*\n]+)\*\*/g, "$1");
+      blocks.push({ type: "h3", runs: [{ text: renameConductPlanHeadingText(hText), bold: true }] });
       continue;
     }
 
