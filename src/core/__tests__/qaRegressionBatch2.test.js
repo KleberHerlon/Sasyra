@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import { readSavedAIAnalysis, saveAIAnalysisResult } from "../ai/aiService";
 import { detectLocalDor, extractClinicalEntities, genDCSuggestion } from "../../utils/clinicalDetection";
 import SCALES from "../../scales";
+import ScalePickerDropdown, { resolveScale } from "../../components/ScalePickerDropdown";
 import {
   buildModuleReportHTML,
   buildSessionFieldRows,
@@ -11,11 +14,15 @@ import {
   formatDateBR,
   formatDecimalBR,
   formatScaleScore,
+  renderClinicalAiToHtml,
   resolveScaleInterpretation,
+  sanitizeAiForReport,
   sanitizeGlasgowInText,
   sessaoLabel,
   todayBR,
 } from "../reports/reportSanitizer";
+import ClinicalAiFormattedText from "../../components/ClinicalAiFormattedText";
+import { getSystemPromptForSpecialty } from "../ai/promptRegistry";
 import { buildReportWhatsAppText } from "../../utils/whatsappShare";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../../config/site";
 import Agenda from "../../screens/Agenda";
@@ -265,5 +272,82 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     const nightBrInUtc = new Date("2026-12-22T00:30:00.000Z");
     expect(todayBR(nightBrInUtc)).toBe("2026-12-21");
     expect(formatDateBR("2026-12-22T00:30:00.000Z", "pt-BR")).toBe("21/12/2026");
+  });
+
+  it("8) Seletor de escalas mobile: bottom-sheet com busca, lista rolável, fechar claro e seleção NPRS/ASES nos 3 módulos", () => {
+    const pickerSrc = readFileSync(resolve(process.cwd(), "src/components/ScalePickerDropdown.jsx"), "utf8");
+    expect(pickerSrc).toContain('matchMedia("(max-width: 767px)")');
+    expect(pickerSrc).toContain('data-testid="scale-picker-mobile-sheet"');
+    expect(pickerSrc).toContain("createPortal");
+    expect(pickerSrc).toContain("Fechar");
+    expect(pickerSrc).toContain("openUpward");
+    expect(pickerSrc).toContain('overflowY: "auto"');
+    expect(pickerSrc).toContain("minHeight: isMobile ? 46 : 38");
+
+    const triggerHtml = renderToStaticMarkup(createElement(ScalePickerDropdown, { value: "", onSelect: () => {} }));
+    expect(triggerHtml).toContain("Selecionar escala");
+
+    // NPRS e ASES resolvem e existem no seletor (usado por Orto, Neuro e Cardio via ClinicalScalesSection)
+    expect(resolveScale("NPRS")?.id).toBe("nprs");
+    expect(resolveScale("ASES")?.id).toBe("ases");
+
+    const ortoSrc = readFileSync(resolve(process.cwd(), "src/screens/Orthopedics.jsx"), "utf8");
+    const neuroSrc = readFileSync(resolve(process.cwd(), "src/screens/Neuro.jsx"), "utf8");
+    const cardioSrc = readFileSync(resolve(process.cwd(), "src/screens/CardioRespiratory.jsx"), "utf8");
+    expect(ortoSrc).toContain("ClinicalScalesSection");
+    expect(ortoSrc).toContain("ScalePickerDropdown");
+    expect(neuroSrc).toContain("ClinicalScalesSection");
+    expect(cardioSrc).toContain("ClinicalScalesSection");
+  });
+
+  it("9) Análise por IA exibe 'Sugestão de Conduta e Plano de Tratamento' / 'Suggested Conduct and Treatment Plan' sem mutar análises antigas salvas", () => {
+    const oldSavedPt = "# Resumo do caso\n- Dor lombar.\n\n# Conduta e plano de tratamento\n- Controle motor.";
+    const oldSavedEn = "# Case Summary\n- Low back pain.\n\n# Conduct and Treatment Plan\n- Motor control.";
+
+    saveAIAnalysisResult("ortopedica", "patient-legacy", oldSavedPt);
+    expect(readSavedAIAnalysis("ortopedica", "patient-legacy")).toBe(oldSavedPt);
+
+    // Avaliação (ClinicalAiFormattedText), Relatório/PDF (renderClinicalAiToHtml + buildModuleReportHTML) e WhatsApp/Sanitizer
+    const evalHtmlPt = renderToStaticMarkup(createElement(ClinicalAiFormattedText, { text: oldSavedPt }));
+    expect(evalHtmlPt).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(evalHtmlPt).not.toContain(">Conduta e plano de tratamento<");
+
+    const evalHtmlEn = renderToStaticMarkup(createElement(ClinicalAiFormattedText, { text: oldSavedEn, language: "en" }));
+    expect(evalHtmlEn).toContain("Suggested Conduct and Treatment Plan");
+
+    expect(renderClinicalAiToHtml(oldSavedPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(renderClinicalAiToHtml(oldSavedEn)).toContain("Suggested Conduct and Treatment Plan");
+    expect(sanitizeAiForReport(oldSavedPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(sanitizeAiForReport(oldSavedEn)).toContain("Suggested Conduct and Treatment Plan");
+
+    const reportHtmlPt = buildModuleReportHTML({
+      moduleLabel: "Fisioterapia Ortopédica",
+      patient: { nome: "Paciente Legado" },
+      assessment: { queixa: "Lombar" },
+      aiRes: oldSavedPt,
+      language: "pt-BR",
+    });
+    expect(reportHtmlPt).toContain("Sugestão de Conduta e Plano de Tratamento");
+
+    expect(getSystemPromptForSpecialty("fisioterapia", "pt-BR")).toContain("# Sugestão de Conduta e Plano de Tratamento");
+    expect(getSystemPromptForSpecialty("fisioterapia", "en")).toContain("Suggested Conduct and Treatment Plan");
+
+    // Título inline com # em análise antiga (ex.: texto corrido sem quebra antes do #)
+    const inlineOldPt = "Resumo clínico inicial. # Evidência científica\n- CPG JOSPT 2023. # Conduta e plano de tratamento\n- Fase 1: analgesia.";
+    const inlineEvalHtml = renderToStaticMarkup(createElement(ClinicalAiFormattedText, { text: inlineOldPt }));
+    expect(inlineEvalHtml).toContain("Evidência científica");
+    expect(inlineEvalHtml).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(inlineEvalHtml).not.toContain("# Evidência");
+    expect(inlineEvalHtml).not.toContain("# Conduta");
+    expect(renderClinicalAiToHtml(inlineOldPt)).toContain("<h3><strong>Evidência científica</strong></h3>");
+    expect(renderClinicalAiToHtml(inlineOldPt)).toContain("<h3><strong>Sugestão de Conduta e Plano de Tratamento</strong></h3>");
+    expect(renderClinicalAiToHtml(inlineOldPt)).not.toContain("# Evidência");
+    expect(renderClinicalAiToHtml(inlineOldPt)).not.toContain("# Conduta");
+    expect(sanitizeAiForReport(inlineOldPt)).toContain("Evidência científica");
+    expect(sanitizeAiForReport(inlineOldPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(sanitizeAiForReport(inlineOldPt)).not.toContain("# Evidência");
+    expect(sanitizeAiForReport(inlineOldPt)).not.toContain("# Conduta");
+    // Registro original salvo permanece inalterado
+    expect(readSavedAIAnalysis("ortopedica", "patient-legacy")).toBe(oldSavedPt);
   });
 });

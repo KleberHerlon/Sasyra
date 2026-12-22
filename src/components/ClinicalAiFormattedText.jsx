@@ -47,7 +47,7 @@ export default function ClinicalAiFormattedText({
   }
   flushList();
 
-  const MAIN_TOPIC = /conduta\s+e\s+plano\s+de\s+tratamento/i;
+  const MAIN_TOPIC = /(?:sugest[aã]o\s+de\s+)?conduta\s+e\s+plano\s+de\s+tratamento|(?:suggested\s+)?conduct\s+and\s+treatment\s+plan/i;
 
   return (
     <div style={{ fontSize, lineHeight, color: textColor }}>

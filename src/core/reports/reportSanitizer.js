@@ -533,9 +533,46 @@ function stripContingencyLines(aiRes = "") {
   return cleanedLines.join("\n").replace(/^\s*\n+/, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+const SUGGESTION_HEADING_PT = "Sugestão de Conduta e Plano de Tratamento";
+const SUGGESTION_HEADING_EN = "Suggested Conduct and Treatment Plan";
+
+function renameConductPlanHeadingText(text = "") {
+  const clean = String(text || "").trim();
+  if (/^(?:\d+[.)]\s*)?conduta\s+e\s+plano\s+de\s+tratamento\s*:?$/i.test(clean)) {
+    return SUGGESTION_HEADING_PT;
+  }
+  if (/^(?:\d+[.)]\s*)?conduct\s+and\s+treatment\s+plan\s*:?$/i.test(clean)) {
+    return SUGGESTION_HEADING_EN;
+  }
+  return text;
+}
+
+export function normalizeConductPlanLabelForDisplay(text = "") {
+  return String(text ?? "")
+    .replace(/conduta\s+e\s+plano\s+de\s+tratamento/gi, (match, offset, str) => {
+      const before = str.slice(Math.max(0, offset - 20), offset);
+      if (/sugest[aã]o\s+de\s*$/i.test(before)) return match;
+      return SUGGESTION_HEADING_PT;
+    })
+    .replace(/conduct\s+and\s+treatment\s+plan/gi, (match, offset, str) => {
+      const before = str.slice(Math.max(0, offset - 15), offset);
+      if (/suggested\s*$/i.test(before)) return match;
+      return SUGGESTION_HEADING_EN;
+    });
+}
+
+function splitInlineMarkdownHeadings(text = "") {
+  return String(text ?? "").replace(
+    /([^\n])\s+((?:\*{1,2}\s*)?#{1,6}\s+(?=[A-Za-zÀ-ÖØ-öø-ÿ]))/g,
+    "$1\n$2"
+  );
+}
+
 export function sanitizeAiForReport(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
-  return stripped ? cleanMarkdownAndLatex(stripped) : "";
+  if (!stripped) return "";
+  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(stripped));
+  return normalizeConductPlanLabelForDisplay(cleanMarkdownAndLatex(normalized));
 }
 
 function splitInlineBoldRuns(line = "") {
@@ -560,7 +597,7 @@ function splitInlineBoldRuns(line = "") {
 export function parseClinicalAiBlocks(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
   if (!stripped) return [];
-  const normalized = replaceLatexSymbols(stripped);
+  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(replaceLatexSymbols(stripped)));
   const lines = normalized.split(/\r?\n/);
   const blocks = [];
 
@@ -583,13 +620,14 @@ export function parseClinicalAiBlocks(aiRes = "") {
         .replace(/\*\*([^*\n]+)\*\*/g, "$1")
         .trim();
       if (headingText) {
-        blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: headingText, bold: true }] });
+        blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: renameConductPlanHeadingText(headingText), bold: true }] });
       }
       continue;
     }
 
     if (/^(?:\d+[.)]\s+[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ]{3,}|[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ0-9 .—-]{6,}:)$/.test(trimmed)) {
-      blocks.push({ type: "h3", runs: [{ text: trimmed.replace(/\*\*([^*\n]+)\*\*/g, "$1"), bold: true }] });
+      const hText = trimmed.replace(/\*\*([^*\n]+)\*\*/g, "$1");
+      blocks.push({ type: "h3", runs: [{ text: renameConductPlanHeadingText(hText), bold: true }] });
       continue;
     }
 

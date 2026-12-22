@@ -311,7 +311,7 @@ describe("Segurança de crédito do Trial — falha nunca consome crédito", () 
     const headings = blocks.filter((b) => b.type === "h3" || b.type === "h4").map((b) => b.runs[0].text);
     expect(headings).toContain("Resumo do caso");
     expect(headings).toContain("Alertas de segurança");
-    expect(headings).toContain("Conduta e plano de tratamento");
+    expect(headings).toContain("Sugestão de Conduta e Plano de Tratamento");
     expect(headings).toContain("Próximos passos");
     expect(headings.some((h) => h.includes("#"))).toBe(false);
 

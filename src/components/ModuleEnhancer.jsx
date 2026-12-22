@@ -775,7 +775,8 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
   };
 
   const handleShare = async () => {
-    const text = `SASYRA — Análise IA (${moduleLabel || "Clínico"})\nPaciente: ${patientName || "—"}\n\n${aiRes || ""}`;
+    const cleanText = sanitizeAiForReport(aiRes || "") || aiRes || "";
+    const text = `SASYRA — Análise IA (${moduleLabel || "Clínico"})\nPaciente: ${patientName || "—"}\n\n${cleanText}`;
     if (navigator.share) {
       await navigator.share({ title: `Análise IA — ${moduleLabel}`, text });
     } else {

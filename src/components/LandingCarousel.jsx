@@ -79,7 +79,7 @@ function MockScreen({ id }) {
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ fontSize: 10, color: "#6ee7b7", fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase" }}>Conduta e plano de tratamento</div>
+      <div style={{ fontSize: 10, color: "#6ee7b7", fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase" }}>Sugestão de Conduta e Plano de Tratamento</div>
       {[
         "Fase 1 (Sem 1–2) — Modulação álgica e controle",
         "Fase 2 (Sem 3–6) — Força e capacidade funcional",

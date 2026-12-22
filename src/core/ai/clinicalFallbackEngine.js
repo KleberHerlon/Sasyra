@@ -356,7 +356,7 @@ export function buildClinicalFallbackAnalysis({
         "# Evidência científica",
         `- Portais permitidos para esta especialidade: ${portals.join(", ")}.`,
         "",
-        "# Conduta e plano de tratamento",
+        "# Sugestão de Conduta e Plano de Tratamento",
         ...metasPt,
         `- Escalas complementares sugeridas: ${pendingScales.length > 0 ? pendingScales.join(", ") : "Escalas principais já aplicadas neste atendimento."}`,
         "- Testes específicos alinhados à queixa/lateralidade:",
