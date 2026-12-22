@@ -8,7 +8,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { getSasyraLogoPrintSvg } from "./SasyraLogo";
@@ -1159,7 +1159,7 @@ export function ReportSection({
         </button>
         <button type="button" onClick={() => {
           const scalesTxt = safeScales.length > 0
-            ? `\n${en ? "Applied Scales" : "Escalas Aplicadas"}:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(translateClinicalTerm(s.classification || s.interpretation || s.level, language))}`).join("\n")}\n`
+            ? `\n${en ? "Applied Scales" : "Escalas Aplicadas"}:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(resolveScaleInterpretation(s, language))}`).join("\n")}\n`
             : "";
           const sessionsTxt = safeLogs.length > 0
             ? `\n${en ? "Sessions" : "Sessões"} (${safeLogs.length}):\n${[...safeLogs].reverse().map((l, idx) => {

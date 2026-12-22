@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { todayBR } from "./core/reports/reportSanitizer";
 
 const F = "'Inter',-apple-system,BlinkMacSystemFont,sans-serif";
 
@@ -157,7 +158,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
                 mcid: scale.mcid,
                 mdc: scale.mdc ?? (scale.mcid ? Math.round(scale.mcid * 0.6) : undefined),
                 answers: { value: raw },
-                date: new Date().toISOString().slice(0,10),
+                date: todayBR(),
               });
               setSaved(true);
             }} style={{ background:hasValue?"var(--green)":"var(--border)", border:"none", borderRadius:8, padding:"8px 18px", fontSize:12, fontWeight:700, color:hasValue?"var(--primaryText)":"var(--textMuted)", cursor:hasValue?"pointer":"not-allowed" }}> {saved ? "Salvo " : "Salvar resultado"}
@@ -194,7 +195,7 @@ export default function ScaleModal({ scale, open, onClose, onSave, initial }) {
       mcid: scale.mcid,
       mdc: scale.mdc ?? (scale.mcid ? Math.round(scale.mcid * 0.6) : undefined),
       answers,
-      date: new Date().toISOString().slice(0, 10),
+      date: todayBR(),
     });
     setSaved(true);
   };

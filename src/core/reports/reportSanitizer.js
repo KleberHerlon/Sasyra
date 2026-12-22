@@ -355,6 +355,41 @@ export function formatScaleScore(s) {
   return safeText(score);
 }
 
+/**
+ * Fonte única de verdade para classificação/interpretação de escalas em modal,
+ * avaliação, relatório, PDF, WhatsApp e IA.
+ * Em especial, para ASES v2 (0-100), garante a faixa clínica canônica (ex.: 43/100 -> "Ruim").
+ */
+export function resolveScaleInterpretation(s, language = "pt-BR") {
+  if (!s) return "";
+  const def = lookupScaleDef(s);
+  const rawVal = s.score ?? s.raw;
+  const hasRaw = rawVal !== null && rawVal !== undefined && rawVal !== "" && !Number.isNaN(Number(rawVal));
+  const pctVal = s.pct !== null && s.pct !== undefined && s.pct !== "" && !Number.isNaN(Number(s.pct))
+    ? Number(s.pct)
+    : (hasRaw && (s.max === 100 || s.formulaVersion === 2) ? Number(rawVal) : null);
+
+  const isAses = def?.id === "ases" || s.scale === "ases" || s.shortName === "ASES" || /\bases\b/i.test(s.name || s.scaleName || "");
+  const isAsesV2 = isAses && (s.formulaVersion === 2 || s.max === 100) && pctVal !== null;
+  if (isAsesV2 && def?.interpret) {
+    const level = def.interpret(pctVal, hasRaw ? Number(rawVal) : pctVal)?.level || "";
+    return level ? translateClinicalTerm(level, language) : "";
+  }
+
+  const saved = s.classification || s.interpretation || s.level || "";
+  if (saved) return translateClinicalTerm(saved, language);
+
+  if (def?.interpret) {
+    const arg = def.simple && hasRaw ? Number(rawVal) : pctVal;
+    if (arg !== null) {
+      const res = def.interpret(arg, hasRaw ? Number(rawVal) : undefined);
+      const lvl = res?.pct?.level || res?.level || "";
+      if (lvl) return translateClinicalTerm(lvl, language);
+    }
+  }
+  return "";
+}
+
 export function sessaoLabel(n, language = "pt-BR") {
   const v = Number(n) || 0;
   if (isEnglishLang(language)) {
@@ -368,17 +403,35 @@ export function formatDateBR(value, language = "pt-BR") {
   const s = String(value).trim();
   if (!s || s === "undefined" || s === "NaN") return "—";
   const en = isEnglishLang(language);
-  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return en ? `${iso[2]}/${iso[3]}/${iso[1]}` : `${iso[3]}/${iso[2]}/${iso[1]}`;
+  const isoDateOnly = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoDateOnly) return en ? `${isoDateOnly[2]}/${isoDateOnly[3]}/${isoDateOnly[1]}` : `${isoDateOnly[3]}/${isoDateOnly[2]}/${isoDateOnly[1]}`;
   const d = new Date(s);
-  if (!Number.isNaN(d.getTime())) return d.toLocaleDateString(en ? "en-US" : "pt-BR");
+  if (!Number.isNaN(d.getTime())) {
+    try {
+      return d.toLocaleDateString(en ? "en-US" : "pt-BR", { timeZone: "America/Sao_Paulo" });
+    } catch {
+      return d.toLocaleDateString(en ? "en-US" : "pt-BR");
+    }
+  }
   return s;
 }
 
-// Data local (YYYY-MM-DD) no fuso do usuário — evita "sessão futura" gerada por
-// `toISOString()` (UTC), que em fusos negativos (Brasil) pode adiantar a data.
-export function todayBR() {
-  const d = new Date();
+// Data local (YYYY-MM-DD) no fuso America/Sao_Paulo — evita "sessão futura"
+// gerada por `toISOString()` (UTC), que à noite no Brasil adianta para o dia seguinte.
+export function todayBR(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(d);
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
+  } catch {
+    // fallback local
+  }
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
@@ -641,7 +694,7 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
     rows.push([
       en ? "Scales" : "Escalas",
       scales.map(s => {
-        const cls = s.interpretation ? (en ? translateClinicalTerm(s.interpretation, language) : s.interpretation) : "";
+        const cls = resolveScaleInterpretation(s, language);
         return `${s.shortName || s.scaleName || s.scale || ""}: ${formatScaleScore(s)}${cls ? ` (${cls})` : ""}`;
       }).join(" · "),
     ]);
@@ -821,7 +874,7 @@ export function buildModuleReportHTML({
           <tbody>
             ${safeScales.map((s) => {
               const scoreText = formatScaleScore(s);
-              const cls = translateClinicalTerm(s.classification || s.interpretation || s.level, language);
+              const cls = resolveScaleInterpretation(s, language);
               return `<tr><td><strong>${escapeHtml(safeText(s.name || s.scaleName || s.shortName))}</strong></td><td>${escapeHtml(scoreText)}</td><td>${escapeHtml(safeText(cls))}</td></tr>`;
             }).join("")}
           </tbody>

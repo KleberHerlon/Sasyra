@@ -2,7 +2,7 @@ import { useState, useRef, useImperativeHandle, forwardRef } from "react";
 import { Ruler, Plus, X, Check, TrendingDown, TrendingUp } from "lucide-react";
 import ScaleModal from "../ScaleModal";
 import ScalePickerDropdown, { resolveScale } from "./ScalePickerDropdown";
-import { formatScaleScore } from "../core/reports/reportSanitizer";
+import { formatScaleScore, resolveScaleInterpretation } from "../core/reports/reportSanitizer";
 
 const F = "'Inter','Segoe UI',system-ui,-apple-system,sans-serif";
 
@@ -191,9 +191,10 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
                               </span>
                             ) : null;
                           })()}
-                          {item.interpretation && (
-                            <span style={{ fontSize: 11, color: C.textSub }}>{item.interpretation}</span>
-                          )}
+                          {(() => {
+                            const interpText = resolveScaleInterpretation(item);
+                            return interpText ? <span style={{ fontSize: 11, color: C.textSub }}>{interpText}</span> : null;
+                          })()}
                           {baseScoreText && baseScoreText !== "—" && (
                             <span style={{ fontSize: 10, color: C.textMuted }}>
                               {mode === "evolucao" ? <>Inicial: {baseScoreText}</> : <>Anterior: {baseScoreText}</>}

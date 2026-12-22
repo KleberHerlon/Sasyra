@@ -1,3 +1,4 @@
+import { todayBR } from "../core/reports/reportSanitizer.js";
 import { supabase } from "../lib/supabase";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
 import { assertTrialWritable } from "../core/licensing/trialWriteGuard";
@@ -671,7 +672,7 @@ function mapLogToDB(l, userId) {
   return {
     user_id: userId,
     patient_id: Number(l.patientId),
-    data: l.data || new Date().toISOString().slice(0, 10),
+    data: l.data || todayBR(),
     eva: l.eva ?? null,
     procedimentos: l.procedimentos || [],
     resposta: l.resposta || null,
