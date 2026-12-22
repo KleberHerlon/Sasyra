@@ -238,7 +238,7 @@ describe("Validação Dourada — Escalas Invertidas, Pesos e Faixas Corrigidas"
   });
 });
 
-describe("Validação Global — 115 Escalas (IDs únicos) e 81 Testes/Manobras", () => {
+describe("Validação Global — 116 Escalas (IDs únicos) e 81 Testes/Manobras", () => {
   it("todas as escalas em SCALES possuem ID único e nunca formatam null/undefined/NaN", () => {
     const ids = new Set();
     for (const [name, s] of Object.entries(SCALES)) {
@@ -337,6 +337,13 @@ describe("Validação Global — 115 Escalas (IDs únicos) e 81 Testes/Manobras"
     expect(res30.raw).toBe(30);
     expect(res30.max).toBe(105);
     expect(mlhfq.interpret(res30.pct, res30.raw).level).toBe("Impacto leve");
-    expect(Object.keys(SCALES).length).toBeGreaterThanOrEqual(115);
+    expect(Object.keys(SCALES).length).toBe(116);
+    const indexHtml = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+    const coreI18n = readFileSync(resolve(process.cwd(), "src/i18n/core.js"), "utf8");
+    const loginSrc = readFileSync(resolve(process.cwd(), "src/screens/Login.jsx"), "utf8");
+    for (const src of [indexHtml, coreI18n, loginSrc]) {
+      expect(src).toContain("116");
+      expect(src).not.toMatch(/\+45|\b96\s*(escalas|scales|Escalas|Auto-Calculated)|\b115\b/);
+    }
   });
 });

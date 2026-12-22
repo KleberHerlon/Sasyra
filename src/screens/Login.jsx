@@ -376,7 +376,7 @@ export default function Login() {
               {[
                 { n: '81', l: t('auth.differentialNumbers.testsLabel') },
                 { n: '42', l: t('auth.differentialNumbers.videoLabel') },
-                { n: '115', l: t('auth.differentialNumbers.scalesLabel') },
+                { n: '116', l: t('auth.differentialNumbers.scalesLabel') },
                 { n: '3', l: t('auth.differentialNumbers.specialtiesLabel') },
               ].map(({ n, l }) => (
                 <div key={l} className="login-hero-number">
