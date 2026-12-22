@@ -6,12 +6,15 @@ import { detectLocalDor, extractClinicalEntities, genDCSuggestion } from "../../
 import SCALES from "../../scales";
 import {
   buildModuleReportHTML,
+  buildSessionFieldRows,
   escapeHtml,
   formatDateBR,
   formatDecimalBR,
   formatScaleScore,
+  resolveScaleInterpretation,
   sanitizeGlasgowInText,
   sessaoLabel,
+  todayBR,
 } from "../reports/reportSanitizer";
 import { buildReportWhatsAppText } from "../../utils/whatsappShare";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../../config/site";
@@ -216,5 +219,51 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     // Sem chaves cruas no bundle PT-BR
     expect(i18n.t("moduleData.ortopedica.sections.aiAnalysis", { lng: "pt-BR" })).not.toBe("moduleData.ortopedica.sections.aiAnalysis");
     expect(i18n.t("moduleData.ortopedica.sections.aiAnalysis", { lng: "en" })).not.toBe("moduleData.ortopedica.sections.aiAnalysis");
+  });
+
+  it("7) BodyMap manual (sem regiões não clicadas), ASES 43/100 único ('Ruim'/'Poor') e data em America/Sao_Paulo", () => {
+    // 1) BodyMap manual: "cabeça do bíceps" / "ombro direito" nunca cita Cabeça nem Braço
+    expect(detectLocalDor("Dor na cabeça do bíceps")).not.toContain("Cabeça");
+    const ent = extractClinicalEntities("Dor na cabeça do bíceps e ombro direito");
+    const sugOmbroOnly = genDCSuggestion(ent, ["Ombro D"]);
+    expect(sugOmbroOnly).toContain("Ombro D");
+    expect(sugOmbroOnly).not.toMatch(/Cabe[çc]a|Bra[çc]o/i);
+    // Com BodyMap vazio ([]), não injeta regiões por inferência de texto
+    const sugEmptyMap = genDCSuggestion(ent, []);
+    expect(sugEmptyMap).not.toMatch(/Cabe[çc]a|Bra[çc]o|Ombro/i);
+
+    // 2) ASES 43/100: interpretação única "Ruim" (PT-BR) / "Poor" (EN) em modal, avaliação, relatório, PDF, WhatsApp e IA
+    const ases43 = { scale: "ases", shortName: "ASES", scaleName: "ASES (American Shoulder and Elbow Surgeons)", raw: 43, max: 100, pct: 43, formulaVersion: 2 };
+    expect(SCALES["ASES (American Shoulder and Elbow Surgeons)"].interpret(43).level).toBe("Ruim");
+    expect(resolveScaleInterpretation(ases43, "pt-BR")).toBe("Ruim");
+    expect(resolveScaleInterpretation({ ...ases43, interpretation: "Moderado" }, "pt-BR")).toBe("Ruim");
+    expect(resolveScaleInterpretation(ases43, "en")).toBe("Poor");
+
+    const rowsPt = buildSessionFieldRows({ sessionScales: [ases43] }, "pt-BR");
+    expect(rowsPt.find(([k]) => k === "Escalas")[1]).toContain("43% (Ruim)");
+
+    const htmlAses = buildModuleReportHTML({
+      moduleLabel: "Fisioterapia Ortopédica",
+      patient: { nome: "Paciente Teste" },
+      assessment: { queixa: "Ombro D", scales: [ases43] },
+      scales: [ases43],
+      language: "pt-BR",
+    });
+    expect(htmlAses).toContain("43%");
+    expect(htmlAses).toContain("Ruim");
+
+    const waAses = buildReportWhatsAppText({
+      moduleLabel: "Fisioterapia Ortopédica",
+      patient: { nome: "Paciente Teste" },
+      assessment: { queixa: "Ombro D", scales: [ases43] },
+      scales: [ases43],
+      language: "pt-BR",
+    });
+    expect(waAses).toContain("43% (Ruim)");
+
+    // 3) Data em America/Sao_Paulo: 21/12 à noite (00:30 UTC de 22/12) continua 21/12
+    const nightBrInUtc = new Date("2026-12-22T00:30:00.000Z");
+    expect(todayBR(nightBrInUtc)).toBe("2026-12-21");
+    expect(formatDateBR("2026-12-22T00:30:00.000Z", "pt-BR")).toBe("21/12/2026");
   });
 });

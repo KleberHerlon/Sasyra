@@ -2,6 +2,7 @@ import { runAIAnalysis } from "../../lib/aiClient";
 import { getSystemPromptForSpecialty } from "./promptRegistry";
 import { buildClinicalFallbackAnalysis } from "./clinicalFallbackEngine";
 import { anonymizeClinicalText } from "./lgpdAnonymizer";
+import { resolveScaleInterpretation } from "../reports/reportSanitizer";
 
 /**
  * Serviço de IA totalmente isolado do Motor do Prontuário (EHR).
@@ -183,7 +184,7 @@ export async function analyzeClinicalSnapshot({
       score: s.score ?? s.raw ?? null,
       max: s.max ?? null,
       pct: s.pct ?? null,
-      classification: s.classification || s.interpretation || s.level || "",
+      classification: resolveScaleInterpretation(s, language),
     }))
     .filter((s) => s.name);
 

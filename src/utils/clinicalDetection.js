@@ -31,7 +31,7 @@ function expandLaterality(t) {
 
 // ── DOR_KEYWORDS: mapeia texto da queixa a regiões anatômicas ────────────────
 const DOR_KEYWORDS = [
-  { parts: ["Cabeça"],      pat: /cabeca(?!\s+(?:do\s+|da\s+)?(?:umero|umeral|femur|femoral|radio|radial|fibula|fibular|metatarso|metatarsica|longa|curta|medial|lateral|obliqua|transversa))|cefaleia|cranio|\batm\b|dtm|mandibular|temporal|occipital|parietal|\bface\b(?!\s+(?:posterior|anterior|lateral|medial|interna|externa|dorsal|ventral|plantar|palmar)\b)|facial|hemiface|paralisia\s*facial/i },
+  { parts: ["Cabeça"],      pat: /cabeca(?!\s+(?:do\s+|da\s+)?(?:umero|umeral|femur|femoral|radio|radial|fibula|fibular|metatarso|metatarsica|biceps|triceps|ulnar|clavicula|escapula|ombro|longa|curta|medial|lateral|obliqua|transversa))|cefaleia|cranio|\batm\b|dtm|mandibular|temporal|occipital|parietal|\bface\b(?!\s+(?:posterior|anterior|lateral|medial|interna|externa|dorsal|ventral|plantar|palmar)\b)|facial|hemiface|paralisia\s*facial/i },
   { parts: ["Cervical"],    pat: /cervical|pescoco|nuca|cervicalgia|radiculopatia\s*cervical|cervicobraquialgia|cervicobraquial/i },
   { parts: ["Trapézio"],    pat: /trapezio|cintura\s*escapular/i },
   { parts: ["Torácica"],    pat: /toracica|dorsal|coluna\s*toracica|toracica\s*alta|dorsalgia|desfiladeiro|precordial|dor\s*toracica|aperto\s*no\s*peito|dpoc/i },
@@ -599,20 +599,25 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }, clicked
     };
     parts.push(nameMap[conditionKey] || conditionKey.replace(/-/g, ""));
   }
-  const hasClicked = Array.isArray(clickedRegions) && clickedRegions.length > 0;
-  const effectiveRegions = hasClicked
-    ? (() => {
-        const matched = (regions || []).filter((r) => clickedRegions.includes(r));
-        return matched.length > 0 ? matched : clickedRegions;
-      })()
+  const isBodyMapControlled = Array.isArray(clickedRegions);
+  const hasClicked = isBodyMapControlled && clickedRegions.length > 0;
+  const effectiveRegions = isBodyMapControlled
+    ? (hasClicked
+        ? (() => {
+            const matched = (regions || []).filter((r) => clickedRegions.includes(r));
+            return matched.length > 0 ? matched : clickedRegions;
+          })()
+        : [])
     : (regions || []);
-  const effectiveMuscles = hasClicked
-    ? (muscles || []).filter((m) => {
-        const key = String(m || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "_");
-        const mappedBase = MUSCLE_TO_REGION[key];
-        if (!mappedBase) return false;
-        return clickedRegions.some((cr) => cr === mappedBase || cr.startsWith(`${mappedBase} `));
-      })
+  const effectiveMuscles = isBodyMapControlled
+    ? (hasClicked
+        ? (muscles || []).filter((m) => {
+            const key = String(m || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "_");
+            const mappedBase = MUSCLE_TO_REGION[key];
+            if (!mappedBase) return false;
+            return clickedRegions.some((cr) => cr === mappedBase || cr.startsWith(`${mappedBase} `));
+          })
+        : [])
     : (muscles || []);
   if (effectiveMuscles.length > 0) {
     parts.push(`envolvendo ${effectiveMuscles.join(" e ")}`);
@@ -625,7 +630,7 @@ function genDCSuggestion({ regions, muscles, laterality, conditionKey }, clicked
   if (laterality && laterality !== "Bilateral") {
     parts.push(`(${laterality})`);
   }
-  return parts.length > 0 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) + (parts.length > 1 ? ", " + parts.slice(1).join("") : "") : "";
+  return parts.length > 0 ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) + (parts.length > 1 ? ", " + parts.slice(1).join(" ") : "") : "";
 }
 
 // ── Main entity extraction function ─────────────────────────────────────────

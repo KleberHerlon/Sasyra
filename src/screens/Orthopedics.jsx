@@ -48,7 +48,7 @@ import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } fr
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -447,10 +447,9 @@ export default function Orthopedics({
   }, [pid, assessmentHistory]);
 
   useEffect(() => {
-    if (!queixa) return;
-    const regions = detectLocalDor(queixa);
-    if (regions.length === 0) return;
-    const suggested = [...new Set(regions.map(r => REGION_TO_JOINT[r]).filter(Boolean))];
+    const sourceRegions = localDor.length > 0 ? localDor : (queixa ? detectLocalDor(queixa) : []);
+    if (sourceRegions.length === 0) return;
+    const suggested = [...new Set(sourceRegions.map(r => REGION_TO_JOINT[r]).filter(Boolean))];
     if (suggested.length === 0) return;
     setGonio(g => {
       // Substitui as linhas auto-sugeridas pela condição atual e preserva as
@@ -464,7 +463,7 @@ export default function Orthopedics({
       if (next.length === 0) next.push({ id: _gId++, joint: "", movement: "", value: "" });
       return next;
     });
-  }, [queixa]);
+  }, [queixa, localDor]);
 
   const currentLogs = useMemo(() => {
     const list = logs.filter(l => l.patientId === pid);
@@ -948,8 +947,7 @@ export default function Orthopedics({
       assessmentScales.forEach(s => {
         const name = safeText(s.scaleName || s.shortName || s.scale);
         const score = formatScaleScore(s);
-        const rawCls = s.interpretation || s.classification || "";
-        const cls = rawCls ? translateClinicalTerm(rawCls, lang) : "";
+        const cls = resolveScaleInterpretation(s, lang);
         lines.push(`  - ${name}: ${score}${cls ? ` (${cls})` : ""}`);
       });
     }
@@ -1702,7 +1700,8 @@ export default function Orthopedics({
             score: s.raw ?? s.score ?? null,
             max: s.max ?? null,
             pct: s.pct ?? null,
-            classification: s.interpretation || "",
+            formulaVersion: s.formulaVersion ?? null,
+            classification: resolveScaleInterpretation(s, lang),
             ...(source ? { source } : {}),
           });
           for (const s of assessmentScales || []) {
@@ -1882,7 +1881,7 @@ export default function Orthopedics({
                             {s.source && <div style={{ fontSize: 9.5, fontWeight: 400, color: "#94A3B8" }}>{safeText(s.source)}</div>}
                           </td>
                           <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{formatScaleScore(s)}</td>
-                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(translateClinicalTerm(s.classification, lang))}</td>
+                          <td style={{ padding: "6px 8px", borderBottom: "1px solid #E2E8F0" }}>{safeText(resolveScaleInterpretation(s, lang))}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1960,7 +1959,7 @@ export default function Orthopedics({
                       {adms.length > 0 && <div style={{ fontSize: 11, color: "#2563EB", marginBottom: 3 }}><strong>{en ? "Goniometry" : "Goniometria"}:</strong> {adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")}</div>}
                       {mrcs.length > 0 && <div style={{ fontSize: 11, color: "#7C3AED", marginBottom: 3 }}><strong>{en ? "Strength (MRC)" : "Força (MRC)"}:</strong> {mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")}</div>}
                       {scales.length > 0 && (
-                        <div style={{ fontSize: 11, color: "#6B46C1", marginBottom: 3 }}><strong>{en ? "Applied scales" : "Escalas aplicadas"}:</strong> {scales.map(s => `${s.shortName || s.scaleName}: ${formatScaleScore(s)}${s.interpretation ? ` (${translateClinicalTerm(s.interpretation, lang)})` : ""}`).join(" · ")}</div>
+                        <div style={{ fontSize: 11, color: "#6B46C1", marginBottom: 3 }}><strong>{en ? "Applied scales" : "Escalas aplicadas"}:</strong> {scales.map(s => `${s.shortName || s.scaleName}: ${formatScaleScore(s)}${resolveScaleInterpretation(s, lang) ? ` (${resolveScaleInterpretation(s, lang)})` : ""}`).join(" · ")}</div>
                       )}
                       {l.evolucao && <div style={{ fontSize: 12, color: "#374151", margin: "3px 0" }}>{l.evolucao}</div>}
                       {l.metas && <div style={{ fontSize: 11, color: "#7C8FA6", marginTop: 3 }}>→ {en ? "Next" : "Próxima"}: {l.metas}</div>}

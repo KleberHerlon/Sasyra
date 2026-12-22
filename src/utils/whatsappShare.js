@@ -1,6 +1,6 @@
 import { groupCifByDomain } from "../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site.js";
-import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, isEnglishLang, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer.js";
+import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, isEnglishLang, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer.js";
 
 /**
  * Formata telefone brasileiro para link oficial `wa.me/` (apenas dígitos com DDI 55).
@@ -64,7 +64,10 @@ export function buildEvolutionWhatsAppText({
   const mrcs = (Array.isArray(log?.mrcs) ? log.mrcs : []).filter(m => m?.value);
   if (mrcs.length) lines.push(`*Força (MRC):* ${mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")}`);
   const scales = (Array.isArray(log?.sessionScales) && log.sessionScales.length > 0) ? log.sessionScales : (log?.escalaData ? [log.escalaData] : []);
-  if (scales.length) lines.push(`*Escalas:* ${scales.map(s => `${s.shortName || s.scaleName || s.scale}: ${formatScaleScore(s)}${s.interpretation ? ` (${s.interpretation})` : ""}`).join(" · ")}`);
+  if (scales.length) lines.push(`*Escalas:* ${scales.map(s => {
+    const cls = resolveScaleInterpretation(s, "pt-BR");
+    return `${s.shortName || s.scaleName || s.scale}: ${formatScaleScore(s)}${cls ? ` (${cls})` : ""}`;
+  }).join(" · ")}`);
   if (log?.fadiga) lines.push(`*Fadiga:* ${log.fadiga}/10`);
   if (log?.tonusHoje) lines.push(`*Tônus:* ${log.tonusHoje}`);
   if (log?.toleranciaOrtostatica) lines.push(`*Tolerância ortostática:* ${log.toleranciaOrtostatica}`);
@@ -107,7 +110,7 @@ export function buildEvolutionReportHtml({
   if (log?.spo2) vitals.push(`SpO2 ${log.spo2}%`);
 
   const scalesHtml = scales.length > 0
-    ? scales.map(s => `<tr><td><strong>${escapeHtml(safeText(s.shortName || s.scaleName))}</strong></td><td>${escapeHtml(formatScaleScore(s))}</td><td>${escapeHtml(safeText(s.interpretation || s.classification))}</td></tr>`).join("")
+    ? scales.map(s => `<tr><td><strong>${escapeHtml(safeText(s.shortName || s.scaleName))}</strong></td><td>${escapeHtml(formatScaleScore(s))}</td><td>${escapeHtml(safeText(resolveScaleInterpretation(s, "pt-BR")))}</td></tr>`).join("")
     : "";
 
   const retifHtml = retifs.map((r, i) => `
@@ -233,8 +236,7 @@ export function buildReportWhatsAppText({
     const scaleLines = safeScales.map((s) => {
       const name = safeText(s.name || s.scaleName || s.shortName);
       const score = formatScaleScore(s);
-      const rawCls = s.classification || s.interpretation || s.level;
-      const cls = rawCls ? translateClinicalTerm(rawCls, language) : "";
+      const cls = resolveScaleInterpretation(s, language);
       return `• ${name}: ${score}${cls ? ` (${cls})` : ""}`;
     });
     lines.push("", `*${en ? "Applied Clinical Scales" : "Escalas Clínicas Aplicadas"}:*`, ...scaleLines);
