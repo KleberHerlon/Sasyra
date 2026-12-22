@@ -561,11 +561,17 @@ export function normalizeConductPlanLabelForDisplay(text = "") {
     });
 }
 
+function splitInlineMarkdownHeadings(text = "") {
+  return String(text ?? "").replace(
+    /([^\n])\s+((?:\*{1,2}\s*)?#{1,6}\s+(?=[A-Za-zÀ-ÖØ-öø-ÿ]))/g,
+    "$1\n$2"
+  );
+}
+
 export function sanitizeAiForReport(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
   if (!stripped) return "";
-  const normalized = normalizeConductPlanLabelForDisplay(stripped)
-    .replace(/([^\n])\s+(#{1,6}\s*(?:Sugestão de Conduta e Plano de Tratamento|Suggested Conduct and Treatment Plan|Resumo do caso|Achados principais|Alertas de segurança|Prognóstico e pontos de atenção|Próximos passos))/gi, "$1\n$2");
+  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(stripped));
   return normalizeConductPlanLabelForDisplay(cleanMarkdownAndLatex(normalized));
 }
 
@@ -591,8 +597,7 @@ function splitInlineBoldRuns(line = "") {
 export function parseClinicalAiBlocks(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
   if (!stripped) return [];
-  const normalized = normalizeConductPlanLabelForDisplay(replaceLatexSymbols(stripped))
-    .replace(/([^\n])\s+(#{1,6}\s*(?:Sugestão de Conduta e Plano de Tratamento|Suggested Conduct and Treatment Plan|Resumo do caso|Achados principais|Alertas de segurança|Prognóstico e pontos de atenção|Próximos passos))/gi, "$1\n$2");
+  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(replaceLatexSymbols(stripped)));
   const lines = normalized.split(/\r?\n/);
   const blocks = [];
 

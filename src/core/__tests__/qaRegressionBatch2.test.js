@@ -333,13 +333,19 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     expect(getSystemPromptForSpecialty("fisioterapia", "en")).toContain("Suggested Conduct and Treatment Plan");
 
     // Título inline com # em análise antiga (ex.: texto corrido sem quebra antes do #)
-    const inlineOldPt = "Resumo clínico inicial. # Conduta e plano de tratamento\n- Fase 1: analgesia.";
+    const inlineOldPt = "Resumo clínico inicial. # Evidência científica\n- CPG JOSPT 2023. # Conduta e plano de tratamento\n- Fase 1: analgesia.";
     const inlineEvalHtml = renderToStaticMarkup(createElement(ClinicalAiFormattedText, { text: inlineOldPt }));
+    expect(inlineEvalHtml).toContain("Evidência científica");
     expect(inlineEvalHtml).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(inlineEvalHtml).not.toContain("# Evidência");
     expect(inlineEvalHtml).not.toContain("# Conduta");
+    expect(renderClinicalAiToHtml(inlineOldPt)).toContain("<h3><strong>Evidência científica</strong></h3>");
     expect(renderClinicalAiToHtml(inlineOldPt)).toContain("<h3><strong>Sugestão de Conduta e Plano de Tratamento</strong></h3>");
+    expect(renderClinicalAiToHtml(inlineOldPt)).not.toContain("# Evidência");
     expect(renderClinicalAiToHtml(inlineOldPt)).not.toContain("# Conduta");
+    expect(sanitizeAiForReport(inlineOldPt)).toContain("Evidência científica");
     expect(sanitizeAiForReport(inlineOldPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(sanitizeAiForReport(inlineOldPt)).not.toContain("# Evidência");
     expect(sanitizeAiForReport(inlineOldPt)).not.toContain("# Conduta");
     // Registro original salvo permanece inalterado
     expect(readSavedAIAnalysis("ortopedica", "patient-legacy")).toBe(oldSavedPt);
