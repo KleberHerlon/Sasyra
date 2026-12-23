@@ -432,14 +432,16 @@ function PatientList({
                   </div>
                   <ArrowRight size={17} strokeWidth={1.75} style={{ color: C.green, flexShrink: 0 }} />
                 </button>
-                <button onClick={() => setAssignTarget(p)}
-                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: "pointer", width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
-                  title="Atribuir a módulos">
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setAssignTarget(p); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
+                  title={isTrialReadOnly() ? "Modo somente leitura" : "Atribuir a módulos"}>
                   <Users size={16} strokeWidth={1.75} />
                 </button>
-                <button onClick={() => setDeleteTarget(p)}
-                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: "pointer", width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
-                  title="Excluir paciente">
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setDeleteTarget(p); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
+                  title={isTrialReadOnly() ? "Exclusão bloqueada no modo somente leitura" : "Excluir paciente"}>
                   <Trash2 size={16} strokeWidth={1.75} />
                 </button>
                 <button onClick={() => onDashboard?.(p)}
@@ -1300,7 +1302,7 @@ export default function Sasyra() {
   };
 
   const updatePatientById = (id, updates) => {
-    if (trialStatus?.isOver) {
+    if (isTrialReadOnly() || trialStatus?.isOver) {
       setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para editar pacientes." });
       setPaywallOpen(true);
       return;
@@ -1316,7 +1318,7 @@ export default function Sasyra() {
   };
 
   const deletePatient = (p) => {
-    if (trialStatus?.isOver) {
+    if (isTrialReadOnly() || trialStatus?.isOver) {
       setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para excluir/arquivar pacientes." });
       setPaywallOpen(true);
       return;

@@ -638,12 +638,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <span style={{ color:C.red, fontSize:16 }}>→</span>
               </button>
               <div style={{ display:"flex", gap:4 }}>
-                <button onClick={() => { setEditTarget(p); }}
-                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">Editar </button>
-                <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
-                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">Excluir </button>
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setEditTarget(p); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
+                  title={isTrialReadOnly() ? "Edição bloqueada no modo somente leitura" : "Editar paciente"}>Editar </button>
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setDeleteTarget(p); setDeleteStep(1); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
+                  title={isTrialReadOnly() ? "Exclusão bloqueada no modo somente leitura" : "Excluir paciente"}>Excluir </button>
               </div>
             </div>
           ))}

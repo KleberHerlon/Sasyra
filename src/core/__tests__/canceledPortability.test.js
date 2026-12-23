@@ -229,5 +229,14 @@ describe("Portabilidade e Somente Leitura após Cancelamento ou Fim do Trial", (
     // ProductionApp importa isTrialReadOnly antes de usar no PatientList (evita ReferenceError ao abrir Orto)
     const appSrc = readFileSync(resolve(process.cwd(), "src/ProductionApp.jsx"), "utf8");
     expect(appSrc).toMatch(/import\s*\{[^}]*isTrialReadOnly[^}]*\}\s*from\s*"\.\/core\/licensing\/trialWriteGuard"/);
+    expect(appSrc).toContain("Exclusão bloqueada no modo somente leitura");
+
+    // archivePatient bloqueado em somente leitura e botões Excluir desabilitados em Orto, Cardio e Neuro
+    const { archivePatient } = await import("../../data/supabaseService.js");
+    await expect(archivePatient("u-1", 55)).rejects.toMatchObject({ code: TRIAL_READ_ONLY_CODE });
+    const cardioSrc = readFileSync(resolve(process.cwd(), "src/screens/CardioRespiratory.jsx"), "utf8");
+    expect(cardioSrc).toContain("Exclusão bloqueada no modo somente leitura");
+    const neuroSrc = readFileSync(resolve(process.cwd(), "src/screens/Neuro.jsx"), "utf8");
+    expect(neuroSrc).toContain("Exclusão bloqueada no modo somente leitura");
   });
 });

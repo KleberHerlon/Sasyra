@@ -182,6 +182,7 @@ export async function savePatient(userId, patient, { client = supabase } = {}) {
 }
 
 export async function archivePatient(userId, patientId, { client = supabase } = {}) {
+  assertTrialWritable();
   const archivedAt = new Date().toISOString();
   const useLocal = !IS_CONFIGURED() && client === supabase;
   if (useLocal) {
