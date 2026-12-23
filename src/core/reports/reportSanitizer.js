@@ -787,7 +787,34 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   }
 
   const procs = (Array.isArray(log.procedimentos) ? log.procedimentos : []).filter(Boolean);
-  if (procs.length) rows.push([en ? "Procedures" : "Procedimentos", procs.join(", ")]);
+  if (procs.length) {
+    const byCat = d.byCategory && typeof d.byCategory === "object" ? d.byCategory : {};
+    const catDetails = Object.entries(byCat)
+      .map(([cat, cd]) => {
+        if (!cd || typeof cd !== "object") return null;
+        const p = [
+          cd.exercicio ? sd(cd.exercicio) : "",
+          cd.series ? `${cd.series} ${en ? "sets" : "séries"}` : "",
+          cd.repeticoes ? `${cd.repeticoes} reps` : "",
+          cd.carga ? sd(cd.carga) : "",
+          cd.tempo ? sd(cd.tempo) : "",
+          cd.manualTecnicaGrauDose ? sd(cd.manualTecnicaGrauDose) : "",
+          cd.eletroTermoParametros ? sd(cd.eletroTermoParametros) : "",
+        ].filter(Boolean);
+        return p.length ? `${cat}: ${p.join(" · ")}` : null;
+      })
+      .filter(Boolean);
+    const globalDose = [
+      d.series ? `${d.series} ${en ? "sets" : "séries"}` : "",
+      d.repeticoes ? `${d.repeticoes} reps` : "",
+      d.carga ? sd(d.carga) : "",
+      d.tempo ? sd(d.tempo) : "",
+    ].filter(Boolean).join(" · ");
+    const procsFormatted = catDetails.length
+      ? `${procs.join(", ")} (${catDetails.join("; ")})`
+      : (globalDose ? `${procs.join(", ")} (${globalDose})` : procs.join(", "));
+    rows.push([en ? "Procedures" : "Procedimentos", procsFormatted]);
+  }
   if (log.resposta) rows.push([en ? "Response" : "Resposta", en ? translateClinicalTerm(log.resposta, language) : log.resposta]);
 
   const doseParts = [

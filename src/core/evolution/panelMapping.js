@@ -32,7 +32,7 @@ const CATEGORY_RULES = [
   },
   {
     category: "Alongamento",
-    keywords: ["alongamento", "flexibilidade", "stretching"],
+    keywords: ["alongamento", "alongar", "flexibilidade", "stretching", "peitoral", "capsula", "encurtamento"],
   },
   {
     category: "Bandagens Funcionais",
@@ -164,17 +164,54 @@ export function buildDosePatchFromItem(item, currentStructured = {}, plan = null
 
 export function buildPreFilledSessionPatch(items = [], categories = [], currentProcs = [], currentStructured = {}, plan = null) {
   const tags = [];
-  let patchItem = null;
-  for (const it of items || []) {
-    if (it.status === "nao_feito") continue;
-    for (const tag of matchProcedureTagsForItem(it, categories)) {
-      if (!tags.includes(tag)) tags.push(tag);
+  const prevSd = currentStructured || {};
+  const byCategory = { ...(prevSd.byCategory || {}) };
+  let primaryExerciseItem = null;
+
+  for (const cat of categories || []) {
+    const catItems = (items || []).filter(
+      (it) => it.status !== "nao_feito" && matchItemToCategories(it, [cat]).length > 0
+    );
+    if (catItems.length === 0) continue;
+    for (const it of catItems) {
+      for (const tag of matchProcedureTagsForItem(it, [cat])) {
+        if (!tags.includes(tag)) tags.push(tag);
+      }
     }
-    if (!patchItem && (it.name || it.sets || it.reps || it.load || it.time)) {
-      patchItem = it;
+    const first = catItems[0];
+    const existingCat = byCategory[cat.category] || {};
+    const catPatch = { ...existingCat };
+    if (!catPatch.exercicio) catPatch.exercicio = catItems.map((i) => i.name).filter(Boolean).join(" · ");
+    if (!catPatch.series && first.sets) catPatch.series = String(first.sets);
+    if (!catPatch.repeticoes && first.reps) catPatch.repeticoes = String(first.reps);
+    if (!catPatch.carga && first.load) catPatch.carga = String(first.load);
+    if (!catPatch.tempo && first.time) catPatch.tempo = String(first.time);
+    if (!catPatch.borgAlvo && first.targetIntensity) catPatch.borgAlvo = String(first.targetIntensity);
+    if (!catPatch.borgRealizado && first.realizedIntensity) catPatch.borgRealizado = String(first.realizedIntensity);
+
+    if (cat.category === "Terapia Manual" && !catPatch.manualTecnicaGrauDose) {
+      const dose = [first.sets && first.reps ? `${first.sets}x${first.reps}` : "", first.load, first.time].filter(Boolean).join(" · ");
+      catPatch.manualTecnicaGrauDose = [first.name, dose].filter(Boolean).join(" · ");
+    }
+    if ((cat.category === "Eletroterapia" || cat.category === "Termoterapia") && !catPatch.eletroTermoParametros) {
+      const params = [first.name, first.time, first.load].filter(Boolean).join(" · ");
+      catPatch.eletroTermoParametros = params;
+    }
+
+    byCategory[cat.category] = catPatch;
+    if (!primaryExerciseItem && (cat.category === "Cinesioterapia e Exercícios" || cat.category === "Fortalecimento Funcional" || cat.category === "Treino de Marcha")) {
+      primaryExerciseItem = first;
     }
   }
+
   const mergedProcs = Array.from(new Set([...(Array.isArray(currentProcs) ? currentProcs : []), ...tags]));
-  const nextStructured = buildDosePatchFromItem(patchItem, currentStructured, plan);
+  const nextStructured = buildDosePatchFromItem(primaryExerciseItem, { ...prevSd, byCategory }, plan);
+  if (!nextStructured.manualTecnicaGrauDose && byCategory["Terapia Manual"]?.manualTecnicaGrauDose) {
+    nextStructured.manualTecnicaGrauDose = byCategory["Terapia Manual"].manualTecnicaGrauDose;
+  }
+  const eletroParam = byCategory["Eletroterapia"]?.eletroTermoParametros || byCategory["Termoterapia"]?.eletroTermoParametros;
+  if (!nextStructured.eletroTermoParametros && eletroParam) {
+    nextStructured.eletroTermoParametros = eletroParam;
+  }
   return { procedimentos: mergedProcs, structuredDetails: nextStructured };
 }

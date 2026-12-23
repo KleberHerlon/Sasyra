@@ -719,7 +719,7 @@ export async function saveLog(userId, log, { client = supabase } = {}) {
     recorded_at: recordedAt,
     recorded_by: log.recordedBy || {},
     content_hash: contentHash,
-    extra_data: log.extraData || {},
+    extra_data: { ...(log.extraData || {}), ...(baseDb.extra_data || {}) },
     is_locked: true,
   };
 

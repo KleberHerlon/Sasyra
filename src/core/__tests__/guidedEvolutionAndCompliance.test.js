@@ -335,18 +335,33 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(prefill.procedimentos).not.toContain("Hidroterapia");
     expect(prefill.structuredDetails.exercicio).toBe("Cinesioterapia isométrica e fortalecimento de manguito rotador e controle escapular");
     expect(prefill.structuredDetails.series).toBe("3");
+    expect(prefill.structuredDetails.byCategory["Terapia Manual"].exercicio).toBe("Mobilização articular glenoumeral");
+    expect(prefill.structuredDetails.byCategory["Cinesioterapia e Exercícios"].exercicio).not.toContain("Mobilização articular");
+    expect(prefill.structuredDetails.byCategory["Abordagens Cognitivo-Comportamentais"].exercicio).toBe("Educação em ergonomia e programa domiciliar");
+    expect(prefill.structuredDetails.byCategory["Alongamento"].exercicio).toBe("Alongamento específico de cápsula posterior");
     expect(prefill.structuredDetails.faseAtual).toBe("Fase 1 — Controle álgico");
     expect(prefill.structuredDetails.frequenciaDuracaoPresenca).toContain("2x/semana");
     expect(prefill.structuredDetails.programaDomiciliarDetalhado).toBe("Pendular 2x/dia · 2x15");
     expect(prefill.structuredDetails.criteriosAvancoAltaEncaminhamento).toContain("EVA <= 3");
     expect(prefill.structuredDetails.redFlagsItemizados).toContain("Perda súbita de força");
+
+    const rowsWithCats = buildSessionFieldRows({
+      eva: 4,
+      procedimentos: prefill.procedimentos,
+      structuredDetails: prefill.structuredDetails,
+    }, "pt-BR");
+    const procRow = rowsWithCats.find(([k]) => k === "Procedimentos");
+    expect(procRow?.[1]).toContain("Terapia Manual: Mobilização articular glenoumeral");
+    expect(rowsWithCats.some(([k, v]) => k === "Fase atual" && v.includes("Fase 1"))).toBe(true);
+    expect(rowsWithCats.some(([k, v]) => k === "Programa domiciliar (freq./dose)" && v.includes("Pendular"))).toBe(true);
   });
 
-  it("7) saveAssessment confirma persistência por content_hash se .select().single() falhar após INSERT", async () => {
+  it("7) saveAssessment confirma persistência por content_hash e saveLog preserva baseDb.extra_data", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     const svcSrc = readFileSync(resolve(process.cwd(), "src/data/supabaseService.js"), "utf8");
     expect(svcSrc).toContain("Verificação idempotente: se o INSERT persistiu");
     expect(svcSrc).toContain('.eq("content_hash", contentHash)');
+    expect(svcSrc).toContain("extra_data: { ...(log.extraData || {}), ...(baseDb.extra_data || {}) }");
   });
 });

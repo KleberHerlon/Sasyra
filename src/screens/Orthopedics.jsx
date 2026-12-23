@@ -1004,20 +1004,30 @@ export default function Orthopedics({
       const updated = {
         ...editingLog,
         ...df,
+        guidedChecklist: guidedItems,
+        phaseWorked: df.structuredDetails?.faseAtual || df.structuredDetails?.phaseWorked || "",
         editedAt: nowIso,
         auditTrail: [
           ...(Array.isArray(editingLog.auditTrail) ? editingLog.auditTrail : []).slice(-19),
           { at: nowIso, action: "edited_within_window", by: recordedBy.nome, crefito: recordedBy.crefito, previous: prevSnapshot },
         ],
       };
-      const contentHash = computeClinicalRecordHash(updated);
-      setLogs(prev => prev.map(l => (l.id === editLogId ? { ...updated, contentHash } : l)));
-      onPersistLog?.(updated);
+      const contentHash = computeClinicalRecordHash({ ...updated, structuredDetails: df.structuredDetails });
+      const updatedWithHash = { ...updated, contentHash };
+      setLogs(prev => prev.map(l => (l.id === editLogId ? updatedWithHash : l)));
+      if (onPersistLog) {
+        const savedLog = await onPersistLog(updatedWithHash);
+        if (savedLog === null) return false;
+        if (savedLog?.id != null) {
+          setLogs(prev => prev.map(l => (l.id === editLogId ? { ...updatedWithHash, ...savedLog } : l)));
+        }
+      }
       setEditLogId(null);
       setEditingLog(null);
       setGuidedItems([]);
       setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
-      return;
+      setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
+      return true;
     }
     const nextLogBase = {
       ...df,
@@ -1721,7 +1731,19 @@ export default function Orthopedics({
                 const open = expandedCats.includes(cat.category);
                 const isSuggestedCat = guidedEnabled && guidedCategories.includes(cat.category);
                 const sd = df.structuredDetails || {};
-                const updateSd = (k, val) => setDf(f => ({ ...f, structuredDetails: { ...(f.structuredDetails || {}), [k]: val } }));
+                const catSd = (sd.byCategory && sd.byCategory[cat.category]) || {};
+                const updateCatSd = (k, val) => setDf(f => {
+                  const prevSd = f.structuredDetails || {};
+                  const prevByCat = prevSd.byCategory || {};
+                  const nextCat = { ...(prevByCat[cat.category] || {}), [k]: val };
+                  const topSync = {};
+                  if (k === "manualTecnicaGrauDose") topSync.manualTecnicaGrauDose = val;
+                  if (k === "eletroTermoParametros") topSync.eletroTermoParametros = val;
+                  if (cat.category === "Cinesioterapia e Exercícios" && ["exercicio", "series", "repeticoes", "carga", "dorDurante"].includes(k)) {
+                    topSync[k] = val;
+                  }
+                  return { ...f, structuredDetails: { ...prevSd, ...topSync, byCategory: { ...prevByCat, [cat.category]: nextCat } } };
+                });
                 return (
                   <div key={cat.category} style={{ marginBottom: 6 }}>
                     <div onClick={() => setExpandedCats(p => open ? p.filter(x => x !== cat.category) : [...p, cat.category])}
@@ -1737,16 +1759,16 @@ export default function Orthopedics({
                         <TagSelect options={cat.items} value={df.procedimentos} onChange={handleProcedimentosChange} />
                         {isSuggestedCat && (
                           <div style={{ marginTop: 8, padding: "8px 10px", background: "var(--cardAlt)", border: "1px solid var(--border)", borderRadius: 8, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 6 }}>
-                            <input type="text" placeholder="Exercício / intervenção" value={sd.exercicio || ""} onChange={e => updateSd("exercicio", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Séries" value={sd.series || ""} onChange={e => updateSd("series", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Reps" value={sd.repeticoes || ""} onChange={e => updateSd("repeticoes", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Carga" value={sd.carga || ""} onChange={e => updateSd("carga", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Dor (0-10)" value={sd.dorDurante ?? ""} onChange={e => updateSd("dorDurante", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Exercício / intervenção" value={catSd.exercicio || ""} onChange={e => updateCatSd("exercicio", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Séries" value={catSd.series || ""} onChange={e => updateCatSd("series", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Reps" value={catSd.repeticoes || ""} onChange={e => updateCatSd("repeticoes", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Carga" value={catSd.carga || ""} onChange={e => updateCatSd("carga", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Dor (0-10)" value={catSd.dorDurante ?? ""} onChange={e => updateCatSd("dorDurante", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
                             {cat.category === "Terapia Manual" && (
-                              <input type="text" placeholder="Grau / técnica / dose manual" value={sd.manualTecnicaGrauDose || ""} onChange={e => updateSd("manualTecnicaGrauDose", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" })} />
+                              <input type="text" placeholder="Grau / técnica / dose manual" value={catSd.manualTecnicaGrauDose || ""} onChange={e => updateCatSd("manualTecnicaGrauDose", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" })} />
                             )}
                             {(cat.category === "Eletroterapia" || cat.category === "Termoterapia") && (
-                              <input type="text" placeholder="Parâmetros (Hz / µs / min / temp.)" value={sd.eletroTermoParametros || ""} onChange={e => updateSd("eletroTermoParametros", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" })} />
+                              <input type="text" placeholder="Parâmetros (Hz / µs / min / temp.)" value={catSd.eletroTermoParametros || ""} onChange={e => updateCatSd("eletroTermoParametros", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" })} />
                             )}
                           </div>
                         )}
