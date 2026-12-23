@@ -57,6 +57,7 @@ import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan"
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
+import { downloadCompleteDossierHTML } from "../core/reports/fullBackupExport";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import {
   EVIDENCE, KB, generateCIF, calcIMC,
@@ -2090,6 +2091,11 @@ export default function Orthopedics({
               <button type="button" onClick={handleExportReportTxt} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <Download size={15} strokeWidth={1.75} /> {en ? "Export .txt" : "Exportar .txt"}
               </button>
+              {!canExportFullReport && (
+                <button type="button" onClick={() => downloadCompleteDossierHTML(user)} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Download size={15} strokeWidth={1.75} /> {en ? "Export Complete Record (HTML/PDF)" : "Baixar Prontuário Completo (PDF/HTML)"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setWaShare({

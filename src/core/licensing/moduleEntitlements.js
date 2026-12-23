@@ -157,11 +157,27 @@ export function getMaxModulesForPlan(plan) {
   return PLAN_LIMITS[plan]?.maxModules ?? MAX_MODULES_WITHOUT_ALL_ACCESS;
 }
 
+const INACTIVE_SUBSCRIPTION_STATUSES = new Set([
+  "canceled",
+  "cancelled",
+  "expired",
+  "past_due",
+  "past_due_or_canceled",
+  "unpaid",
+]);
+
+export function isSubscriptionCanceledOrExpired(sub = {}) {
+  if (!sub || typeof sub !== "object") return false;
+  const raw = String(sub.billingStatus || sub.status || "").trim().toLowerCase();
+  return INACTIVE_SUBSCRIPTION_STATUSES.has(raw);
+}
+
 export function evaluateTrialStatus(sub = {}, now = new Date()) {
   const plan = sub?.plan || "trial";
   const isTrial = plan === "trial";
   const trialDays = TRIAL_LIMITS.days;
   const maxEvaluations = TRIAL_LIMITS.maxEvaluations;
+  const canceledOrExpired = isSubscriptionCanceledOrExpired(sub);
 
   if (!isTrial) {
     return {
@@ -172,11 +188,12 @@ export function evaluateTrialStatus(sub = {}, now = new Date()) {
       evaluationsRemaining: Infinity,
       maxEvaluations: Infinity,
       trialDays: null,
-      isExpired: false,
+      isExpired: canceledOrExpired,
       isLimitReached: false,
-      isOver: false,
-      canRunEvaluation: true,
-      canExportFullReport: PLAN_LIMITS[plan]?.canExportFullReport ?? true,
+      isOver: canceledOrExpired,
+      isCanceledOrExpired: canceledOrExpired,
+      canRunEvaluation: !canceledOrExpired,
+      canExportFullReport: canceledOrExpired ? false : (PLAN_LIMITS[plan]?.canExportFullReport ?? true),
     };
   }
 

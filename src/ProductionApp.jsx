@@ -759,7 +759,7 @@ function FisioSubModulePicker({
             </div>
           </div>
         )}
-        {trialStatus?.isOver && (
+        {trialStatus?.isTrial && trialStatus?.isOver && (
           <div style={{
             display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
             background: C.redBg, color: C.red,

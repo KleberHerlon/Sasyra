@@ -3,8 +3,20 @@ import { safeReadJSON } from "../ehr/clinicalRecordStore";
 import { fetchAllCloudClinicalData } from "../../data/supabaseService";
 import { computeClinicalRecordHash, formatShortHash } from "../../utils/integrityHash";
 import { SASYRA_LOGO_PRINT_SVG } from "../../components/SasyraLogo";
-import { AI_CLINICAL_DISCLAIMER_PT, SITE_COMPANY, SITE_EMAILS } from "../../config/site";
-import { escapeHtml, extractSpecialTestsRows, formatEva, formatScaleScore, safeList, safeText, sanitizeAiForReport } from "./reportSanitizer";
+import { SITE_COMPANY, SITE_EMAILS } from "../../config/site";
+import { buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatEva, formatScaleScore, safeList, safeText, sanitizeAiForReport, stripInternalAiMarkersFromClinicalOutput } from "./reportSanitizer";
+
+const NEUTRAL_CLINICAL_NOTE_PT = "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).";
+
+function renderConsentedPhotosHtml(photos = null) {
+  if (!photos || typeof photos !== "object") return "";
+  if (!photos.consentSigned || photos.includeInReport === false) return "";
+  const items = [];
+  if (photos.beforeDataUrl) items.push(`<div><strong>Antes</strong><br/><img src="${escapeHtml(photos.beforeDataUrl)}" alt="Foto Antes" style="max-width:180px;max-height:140px;border-radius:6px;border:1px solid #cbd5e1;margin-top:4px"/></div>`);
+  if (photos.afterDataUrl) items.push(`<div><strong>Depois</strong><br/><img src="${escapeHtml(photos.afterDataUrl)}" alt="Foto Depois" style="max-width:180px;max-height:140px;border-radius:6px;border:1px solid #cbd5e1;margin-top:4px"/></div>`);
+  if (items.length === 0) return "";
+  return `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">${items.join("")}</div>`;
+}
 
 function formatTimestampPtBr(isoOrDate) {
   if (!isoOrDate) return "—";
@@ -254,6 +266,7 @@ function renderOrthoAssessmentsHtml(orthoAssessments = []) {
           ${Array.isArray(a.localDor) && a.localDor.length > 0 ? `<p><strong>Regiões de Dor:</strong> ${escapeHtml(safeList(a.localDor))}</p>` : ""}
           ${Array.isArray(a.selectedRedFlags) && a.selectedRedFlags.length > 0 ? `<p><strong>Red Flags:</strong> ${escapeHtml(safeList(a.selectedRedFlags))}</p>` : ""}
           ${specialTests.length > 0 ? `<p><strong>Testes Especiais:</strong> ${escapeHtml(specialTests.map((t) => `${t.region ? `${t.region} — ` : ""}${t.name}: ${t.result}`).join(" ; "))}</p>` : ""}
+          ${renderConsentedPhotosHtml(a.photos)}
           ${a.contentHash ? `<p class="seal"><strong>Selo de Integridade SHA-256:</strong> ${escapeHtml(a.contentHash)}</p>` : ""}
         </div>`;
     })
@@ -294,18 +307,22 @@ function renderEvolutionLogsHtml(allLogs = []) {
     <div class="logs-sub report-block">
       <strong>Histórico Completo de Evoluções Registradas (${allLogs.length}):</strong>
       <ul>
-        ${allLogs.map((l) => `
+        ${allLogs.map((l, idx) => {
+          const prevLog = allLogs[idx + 1] || null;
+          const rows = buildSessionFieldRows(l, "pt-BR", null, l.moduleId || "ortopedica", null, prevLog);
+          const rowsHtml = rows.map(([k, v]) => `<div><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</div>`).join("");
+          return `
           <li>
             <strong>${escapeHtml(safeText(l.data || l.date))}</strong>
             ${l.moduleId ? ` · [${escapeHtml(l.moduleId)}]` : ""}
             (EVA ${escapeHtml(formatEva(l.eva))})
             ${l.recordedAt ? ` · <em>Registrado em ${escapeHtml(formatTimestampPtBr(l.recordedAt))}</em>` : ""}
             ${l.recordedBy?.nome ? ` · <em>Por ${escapeHtml(l.recordedBy.nome)}${l.recordedBy.crefito ? ` (${escapeHtml(l.recordedBy.crefito)})` : ""}</em>` : ""}
-            ${Array.isArray(l.procedimentos) && l.procedimentos.length > 0 ? ` · <strong>Condutas:</strong> ${escapeHtml(safeList(l.procedimentos))}` : ""}
-            ${l.evolucao ? ` — ${escapeHtml(l.evolucao)}` : ""}
-            ${l.metas ? ` · <em>Meta: ${escapeHtml(l.metas)}</em>` : ""}
+            ${rowsHtml}
+            ${renderConsentedPhotosHtml(l.photos)}
             ${l.contentHash ? ` <span class="seal">[SHA-256: ${escapeHtml(formatShortHash(l.contentHash, 12))}]</span>` : ""}
-          </li>`).join("")}
+          </li>`;
+        }).join("")}
       </ul>
     </div>`;
 }
@@ -366,8 +383,8 @@ export function buildCompleteDossierHTML(bundle = collectAllClinicalRecords()) {
 
         const aiTexts = dedupeByKey(
           [
-            ...cloudAi.map((ai) => sanitizeAiForReport(ai.responseText || "")),
-            ...orthoAssessments.map((a) => sanitizeAiForReport(a?.aiRes || a?.impressaoClinica || "")),
+            ...cloudAi.map((ai) => stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(ai.responseText || ""))),
+            ...orthoAssessments.map((a) => stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(a?.aiRes || a?.impressaoClinica || ""))),
           ].filter(Boolean),
           (txt) => txt.slice(0, 120)
         );
@@ -393,7 +410,7 @@ export function buildCompleteDossierHTML(bundle = collectAllClinicalRecords()) {
             ${cloudSpecsHtml}
             ${logsHtml}
             ${addendaHtml}
-            ${aiTexts.length > 0 ? `<div class="ai-note"><strong>Registros com apoio de IA:</strong><br/>${escapeHtml(aiTexts[0])}<div class="ai-disclaimer">${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}</div></div>` : ""}
+            ${aiTexts.length > 0 ? `<div class="ai-note"><strong>Conduta e Plano de Tratamento:</strong><br/>${escapeHtml(aiTexts[0])}<div class="ai-disclaimer">${escapeHtml(NEUTRAL_CLINICAL_NOTE_PT)}</div></div>` : ""}
           </section>`;
       }).join("")
     : `<div class="report-block"><p>Nenhum paciente cadastrado até o momento desta exportação.</p></div>`;
@@ -432,7 +449,7 @@ p{margin:3px 0}
   </div>
 </div>
 <div class="ai-disclaimer report-block" style="margin-bottom:14px">
-  <strong>Guarda Legal (Resolução COFFITO nº 414/2012):</strong> Documento integral exportado sem restrições pelo titular da conta Controladora para guarda mínima de 5 anos. ${escapeHtml(AI_CLINICAL_DISCLAIMER_PT)}
+  <strong>Guarda Legal (Resolução COFFITO nº 414/2012):</strong> Documento integral exportado sem restrições pelo titular da conta Controladora para guarda mínima de 5 anos. ${escapeHtml(NEUTRAL_CLINICAL_NOTE_PT)}
 </div>
 ${patientsHtml}
 <div class="footer report-block">
@@ -451,7 +468,7 @@ function triggerFileDownload(content, filename, mimeType) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
 }
 
@@ -473,23 +490,46 @@ export function buildCompleteBackupTXT(bundle) {
     if (p.telefone) lines.push(`  Telefone: ${p.telefone}`);
     if (p.profissao) lines.push(`  Profissão: ${p.profissao}`);
     for (const a of rec.orthoAssessments || []) {
-      lines.push(`  AVALIAÇÃO${a.data || a.date ? ` (${a.data || a.date})` : ""}:`);
+      lines.push(`  AVALIAÇÃO (Ortopedia)${a.data || a.date ? ` (${a.data || a.date})` : ""}:`);
       if (a.queixa) lines.push(`    Queixa: ${String(a.queixa).replace(/\n+/g, " ")}`);
       if (a.evaMov != null || a.evaRep != null) lines.push(`    EVA: Mov ${a.evaMov ?? "—"}/10 | Rep ${a.evaRep ?? "—"}/10`);
       if (a.hda) lines.push(`    HDA: ${String(a.hda).replace(/\n+/g, " ")}`);
       if (a.diagnosticoCinesio) lines.push(`    Diagnóstico: ${a.diagnosticoCinesio}`);
-      const aiText = String(a.impressaoClinica || a.aiRes || "").replace(/\s+/g, " ").trim();
-      if (aiText) lines.push(`    Análise: ${aiText}`);
+      const cleanPlan = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(String(a.impressaoClinica || a.aiRes || ""))).replace(/\s+/g, " ").trim();
+      if (cleanPlan) lines.push(`    Conduta e Plano de Tratamento: ${cleanPlan}`);
+      if (a.photos?.consentSigned && a.photos?.includeInReport !== false && (a.photos.beforeDataUrl || a.photos.afterDataUrl)) {
+        lines.push("    Fotos clínicas: Anexadas com consentimento assinado.");
+      }
     }
-    for (const l of rec.orthoLogs || []) {
-      lines.push(`  EVOLUÇÃO${l.data || l.date ? ` (${l.data || l.date})` : ""}:`);
-      if (l.eva != null) lines.push(`    EVA: ${l.eva}/10`);
-      if (l.evolucao) lines.push(`    Evolução: ${String(l.evolucao).replace(/\n+/g, " ")}`);
-      if (l.metas) lines.push(`    Metas: ${String(l.metas).replace(/\n+/g, " ")}`);
-      if (Array.isArray(l.procedimentos) && l.procedimentos.length) lines.push(`    Procedimentos: ${l.procedimentos.join(", ")}`);
+    const specs = rec.unified?.specialties || [];
+    for (const spec of specs) {
+      const a = spec.assessment || {};
+      lines.push(`  AVALIAÇÃO (${spec.title || spec.moduleId}):`);
+      if (a.queixa || a.queixaCardio) lines.push(`    Queixa: ${String(a.queixa || a.queixaCardio).replace(/\n+/g, " ")}`);
+      if (a.hda || a.hdaCardio) lines.push(`    HDA: ${String(a.hda || a.hdaCardio).replace(/\n+/g, " ")}`);
+      if (a.diagnosticoCinesio || a.diagnosticoCinesioCardio) lines.push(`    Diagnóstico: ${a.diagnosticoCinesio || a.diagnosticoCinesioCardio}`);
+      if (Array.isArray(spec.scales) && spec.scales.length) {
+        lines.push(`    Escalas: ${spec.scales.map((s) => typeof s === "string" ? s : `${safeText(s.name || s.shortName)}: ${formatScaleScore(s)}`).join("; ")}`);
+      }
     }
+    const allLogs = [
+      ...(rec.orthoLogs || []),
+      ...specs.flatMap((s) => (s.logs || []).map((l) => ({ ...l, moduleId: l.moduleId || s.moduleId }))),
+    ];
+    allLogs.forEach((l, idx) => {
+      const prevLog = allLogs[idx + 1] || null;
+      lines.push(`  EVOLUÇÃO${l.moduleId ? ` [${l.moduleId}]` : ""}${l.data || l.date ? ` (${l.data || l.date})` : ""}:`);
+      if (l.eva != null && l.eva !== "") lines.push(`    EVA: ${l.eva}/10`);
+      buildSessionFieldRows(l, "pt-BR", null, l.moduleId || "ortopedica", null, prevLog).forEach(([k, v]) => {
+        lines.push(`    ${k}: ${v}`);
+      });
+      if (l.photos?.consentSigned && l.photos?.includeInReport !== false && (l.photos.beforeDataUrl || l.photos.afterDataUrl)) {
+        lines.push("    Fotos clínicas: Anexadas com consentimento assinado.");
+      }
+    });
   }
   lines.push("");
+  lines.push(NEUTRAL_CLINICAL_NOTE_PT);
   lines.push("Fim do documento. Este arquivo preserva integralmente seus registros clínicos em formato legível.");
   return lines.join("\n");
 }
