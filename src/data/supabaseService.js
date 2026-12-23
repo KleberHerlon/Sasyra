@@ -108,19 +108,15 @@ async function _fetchPatients(userId, { page = 1, search = "", includeArchived =
     const res = await runPaged(PATIENT_FIELDS, true, true);
     rows = Array.isArray(res) ? res : res.rows;
     total = Array.isArray(res) ? res.length : res.count;
-  } catch (err) {
-    if (isMissingColumnError(err)) {
-      try {
-        const res = await runPaged(PATIENT_BASE_FIELDS, false, true);
-        rows = Array.isArray(res) ? res : res.rows;
-        total = Array.isArray(res) ? res.length : res.count;
-      } catch {
-        const res = await runPaged("*", false, false);
-        rows = Array.isArray(res) ? res : res.rows;
-        total = Array.isArray(res) ? res.length : res.count;
-      }
-    } else {
-      throw err;
+  } catch {
+    try {
+      const res = await runPaged(PATIENT_BASE_FIELDS, false, true);
+      rows = Array.isArray(res) ? res : res.rows;
+      total = Array.isArray(res) ? res.length : res.count;
+    } catch {
+      const res = await runPaged("*", false, false);
+      rows = Array.isArray(res) ? res : res.rows;
+      total = Array.isArray(res) ? res.length : res.count;
     }
   }
   const mapped = rows.filter((r) => includeArchived || !r.archived_at).map(mapPatientFromDB);
@@ -343,19 +339,15 @@ async function _fetchAssessments(userId, patientId, { page = 1, fromDate, toDate
     const res = await runPaged(ASSESSMENT_FIELDS, true);
     rows = Array.isArray(res) ? res : res.rows;
     total = Array.isArray(res) ? res.length : res.count;
-  } catch (err) {
-    if (isMissingColumnError(err)) {
-      try {
-        const res = await runPaged(ASSESSMENT_BASE_FIELDS, true);
-        rows = Array.isArray(res) ? res : res.rows;
-        total = Array.isArray(res) ? res.length : res.count;
-      } catch {
-        const res = await runPaged("*", false);
-        rows = Array.isArray(res) ? res : res.rows;
-        total = Array.isArray(res) ? res.length : res.count;
-      }
-    } else {
-      throw err;
+  } catch {
+    try {
+      const res = await runPaged(ASSESSMENT_BASE_FIELDS, true);
+      rows = Array.isArray(res) ? res : res.rows;
+      total = Array.isArray(res) ? res.length : res.count;
+    } catch {
+      const res = await runPaged("*", false);
+      rows = Array.isArray(res) ? res : res.rows;
+      total = Array.isArray(res) ? res.length : res.count;
     }
   }
   const mapped = rows.map(mapAssessmentFromDB);
@@ -515,52 +507,85 @@ export async function deleteAssessment() {
   return { ok: false, immutable: true };
 }
 
+function parseJsonField(val, fallback) {
+  if (val == null) return fallback;
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return parsed ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return val;
+}
+
 function mapAssessmentFromDB(row) {
+  const pid = row.patient_id != null && /^\d+$/.test(String(row.patient_id)) ? Number(row.patient_id) : row.patient_id;
+  const localDor = parseJsonField(row.local_dor, []);
+  const caraterDor = parseJsonField(row.carater_dor, []);
+  const melhora = parseJsonField(row.melhora, []);
+  const piora = parseJsonField(row.piora, []);
+  const comorbid = parseJsonField(row.comorbid, []);
+  const antec = parseJsonField(row.antec, []);
+  const yellowFlags = parseJsonField(row.yellow_flags, []);
+  const selectedRedFlags = parseJsonField(row.selected_red_flags, []);
+  const avds = parseJsonField(row.avds, []);
+  const objTrat = parseJsonField(row.obj_trat, []);
+  const postura = parseJsonField(row.postura, []);
+  const forca = parseJsonField(row.forca, []);
+  const gonio = parseJsonField(row.gonio, []);
+  const tests = parseJsonField(row.tests, {});
+  const vitalSigns = parseJsonField(row.vital_signs, {});
+  const autoCIF = parseJsonField(row.auto_cif, []);
+  const recommendedScales = parseJsonField(row.recommended_scales, []);
+  const auditTrail = parseJsonField(row.audit_trail, []);
+  const recordedBy = parseJsonField(row.recorded_by, {});
   return {
     id: row.id,
-    patientId: row.patient_id,
+    patientId: pid,
     data: row.data,
     date: row.data,
     queixa: row.queixa,
     queixaKey: row.queixa_key,
-    localDor: row.local_dor || [],
-    caraterDor: row.carater_dor || [],
+    localDor: Array.isArray(localDor) ? localDor : [],
+    caraterDor: Array.isArray(caraterDor) ? caraterDor : [],
     tempoDor: row.tempo_dor,
-    melhora: row.melhora || [],
-    piora: row.piora || [],
+    melhora: Array.isArray(melhora) ? melhora : [],
+    piora: Array.isArray(piora) ? piora : [],
     hda: row.hda,
-    comorbid: row.comorbid || [],
-    antec: row.antec || [],
+    comorbid: Array.isArray(comorbid) ? comorbid : [],
+    antec: Array.isArray(antec) ? antec : [],
     meds: row.meds,
-    yellowFlagsState: row.yellow_flags || [],
-    selectedRedFlags: row.selected_red_flags || [],
+    yellowFlagsState: Array.isArray(yellowFlags) ? yellowFlags : [],
+    selectedRedFlags: Array.isArray(selectedRedFlags) ? selectedRedFlags : [],
     evaMov: row.eva_mov,
     evaRep: row.eva_rep,
-    avds: row.avds || [],
-    objTrat: row.obj_trat || [],
+    avds: Array.isArray(avds) ? avds : [],
+    objTrat: Array.isArray(objTrat) ? objTrat : [],
     nivelAti: row.nivel_ati,
-    postura: row.postura || [],
+    postura: Array.isArray(postura) ? postura : [],
     marcha: row.marcha,
     edema: row.edema,
     palpacao: row.palpacao,
     sensib: row.sensib,
     reflexos: row.reflexos,
-    forca: Array.isArray(row.forca) ? row.forca : [],
-    gonio: Array.isArray(row.gonio) ? row.gonio : [],
-    tests: row.tests && typeof row.tests === "object" ? row.tests : {},
+    forca: Array.isArray(forca) ? forca : (forca && typeof forca === "object" ? forca : []),
+    gonio: Array.isArray(gonio) ? gonio : [],
+    tests: tests && typeof tests === "object" && !Array.isArray(tests) ? tests : {},
     obs: row.obs,
     regiao: row.regiao,
     diagnosticoCinesio: row.diagnostico_cinesio,
-    vitalSigns: row.vital_signs || {},
+    vitalSigns: vitalSigns && typeof vitalSigns === "object" ? vitalSigns : {},
     impressaoClinica: row.impressao_clinica,
     aiRes: row.ai_res || "",
-    autoCIF: row.auto_cif || [],
-    recommendedScales: row.recommended_scales || [],
+    autoCIF: Array.isArray(autoCIF) ? autoCIF : [],
+    recommendedScales: Array.isArray(recommendedScales) ? recommendedScales : [],
     honorario: row.honorario,
     isExpress: row.is_express || false,
     status: row.status || "complete",
-    auditTrail: Array.isArray(row.audit_trail) ? row.audit_trail : [],
-    recordedBy: row.recorded_by || {},
+    auditTrail: Array.isArray(auditTrail) ? auditTrail : [],
+    recordedBy: recordedBy && typeof recordedBy === "object" ? recordedBy : {},
     contentHash: row.content_hash || null,
     isLocked: row.is_locked ?? true,
     supersedesId: row.supersedes_id || null,
@@ -604,19 +629,15 @@ async function _fetchLogs(userId, patientId, { page = 1, fromDate, toDate, all =
     const res = await runPaged(LOG_FIELDS, true);
     rows = Array.isArray(res) ? res : res.rows;
     total = Array.isArray(res) ? res.length : res.count;
-  } catch (err) {
-    if (isMissingColumnError(err)) {
-      try {
-        const res = await runPaged(LOG_BASE_FIELDS, true);
-        rows = Array.isArray(res) ? res : res.rows;
-        total = Array.isArray(res) ? res.length : res.count;
-      } catch {
-        const res = await runPaged("*", false);
-        rows = Array.isArray(res) ? res : res.rows;
-        total = Array.isArray(res) ? res.length : res.count;
-      }
-    } else {
-      throw err;
+  } catch {
+    try {
+      const res = await runPaged(LOG_BASE_FIELDS, true);
+      rows = Array.isArray(res) ? res : res.rows;
+      total = Array.isArray(res) ? res.length : res.count;
+    } catch {
+      const res = await runPaged("*", false);
+      rows = Array.isArray(res) ? res : res.rows;
+      total = Array.isArray(res) ? res.length : res.count;
     }
   }
   const mapped = rows.map(mapLogFromDB);

@@ -41,7 +41,7 @@ import { clearCache } from "./data/supabaseService";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
 import { TRIAL_READ_ONLY_EVENT, isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
-import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
+import { filterPatientsByModule, MODULE_LABELS, deduplicatePatientsForDisplay } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
 import SupportModal from "./components/SupportModal";
 import { SITE_COMPANY } from "./config/site";
@@ -215,7 +215,8 @@ function PatientList({
       const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const q = norm(search).trim();
       const qDigits = q.replace(/\D/g, "");
-      return patients.filter(p => {
+      const deduped = deduplicatePatientsForDisplay(patients);
+      return deduped.filter(p => {
         const am = p.assignedModules;
         if (am && am.length > 0 && !am.includes("ortopedica")) return false;
         if (!q) return true;
@@ -1203,7 +1204,7 @@ export default function Sasyra() {
 
   useEffect(() => {
     if (supabasePatients.length > 0) {
-      setPatients(prev => mergeCloudWithLocal(prev.filter(p => !p.archivedAt), supabasePatients));
+      setPatients(prev => deduplicatePatientsForDisplay(mergeCloudWithLocal(prev.filter(p => !p.archivedAt), supabasePatients)));
     }
   }, [supabasePatients]);
   useEffect(() => {

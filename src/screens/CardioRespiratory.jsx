@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDateBR, formatDecimalBR, formatScaleScore, isEnglishLang, todayBR } from "../core/reports/reportSanitizer";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
+import { deduplicatePatientsForDisplay } from "../data/moduleAssignment";
+import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
@@ -538,8 +540,16 @@ export default function CardioRespiratory({ user, student, students, allPatients
           merged = { ...altSaved, ...(merged || {}) };
         }
       }
-      if (!active || !merged || Object.keys(merged).length === 0) return;
-      hydrateCardioState(merged);
+      if (active && merged && Object.keys(merged).length > 0) {
+        hydrateCardioState(merged);
+      }
+      if (active && (!merged || !merged.aiRes)) {
+        const latestAi = await fetchLatestSavedAnalysis({ moduleId: "cardiorespiratorio", patientId: sid }).catch(() => null)
+          || await fetchLatestSavedAnalysis({ moduleId: "cardio", patientId: sid }).catch(() => null);
+        if (active && latestAi?.text) {
+          enhancer.setAiRes((prev) => (prev ? prev : latestAi.text));
+        }
+      }
     });
     return () => { active = false; };
   }, [sid, userId]);
@@ -592,7 +602,8 @@ export default function CardioRespiratory({ user, student, students, allPatients
 
   const filteredCardioStudents = useMemo(() => {
     const q = String(studentSearch || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    return [...(students || [])].filter(p => !q || String(p.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q));
+    const deduped = deduplicatePatientsForDisplay(students || []);
+    return deduped.filter(p => !q || String(p.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q));
   }, [students, studentSearch]);
 
   const cardioSummary = useMemo(() => `Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${(comorbidadesCardio || []).join(", ")}\nSintomas: ${(sintomasCardio || []).join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer?.pain?.evaMov ?? "—"}/10\nEVA Rep: ${enhancer?.pain?.evaRep ?? "—"}/10\nDor local: ${(enhancer?.pain?.localDor || []).join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`,
