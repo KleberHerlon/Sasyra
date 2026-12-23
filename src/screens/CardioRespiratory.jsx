@@ -569,7 +569,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.red}50` }}>
             <div style={{ fontSize:14, fontWeight:700, color:C.red, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {(editingStudent ? [
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -578,7 +578,10 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 {k:"telefone",l:"Telefone",pl:"(99) 99999-9999"},
                 {k:"peso",l:"Peso (kg)",pl:"kg"},
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
-              ].map(({k,l,pl,type,opts}) => (
+              ] : [
+                {k:"nome",l:"Nome completo *",pl:"Nome do paciente"},
+                {k:"telefone",l:"Telefone (opcional)",pl:"(99) 99999-9999"},
+              ]).map(({k,l,pl,type,opts}) => (
                 <div key={k}>
                   <span style={lbl()}>{l}</span> {opts ? (
                     <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
@@ -597,7 +600,10 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 Object.entries(f).forEach(([k, v]) => onUpdateStudent(k, v));
                 setEditingStudent(null);
               } else {
-                onAddStudent({ ...f, id:Date.now(), data:new Date().toISOString().slice(0,10), assignedModules: [currentModuleId] });
+                const novo = { ...f, id:Date.now(), data:todayBR(), assignedModules: [currentModuleId] };
+                onAddStudent(novo);
+                onSelectStudent?.(novo);
+                setStudentListView(false);
               }
               setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" });
               setShowForm(false);
@@ -1031,7 +1037,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               accent={C.red}
               mode="evolucao"
             />
-            <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ dispneia, borg, spo2, fc, fr, pa, scales: savedScales }} />
+            <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ scales: savedScales }} />
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI} fallback={enhancer.aiFallback}
               summaryText={cardioSummary}
               colors={cardioColors} />

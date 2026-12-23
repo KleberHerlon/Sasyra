@@ -25,8 +25,11 @@ import ClinicalVideoModal from "./components/ClinicalVideoModal";
 import { extractYouTubeVideoId } from "./data/clinicalVideos";
 
 export function useMediaQuery(query) {
-  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
+  const [match, setMatch] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query).matches : false
+  );
   useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia(query);
     const fn = (e) => setMatch(e.matches);
     mq.addEventListener("change", fn);

@@ -1182,7 +1182,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
           <div style={{...card(), marginBottom:16, border:`1px solid ${C.purple}50`}}>
             <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
+            <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {(editingStudent ? [
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -1191,7 +1191,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 {k:"telefone",l:"Telefone",pl:"(99) 99999-9999"},
                 {k:"peso",l:"Peso (kg)",pl:"kg"},
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
-              ].map(({k,l,pl,type,opts})=>(
+              ] : [
+                {k:"nome",l:"Nome completo *",pl:"Nome do paciente"},
+                {k:"telefone",l:"Telefone (opcional)",pl:"(99) 99999-9999"},
+              ]).map(({k,l,pl,type,opts})=>(
                 <div key={k}><span style={lbl()}>{l}</span> {opts ? <select value={f[k]} onChange={e=>setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                   </select> : <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e=>setF(p=>({...p,[k]:e.target.value}))} style={inp()} />}
                 </div>
@@ -1205,7 +1208,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 Object.entries(normalizedF).forEach(([k,v])=>onUpdateStudent?.(k,v));
                 setEditingStudent(null);
               } else {
-                onAddStudent?.({...normalizedF, id:Date.now(), data:new Date().toISOString().slice(0,10), assignedModules: [currentModuleId]});
+                const novo = {...normalizedF, id:Date.now(), data:todayBR(), assignedModules: [currentModuleId]};
+                onAddStudent?.(novo);
+                onSelectStudent?.(novo);
+                setStudentListView(false);
               }
               setF({nome:"",dataNasc:"",sexo:"",profissao:"",convenio:"",telefone:"",peso:"",altura:""}); setShowForm(false);
             }} disabled={!f.nome.trim()} style={{...primaryBtn({width:"100%",justifyContent:"center",padding:"11px",fontSize:14}),opacity:f.nome.trim()?1:0.4,cursor:f.nome.trim()?"pointer":"not-allowed"}}> {editingStudent ? "Salvar Alterações" : "Cadastrar Paciente"}

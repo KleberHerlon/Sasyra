@@ -37,7 +37,14 @@ export default function EvolutionStructuredFields({
   previousLog = null,
   currentLogSnapshot = {},
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const hasSavedData = Boolean(
+    value &&
+      (value.exercicio || value.series || value.repeticoes || value.carga || value.tempo ||
+        value.borgAlvo || value.borgRealizado || value.progressaoRegressao || value.adesaoDomiciliar ||
+        value.funcaoAvd || value.sono || value.educacaoIntercorrencias || value.proximosPassos ||
+        value.proximaReavaliacao || (value.reassessment && Object.values(value.reassessment).some(Boolean)))
+  );
+  const [expanded, setExpanded] = useState(hasSavedData);
   const s = value || {};
   const r = s.reassessment || {};
 

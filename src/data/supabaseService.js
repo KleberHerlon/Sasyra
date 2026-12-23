@@ -664,11 +664,22 @@ function mapLogFromDB(row) {
     queixaDia: extra.queixaDia ?? null,
     fadigaCentral: Array.isArray(extra.fadigaCentral) ? extra.fadigaCentral : [],
     masSession: extra.masSession && typeof extra.masSession === "object" ? extra.masSession : null,
+    structuredDetails: extra.structuredDetails && typeof extra.structuredDetails === "object" ? extra.structuredDetails : {},
+    guidedChecklist: Array.isArray(extra.guidedChecklist) ? extra.guidedChecklist : [],
+    phaseWorked: extra.phaseWorked || "",
+    photos: extra.photos && typeof extra.photos === "object" ? extra.photos : {},
     isLocked: row.is_locked ?? true,
   };
 }
 
 function mapLogToDB(l, userId) {
+  const extraData = {
+    ...(l.extraData && typeof l.extraData === "object" ? l.extraData : {}),
+    ...(l.structuredDetails && Object.keys(l.structuredDetails).length > 0 ? { structuredDetails: l.structuredDetails } : {}),
+    ...(Array.isArray(l.guidedChecklist) && l.guidedChecklist.length > 0 ? { guidedChecklist: l.guidedChecklist } : {}),
+    ...(l.phaseWorked ? { phaseWorked: l.phaseWorked } : {}),
+    ...(l.photos && Object.keys(l.photos).length > 0 ? { photos: l.photos } : {}),
+  };
   return {
     user_id: userId,
     patient_id: Number(l.patientId),
@@ -688,6 +699,7 @@ function mapLogToDB(l, userId) {
     glucose: l.glucose || null,
     heart_rate: l.heartRate || null,
     is_express_vital: l.isExpressVital || false,
+    ...(Object.keys(extraData).length > 0 ? { extra_data: extraData } : {}),
   };
 }
 

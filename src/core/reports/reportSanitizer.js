@@ -537,19 +537,26 @@ function stripContingencyLines(aiRes = "") {
 
 const SUGGESTION_HEADING_PT = "Sugestão de Conduta e Plano de Tratamento";
 const SUGGESTION_HEADING_EN = "Suggested Conduct and Treatment Plan";
+const NEUTRAL_HEADING_PT = "Conduta e Plano de Tratamento";
+const NEUTRAL_HEADING_EN = "Conduct and Treatment Plan";
 
-function renameConductPlanHeadingText(text = "") {
+function renameConductPlanHeadingText(text = "", { forFinalDocument = false } = {}) {
   const clean = String(text || "").trim();
-  if (/^(?:\d+[.)]\s*)?conduta\s+e\s+plano\s+de\s+tratamento\s*:?$/i.test(clean)) {
-    return SUGGESTION_HEADING_PT;
+  if (/^(?:\d+[.)]\s*)?(?:sugest[aã]o\s+de\s+)?conduta\s+e\s+plano\s+de\s+tratamento\s*:?$/i.test(clean)) {
+    return forFinalDocument ? NEUTRAL_HEADING_PT : SUGGESTION_HEADING_PT;
   }
-  if (/^(?:\d+[.)]\s*)?conduct\s+and\s+treatment\s+plan\s*:?$/i.test(clean)) {
-    return SUGGESTION_HEADING_EN;
+  if (/^(?:\d+[.)]\s*)?(?:suggested\s+)?conduct\s+and\s+treatment\s+plan\s*:?$/i.test(clean)) {
+    return forFinalDocument ? NEUTRAL_HEADING_EN : SUGGESTION_HEADING_EN;
   }
   return text;
 }
 
-export function normalizeConductPlanLabelForDisplay(text = "") {
+export function normalizeConductPlanLabelForDisplay(text = "", { forFinalDocument = false } = {}) {
+  if (forFinalDocument) {
+    return String(text ?? "")
+      .replace(/(?:sugest[aã]o\s+de\s+)?conduta\s+e\s+plano\s+de\s+tratamento/gi, NEUTRAL_HEADING_PT)
+      .replace(/(?:suggested\s+)?conduct\s+and\s+treatment\s+plan/gi, NEUTRAL_HEADING_EN);
+  }
   return String(text ?? "")
     .replace(/conduta\s+e\s+plano\s+de\s+tratamento/gi, (match, offset, str) => {
       const before = str.slice(Math.max(0, offset - 20), offset);
@@ -573,8 +580,10 @@ function splitInlineMarkdownHeadings(text = "") {
 export function sanitizeAiForReport(aiRes = "") {
   const stripped = stripContingencyLines(aiRes);
   if (!stripped) return "";
-  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(stripped));
-  return normalizeConductPlanLabelForDisplay(cleanMarkdownAndLatex(normalized));
+  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(stripped, { forFinalDocument: true }));
+  return stripInternalAiMarkersFromClinicalOutput(
+    normalizeConductPlanLabelForDisplay(cleanMarkdownAndLatex(normalized), { forFinalDocument: true })
+  );
 }
 
 function splitInlineBoldRuns(line = "") {
@@ -596,10 +605,11 @@ function splitInlineBoldRuns(line = "") {
   return runs.length > 0 ? runs : [{ text: cleaned, bold: false }];
 }
 
-export function parseClinicalAiBlocks(aiRes = "") {
+export function parseClinicalAiBlocks(aiRes = "", { forFinalDocument = false } = {}) {
   const stripped = stripContingencyLines(aiRes);
   if (!stripped) return [];
-  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(replaceLatexSymbols(stripped)));
+  const baseText = forFinalDocument ? stripInternalAiMarkersFromClinicalOutput(replaceLatexSymbols(stripped)) : replaceLatexSymbols(stripped);
+  const normalized = splitInlineMarkdownHeadings(normalizeConductPlanLabelForDisplay(baseText, { forFinalDocument }));
   const lines = normalized.split(/\r?\n/);
   const blocks = [];
 
@@ -622,14 +632,14 @@ export function parseClinicalAiBlocks(aiRes = "") {
         .replace(/\*\*([^*\n]+)\*\*/g, "$1")
         .trim();
       if (headingText) {
-        blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: renameConductPlanHeadingText(headingText), bold: true }] });
+        blocks.push({ type: level <= 2 ? "h3" : "h4", runs: [{ text: renameConductPlanHeadingText(headingText, { forFinalDocument }), bold: true }] });
       }
       continue;
     }
 
     if (/^(?:\d+[.)]\s+[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ]{3,}|[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ0-9 .—-]{6,}:)$/.test(trimmed)) {
       const hText = trimmed.replace(/\*\*([^*\n]+)\*\*/g, "$1");
-      blocks.push({ type: "h3", runs: [{ text: renameConductPlanHeadingText(hText), bold: true }] });
+      blocks.push({ type: "h3", runs: [{ text: renameConductPlanHeadingText(hText, { forFinalDocument }), bold: true }] });
       continue;
     }
 
@@ -651,7 +661,7 @@ export function parseClinicalAiBlocks(aiRes = "") {
 }
 
 export function renderClinicalAiToHtml(aiRes = "") {
-  const blocks = parseClinicalAiBlocks(aiRes);
+  const blocks = parseClinicalAiBlocks(aiRes, { forFinalDocument: true });
   if (blocks.length === 0) return "";
   const out = [];
   let inList = false;
@@ -728,7 +738,11 @@ export function extractSpecialTestsRows(tests, language = "pt-BR") {
  */
 export function stripInternalAiMarkersFromClinicalOutput(text = "") {
   return String(text ?? "")
-    .replace(/\b(?:sugest[aã]o\s+da\s+IA|plano\s+da\s+IA|item\s+sugerido\s+pela\s+IA|gerado\s+pela\s+IA|usar\s+sugest[aã]o\s+da\s+IA\s+como\s+roteiro|roteiro\s+da\s+IA)\b/gi, "")
+    .replace(/(?:sugest[aã]o\s+de\s+)?conduta\s+e\s+plano\s+de\s+tratamento/gi, "Conduta e Plano de Tratamento")
+    .replace(/(?:suggested\s+)?conduct\s+and\s+treatment\s+plan/gi, "Conduct and Treatment Plan")
+    .replace(/aviso\s+cl[ií]nico\s*\(\s*ia\s+e\s+coffito\s*\)\s*:?\s*/gi, "")
+    .replace(/\b(?:este\s+conte[uú]do\s+gerado\s+com\s+apoio\s+de\s+intelig[eê]ncia\s+artificial[^.\n]*\.?)/gi, "")
+    .replace(/\b(?:sugest[aã]o\s+da\s+IA|plano\s+da\s+IA|item\s+sugerido\s+pela\s+IA|gerado\s+pela\s+IA|usar\s+sugest[aã]o\s+da\s+IA\s+como\s+roteiro|roteiro\s+da\s+IA|apoio\s+de\s+intelig[eê]ncia\s+artificial|intelig[eê]ncia\s+artificial|artificial\s+intelligence|apoio\s+ia|ai\s+support)\b/gi, "")
     .replace(/\b(?:origem\s*:\s*(?:sugerido|adaptado|manual))\b/gi, "")
     .replace(/\[?\b(?:selo\s*IA|IA)\b\]?\s*/g, "")
     .replace(/\s{2,}/g, " ")

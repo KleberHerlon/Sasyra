@@ -65,7 +65,7 @@ import {
 import { dedupeCifCodeStrings, groupCifByDomain, evaToQualifier } from "../data/cifEngine";
 
 const Assessment = lazy(() => import("../Assessment"));
-const ExpressAssessment = lazy(() => import("../components/ExpressAssessment"));
+import ExpressAssessment from "../components/ExpressAssessment";
 const EvidencePanel = lazy(() => import("../components/EvidencePanel"));
 
 const LazyFallback = () => (
@@ -828,7 +828,8 @@ export default function Orthopedics({
       onPersistLog?.(updated);
       setEditLogId(null);
       setEditingLog(null);
-      setDf({ data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+      setGuidedItems([]);
+      setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
       return;
     }
     const nextLogBase = {
@@ -885,6 +886,10 @@ export default function Orthopedics({
   const startEditLog = (log) => {
     setEditingLog(log);
     setEditLogId(log.id);
+    const nextSd = log.structuredDetails && typeof log.structuredDetails === "object" ? log.structuredDetails : {};
+    const nextChecklist = Array.isArray(log.guidedChecklist) ? log.guidedChecklist : [];
+    const nextPhotos = log.photos && typeof log.photos === "object" ? log.photos : {};
+    setGuidedItems(nextChecklist);
     setDf({
       data: log.data || log.date || todayBR(),
       eva: log.eva ?? "",
@@ -898,13 +903,17 @@ export default function Orthopedics({
       pa: log.pa || "",
       adms: Array.isArray(log.adms) ? log.adms : [],
       mrcs: Array.isArray(log.mrcs) ? log.mrcs : [],
+      structuredDetails: nextSd,
+      guidedChecklist: nextChecklist,
+      photos: nextPhotos,
     });
   };
 
   const cancelEditLog = () => {
     setEditLogId(null);
     setEditingLog(null);
-    setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setGuidedItems([]);
+    setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
   };
 
   const handleScaleSave = (result) => {
@@ -982,7 +991,7 @@ export default function Orthopedics({
     const cleanAi = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(aiRes));
     if (cleanAi) lines.push(`${en ? "Clinical Reasoning & Care Plan" : "Raciocínio Clínico e Conduta"}:\n${cleanAi}`);
     lines.push("");
-    lines.push(en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT);
+    lines.push(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");
     const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1190,7 +1199,7 @@ export default function Orthopedics({
               )}
               <button
                 type="button"
-                onClick={() => setIsExpress(e => !e)}
+                onClick={() => { setTab("avaliacao"); setIsExpress(e => !e); }}
                 style={{
                   background: isExpress ? C.amberBg : C.surface,
                   border: `1px solid ${isExpress ? C.amber : C.border}`,
@@ -1951,16 +1960,16 @@ export default function Orthopedics({
               {cleanOrthoAi && (
                 <div className="report-block" style={{ marginBottom: 18, background: "#fff", borderRadius: 12, border: "1px solid #0F6E5640", overflow: "hidden" }}>
                   <div style={{ background: "linear-gradient(135deg, #0F6E5615, #0F6E5608)", borderBottom: "1px solid #0F6E5630", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0F6E56" }}>{en ? "SASYRA — Evidence-Based Clinical Analysis" : "SASYRA — Análise Clínica Baseada em Evidências"}</div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0F6E56" }}>{en ? "SASYRA — Clinical Reasoning & Care Plan" : "SASYRA — Raciocínio Clínico e Conduta"}</div>
                     <div style={{ fontSize: 10, color: "#7C8FA6" }}>{safeText(pt.nome)}</div>
                   </div>
                   <div style={{ padding: "14px 16px" }}>
-                    <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor="#1a202c" headingColor="#0F6E56" />
+                    <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor="#1a202c" headingColor="#0F6E56" forFinalDocument={true} showDisclaimer={false} />
                     <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
                       <button type="button" onClick={() => {
                         if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
                         const editorialHtml = renderClinicalAiToHtml(aiRes);
-                        const html = `<!DOCTYPE html><html lang="${en ? "en" : "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — ${en ? "AI Analysis" : "Análise IA"}</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}.ai-disclaimer{margin-top:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(lang)}</div><h1 style="font-size:18px;color:#0F766E">${en ? "Clinical Analysis (Orthopedics)" : "Análise Clínica (Ortopedia)"}</h1><p><strong>${en ? "Patient" : "Paciente"}:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}<div class="ai-disclaimer">${escapeHtml(en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT)}</div></body></html>`;
+                        const html = `<!DOCTYPE html><html lang="${en ? "en" : "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — ${en ? "AI Analysis" : "Análise IA"}</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}.ai-disclaimer{margin-top:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(lang)}</div><h1 style="font-size:18px;color:#0F766E">${en ? "Clinical Analysis (Orthopedics)" : "Análise Clínica (Ortopedia)"}</h1><p><strong>${en ? "Patient" : "Paciente"}:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}<div class="ai-disclaimer">${escapeHtml(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).")}</div></body></html>`;
                         const blob = new Blob([html], { type: "text/html;charset=utf-8" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");

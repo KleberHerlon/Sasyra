@@ -317,10 +317,10 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     const evalHtmlEn = renderToStaticMarkup(createElement(ClinicalAiFormattedText, { text: oldSavedEn, language: "en" }));
     expect(evalHtmlEn).toContain("Suggested Conduct and Treatment Plan");
 
-    expect(renderClinicalAiToHtml(oldSavedPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
-    expect(renderClinicalAiToHtml(oldSavedEn)).toContain("Suggested Conduct and Treatment Plan");
-    expect(sanitizeAiForReport(oldSavedPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
-    expect(sanitizeAiForReport(oldSavedEn)).toContain("Suggested Conduct and Treatment Plan");
+    expect(renderClinicalAiToHtml(oldSavedPt)).toContain("Conduta e Plano de Tratamento");
+    expect(renderClinicalAiToHtml(oldSavedEn)).toContain("Conduct and Treatment Plan");
+    expect(sanitizeAiForReport(oldSavedPt)).toContain("Conduta e Plano de Tratamento");
+    expect(sanitizeAiForReport(oldSavedEn)).toContain("Conduct and Treatment Plan");
 
     const reportHtmlPt = buildModuleReportHTML({
       moduleLabel: "Fisioterapia Ortopédica",
@@ -329,7 +329,8 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
       aiRes: oldSavedPt,
       language: "pt-BR",
     });
-    expect(reportHtmlPt).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(reportHtmlPt).toContain("Conduta e Plano de Tratamento");
+    expect(reportHtmlPt).not.toContain("Sugestão de Conduta");
 
     expect(getSystemPromptForSpecialty("fisioterapia", "pt-BR")).toContain("# Sugestão de Conduta e Plano de Tratamento");
     expect(getSystemPromptForSpecialty("fisioterapia", "en")).toContain("Suggested Conduct and Treatment Plan");
@@ -342,11 +343,11 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     expect(inlineEvalHtml).not.toContain("# Evidência");
     expect(inlineEvalHtml).not.toContain("# Conduta");
     expect(renderClinicalAiToHtml(inlineOldPt)).toContain("<h3><strong>Evidência científica</strong></h3>");
-    expect(renderClinicalAiToHtml(inlineOldPt)).toContain("<h3><strong>Sugestão de Conduta e Plano de Tratamento</strong></h3>");
+    expect(renderClinicalAiToHtml(inlineOldPt)).toContain("<h3><strong>Conduta e Plano de Tratamento</strong></h3>");
     expect(renderClinicalAiToHtml(inlineOldPt)).not.toContain("# Evidência");
     expect(renderClinicalAiToHtml(inlineOldPt)).not.toContain("# Conduta");
     expect(sanitizeAiForReport(inlineOldPt)).toContain("Evidência científica");
-    expect(sanitizeAiForReport(inlineOldPt)).toContain("Sugestão de Conduta e Plano de Tratamento");
+    expect(sanitizeAiForReport(inlineOldPt)).toContain("Conduta e Plano de Tratamento");
     expect(sanitizeAiForReport(inlineOldPt)).not.toContain("# Evidência");
     expect(sanitizeAiForReport(inlineOldPt)).not.toContain("# Conduta");
     // Registro original salvo permanece inalterado

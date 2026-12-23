@@ -15,17 +15,18 @@ export default function ClinicalAiFormattedText({
   textColor = "var(--text)",
   headingColor = "var(--green)",
   showDisclaimer = true,
+  forFinalDocument = false,
   language = "pt-BR",
 }) {
   const blocks = useMemo(() => {
     try {
-      return parseClinicalAiBlocks(text);
+      return parseClinicalAiBlocks(text, { forFinalDocument });
     } catch {
       // Contingência de renderização: nunca derrubar a tela com erro de parsing.
       const safe = String(text ?? "").trim();
       return safe ? [{ type: "p", runs: [{ text: safe, bold: false }] }] : [];
     }
-  }, [text]);
+  }, [text, forFinalDocument]);
   if (blocks.length === 0) return null;
 
   const grouped = [];

@@ -21,6 +21,8 @@ import { buildReportWhatsAppText, buildEvolutionWhatsAppText, buildEvolutionRepo
 import GuidedEvolutionPanel from "../../components/GuidedEvolutionPanel";
 import BeforeAfterPhotosSection from "../../components/BeforeAfterPhotosSection";
 import EvolutionStructuredFields from "../../components/EvolutionStructuredFields";
+import ExpressAssessment from "../../components/ExpressAssessment";
+import ClinicalAiFormattedText from "../../components/ClinicalAiFormattedText";
 
 function createMemoryStorage() {
   const store = new Map();
@@ -158,16 +160,46 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(fieldsHtml).toContain("Recolhido");
   });
 
-  it("4) Express incompleto, Cadastro simplificado, Fallback com telemetria e Fotos com consentimento", () => {
+  it("4) Express sem crash (props nulas/incompletas), Cardio Evolução sem ReferenceError, Persistência Orto (Editar) e Cadastro simplificado", () => {
+    // 1) ExpressAssessment nunca quebra mesmo com props nulas/incompletas
+    const expressHtml = renderToStaticMarkup(createElement(ExpressAssessment, { pt: null, queixa: null, localDor: null }));
+    expect(expressHtml).toContain("MODO EXPRESS");
+
     const ortoSrc = readFileSync(resolve(process.cwd(), "src/screens/Orthopedics.jsx"), "utf8");
     expect(ortoSrc).not.toContain("a.aiRes || a.impressaoClinica");
     expect(ortoSrc).toContain("AudioField value={df.metas}");
+    expect(ortoSrc).toContain('import ExpressAssessment from "../components/ExpressAssessment"');
+    // Persistência Orto ao reabrir em Editar
+    expect(ortoSrc).toContain("structuredDetails: nextSd");
+    expect(ortoSrc).toContain("setGuidedItems(nextChecklist)");
+
+    // 2) Cardio Evolução não referencia variáveis inexistentes em baselineAssessment
+    const cardioSrc = readFileSync(resolve(process.cwd(), "src/screens/CardioRespiratory.jsx"), "utf8");
+    expect(cardioSrc).not.toContain("baselineAssessment={{ dispneia, borg, spo2");
+    expect(cardioSrc).toContain("baselineAssessment={{ scales: savedScales }}");
+
+    // 3) supabaseService serializa e re-hidrata structuredDetails / guidedChecklist / photos
+    const supaSrc = readFileSync(resolve(process.cwd(), "src/data/supabaseService.js"), "utf8");
+    expect(supaSrc).toContain("structuredDetails: extra.structuredDetails");
+    expect(supaSrc).toContain("guidedChecklist: Array.isArray(extra.guidedChecklist)");
+
+    const fieldsAutoHtml = renderToStaticMarkup(
+      createElement(EvolutionStructuredFields, {
+        moduleId: "ortopedica",
+        value: { exercicio: "Elevação", series: "3", repeticoes: "12", carga: "2 kg", reassessment: { ases: "60" } },
+      })
+    );
+    expect(fieldsAutoHtml).toContain("Elevação");
 
     const assessmentSrc = readFileSync(resolve(process.cwd(), "src/Assessment.jsx"), "utf8");
     expect(assessmentSrc).toContain("Preencha a Queixa Principal para gerar análise");
 
+    // 4) Novo Paciente simplificado em ProductionApp, Cardio e Neuro
     const prodSrc = readFileSync(resolve(process.cwd(), "src/ProductionApp.jsx"), "utf8");
     expect(prodSrc).toContain("Cadastro rápido: informe o nome (obrigatório) e telefone opcional");
+    expect(cardioSrc).toContain('l:"Nome completo *"');
+    const neuroSrc = readFileSync(resolve(process.cwd(), "src/screens/Neuro.jsx"), "utf8");
+    expect(neuroSrc).toContain('l:"Nome completo *"');
 
     const aiClientSrc = readFileSync(resolve(process.cwd(), "src/lib/aiClient.js"), "utf8");
     expect(aiClientSrc).toContain("PROXY_TIMEOUT_MS = 95000");
@@ -182,8 +214,8 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(photoHtml).not.toContain("Adicionar foto");
   });
 
-  it("5) REGRA ABSOLUTA: zero menção à IA, sugestão da IA, selo IA, roteiro ou origem no relatório final, PDF, WhatsApp e evolução", () => {
-    saveAIAnalysisResult("ortopedica", "p-clean", "# Conduta e plano de tratamento\n- Exercício pendular 3 séries 10 repetições");
+  it("5) REGRA ABSOLUTA: zero menção à IA, sugestão de conduta, selo IA, roteiro ou origem no relatório final, PDF, WhatsApp e evolução", () => {
+    saveAIAnalysisResult("ortopedica", "p-clean", "# Sugestão de Conduta e Plano de Tratamento\n- Exercício pendular 3 séries 10 repetições");
     const dirtyLog = {
       id: 1,
       data: "2026-12-23",
@@ -206,7 +238,7 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
       patient: { nome: "Paciente Teste" },
       assessment: { queixa: "Dor no ombro D", evaMov: 8 },
       logs: [dirtyLog],
-      aiRes: "# Resumo do caso\n- Dor no ombro D.\n\n# Conduta e plano de tratamento\n- Exercício pendular.",
+      aiRes: "# Resumo do caso\n- Dor no ombro D.\n\n# Sugestão de Conduta e Plano de Tratamento\n- Exercício pendular.\n\nAviso Clínico (IA e COFFITO): Este conteúdo gerado com apoio de Inteligência Artificial tem caráter auxiliar.",
       photos: {
         consentSigned: true,
         consentSigner: "Paciente Teste",
@@ -217,6 +249,16 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
       language: "pt-BR",
     });
 
+    const finalClinicalCardHtml = renderToStaticMarkup(
+      createElement(ClinicalAiFormattedText, {
+        text: "# Sugestão de Conduta e Plano de Tratamento\n- Exercício pendular.",
+        forFinalDocument: true,
+        showDisclaimer: false,
+      })
+    );
+    expect(finalClinicalCardHtml).toContain("Conduta e Plano de Tratamento");
+    expect(finalClinicalCardHtml).not.toContain("Sugestão de Conduta");
+
     const waReport = buildReportWhatsAppText({
       moduleLabel: "Fisioterapia Ortopédica",
       patientName: "Paciente Teste",
@@ -226,8 +268,9 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     const waEvo = buildEvolutionWhatsAppText({ log: dirtyLog, patientName: "Paciente Teste", moduleLabel: "Fisioterapia Ortopédica" });
     const printEvo = buildEvolutionReportHtml({ log: dirtyLog, patientName: "Paciente Teste", moduleLabel: "Fisioterapia Ortopédica", professional: { nome: "Dr. Teste" } });
 
-    for (const output of [rowsText, reportHtml, waReport, waEvo, printEvo]) {
-      expect(output).not.toMatch(/sugest[aã]o\s+da\s+IA|plano\s+da\s+IA|selo\s*IA|item\s+sugerido\s+pela\s+IA|origem\s*:|Apoio\s+IA|AI\s+Support|Intelig[eê]ncia\s+Artificial|Artificial\s+Intelligence|\[IA\]/i);
+    expect(reportHtml).toContain("Conduta e Plano de Tratamento");
+    for (const output of [rowsText, reportHtml, finalClinicalCardHtml, waReport, waEvo, printEvo]) {
+      expect(output).not.toMatch(/Sugest[aã]o\s+de\s+Conduta|Suggested\s+Conduct|sugest[aã]o\s+da\s+IA|plano\s+da\s+IA|selo\s*IA|item\s+sugerido\s+pela\s+IA|origem\s*:|Apoio\s+IA|AI\s+Support|Intelig[eê]ncia\s+Artificial|Artificial\s+Intelligence|\[IA\]/i);
     }
     expect(reportHtml).not.toContain("data:image/jpeg;base64,AAA");
     expect(stripInternalAiMarkersFromClinicalOutput("Conduta [IA] com sugestão da IA origem: sugerido")).toBe("Conduta com");
