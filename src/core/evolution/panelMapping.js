@@ -1,0 +1,137 @@
+/**
+ * Mapeamento interno entre itens do plano estruturado / roteiro guiado
+ * e os painéis de procedimentos existentes (Orto, Neuro, Cardio).
+ * Usado apenas na tela interna de trabalho — nunca exposto em relatórios/PDF/WhatsApp.
+ */
+
+function normText(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+const CATEGORY_RULES = [
+  // Ortopedia / Geral
+  {
+    category: "Cinesioterapia e Exercícios",
+    keywords: ["cinesio", "exerc", "forca", "fortalec", "carga", "resist", "proprio", "funcional", "neuromotor", "pilates", "rpg", "manguito", "rotador", "isometr", "excentr", "concentr", "mobilidade", "pendular", "elevacao"],
+  },
+  {
+    category: "Terapia Manual",
+    keywords: ["manual", "mobiliza", "manipula", "libera", "miofasc", "massagem", "dry needling", "agulha", "ventosa", "tracao", "deslizamento", "artrocinem"],
+  },
+  {
+    category: "Eletroterapia",
+    keywords: ["eletro", "tens", "fes", "ultrassom", "laser", "magneto", "corrente"],
+  },
+  {
+    category: "Termoterapia",
+    keywords: ["termo", "crio", "gelo", "calor", "bolsa termica"],
+  },
+  {
+    category: "Alongamento",
+    keywords: ["alongamento", "flexibilidade", "stretching"],
+  },
+  {
+    category: "Bandagens Funcionais",
+    keywords: ["bandagem", "kinesio", "taping"],
+  },
+  {
+    category: "Hidroterapia",
+    keywords: ["hidro", "piscina", "aquatic"],
+  },
+  {
+    category: "Abordagens Cognitivo-Comportamentais",
+    keywords: ["pne", "educa", "graded", "exposicao", "cft", "cognitiv"],
+  },
+  // Neurofuncional
+  {
+    category: "Treino de Marcha",
+    keywords: ["marcha", "deambula", "esteira", "tandem", "obstacul", "passo"],
+  },
+  {
+    category: "Controle de Tronco & Equilíbrio",
+    keywords: ["tronco", "equilib", "berg", "bipedest", "unipodal", "dupla tarefa", "instavel", "alcance", "postural"],
+  },
+  {
+    category: "Facilitação Neuromuscular",
+    keywords: ["pnf", "fnp", "tarefa", "cimt", "sensori", "espelho", "biofeedback", "neuromuscular", "controle motor"],
+  },
+  {
+    category: "Fortalecimento Funcional",
+    keywords: ["fortalec", "forca", "resist", "potencia", "cadencia", "mmss", "mmii"],
+  },
+  {
+    category: "Transferências",
+    keywords: ["transfer", "cadeira", "cama", "sentar", "levantar", "chao"],
+  },
+  {
+    category: "Recursos Adjuvantes",
+    keywords: ["fes", "realidade virtual", "ortese", "afo", "assistiva", "cortical"],
+  },
+  {
+    category: "Manutenção e Suporte",
+    keywords: ["alongamento", "posicionamento", "mobiliza", "ventila", "cutanea"],
+  },
+  {
+    category: "Educação e Orientação",
+    keywords: ["cuidador", "domiciliar", "queda", "adesao", "pne", "educa"],
+  },
+];
+
+export function matchItemToCategories(item, categories = []) {
+  const haystack = normText(`${item?.name || ""} ${item?.phase || ""}`);
+  if (!haystack) return [];
+  const availableNames = new Set((categories || []).map((c) => c.category));
+  const matched = [];
+  for (const rule of CATEGORY_RULES) {
+    if (!availableNames.has(rule.category)) continue;
+    if (rule.keywords.some((kw) => haystack.includes(kw))) {
+      matched.push(rule.category);
+    }
+  }
+  return matched;
+}
+
+export function mapChecklistToCategories(items = [], categories = []) {
+  const matchedSet = new Set();
+  for (const it of items || []) {
+    for (const cat of matchItemToCategories(it, categories)) {
+      matchedSet.add(cat);
+    }
+  }
+  return Array.from(matchedSet);
+}
+
+export function matchProcedureTagsForItem(item, categories = []) {
+  const haystack = normText(item?.name || "");
+  if (!haystack) return [];
+  const tags = [];
+  for (const cat of categories || []) {
+    const catMatched = matchItemToCategories(item, [cat]).length > 0;
+    const itemHits = (cat.items || []).filter((proc) => haystack.includes(normText(proc)));
+    if (itemHits.length > 0) {
+      tags.push(...itemHits);
+    } else if (catMatched && cat.items?.length > 0) {
+      // Fallback para o primeiro procedimento canônico da categoria (ex.: "Cinesioterapia")
+      const primary = cat.items.find((p) => normText(p) === "cinesioterapia") || cat.items[0];
+      tags.push(primary);
+    }
+  }
+  return Array.from(new Set(tags));
+}
+
+export function buildDosePatchFromItem(item, currentStructured = {}) {
+  if (!item) return currentStructured;
+  const sd = { ...(currentStructured || {}) };
+  if (!sd.exercise && item.name) sd.exercise = item.name;
+  if (!sd.sets && item.sets) sd.sets = String(item.sets);
+  if (!sd.reps && item.reps) sd.reps = String(item.reps);
+  if (!sd.load && item.load) sd.load = String(item.load);
+  if (!sd.time && item.time) sd.time = String(item.time);
+  if (!sd.targetIntensity && item.targetIntensity) sd.targetIntensity = String(item.targetIntensity);
+  if (!sd.realizedIntensity && item.realizedIntensity) sd.realizedIntensity = String(item.realizedIntensity);
+  return sd;
+}

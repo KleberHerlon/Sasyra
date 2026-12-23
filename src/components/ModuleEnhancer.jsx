@@ -15,6 +15,11 @@ import EvolutionStructuredFields from "./EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "./BeforeAfterPhotosSection";
 import { readOrExtractStructuredPlan } from "../core/ai/aiService";
 import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
+import {
+  mapChecklistToCategories,
+  matchProcedureTagsForItem,
+  buildDosePatchFromItem,
+} from "../core/evolution/panelMapping";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { getSasyraLogoPrintSvg } from "./SasyraLogo";
@@ -278,22 +283,40 @@ const PROCEDIMENTOS_CATEGORIES = [
   { category: "Abordagens Cognitivo-Comportamentais", items: ["PNE – Educação em Dor", "Graded Exposure", "CFT – Terapia Funcional Cognitiva"] },
 ];
 
-function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
+function ProcedimentosCategorizados({ value, onChange, colors, categories, highlightedCategories = [], structuredDetails = {}, onChangeDetails = null }) {
   const cats = categories || PROCEDIMENTOS_CATEGORIES;
   const [expanded, setExpanded] = useState([]);
+  const highlightKey = (highlightedCategories || []).join("|");
+  useEffect(() => {
+    if (!highlightKey) return;
+    setExpanded((prev) => Array.from(new Set([...prev, ...highlightedCategories])));
+  }, [highlightKey]);
   return (
     <div> {cats.map(cat => {
         const open = expanded.includes(cat.category);
+        const isHighlighted = highlightedCategories.includes(cat.category);
         return (
           <div key={cat.category} style={{ marginBottom: 6 }}>
             <div onClick={() => setExpanded(p => open ? p.filter(x => x !== cat.category) : [...p, cat.category])}
-              style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "8px 10px", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 8, userSelect: "none" }}>
+              style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "8px 10px", background: colors.surface, border: isHighlighted ? "1.5px solid rgba(34, 197, 94, 0.55)" : `1px solid ${colors.border}`, borderRadius: 8, userSelect: "none" }}>
               <span style={{ fontSize: 10, color: colors.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
               <span style={{ fontSize: 12, fontWeight: 700, color: colors.text, flex: 1 }}>{cat.category}</span>
+              {isHighlighted && (
+                <span style={{ fontSize: 9, fontWeight: 800, padding: "2px 6px", borderRadius: 999, background: "rgba(34, 197, 94, 0.14)", color: "#15803d" }}>Roteiro</span>
+              )}
               <span style={{ fontSize: 10, color: colors.textMuted }}>{cat.items.length} procedimento{cat.items.length > 1 ? "s" : ""}</span>
             </div> {open && (
               <div style={{ padding: "8px 4px 4px 10px" }}>
                 <TagSelect options={cat.items} value={value} onChange={onChange} colors={colors} />
+                {isHighlighted && onChangeDetails && (
+                  <div style={{ marginTop: 8, padding: "8px 10px", background: colors.cardAlt || colors.surface, border: `1px solid ${colors.border}`, borderRadius: 8, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 6 }}>
+                    <input type="text" placeholder="Exercício / intervenção" value={structuredDetails.exercise || ""} onChange={e => onChangeDetails("exercise", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Séries" value={structuredDetails.sets || ""} onChange={e => onChangeDetails("sets", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Reps" value={structuredDetails.reps || ""} onChange={e => onChangeDetails("reps", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Carga" value={structuredDetails.load || ""} onChange={e => onChangeDetails("load", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Dor (0-10)" value={structuredDetails.painDuring || ""} onChange={e => onChangeDetails("painDuring", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -331,6 +354,51 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
     );
     onDirtyChange(hasDraft);
   }, [f, guidedItems, onDirtyChange]);
+
+  const activeCategories = proceduresCategories || PROCEDIMENTOS_CATEGORIES;
+  const guidedCategories = guidedEnabled ? mapChecklistToCategories(guidedItems, activeCategories) : [];
+
+  const handleGuidedItemsChange = (nextItems) => {
+    setGuidedItems(nextItems);
+    const activeTags = new Set();
+    let patchSource = null;
+    for (const it of nextItems || []) {
+      if (it.status === "feito" || it.status === "adaptado") {
+        for (const tag of matchProcedureTagsForItem(it, activeCategories)) activeTags.add(tag);
+        if (!patchSource) patchSource = it;
+      }
+    }
+    const prevAutoTags = new Set();
+    for (const it of guidedItems || []) {
+      if (it.status === "feito" || it.status === "adaptado") {
+        for (const tag of matchProcedureTagsForItem(it, activeCategories)) prevAutoTags.add(tag);
+      }
+    }
+    setF((prev) => {
+      const currentProcs = Array.isArray(prev.procedimentos) ? prev.procedimentos : [];
+      const kept = currentProcs.filter((p) => !prevAutoTags.has(p) || activeTags.has(p));
+      const mergedProcs = Array.from(new Set([...kept, ...activeTags]));
+      const nextSd = patchSource ? buildDosePatchFromItem(patchSource, prev.structuredDetails) : prev.structuredDetails;
+      return { ...prev, procedimentos: mergedProcs, structuredDetails: nextSd };
+    });
+  };
+
+  const handleProcedimentosChange = (nextProcs) => {
+    const prevProcs = Array.isArray(f.procedimentos) ? f.procedimentos : [];
+    const added = (nextProcs || []).filter((p) => !prevProcs.includes(p));
+    setF((p) => ({ ...p, procedimentos: nextProcs }));
+    if (guidedEnabled && added.length > 0 && guidedItems.length > 0) {
+      setGuidedItems((prev) =>
+        prev.map((it) => {
+          const itTags = matchProcedureTagsForItem(it, activeCategories);
+          if (added.some((t) => itTags.includes(t)) && it.status !== "feito" && it.status !== "adaptado") {
+            return { ...it, status: "feito" };
+          }
+          return it;
+        })
+      );
+    }
+  };
 
   const handleToggleGuided = (next) => {
     setGuidedEnabled(next);
@@ -421,7 +489,7 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
             enabled={guidedEnabled}
             onToggle={handleToggleGuided}
             items={guidedItems}
-            onChangeItems={setGuidedItems}
+            onChangeItems={handleGuidedItemsChange}
             accent={colors.accent || colors.green}
           />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
@@ -527,7 +595,15 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
 
           <div>
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Procedimentos realizados</span>
-            <ProcedimentosCategorizados value={f.procedimentos} onChange={(v) => setF(p => ({ ...p, procedimentos: v }))} colors={colors} categories={proceduresCategories} />
+            <ProcedimentosCategorizados
+              value={f.procedimentos}
+              onChange={handleProcedimentosChange}
+              colors={colors}
+              categories={proceduresCategories}
+              highlightedCategories={guidedCategories}
+              structuredDetails={f.structuredDetails || {}}
+              onChangeDetails={(k, val) => setF((p) => ({ ...p, structuredDetails: { ...(p.structuredDetails || {}), [k]: val } }))}
+            />
           </div>
           <div>
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Evolução / Observação</span>

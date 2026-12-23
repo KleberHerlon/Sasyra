@@ -55,6 +55,12 @@ import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "../components/BeforeAfterPhotosSection";
 import { readOrExtractStructuredPlan } from "../core/ai/aiService";
 import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
+import {
+  mapChecklistToCategories,
+  matchItemToCategories,
+  matchProcedureTagsForItem,
+  buildDosePatchFromItem,
+} from "../core/evolution/panelMapping";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -343,14 +349,72 @@ export default function Orthopedics({
   const [guidedItems, setGuidedItems] = useState([]);
   const [orthoPhotos, setOrthoPhotos] = useState({});
 
-  const handleToggleGuided = (next) => {
-    setGuidedEnabled(next);
-    if (next && guidedItems.length === 0) {
-      const plan = readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes);
-      if (plan) setGuidedItems(buildSessionChecklistFromPlan(plan));
+  const [expandedCats, setExpandedCats] = useState([]);
+
+  const guidedCategories = useMemo(
+    () => (guidedEnabled ? mapChecklistToCategories(guidedItems, PROCEDIMENTOS_CATEGORIES) : []),
+    [guidedEnabled, guidedItems]
+  );
+
+  const handleGuidedItemsChange = (nextItems) => {
+    setGuidedItems(nextItems);
+    const activeTags = new Set();
+    let patchSource = null;
+    for (const it of nextItems || []) {
+      if (it.status === "feito" || it.status === "adaptado") {
+        for (const tag of matchProcedureTagsForItem(it, PROCEDIMENTOS_CATEGORIES)) activeTags.add(tag);
+        if (!patchSource) patchSource = it;
+      }
+    }
+    const prevAutoTags = new Set();
+    for (const it of guidedItems || []) {
+      if (it.status === "feito" || it.status === "adaptado") {
+        for (const tag of matchProcedureTagsForItem(it, PROCEDIMENTOS_CATEGORIES)) prevAutoTags.add(tag);
+      }
+    }
+    setDf((prev) => {
+      const currentProcs = Array.isArray(prev.procedimentos) ? prev.procedimentos : [];
+      const kept = currentProcs.filter((p) => !prevAutoTags.has(p) || activeTags.has(p));
+      const mergedProcs = Array.from(new Set([...kept, ...activeTags]));
+      const nextSd = patchSource ? buildDosePatchFromItem(patchSource, prev.structuredDetails) : prev.structuredDetails;
+      return { ...prev, procedimentos: mergedProcs, structuredDetails: nextSd };
+    });
+  };
+
+  const handleProcedimentosChange = (nextProcs) => {
+    const prevProcs = Array.isArray(df.procedimentos) ? df.procedimentos : [];
+    const added = (nextProcs || []).filter((p) => !prevProcs.includes(p));
+    setDf((f) => ({ ...f, procedimentos: nextProcs }));
+    if (guidedEnabled && added.length > 0 && guidedItems.length > 0) {
+      setGuidedItems((prev) =>
+        prev.map((it) => {
+          const itTags = matchProcedureTagsForItem(it, PROCEDIMENTOS_CATEGORIES);
+          if (added.some((t) => itTags.includes(t)) && it.status !== "feito" && it.status !== "adaptado") {
+            return { ...it, status: "feito" };
+          }
+          return it;
+        })
+      );
     }
   };
-  const [expandedCats, setExpandedCats] = useState([]);
+
+  const handleToggleGuided = (next) => {
+    setGuidedEnabled(next);
+    let activeItems = guidedItems;
+    if (next && guidedItems.length === 0) {
+      const plan = readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes);
+      if (plan) {
+        activeItems = buildSessionChecklistFromPlan(plan);
+        setGuidedItems(activeItems);
+      }
+    }
+    if (next && activeItems.length > 0) {
+      const matchedCats = mapChecklistToCategories(activeItems, PROCEDIMENTOS_CATEGORIES);
+      if (matchedCats.length > 0) {
+        setExpandedCats((prev) => Array.from(new Set([...prev, ...matchedCats])));
+      }
+    }
+  };
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [assessmentScales, setAssessmentScales] = useState([]);
@@ -1634,7 +1698,7 @@ export default function Orthopedics({
               enabled={guidedEnabled}
               onToggle={handleToggleGuided}
               items={guidedItems}
-              onChangeItems={setGuidedItems}
+              onChangeItems={handleGuidedItemsChange}
               accent={C.green}
             />
             <Row cols="1fr 120px 1fr" mobileCols="1fr">
@@ -1650,16 +1714,31 @@ export default function Orthopedics({
             </Row>
             <Field l="Procedimentos realizados"> {PROCEDIMENTOS_CATEGORIES.map(cat => {
                 const open = expandedCats.includes(cat.category);
+                const isSuggestedCat = guidedEnabled && guidedCategories.includes(cat.category);
+                const sd = df.structuredDetails || {};
+                const updateSd = (k, val) => setDf(f => ({ ...f, structuredDetails: { ...(f.structuredDetails || {}), [k]: val } }));
                 return (
                   <div key={cat.category} style={{ marginBottom: 6 }}>
                     <div onClick={() => setExpandedCats(p => open ? p.filter(x => x !== cat.category) : [...p, cat.category])}
-                      style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "8px 10px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, userSelect: "none" }}>
+                      style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "8px 10px", background: C.surface, border: isSuggestedCat ? "1.5px solid rgba(34, 197, 94, 0.55)" : `1px solid ${C.border}`, borderRadius: 8, userSelect: "none" }}>
                       <span style={{ fontSize: 10, color: C.textMuted, transition: "transform 0.15s", transform: open ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
                       <span style={{ fontSize: 12, fontWeight: 700, color: C.green, flex: 1 }}>{cat.category}</span>
+                      {isSuggestedCat && (
+                        <span style={{ fontSize: 9, fontWeight: 800, padding: "2px 6px", borderRadius: 999, background: "rgba(34, 197, 94, 0.14)", color: "#15803d" }}>Roteiro</span>
+                      )}
                       <span style={{ fontSize: 10, color: C.textDim }}>{cat.items.length} procedimento{cat.items.length > 1 ? "s" : ""}</span>
                     </div> {open && (
                       <div style={{ padding: "8px 4px 4px 10px" }}>
-                        <TagSelect options={cat.items} value={df.procedimentos} onChange={v => setDf(f => ({ ...f, procedimentos: v }))} />
+                        <TagSelect options={cat.items} value={df.procedimentos} onChange={handleProcedimentosChange} />
+                        {isSuggestedCat && (
+                          <div style={{ marginTop: 8, padding: "8px 10px", background: "var(--cardAlt)", border: "1px solid var(--border)", borderRadius: 8, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 6 }}>
+                            <input type="text" placeholder="Exercício / intervenção" value={sd.exercise || ""} onChange={e => updateSd("exercise", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Séries" value={sd.sets || ""} onChange={e => updateSd("sets", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Reps" value={sd.reps || ""} onChange={e => updateSd("reps", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Carga" value={sd.load || ""} onChange={e => updateSd("load", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Dor (0-10)" value={sd.painDuring || ""} onChange={e => updateSd("painDuring", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

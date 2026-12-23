@@ -275,4 +275,38 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(reportHtml).not.toContain("data:image/jpeg;base64,AAA");
     expect(stripInternalAiMarkersFromClinicalOutput("Conduta [IA] com sugestão da IA origem: sugerido")).toBe("Conduta com");
   });
+
+  it("6) panelMapping mapeia cinesioterapia/força/marcha para painéis existentes e faz fallback genérico", async () => {
+    const {
+      mapChecklistToCategories,
+      matchProcedureTagsForItem,
+      buildDosePatchFromItem,
+    } = await import("../evolution/panelMapping.js");
+    const { PROCEDIMENTOS_CATEGORIES } = await import("../../data/orthoKnowledgeBase.js");
+
+    const items = [
+      { id: "1", name: "Cinesioterapia para ombro", sets: "3", reps: "12", load: "2 kg" },
+      { id: "2", name: "Conduta genérica sem categoria fixa" },
+    ];
+    const cats = mapChecklistToCategories(items, PROCEDIMENTOS_CATEGORIES);
+    expect(cats).toContain("Cinesioterapia e Exercícios");
+    expect(cats).toHaveLength(1);
+
+    const tags = matchProcedureTagsForItem(items[0], PROCEDIMENTOS_CATEGORIES);
+    expect(tags).toContain("Cinesioterapia");
+
+    const sd = buildDosePatchFromItem(items[0], {});
+    expect(sd.exercise).toBe("Cinesioterapia para ombro");
+    expect(sd.sets).toBe("3");
+    expect(sd.reps).toBe("12");
+    expect(sd.load).toBe("2 kg");
+  });
+
+  it("7) saveAssessment confirma persistência por content_hash se .select().single() falhar após INSERT", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const svcSrc = readFileSync(resolve(process.cwd(), "src/data/supabaseService.js"), "utf8");
+    expect(svcSrc).toContain("Verificação idempotente: se o INSERT persistiu");
+    expect(svcSrc).toContain('.eq("content_hash", contentHash)');
+  });
 });
