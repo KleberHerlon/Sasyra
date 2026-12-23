@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AudioField } from "../components";
 import { buildModuleReassessmentSummary } from "../core/evolution/reassessmentDelta";
 
@@ -40,11 +40,14 @@ export default function EvolutionStructuredFields({
   const hasSavedData = Boolean(
     value &&
       (value.exercicio || value.series || value.repeticoes || value.carga || value.tempo ||
-        value.borgAlvo || value.borgRealizado || value.progressaoRegressao || value.adesaoDomiciliar ||
+        value.dorDurante || value.borgAlvo || value.borgRealizado || value.progressaoRegressao || value.adesaoDomiciliar ||
         value.funcaoAvd || value.sono || value.educacaoIntercorrencias || value.proximosPassos ||
         value.proximaReavaliacao || (value.reassessment && Object.values(value.reassessment).some(Boolean)))
   );
   const [expanded, setExpanded] = useState(hasSavedData);
+  useEffect(() => {
+    if (hasSavedData) setExpanded(true);
+  }, [hasSavedData]);
   const s = value || {};
   const r = s.reassessment || {};
 
@@ -103,6 +106,7 @@ export default function EvolutionStructuredFields({
             <div><span style={lbl}>Tempo</span><input style={inp} value={s.tempo || ""} onChange={(e) => patch({ tempo: e.target.value })} placeholder="Ex: 20 min" /></div>
             <div><span style={lbl}>Borg Alvo</span><input style={inp} value={s.borgAlvo || ""} onChange={(e) => patch({ borgAlvo: e.target.value })} placeholder="Ex: 3–4/10" /></div>
             <div><span style={lbl}>Borg Realizado</span><input style={inp} value={s.borgRealizado || ""} onChange={(e) => patch({ borgRealizado: e.target.value })} placeholder="Ex: 4/10" /></div>
+            <div><span style={lbl}>Dor durante a sessão/exercício</span><input style={inp} value={s.dorDurante ?? ""} onChange={(e) => patch({ dorDurante: e.target.value })} placeholder="Ex: 3/10" /></div>
             <div><span style={lbl}>Progressão / Regressão</span><input style={inp} value={s.progressaoRegressao || ""} onChange={(e) => patch({ progressaoRegressao: e.target.value })} placeholder="Ex: Progrediu carga" /></div>
           </div>
 

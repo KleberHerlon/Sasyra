@@ -64,7 +64,7 @@ import {
 } from "../data/orthoKnowledgeBase";
 import { dedupeCifCodeStrings, groupCifByDomain, evaToQualifier } from "../data/cifEngine";
 
-const Assessment = lazy(() => import("../Assessment"));
+import Assessment from "../Assessment";
 import ExpressAssessment from "../components/ExpressAssessment";
 const EvidencePanel = lazy(() => import("../components/EvidencePanel"));
 
@@ -391,6 +391,40 @@ export default function Orthopedics({
   const hydratedPidsRef = useRef(new Set());
   const saveGuardRef = useRef(false);
   const editingAssessmentIdRef = useRef(null);
+  const expressSnapshotRef = useRef(null);
+
+  const captureExpressSnapshot = () => {
+    expressSnapshotRef.current = {
+      queixa,
+      queixaKey,
+      localDor: Array.isArray(localDor) ? [...localDor] : [],
+      regiao,
+      impressaoClinica,
+      evaMov,
+      evaRep,
+    };
+  };
+
+  const restoreExpressSnapshot = () => {
+    const snap = expressSnapshotRef.current;
+    if (snap) {
+      setQueixa(snap.queixa);
+      setQueixaKey(snap.queixaKey);
+      setLocalDor(snap.localDor);
+      if (snap.regiao !== undefined) setRegiao?.(snap.regiao);
+      setImpressaoClinica(snap.impressaoClinica);
+      setEvaMov(snap.evaMov);
+      setEvaRep(snap.evaRep);
+      expressSnapshotRef.current = null;
+    } else if (pid) {
+      const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+      if (patientAssessments.length > 0) {
+        const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+        loadAssessment(sorted[0]);
+      }
+    }
+    setIsExpress(false);
+  };
   useEffect(() => {
     if (!pid) {
       resetAssessment();
@@ -557,7 +591,7 @@ export default function Orthopedics({
     },
     [evaMov, evaRep, avds, localDor, gonio, forca, tests, yellowFlagsState, tempoDor, queixaKeys, cifSuggestions]
   );
-  const imc = useMemo(() => calcIMC(pt.peso, pt.altura), [pt.peso, pt.altura]);
+  const imc = useMemo(() => calcIMC(pt?.peso, pt?.altura), [pt?.peso, pt?.altura]);
 
   const cifForReport = useMemo(() => {
     if (!Array.isArray(autoCIF) || autoCIF.length === 0) return [];
@@ -984,8 +1018,9 @@ export default function Orthopedics({
       [...currentLogs].reverse().forEach((l, i) => {
         const num = currentLogs.length - i;
         lines.push(`  ${en ? "Session" : "Sessão"} ${num} — ${formatDateBR(l.data || l.date, lang)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(l.eva)}`);
-        if (l.evolucao) lines.push(`    ${en ? "Progress" : "Evolução"}: ${l.evolucao}`);
-        if (l.metas) lines.push(`    ${en ? "Goal" : "Meta"}: ${l.metas}`);
+        buildSessionFieldRows(l, lang).forEach(([k, v]) => {
+          lines.push(`    ${k}: ${v}`);
+        });
       });
     }
     const cleanAi = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(aiRes));
@@ -1004,7 +1039,7 @@ export default function Orthopedics({
   const isMobile = useMediaQuery("(max-width:767px)");
   const isCompactNav = useMediaQuery("(max-width:960px)");
   const [now] = useState(() => Date.now());
-  const calcIdade = useMemo(() => pt.dataNasc ? `${Math.floor((now - new Date(pt.dataNasc).getTime()) / 31557600000)} anos` : "—", [pt.dataNasc, now]);
+  const calcIdade = useMemo(() => pt?.dataNasc ? `${Math.floor((now - new Date(pt.dataNasc).getTime()) / 31557600000)} anos` : "—", [pt?.dataNasc, now]);
   const rfEval = evaluateRedFlags(selectedRedFlags, "ortopedica");
 
   const navItems = [
@@ -1187,7 +1222,7 @@ export default function Orthopedics({
             flexWrap: isMobile ? "wrap" : "nowrap",
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, flexWrap: isMobile ? "wrap" : "nowrap", maxWidth: "100%" }}>
-              {pt.nome && (
+              {pt?.nome && (
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: "3px 10px 3px 4px" }}>
                   <div style={{ width: 22, height: 22, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: C.green, flexShrink: 0 }}>
                     {pt.nome[0]?.toUpperCase()}
@@ -1199,7 +1234,15 @@ export default function Orthopedics({
               )}
               <button
                 type="button"
-                onClick={() => { setTab("avaliacao"); setIsExpress(e => !e); }}
+                onClick={() => {
+                  setTab("avaliacao");
+                  if (isExpress) {
+                    restoreExpressSnapshot();
+                  } else {
+                    captureExpressSnapshot();
+                    setIsExpress(true);
+                  }
+                }}
                 style={{
                   background: isExpress ? C.amberBg : C.surface,
                   border: `1px solid ${isExpress ? C.amber : C.border}`,
@@ -1250,7 +1293,7 @@ export default function Orthopedics({
                     key={s.key}
                     type="button"
                     onClick={() => {
-                      if (isExpress) setIsExpress(false);
+                      if (isExpress) restoreExpressSnapshot();
                       setTab("avaliacao");
                       setFocusedSection({ key: s.key, ts: Date.now() });
                     }}
@@ -1383,18 +1426,19 @@ export default function Orthopedics({
         )}
 
         {isExpress ? (
-          <Suspense fallback={<LazyFallback />}>
-            <ExpressAssessment
-              pt={pt} up={up}
-              queixa={queixa} setQueixa={setQueixa} setQueixaKey={setQueixaKey}
-              localDor={localDor} setLocalDor={setLocalDor}
-              setRegiao={setRegiao}
-              impressaoClinica={impressaoClinica} setImpressaoClinica={setImpressaoClinica}
-              evaMov={evaMov} setEvaMov={setEvaMov} evaRep={evaRep} setEvaRep={setEvaRep}
-              onSave={saveExpressAssessment}
-              onCancel={() => setIsExpress(false)}
-            />
-          </Suspense>
+          <ExpressAssessment
+            pt={pt} up={up}
+            queixa={queixa} setQueixa={setQueixa} setQueixaKey={setQueixaKey}
+            localDor={localDor} setLocalDor={setLocalDor}
+            setRegiao={setRegiao}
+            impressaoClinica={impressaoClinica} setImpressaoClinica={setImpressaoClinica}
+            evaMov={evaMov} setEvaMov={setEvaMov} evaRep={evaRep} setEvaRep={setEvaRep}
+            onSave={(data) => {
+              expressSnapshotRef.current = null;
+              saveExpressAssessment(data);
+            }}
+            onCancel={restoreExpressSnapshot}
+          />
         ) : (tab === "avaliacao" && (
           <Suspense fallback={<LazyFallback />}>
             <Assessment

@@ -1224,13 +1224,19 @@ export default function Sasyra() {
   };
 
   const selectPatient = (p) => {
-    setPt(prev => ({ ...prev, ...normalizePatientAnthropometrics(p) }));
-    if (p.hasExpress) {
+    setPt({
+      nome: "", dataNasc: "", sexo: "", lateralidade: "", estadoCivil: "",
+      profissao: "", convenio: "", sessoesAuth: "", telefone: "", peso: "", altura: "",
+      data: new Date().toISOString().slice(0, 10),
+      ...normalizePatientAnthropometrics(p || {}),
+    });
+    if (p?.hasExpress) {
       setShowExpressModal(true);
     }
     // Ao trocar de paciente, retorna sempre para a aba "Avaliação" (nunca abre
     // preso em "Relatório" nem salta direto para "Evolução").
     setTab("avaliacao");
+    setIsExpress(false);
     setPatientView(false);
   };
 

@@ -40,11 +40,18 @@ export default function ExpressAssessment({
   const safeQueixa = typeof queixa === "string" ? queixa : "";
   const safeLocalDor = Array.isArray(localDor) ? localDor : [];
   const isMobile = useMediaQuery("(max-width:767px)");
+  const [draftNome, setDraftNome] = useState(safePt.nome || "");
+  const [draftTelefone, setDraftTelefone] = useState(safePt.telefone || "");
   const [vital, setVital] = useState({ spo2:"", glucose:"", heartRate:"", bpSystolic:"", bpDiastolic:"" });
   const [redFlags, setRedFlags] = useState([]);
   const [laterality, setLaterality] = useState("");
   const [selectedRegion, setSelectedRegion] = useState("");
   const [showVitalAlert, setShowVitalAlert] = useState(false);
+
+  useEffect(() => {
+    setDraftNome(safePt.nome || "");
+    setDraftTelefone(safePt.telefone || "");
+  }, [safePt.id, safePt.nome, safePt.telefone]);
 
   const toggleRedFlag = (f) => setRedFlags(p => p.includes(f) ? p.filter(x => x !== f) : [...p, f]);
 
@@ -80,6 +87,8 @@ export default function ExpressAssessment({
   const recommendedScales = patologiaSlug ? (PATOLOGIA_ESCALAS[patologiaSlug] || evidenceBlock?.escalas || []) : [];
 
   const handleSave = () => {
+    if (draftNome !== (safePt.nome || "")) up?.("nome", draftNome);
+    if (draftTelefone !== (safePt.telefone || "")) up?.("telefone", draftTelefone);
     const regiaoBase = REGIOES.find(r => safeLocalDor.some(d => d.includes(r))) || null;
     const cifCodes = [];
     if (patologiaSlug && evidenceBlock) {
@@ -110,6 +119,13 @@ export default function ExpressAssessment({
   };
 
   const canSave = safeQueixa.trim().length > 0;
+  const missingForSave = !canSave ? ["Queixa principal (obrigatória para salvar o atendimento)"] : [];
+  const missingForAnalysis = [
+    !canSave ? "Queixa principal" : null,
+    safeLocalDor.length === 0 ? "Local da dor (BodyMap)" : null,
+    evaMov == null && evaRep == null ? "Intensidade da dor (EVA movimento ou repouso)" : null,
+    !String(impressaoClinica || "").trim() ? "Impressão clínica e conduta imediata" : null,
+  ].filter(Boolean);
 
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: isMobile ? "8px" : "12px 16px 40px" }}> {/* Header badge */}
@@ -123,11 +139,11 @@ export default function ExpressAssessment({
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
           <div>
             <span style={lbl()}>Nome completo</span>
-            <input value={safePt.nome || ""} onChange={e => up?.("nome", e.target.value)} placeholder="Nome do paciente" style={inp()} />
+            <input value={draftNome} onChange={e => setDraftNome(e.target.value)} placeholder="Nome do paciente" style={inp()} />
           </div>
           <div>
             <span style={lbl()}>Telefone</span>
-            <input value={safePt.telefone || ""} onChange={e => up?.("telefone", e.target.value)} placeholder="(00) 00000-0000" style={inp()} />
+            <input value={draftTelefone} onChange={e => setDraftTelefone(e.target.value)} placeholder="(00) 00000-0000" style={inp()} />
           </div>
         </div>
       </div> {/* ── 2. Main Complaint ─────────────────────────────────────────────*/}
@@ -251,7 +267,31 @@ export default function ExpressAssessment({
           <span></span>
           <span>Ao salvar, o sistema processará em segundo plano: classificação CIF automática (rascunho), sugestão de escalas funcionais e vínculo com tabela de honorários CREFITO.</span>
         </div>
-      </div> {/* ── Buttons ───────────────────────────────────────────────────────*/}
+      </div>
+      {(missingForSave.length > 0 || missingForAnalysis.length > 0) && (
+        <div
+          role={missingForSave.length > 0 ? "alert" : "status"}
+          style={{
+            background: missingForSave.length > 0 ? C.redBg : C.amberBg,
+            border: `1px solid ${missingForSave.length > 0 ? C.red : C.amber}`,
+            borderRadius: 10,
+            padding: "10px 14px",
+            marginBottom: 14,
+          }}
+        >
+          {missingForSave.length > 0 && (
+            <div style={{ fontSize: 12, fontWeight: 700, color: C.red, marginBottom: missingForAnalysis.length > 0 ? 6 : 0 }}>
+              Campos faltantes para salvar: {missingForSave.join(" · ")}
+            </div>
+          )}
+          {missingForAnalysis.length > 0 && (
+            <div style={{ fontSize: 11.5, color: missingForSave.length > 0 ? C.text : C.amber, lineHeight: 1.5 }}>
+              <strong>Faltam para análise clínica completa:</strong> {missingForAnalysis.join(", ")}.
+            </div>
+          )}
+        </div>
+      )}
+      {/* ── Buttons ───────────────────────────────────────────────────────*/}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={handleSave} disabled={!canSave}
           style={{ flex: 1, background: canSave ? C.green : C.border, color: canSave ? "#061A0C" : C.textDim, border: "none", borderRadius: 8, padding: "13px 20px", fontSize: 14, fontWeight: 800, cursor: canSave ? "pointer" : "not-allowed", fontFamily: F, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}> Salvar Atendimento Express

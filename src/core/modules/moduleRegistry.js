@@ -27,6 +27,19 @@ const REQUIRED_FIELDS = ["id", "category", "title", "icon", "color", "desc", "st
 const REGISTRY = new Map();
 const LAZY_COMPONENT_CACHE = new Map();
 
+function lazyWithRetry(loader) {
+  return lazy(() =>
+    loader().catch((err) => {
+      // Tenta recarregar o chunk uma segunda vez antes de propagar para o ErrorBoundary
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          loader().then(resolve).catch(() => reject(err));
+        }, 250);
+      });
+    })
+  );
+}
+
 export function registerModule(manifest) {
   if (!manifest || typeof manifest !== "object") {
     throw new Error("Module manifest must be an object.");
@@ -57,7 +70,7 @@ export function registerModule(manifest) {
   REGISTRY.set(normalized.id, normalized);
   LAZY_COMPONENT_CACHE.delete(normalized.id);
   if (typeof normalized.loader === "function") {
-    LAZY_COMPONENT_CACHE.set(normalized.id, lazy(normalized.loader));
+    LAZY_COMPONENT_CACHE.set(normalized.id, lazyWithRetry(normalized.loader));
   }
   return normalized;
 }

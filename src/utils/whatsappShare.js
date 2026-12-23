@@ -77,6 +77,9 @@ export function buildEvolutionWhatsAppText({
     lines.push(`*MAS (espasticidade):* ${Object.values(log.masSession).filter(v => v).reduce((a, b) => a + Number(b), 0)}`);
   }
   if (log?.evolucao) lines.push(`*Evolução:* ${stripInternalAiMarkersFromClinicalOutput(log.evolucao)}`);
+  if (log?.structuredDetails?.dorDurante !== undefined && log?.structuredDetails?.dorDurante !== null && String(log.structuredDetails.dorDurante).trim() !== "") {
+    lines.push(`*Dor durante a sessão:* ${stripInternalAiMarkersFromClinicalOutput(log.structuredDetails.dorDurante)}`);
+  }
   if (log?.metas) lines.push(`*Meta para próxima sessão:* ${stripInternalAiMarkersFromClinicalOutput(log.metas)}`);
   lines.push("");
   lines.push(`*Profissional:* ${profName}${profCrefito}`);

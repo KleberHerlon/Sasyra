@@ -183,6 +183,7 @@ export function useEnhancer(moduleName, studentId, storageKey) {
     setPain: ehr.setPain,
     logs: ehr.logs,
     addLog: ehr.addLog,
+    updateLog: ehr.updateLog,
     setLogs: ehr.setLogs,
     redFlags: ehr.redFlags,
     setRedFlags: ehr.setRedFlags,
@@ -301,7 +302,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   );
 }
 
-export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
+export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = null, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
   const [showForm, setShowForm] = useState(defaultExpanded || false);
   const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
   const clinicianMeta = readStoredClinician() || {};
@@ -309,9 +310,12 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
   const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
   const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
-  const [f, setF] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, photos: {}, ...neuroBase });
+  const emptyLogForm = { data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, photos: {}, ...neuroBase };
+  const [f, setF] = useState(emptyLogForm);
   const [guidedEnabled, setGuidedEnabled] = useState(false);
   const [guidedItems, setGuidedItems] = useState([]);
+  const [editLogId, setEditLogId] = useState(null);
+  const [editingLog, setEditingLog] = useState(null);
 
   const handleToggleGuided = (next) => {
     setGuidedEnabled(next);
@@ -321,10 +325,65 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
     }
   };
 
-  const handleSave = () => {
-    addLog({ ...f, guidedChecklist: guidedItems, phaseWorked: f.structuredDetails?.phaseWorked || "" });
-    setF({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, photos: {}, ...neuroBase });
+  const startEditLog = (log) => {
+    const nextSd = log.structuredDetails && typeof log.structuredDetails === "object" ? log.structuredDetails : {};
+    const nextChecklist = Array.isArray(log.guidedChecklist) ? log.guidedChecklist : [];
+    const nextPhotos = log.photos && typeof log.photos === "object" ? log.photos : {};
+    setEditingLog(log);
+    setEditLogId(log.id);
+    setGuidedItems(nextChecklist);
+    setGuidedEnabled(nextChecklist.length > 0);
+    setF({
+      data: log.data || log.date || todayBR(),
+      eva: log.eva ?? "",
+      procedimentos: Array.isArray(log.procedimentos) ? log.procedimentos : [],
+      resposta: log.resposta || "",
+      evolucao: log.evolucao || "",
+      metas: log.metas || "",
+      adms: Array.isArray(log.adms) ? log.adms : [],
+      mrcs: Array.isArray(log.mrcs) ? log.mrcs : [],
+      structuredDetails: nextSd,
+      photos: nextPhotos,
+      ...(hasNeuroFields ? {
+        fadiga: log.fadiga ?? 0,
+        tonusHoje: log.tonusHoje || "",
+        queixaDia: log.queixaDia || "",
+        toleranciaOrtostatica: log.toleranciaOrtostatica || "",
+        fadigaCentral: Array.isArray(log.fadigaCentral) ? log.fadigaCentral : [],
+        pa: log.pa || "",
+        heartRate: log.heartRate || "",
+        spo2: log.spo2 || "",
+        masSession: log.masSession && typeof log.masSession === "object" ? log.masSession : {},
+      } : {}),
+    });
+    setShowForm(true);
+  };
+
+  const cancelEditLog = () => {
+    setEditLogId(null);
+    setEditingLog(null);
+    setF(emptyLogForm);
     setGuidedItems([]);
+    setGuidedEnabled(false);
+    setShowForm(Boolean(defaultExpanded));
+  };
+
+  const handleSave = () => {
+    const payload = { ...f, guidedChecklist: guidedItems, phaseWorked: f.structuredDetails?.phaseWorked || "" };
+    if (editLogId && editingLog) {
+      if (typeof updateLog === "function") {
+        updateLog(editLogId, payload);
+      } else if (typeof setLogs === "function") {
+        setLogs((prev) => (Array.isArray(prev) ? prev.map((l) => (l.id === editLogId ? { ...l, ...payload, updatedAt: new Date().toISOString() } : l)) : prev));
+      }
+      setEditLogId(null);
+      setEditingLog(null);
+    } else {
+      addLog(payload);
+    }
+    setF(emptyLogForm);
+    setGuidedItems([]);
+    setGuidedEnabled(false);
     setShowForm(false);
   };
 
@@ -539,8 +598,8 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                 background: colors.accent || colors.green, color: "#fff", border: "none",
                 borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
                 cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-              }}>Salvar {sessionLabel.toLowerCase()}</button>
-            <button type="button" onClick={() => setShowForm(false)}
+              }}>{editLogId ? "Salvar edição" : `Salvar ${sessionLabel.toLowerCase()}`}</button>
+            <button type="button" onClick={editLogId ? cancelEditLog : () => setShowForm(false)}
               style={{
                 background: "transparent", border: `1px solid ${colors.border}`,
                 borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 500,
@@ -596,6 +655,26 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 18, fontWeight: 900, color: STYLE.evaColor(log.eva), lineHeight: 1 }}>{log.eva}<span style={{ fontSize: 9, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
+                  {(typeof updateLog === "function" || typeof setLogs === "function") && (
+                    <button
+                      type="button"
+                      onClick={() => startEditLog(log)}
+                      title="Editar evolução"
+                      style={{
+                        background: colors.card,
+                        color: colors.text,
+                        border: `1px solid ${colors.border}`,
+                        borderRadius: 6,
+                        padding: "3px 8px",
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        fontFamily: colors.font || "'Inter',sans-serif",
+                      }}
+                    >
+                      Editar
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

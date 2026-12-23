@@ -353,4 +353,86 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     // Registro original salvo permanece inalterado
     expect(readSavedAIAnalysis("ortopedica", "patient-legacy")).toBe(oldSavedPt);
   });
+
+  it("10) Express incompleto/cancelar, Orto sem lazy aninhado, Cardio Editar com hidratação e Dor durante no relatório neutro", async () => {
+    // 1) Express incompleto exibe lista clara de campos faltantes
+    const { default: ExpressAssessment } = await import("../../components/ExpressAssessment.jsx");
+    const expressEmptyHtml = renderToStaticMarkup(createElement(ExpressAssessment, {
+      pt: { nome: "Maria", telefone: "11999999999" },
+      queixa: "",
+      localDor: [],
+      evaMov: null,
+      evaRep: null,
+      impressaoClinica: "",
+    }));
+    expect(expressEmptyHtml).toContain("Campos faltantes para salvar:");
+    expect(expressEmptyHtml).toContain("Queixa principal");
+    expect(expressEmptyHtml).toContain("Faltam para análise clínica completa:");
+    expect(expressEmptyHtml).not.toContain("ANÁLISE CLÍNICA — SASYRA IA");
+
+    // 2) Cancelar Express restaura snapshot anterior e não muta paciente antes de salvar
+    const expressSrc = readFileSync(resolve(process.cwd(), "src/components/ExpressAssessment.jsx"), "utf8");
+    expect(expressSrc).toContain("draftNome");
+    expect(expressSrc).toContain("draftTelefone");
+    const ortoSrc = readFileSync(resolve(process.cwd(), "src/screens/Orthopedics.jsx"), "utf8");
+    expect(ortoSrc).toContain("expressSnapshotRef");
+    expect(ortoSrc).toContain("captureExpressSnapshot");
+    expect(ortoSrc).toContain("restoreExpressSnapshot");
+    expect(ortoSrc).toContain("onCancel={restoreExpressSnapshot}");
+
+    // 3) Orto sem lazy aninhado para Assessment, lazyWithRetry no registry e selectPatient limpo
+    expect(ortoSrc).toContain('import Assessment from "../Assessment"');
+    expect(ortoSrc).not.toContain('lazy(() => import("../Assessment"))');
+    const registrySrc = readFileSync(resolve(process.cwd(), "src/core/modules/moduleRegistry.js"), "utf8");
+    expect(registrySrc).toContain("lazyWithRetry");
+    const appSrc = readFileSync(resolve(process.cwd(), "src/ProductionApp.jsx"), "utf8");
+    expect(appSrc).toContain("setIsExpress(false);");
+
+    // 4) Cardio histórico com botão Editar e hidratação completa
+    const cardioSrc = readFileSync(resolve(process.cwd(), "src/screens/CardioRespiratory.jsx"), "utf8");
+    expect(cardioSrc).toContain("updateLog={enhancer.updateLog}");
+    const enhancerSrc = readFileSync(resolve(process.cwd(), "src/components/ModuleEnhancer.jsx"), "utf8");
+    expect(enhancerSrc).toContain("startEditLog(log)");
+    expect(enhancerSrc).toContain("Salvar edição");
+    const hookSrc = readFileSync(resolve(process.cwd(), "src/core/ehr/useClinicalEnhancer.js"), "utf8");
+    expect(hookSrc).toContain("const updateLog = useCallback");
+
+    // 5) Dor durante a sessão/exercício nos campos estruturados e no relatório final neutro
+    const { default: EvolutionStructuredFields } = await import("../../components/EvolutionStructuredFields.jsx");
+    const sdHtml = renderToStaticMarkup(createElement(EvolutionStructuredFields, {
+      moduleId: "ortopedica",
+      value: { exercicio: "Elevação", dorDurante: "3/10" },
+    }));
+    expect(sdHtml).toContain("Dor durante a sessão/exercício");
+    expect(sdHtml).toContain("3/10");
+
+    const logWithPain = {
+      data: "2026-12-23",
+      eva: 4,
+      evolucao: "Boa tolerância.",
+      structuredDetails: { exercicio: "Elevação escapular", series: "3", repeticoes: "12", dorDurante: "3/10" },
+    };
+    const rowsPt = buildSessionFieldRows(logWithPain, "pt-BR");
+    expect(rowsPt.some(([k, v]) => k === "Dor durante a sessão" && v === "3/10")).toBe(true);
+    const rowsEn = buildSessionFieldRows(logWithPain, "en");
+    expect(rowsEn.some(([k, v]) => k === "Pain during session" && v === "3/10")).toBe(true);
+
+    const htmlReport = buildModuleReportHTML({
+      moduleLabel: "Fisioterapia Ortopédica",
+      patient: { nome: "Paciente Dor" },
+      logs: [logWithPain],
+      language: "pt-BR",
+    });
+    expect(htmlReport).toContain("Dor durante a sessão");
+    expect(htmlReport).toContain("3/10");
+
+    const { buildEvolutionWhatsAppText } = await import("../../utils/whatsappShare.js");
+    const waText = buildEvolutionWhatsAppText({
+      patientName: "Paciente Dor",
+      moduleLabel: "Fisioterapia Ortopédica",
+      log: logWithPain,
+    });
+    expect(waText).toContain("Dor durante a sessão:");
+    expect(waText).toContain("3/10");
+  });
 });

@@ -783,6 +783,9 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
     d.borgRealizado ? `Borg ${d.borgRealizado}` : (d.borgAlvo ? `Borg ${d.borgAlvo}` : ""),
   ].filter(Boolean);
   if (doseParts.length) rows.push([en ? "Performed dose" : "Dose realizada", doseParts.join(" · ")]);
+  if (d.dorDurante !== undefined && d.dorDurante !== null && String(d.dorDurante).trim() !== "") {
+    rows.push([en ? "Pain during session" : "Dor durante a sessão", sd(d.dorDurante)]);
+  }
   if (d.progressaoRegressao) rows.push([en ? "Progression / Regression" : "Progressão / Regressão", sd(d.progressaoRegressao)]);
   if (d.adesaoDomiciliar) rows.push([en ? "Home adherence" : "Adesão domiciliar", sd(d.adesaoDomiciliar)]);
   if (d.funcaoAvd) rows.push([en ? "Function / ADL / Work" : "Função / AVD / Trabalho", sd(d.funcaoAvd)]);
