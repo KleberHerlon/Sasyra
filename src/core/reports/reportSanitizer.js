@@ -749,10 +749,26 @@ export function stripInternalAiMarkersFromClinicalOutput(text = "") {
     .trim();
 }
 
+function resolveStructuredDetailsFromLog(log = {}) {
+  const tryObj = (v) => {
+    if (!v) return null;
+    if (typeof v === "string") {
+      try { const p = JSON.parse(v); return p && typeof p === "object" ? p : null; } catch { return null; }
+    }
+    return typeof v === "object" ? v : null;
+  };
+  const direct = tryObj(log?.structuredDetails);
+  if (direct && Object.keys(direct).length > 0) return direct;
+  const extra = tryObj(log?.extraData) || tryObj(log?.extra_data);
+  const fromExtra = tryObj(extra?.structuredDetails);
+  if (fromExtra && Object.keys(fromExtra).length > 0) return fromExtra;
+  return direct || fromExtra || {};
+}
+
 export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = null, moduleId = null, baselineAssessment = null, previousLog = null) {
   const en = isEnglishLang(language);
   const rows = [];
-  const d = log.structuredDetails || {};
+  const d = resolveStructuredDetailsFromLog(log);
   const sd = (v) => stripInternalAiMarkersFromClinicalOutput(v);
 
   if (log.phaseWorked || d.phaseWorked) {

@@ -633,7 +633,11 @@ function mapLogFromDB(row) {
   // Campos neurológicos são persistidos em `extra_data` (coluna JSONB) pelo
   // `useClinicalEnhancer`/`saveLog`. Ao ler de volta do Supabase, re-elevamos
   // para o nível superior para que histórico/relatório exibam TUDO preenchido.
-  const extra = row.extra_data && typeof row.extra_data === "object" ? row.extra_data : {};
+  let rawExtra = row.extra_data;
+  if (typeof rawExtra === "string") {
+    try { rawExtra = JSON.parse(rawExtra); } catch { rawExtra = {}; }
+  }
+  const extra = rawExtra && typeof rawExtra === "object" ? rawExtra : {};
   return {
     id: row.id,
     patientId: row.patient_id,
