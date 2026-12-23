@@ -480,5 +480,19 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
 
     const sd1kg = buildDosePatchFromItem({ name: "Rotação externa", load: "1kg" }, {});
     expect(sd1kg.carga).toBe("1kg");
+
+    // 5) v39: deduplicação de edições append-only (mesmo recordedAt, novo id/contentHash) + alias Cardio "cardiorespiratorio"
+    const { deduplicateLogsForDisplay } = await import("../evolution/logDedup.js");
+    const deduped = deduplicateLogsForDisplay([
+      { id: 501, patientId: 88, moduleId: "ortopedica", recordedAt: "2026-12-23T17:00:00.000Z", eva: 5, evolucao: "Original", contentHash: "h1" },
+      { id: 502, patientId: 88, moduleId: "ortopedica", recordedAt: "2026-12-23T17:00:00.000Z", editedAt: "2026-12-23T17:05:00.000Z", eva: 5, evolucao: "Editada", contentHash: "h2" },
+    ]);
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0].id).toBe(502);
+    expect(deduped[0].evolucao).toBe("Editada");
+
+    expect(hasAnySavedAIAnalysis("cardioRespiratoria", 15, {
+      cloudPresence: { "15": { modules: ["cardiorespiratorio"], any: true } },
+    })).toBe(true);
   });
 });

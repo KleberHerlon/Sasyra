@@ -6,6 +6,7 @@ import {
   clearCache,
 } from "../data/supabaseService";
 import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
+import { deduplicateLogsForDisplay } from "../core/evolution/logDedup";
 
 const LOCAL_PATIENTS = "sasyra_patients";
 const LOCAL_ASSESSMENTS = "sasyra_assessments";
@@ -232,11 +233,11 @@ export function useSupabaseLogs(userId) {
     if (!userId) { setLoading(false); return; }
     setLoading(true);
     fetchLogs(userId, { page, all: page === 1 }).then(res => {
-      setLogs(res.data || []);
+      setLogs(deduplicateLogsForDisplay(res.data || []));
       setTotalPages(res.totalPages || 1);
       setLoading(false);
     }).catch(() => {
-      setLogs(lsGet(LOCAL_LOGS));
+      setLogs(deduplicateLogsForDisplay(lsGet(LOCAL_LOGS)));
       setLoading(false);
     });
   }, [userId, page]);
@@ -245,29 +246,37 @@ export function useSupabaseLogs(userId) {
     try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return Promise.resolve(null); }
     const clientTempId = l.id || Date.now();
     const optimistic = { ...l, id: clientTempId, _tempId: true };
-    setLogs(prev => [optimistic, ...prev]);
+    setLogs(prev => {
+      const hasMatch = prev.some(
+        (x) => String(x.id) === String(clientTempId) || (l.recordedAt && x.recordedAt && x.recordedAt === l.recordedAt && String(x.patientId) === String(l.patientId))
+      );
+      const next = hasMatch
+        ? prev.map((x) => ((String(x.id) === String(clientTempId) || (l.recordedAt && x.recordedAt === l.recordedAt && String(x.patientId) === String(l.patientId))) ? optimistic : x))
+        : [optimistic, ...prev];
+      return deduplicateLogsForDisplay(next);
+    });
 
     // Sempre grava no localStorage (fonte durável local, idempotente).
     const clean = { ...optimistic };
     delete clean._tempId;
     const list = lsGet(LOCAL_LOGS);
-    const i = list.findIndex(x => String(x.id) === String(clientTempId));
+    const i = list.findIndex(x => String(x.id) === String(clientTempId) || (l.recordedAt && x.recordedAt === l.recordedAt && String(x.patientId) === String(l.patientId)));
     if (i >= 0) list[i] = clean;
     else list.unshift(clean);
-    lsSet(LOCAL_LOGS, list);
+    lsSet(LOCAL_LOGS, deduplicateLogsForDisplay(list));
 
     if (!userId || !import.meta.env.VITE_SUPABASE_URL) return Promise.resolve(clean);
     return saveLog(userId, optimistic)
       .then((saved) => {
         if (saved) {
           setLogs((prev) => {
-            const next = prev.map((item) => (item.id === clientTempId ? { ...saved, _tempId: false } : item));
-            return next;
+            const next = prev.map((item) => (String(item.id) === String(clientTempId) ? { ...saved, _tempId: false } : item));
+            return deduplicateLogsForDisplay(next);
           });
           const lst = lsGet(LOCAL_LOGS);
-          const j = lst.findIndex(x => String(x.id) === String(clientTempId));
+          const j = lst.findIndex(x => String(x.id) === String(clientTempId) || (saved.recordedAt && x.recordedAt === saved.recordedAt && String(x.patientId) === String(saved.patientId)));
           if (j >= 0) lst[j] = saved;
-          lsSet(LOCAL_LOGS, lst);
+          lsSet(LOCAL_LOGS, deduplicateLogsForDisplay(lst));
         }
         return saved;
       })
