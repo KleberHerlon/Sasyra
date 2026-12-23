@@ -135,3 +135,20 @@ export function buildDosePatchFromItem(item, currentStructured = {}) {
   if (!sd.realizedIntensity && item.realizedIntensity) sd.realizedIntensity = String(item.realizedIntensity);
   return sd;
 }
+
+export function buildPreFilledSessionPatch(items = [], categories = [], currentProcs = [], currentStructured = {}) {
+  const tags = [];
+  let patchItem = null;
+  for (const it of items || []) {
+    if (it.status === "nao_feito") continue;
+    for (const tag of matchProcedureTagsForItem(it, categories)) {
+      if (!tags.includes(tag)) tags.push(tag);
+    }
+    if (!patchItem && (it.name || it.sets || it.reps || it.load || it.time)) {
+      patchItem = it;
+    }
+  }
+  const mergedProcs = Array.from(new Set([...(Array.isArray(currentProcs) ? currentProcs : []), ...tags]));
+  const nextStructured = patchItem ? buildDosePatchFromItem(patchItem, currentStructured) : currentStructured;
+  return { procedimentos: mergedProcs, structuredDetails: nextStructured };
+}

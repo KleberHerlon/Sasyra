@@ -19,6 +19,7 @@ import {
   mapChecklistToCategories,
   matchProcedureTagsForItem,
   buildDosePatchFromItem,
+  buildPreFilledSessionPatch,
 } from "../core/evolution/panelMapping";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
@@ -402,9 +403,19 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
 
   const handleToggleGuided = (next) => {
     setGuidedEnabled(next);
+    let activeItems = guidedItems;
     if (next && guidedItems.length === 0) {
       const plan = readOrExtractStructuredPlan(specialty || "geral", patientId, assessmentId, aiRes);
-      if (plan) setGuidedItems(buildSessionChecklistFromPlan(plan));
+      if (plan) {
+        activeItems = buildSessionChecklistFromPlan(plan);
+        setGuidedItems(activeItems);
+      }
+    }
+    if (next && activeItems.length > 0) {
+      setF((prev) => {
+        const patch = buildPreFilledSessionPatch(activeItems, activeCategories, prev.procedimentos, prev.structuredDetails);
+        return { ...prev, procedimentos: patch.procedimentos, structuredDetails: patch.structuredDetails };
+      });
     }
   };
 

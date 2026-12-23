@@ -57,9 +57,9 @@ import { readOrExtractStructuredPlan } from "../core/ai/aiService";
 import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import {
   mapChecklistToCategories,
-  matchItemToCategories,
   matchProcedureTagsForItem,
   buildDosePatchFromItem,
+  buildPreFilledSessionPatch,
 } from "../core/evolution/panelMapping";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
@@ -413,6 +413,10 @@ export default function Orthopedics({
       if (matchedCats.length > 0) {
         setExpandedCats((prev) => Array.from(new Set([...prev, ...matchedCats])));
       }
+      setDf((prev) => {
+        const patch = buildPreFilledSessionPatch(activeItems, PROCEDIMENTOS_CATEGORIES, prev.procedimentos, prev.structuredDetails);
+        return { ...prev, procedimentos: patch.procedimentos, structuredDetails: patch.structuredDetails };
+      });
     }
   };
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });

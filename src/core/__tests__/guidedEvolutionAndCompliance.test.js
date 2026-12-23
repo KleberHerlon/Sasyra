@@ -300,6 +300,25 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(sd.sets).toBe("3");
     expect(sd.reps).toBe("12");
     expect(sd.load).toBe("2 kg");
+
+    const { buildPreFilledSessionPatch } = await import("../evolution/panelMapping.js");
+    const prefill = buildPreFilledSessionPatch(
+      [
+        { id: "a", name: "Cinesioterapia e Treino de força de manguito", sets: "3", reps: "12", load: "2 kg" },
+        { id: "b", name: "Mobilização articular glenoumeral" },
+        { id: "c", name: "Alongamento global de cadeia anterior" },
+      ],
+      PROCEDIMENTOS_CATEGORIES,
+      [],
+      {}
+    );
+    expect(prefill.procedimentos).toContain("Cinesioterapia");
+    expect(prefill.procedimentos).toContain("Treino de força");
+    expect(prefill.procedimentos).toContain("Mobilização articular");
+    expect(prefill.procedimentos).toContain("Alongamento global");
+    expect(prefill.procedimentos).not.toContain("Hidroterapia");
+    expect(prefill.structuredDetails.exercise).toBe("Cinesioterapia e Treino de força de manguito");
+    expect(prefill.structuredDetails.sets).toBe("3");
   });
 
   it("7) saveAssessment confirma persistência por content_hash se .select().single() falhar após INSERT", async () => {
