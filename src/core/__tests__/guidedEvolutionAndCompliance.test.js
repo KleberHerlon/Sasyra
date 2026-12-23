@@ -333,7 +333,8 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(prefill.procedimentos).toContain("Educação em ergonomia");
     expect(prefill.procedimentos).toContain("Programa domiciliar");
     expect(prefill.procedimentos).not.toContain("Hidroterapia");
-    expect(prefill.structuredDetails.exercicio).toBe("Cinesioterapia isométrica e fortalecimento de manguito rotador e controle escapular");
+    expect(prefill.structuredDetails.exercicio).toContain("Cinesioterapia isométrica e fortalecimento de manguito rotador e controle escapular");
+    expect(prefill.structuredDetails.exercicio).toContain("Exercício ativo-assistido e elevação acima da cabeça");
     expect(prefill.structuredDetails.series).toBe("3");
     expect(prefill.structuredDetails.byCategory["Terapia Manual"].exercicio).toBe("Mobilização articular glenoumeral");
     expect(prefill.structuredDetails.byCategory["Cinesioterapia e Exercícios"].exercicio).not.toContain("Mobilização articular");
@@ -354,6 +355,39 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(procRow?.[1]).toContain("Terapia Manual: Mobilização articular glenoumeral");
     expect(rowsWithCats.some(([k, v]) => k === "Fase atual" && v.includes("Fase 1"))).toBe(true);
     expect(rowsWithCats.some(([k, v]) => k === "Programa domiciliar (freq./dose)" && v.includes("Pendular"))).toBe(true);
+
+    // v36: cláusula composta deve ser fatiada e isolada em at-most-one painel, extraindo dose inline
+    const compound = buildPreFilledSessionPatch(
+      [
+        {
+          id: "c1",
+          name: "Terapia manual Maitland grau II; Cinesioterapia ativa-assistida pendular; Fortalecimento de manguito rotador 3x12 faixa elástica; Alongamento específico de peitoral menor; Educação em dor",
+          status: "feito",
+        },
+      ],
+      PROCEDIMENTOS_CATEGORIES,
+      [],
+      {}
+    );
+    expect(compound.structuredDetails.byCategory["Terapia Manual"].exercicio).toBe("Terapia manual Maitland grau II");
+    expect(compound.structuredDetails.byCategory["Cinesioterapia e Exercícios"].exercicio).toContain("Cinesioterapia ativa-assistida pendular");
+    expect(compound.structuredDetails.byCategory["Cinesioterapia e Exercícios"].exercicio).not.toContain("Maitland");
+    expect(compound.structuredDetails.byCategory["Cinesioterapia e Exercícios"].series).toBe("3");
+    expect(compound.structuredDetails.byCategory["Cinesioterapia e Exercícios"].repeticoes).toBe("12");
+    expect(compound.structuredDetails.byCategory["Cinesioterapia e Exercícios"].carga).toContain("faixa");
+    expect(compound.structuredDetails.byCategory["Alongamento"].exercicio).toBe("Alongamento específico de peitoral menor");
+    expect(compound.structuredDetails.byCategory["Abordagens Cognitivo-Comportamentais"].exercicio).toBe("Educação em dor");
+    expect(compound.structuredDetails.byCategory["Abordagens Cognitivo-Comportamentais"].exercicio).not.toContain("Maitland");
+
+    const dedupRows = buildSessionFieldRows({
+      eva: 4,
+      structuredDetails: {
+        exercicio: "Maitland grau II",
+        manualTecnicaGrauDose: "Maitland grau II",
+      },
+    }, "pt-BR");
+    expect(dedupRows.some(([k]) => k === "Dose realizada")).toBe(false);
+    expect(dedupRows.some(([k, v]) => k === "Terapia manual (técnica/grau/dose)" && v === "Maitland grau II")).toBe(true);
   });
 
   it("7) saveAssessment confirma persistência por content_hash e saveLog preserva baseDb.extra_data", async () => {

@@ -817,8 +817,9 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   }
   if (log.resposta) rows.push([en ? "Response" : "Resposta", en ? translateClinicalTerm(log.resposta, language) : log.resposta]);
 
+  const isManualDupOfDose = d.manualTecnicaGrauDose && d.exercicio && String(d.manualTecnicaGrauDose).trim() === String(d.exercicio).trim();
   const doseParts = [
-    d.exercicio ? sd(d.exercicio) : "",
+    d.exercicio && !isManualDupOfDose ? sd(d.exercicio) : "",
     d.series ? `${d.series} ${en ? "sets" : "séries"}` : "",
     d.repeticoes ? `${d.repeticoes} reps` : "",
     d.carga ? `${d.carga}` : "",

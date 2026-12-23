@@ -95,6 +95,45 @@ export function matchItemToCategories(item, categories = []) {
   return matched;
 }
 
+function splitClinicalClauses(text) {
+  return String(text || "")
+    .split(/[;\n]+|,\s*(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇa-záéíóúâêôãõç]{4,})|\s+\+\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 3);
+}
+
+function pickPrimaryCategoryForClause(clause, categories = []) {
+  const norm = normText(clause);
+  if (!norm) return null;
+  const availableNames = new Set((categories || []).map((c) => c.category));
+  let bestCat = null;
+  let bestScore = 0;
+  for (const rule of CATEGORY_RULES) {
+    if (!availableNames.has(rule.category)) continue;
+    let score = 0;
+    for (const kw of rule.keywords) {
+      if (norm.includes(kw)) score += kw.length >= 7 ? 3 : 2;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestCat = rule.category;
+    }
+  }
+  return bestCat;
+}
+
+function extractInlineDose(clause, item = {}) {
+  const text = String(clause || "");
+  const rxMatch = text.match(/(\d+)\s*[x×]\s*(\d+)/i);
+  const series = item.sets ? String(item.sets) : (rxMatch ? rxMatch[1] : "");
+  const repeticoes = item.reps ? String(item.reps) : (rxMatch ? rxMatch[2] : "");
+  const loadMatch = text.match(/(\d+(?:[.,]\d+)?\s*(?:kg|g|lb)|faixa(?:\s+el[áa]stica)?(?:\s+(?:leve|m[ée]dia|forte))?|theraband)/i);
+  const carga = item.load ? String(item.load) : (loadMatch ? loadMatch[1].trim() : "");
+  const timeMatch = text.match(/(\d+\s*(?:min|seg|s\b))/i);
+  const tempo = item.time ? String(item.time) : (timeMatch ? timeMatch[1].trim() : "");
+  return { series, repeticoes, carga, tempo };
+}
+
 export function mapChecklistToCategories(items = [], categories = []) {
   const matchedSet = new Set();
   for (const it of items || []) {
@@ -168,39 +207,62 @@ export function buildPreFilledSessionPatch(items = [], categories = [], currentP
   const byCategory = { ...(prevSd.byCategory || {}) };
   let primaryExerciseItem = null;
 
+  // Agrupa cláusulas atômicas por categoria única (cada cláusula vai para NO MÁXIMO uma categoria)
+  const clausesByCat = new Map();
+  for (const it of items || []) {
+    if (it.status === "nao_feito") continue;
+    const clauses = splitClinicalClauses(it.name);
+    for (const clause of clauses) {
+      const catName = pickPrimaryCategoryForClause(clause, categories);
+      if (!catName) continue;
+      if (!clausesByCat.has(catName)) clausesByCat.set(catName, []);
+      clausesByCat.get(catName).push({ clause, item: it, dose: extractInlineDose(clause, it) });
+    }
+  }
+
   for (const cat of categories || []) {
-    const catItems = (items || []).filter(
-      (it) => it.status !== "nao_feito" && matchItemToCategories(it, [cat]).length > 0
-    );
-    if (catItems.length === 0) continue;
-    for (const it of catItems) {
-      for (const tag of matchProcedureTagsForItem(it, [cat])) {
+    const entries = clausesByCat.get(cat.category) || [];
+    if (entries.length === 0) continue;
+    for (const entry of entries) {
+      for (const tag of matchProcedureTagsForItem({ name: entry.clause }, [cat])) {
         if (!tags.includes(tag)) tags.push(tag);
       }
     }
-    const first = catItems[0];
+    const first = entries[0];
+    const withDose = (field) => entries.map((e) => e.dose?.[field]).find(Boolean) || "";
     const existingCat = byCategory[cat.category] || {};
     const catPatch = { ...existingCat };
-    if (!catPatch.exercicio) catPatch.exercicio = catItems.map((i) => i.name).filter(Boolean).join(" · ");
-    if (!catPatch.series && first.sets) catPatch.series = String(first.sets);
-    if (!catPatch.repeticoes && first.reps) catPatch.repeticoes = String(first.reps);
-    if (!catPatch.carga && first.load) catPatch.carga = String(first.load);
-    if (!catPatch.tempo && first.time) catPatch.tempo = String(first.time);
-    if (!catPatch.borgAlvo && first.targetIntensity) catPatch.borgAlvo = String(first.targetIntensity);
-    if (!catPatch.borgRealizado && first.realizedIntensity) catPatch.borgRealizado = String(first.realizedIntensity);
+    if (!catPatch.exercicio) catPatch.exercicio = entries.map((e) => e.clause).filter(Boolean).join(" · ");
+    const dSeries = withDose("series");
+    const dReps = withDose("repeticoes");
+    const dCarga = withDose("carga");
+    const dTempo = withDose("tempo");
+    if (!catPatch.series && dSeries) catPatch.series = dSeries;
+    if (!catPatch.repeticoes && dReps) catPatch.repeticoes = dReps;
+    if (!catPatch.carga && dCarga) catPatch.carga = dCarga;
+    if (!catPatch.tempo && dTempo) catPatch.tempo = dTempo;
+    if (!catPatch.borgAlvo && first.item.targetIntensity) catPatch.borgAlvo = String(first.item.targetIntensity);
+    if (!catPatch.borgRealizado && first.item.realizedIntensity) catPatch.borgRealizado = String(first.item.realizedIntensity);
 
     if (cat.category === "Terapia Manual" && !catPatch.manualTecnicaGrauDose) {
-      const dose = [first.sets && first.reps ? `${first.sets}x${first.reps}` : "", first.load, first.time].filter(Boolean).join(" · ");
-      catPatch.manualTecnicaGrauDose = [first.name, dose].filter(Boolean).join(" · ");
+      const dose = [catPatch.series && catPatch.repeticoes ? `${catPatch.series}x${catPatch.repeticoes}` : "", catPatch.carga, catPatch.tempo].filter(Boolean).join(" · ");
+      catPatch.manualTecnicaGrauDose = [first.clause, dose].filter(Boolean).join(" · ");
     }
     if ((cat.category === "Eletroterapia" || cat.category === "Termoterapia") && !catPatch.eletroTermoParametros) {
-      const params = [first.name, first.time, first.load].filter(Boolean).join(" · ");
-      catPatch.eletroTermoParametros = params;
+      catPatch.eletroTermoParametros = [first.clause, catPatch.tempo, catPatch.carga].filter(Boolean).join(" · ");
     }
 
     byCategory[cat.category] = catPatch;
     if (!primaryExerciseItem && (cat.category === "Cinesioterapia e Exercícios" || cat.category === "Fortalecimento Funcional" || cat.category === "Treino de Marcha")) {
-      primaryExerciseItem = first;
+      primaryExerciseItem = {
+        name: catPatch.exercicio,
+        sets: catPatch.series,
+        reps: catPatch.repeticoes,
+        load: catPatch.carga,
+        time: catPatch.tempo,
+        targetIntensity: catPatch.borgAlvo,
+        realizedIntensity: catPatch.borgRealizado,
+      };
     }
   }
 
