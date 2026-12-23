@@ -419,11 +419,11 @@ function PatientList({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 12, color: C.textMuted, display: "flex", gap: 10, flexWrap: "wrap" }}> {p.sexo && <span>{p.sexo}</span>}
-                      {p.dataNasc && <span>Nasc: {formatDateBR(p.dataNasc)}</span>}
-                      {p.profissao && <span>{p.profissao}</span>}
-                      {p.convenio && <span>{p.convenio}</span>}
-                    </div>
+                    {p.telefone && (
+                      <div style={{ fontSize: 12, color: C.textMuted, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        <span>{p.telefone}</span>
+                      </div>
+                    )}
                     <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 6 }}> {(p.assignedModules || ["ortopedica"]).map(mid => (
                         <span key={mid} style={{ background: C.greenBg, borderRadius: 6, padding: "2px 8px", fontSize: 10, fontWeight: 600, color: C.green }}> {MODULE_LABELS[mid] || mid}
                         </span>

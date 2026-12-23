@@ -1276,7 +1276,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 <div style={{width:40,height:40,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:800,color:C.purple,flexShrink:0}}>{p.nome[0]?.toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontWeight:700,fontSize:14,color:C.text,marginBottom:2}}>{p.nome}</div>
-                  <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}>{p.sexo&&<span>{p.sexo}</span>}{p.dataNasc&&<span>Nasc: {formatDateBR(p.dataNasc)}</span>}{p.convenio&&<span>{p.convenio}</span>}</div>
+                  {p.telefone && <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}><span>{p.telefone}</span></div>}
                 </div>
                 <span style={{color:C.purple,fontSize:16}}>→</span>
               </button>

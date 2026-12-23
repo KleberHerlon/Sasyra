@@ -130,7 +130,7 @@ export default function GlobalDashboard({ patient, onBack, canExportFullReport =
             <div style={{ width: 36, height: 36, background: C.greenBg, border: `1px solid ${C.border}`, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700, color: C.green }}> {patient.nome?.[0]?.toUpperCase()}
             </div>
             <div>
-              <span style={{ fontSize: 18, fontWeight: 700 }}>{patient.nome}</span> {patient.dataNasc && <span style={{ fontSize: 12, color: C.textMuted, marginLeft: 10 }}>Nasc: {patient.dataNasc}</span>}
+              <span style={{ fontSize: 18, fontWeight: 700 }}>{patient.nome}</span> {patient.telefone && <span style={{ fontSize: 12, color: C.textMuted, marginLeft: 10 }}>{patient.telefone}</span>}
             </div>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}> {[

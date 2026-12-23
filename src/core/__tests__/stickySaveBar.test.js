@@ -115,4 +115,20 @@ describe("StickySaveBar e proteção de alterações não salvas nos 3 módulos 
     expect(legacyChecklist).toHaveLength(1);
     expect(legacyChecklist[0].name).toBe("Ponte bipodal 3x12");
   });
+
+  it("5) Lista/card/dashboard não duplicam nascimento, sexo, profissão ou convênio fora de Identificação do Paciente", () => {
+    const prodAppSrc = readFileSync(resolve(process.cwd(), "src/ProductionApp.jsx"), "utf8");
+    const cardioSrc = readFileSync(resolve(process.cwd(), "src/screens/CardioRespiratory.jsx"), "utf8");
+    const neuroSrc = readFileSync(resolve(process.cwd(), "src/screens/Neuro.jsx"), "utf8");
+    const dashSrc = readFileSync(resolve(process.cwd(), "src/screens/GlobalDashboard.jsx"), "utf8");
+
+    expect(prodAppSrc).not.toContain("Nasc: {formatDateBR(p.dataNasc)}");
+    expect(cardioSrc).not.toContain("Nasc: {formatDateBR(p.dataNasc)}");
+    expect(neuroSrc).not.toContain("Nasc: {formatDateBR(p.dataNasc)}");
+    expect(dashSrc).not.toContain("Nasc: {patient.dataNasc}");
+
+    // Identificação completa recolhida e editável vive dentro do prontuário
+    expect(cardioSrc).toContain("<PatientIdentification");
+    expect(neuroSrc).toContain("<PatientIdentification");
+  });
 });
