@@ -1096,13 +1096,25 @@ async function fetchAllWithFieldFallback(client, table, extFields, baseFields, u
         .range(from, to)
     );
   } catch (err) {
-    if (!isMissingColumnError(err)) throw err;
+    if (isMissingColumnError(err)) {
+      try {
+        return await fetchAllPages((from, to) =>
+          client
+            .from(table)
+            .select(baseFields)
+            .eq("user_id", userId)
+            .order(orderCol, { ascending: false })
+            .range(from, to)
+        );
+      } catch {
+        // Fallback final sem depender de lista fixa de colunas
+      }
+    }
     return await fetchAllPages((from, to) =>
       client
         .from(table)
-        .select(baseFields)
+        .select("*")
         .eq("user_id", userId)
-        .order(orderCol, { ascending: false })
         .range(from, to)
     );
   }

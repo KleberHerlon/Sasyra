@@ -14,6 +14,7 @@ import {
 import {
   buildCompleteBackupTXT,
   buildCompleteDossierHTML,
+  collectAllClinicalRecordsFromCloud,
 } from "../reports/fullBackupExport.js";
 
 function installMemoryStorage() {
@@ -185,5 +186,44 @@ describe("Portabilidade e Somente Leitura após Cancelamento ou Fim do Trial", (
     expect(txt).toContain("Reavaliação (Delta):");
     expect(txt).toContain("Fotos clínicas: Anexadas com consentimento assinado.");
     expect(txt).not.toMatch(/Intelig[eê]ncia Artificial|Sugest[aã]o de Conduta|IA e COFFITO|selo IA|roteiro|origem:/i);
+  });
+
+  it("4) Exportação completa com trial encerrado coleta paciente em memória mesmo com localStorage vazio e bloqueia toast falso de sucesso", async () => {
+    localStorage.setItem("sasyra_subscription", JSON.stringify({
+      plan: "trial",
+      startDate: new Date(Date.now() - 10 * 86400000).toISOString(),
+      trialEvaluationsUsed: 5,
+    }));
+
+    const bundle = await collectAllClinicalRecordsFromCloud({
+      userId: null,
+      professional: { nome: "Dra. Teste", crefito: "CREFITO-999" },
+      patients: [{ id: 55, nome: "Paciente Fictício Teste Orto 02", assignedModules: ["ortopedica"] }],
+      assessments: [{ id: 501, patientId: 55, date: "2026-12-23", queixa: "Dor ombro", evaMov: 6 }],
+      logs: [{ id: 601, patientId: 55, moduleId: "ortopedica", data: "2026-12-23", eva: 4, evolucao: "Boa resposta", structuredDetails: { dorDurante: "3/10" } }],
+    });
+
+    expect(bundle.totalPatients).toBe(1);
+    expect(bundle.totalAssessments).toBe(1);
+    expect(bundle.totalEvolutions).toBe(1);
+
+    const txt = buildCompleteBackupTXT(bundle);
+    expect(txt).toContain("Paciente Fictício Teste Orto 02");
+    expect(txt).toContain("Dor durante a sessão: 3/10");
+    expect(txt).not.toMatch(/Intelig[eê]ncia Artificial|Sugest[aã]o de Conduta|selo IA|roteiro|origem:/i);
+
+    const html = buildCompleteDossierHTML(bundle);
+    expect(html).toContain("Paciente Fictício Teste Orto 02");
+    expect(html).toContain("Dor durante a sessão:");
+
+    // Toast falso de sucesso nunca dispara quando bloqueado e botões de escrita/IA ficam desabilitados
+    const componentsSrc = readFileSync(resolve(process.cwd(), "src/components.jsx"), "utf8");
+    expect(componentsSrc).toContain("if (isTrialReadOnly())");
+    expect(componentsSrc).toContain("if (res === false) return false;");
+
+    const assessmentSrc = readFileSync(resolve(process.cwd(), "src/Assessment.jsx"), "utf8");
+    expect(assessmentSrc).toContain("disabled={saving || readOnly}");
+    expect(assessmentSrc).toContain("disabled={aiLoad || !queixa || readOnly}");
+    expect(assessmentSrc).toContain("Análise bloqueada (Somente leitura)");
   });
 });

@@ -46,7 +46,7 @@ const ghostBtn = (extra={}) => ({ background:"transparent", color:C.green, borde
 const primaryBtn = (extra={}) => ({ background:"var(--primary)", color:"var(--primaryText)", border:"none", borderRadius:8, padding:"10px 18px", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6, ...extra });
 const cardStyle = (extra={}) => ({ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"20px 22px", marginBottom:14, boxShadow:"var(--shadow-card)", ...extra });
 
-export default function SubscriptionSettings({ onNavigate }) {
+export default function SubscriptionSettings({ onNavigate, patients = null, assessments = null, logs = null, user = null }) {
   const { sub, plan, label, extraUsers, addExtraUser, removeExtraUser, invoices, aiAnalysesUsed, aiLimit, aiRemaining, pctUsed, daysUntilReset, hasQuota, isAvulso, unlockedModules, maxModules, isAllAccess, billingStatus, trialStatus, cancelSubscription, subError, retrySubscription } = useSubscription();
   const moduleLabels = getModuleLabelsMap();
   const { summary: tokenSummary, loading: tokenLoading } = useTokens();
@@ -129,17 +129,20 @@ export default function SubscriptionSettings({ onNavigate }) {
     setExportMsg("Sincronizando 100% dos prontuários da nuvem...");
     try {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
-      const resolvedUserId = data?.session?.user?.id || profProfile.id || null;
+      const resolvedUserId = data?.session?.user?.id || user?.id || profProfile.id || null;
       const cloudBundle = await collectAllClinicalRecordsFromCloud({
         userId: resolvedUserId,
         professional: profProfile,
+        patients,
+        assessments,
+        logs,
       });
       const bundle = downloadCompleteDossierHTML(profProfile, { precomputedBundle: cloudBundle });
       setExportMsg(
-        `Dossiê completo exportado da nuvem (${bundle.totalPatients} paciente(s), ${bundle.totalAssessments || 0} avaliação(ões), ${bundle.totalEvolutions || 0} evolução(ões) · Selo SHA-256 ${formatShortHash(bundle.bundleIntegrityHash, 10)}).`
+        `Dossiê completo exportado (${bundle.totalPatients} paciente(s), ${bundle.totalAssessments || 0} avaliação(ões), ${bundle.totalEvolutions || 0} evolução(ões) · Selo SHA-256 ${formatShortHash(bundle.bundleIntegrityHash, 10)}).`
       );
     } catch {
-      const bundle = downloadCompleteDossierHTML(profProfile);
+      const bundle = downloadCompleteDossierHTML(profProfile, { patients, assessments, logs });
       setExportMsg(`Dossiê exportado (${bundle.totalPatients} paciente(s)). Abra o arquivo HTML baixado e imprima/salve em PDF.`);
     } finally {
       setExportLoading(false);
@@ -153,17 +156,20 @@ export default function SubscriptionSettings({ onNavigate }) {
     setExportMsg("Coletando backup integral LGPD da nuvem...");
     try {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
-      const resolvedUserId = data?.session?.user?.id || profProfile.id || null;
+      const resolvedUserId = data?.session?.user?.id || user?.id || profProfile.id || null;
       const cloudBundle = await collectAllClinicalRecordsFromCloud({
         userId: resolvedUserId,
         professional: profProfile,
+        patients,
+        assessments,
+        logs,
       });
       const bundle = downloadCompleteBackupJSON(profProfile, { precomputedBundle: cloudBundle });
       setExportMsg(
-        `Backup estruturado LGPD exportado (${bundle.totalPatients} paciente(s), ${bundle.totalEvolutions || 0} evolução(ões) · Selo SHA-256 ${formatShortHash(bundle.bundleIntegrityHash, 10)}).`
+        `Backup estruturado LGPD exportado (${bundle.totalPatients} paciente(s), ${bundle.totalAssessments || 0} avaliação(ões), ${bundle.totalEvolutions || 0} evolução(ões) · Selo SHA-256 ${formatShortHash(bundle.bundleIntegrityHash, 10)}).`
       );
     } catch {
-      const bundle = downloadCompleteBackupJSON(profProfile);
+      const bundle = downloadCompleteBackupJSON(profProfile, { patients, assessments, logs });
       setExportMsg(`Backup estruturado LGPD exportado (${bundle.totalPatients} paciente(s)).`);
     } finally {
       setExportLoading(false);
@@ -177,17 +183,20 @@ export default function SubscriptionSettings({ onNavigate }) {
     setExportMsg("Gerando exportação em texto puro do prontuário...");
     try {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: null }));
-      const resolvedUserId = data?.session?.user?.id || profProfile.id || null;
+      const resolvedUserId = data?.session?.user?.id || user?.id || profProfile.id || null;
       const cloudBundle = await collectAllClinicalRecordsFromCloud({
         userId: resolvedUserId,
         professional: profProfile,
+        patients,
+        assessments,
+        logs,
       });
       const bundle = downloadCompleteBackupTXT(profProfile, { precomputedBundle: cloudBundle });
       setExportMsg(
         `Prontuário exportado em texto puro (${bundle.totalPatients} paciente(s), ${bundle.totalAssessments || 0} avaliação(ões), ${bundle.totalEvolutions || 0} evolução(ões)).`
       );
     } catch {
-      const bundle = downloadCompleteBackupTXT(profProfile);
+      const bundle = downloadCompleteBackupTXT(profProfile, { patients, assessments, logs });
       setExportMsg(`Prontuário exportado em texto puro (${bundle.totalPatients} paciente(s)).`);
     } finally {
       setExportLoading(false);

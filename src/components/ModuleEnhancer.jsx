@@ -4,6 +4,7 @@ import { Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES, AudioField } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import { evaluateTrialStatus } from "../core/licensing/moduleEntitlements";
+import { isTrialReadOnly } from "../core/licensing/trialWriteGuard";
 import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
@@ -593,12 +594,13 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
             title="Fotos da Evolução (Antes / Depois) — Opcional"
           />
           <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" onClick={handleSave}
+            <button type="button" onClick={handleSave} disabled={isTrialReadOnly()}
+              title={isTrialReadOnly() ? "Modo somente leitura — consulta e exportação liberadas" : undefined}
               style={{
                 background: colors.accent || colors.green, color: "#fff", border: "none",
                 borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
-                cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-              }}>{editLogId ? "Salvar edição" : `Salvar ${sessionLabel.toLowerCase()}`}</button>
+                cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.5 : 1, fontFamily: colors.font || "'Inter',sans-serif",
+              }}>{isTrialReadOnly() ? "Somente leitura" : (editLogId ? "Salvar edição" : `Salvar ${sessionLabel.toLowerCase()}`)}</button>
             <button type="button" onClick={editLogId ? cancelEditLog : () => setShowForm(false)}
               style={{
                 background: "transparent", border: `1px solid ${colors.border}`,
@@ -908,14 +910,20 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
       </h3>
       <p style={{ fontSize: 11, color: colors.textMuted, margin: "0 0 12px", lineHeight: 1.6 }}> A IA cruzará os dados preenchidos com evidências científicas e gerará hipótese diagnóstica, plano de tratamento e prognóstico.
       </p>
-      <button type="button" onClick={handleRun} disabled={isGenerating}
+      <button type="button" onClick={() => { if (!isTrialReadOnly()) handleRun(); }} disabled={isGenerating || isTrialReadOnly()}
+        title={isTrialReadOnly() ? "Análise nova bloqueada no modo somente leitura (sem cobrança)" : undefined}
         style={{
           background: colors.accent || colors.green, color: "#fff", border: "none",
           borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
-          cursor: isGenerating ? "wait" : "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          opacity: isGenerating ? 0.6 : 1,
-        }}> {isGenerating ? (<><Loader2 size={14} strokeWidth={2} style={{ animation: "sasyra-spin 1s linear infinite" }} /> Gerando análise…</>) : " Gerar análise"}
-      </button> {isGenerating && (
+          cursor: isGenerating ? "wait" : (isTrialReadOnly() ? "not-allowed" : "pointer"), fontFamily: colors.font || "'Inter',sans-serif",
+          opacity: isGenerating || isTrialReadOnly() ? 0.5 : 1,
+        }}> {isGenerating ? (<><Loader2 size={14} strokeWidth={2} style={{ animation: "sasyra-spin 1s linear infinite" }} /> Gerando análise…</>) : (isTrialReadOnly() ? "Análise bloqueada (Somente leitura)" : " Gerar análise")}
+      </button>
+      {isTrialReadOnly() && (
+        <div style={{ marginTop: 8, fontSize: 11.5, color: "#DC2626", fontWeight: 600 }}>
+          Modo somente leitura — nova análise bloqueada (sem cobrança). Consulta e exportação seguem liberadas.
+        </div>
+      )} {isGenerating && (
         <div style={{ marginTop: 14, background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <Loader2 size={20} strokeWidth={2} style={{ color: colors.accent || colors.green, animation: "sasyra-spin 1s linear infinite", flexShrink: 0 }} />
           <div>

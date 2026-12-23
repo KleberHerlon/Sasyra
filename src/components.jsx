@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useLayoutEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import {
   AlertTriangle,
   ArrowRight,
@@ -1381,13 +1382,24 @@ export function useSaveFeedback() {
   const toastTimer = useRef(null);
 
   const run = useCallback(async (saveFn) => {
-    if (saving) return;
+    if (saving) return false;
+    if (isTrialReadOnly()) {
+      notifyTrialReadOnlyBlocked();
+      return false;
+    }
     setSaving(true);
     try {
-      await saveFn();
+      const res = await saveFn();
+      if (res === false) return false;
       setToast({ ok: true, text: "Alterações salvas com sucesso!" });
-    } catch {
+      return res;
+    } catch (err) {
+      if (err?.code === "TRIAL_READ_ONLY") {
+        notifyTrialReadOnlyBlocked();
+        return false;
+      }
       setToast({ ok: false, text: "Não foi possível salvar. Verifique sua conexão e tente novamente." });
+      return false;
     } finally {
       setSaving(false);
       if (toastTimer.current) clearTimeout(toastTimer.current);

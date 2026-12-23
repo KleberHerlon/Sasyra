@@ -1654,11 +1654,15 @@ export default function Orthopedics({
 
             {editLogId ? (
               <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-                <button onClick={addLog} style={primaryBtn()}>Salvar edição</button>
+                <button onClick={addLog} disabled={isTrialReadOnly()} style={{ ...primaryBtn(), opacity: isTrialReadOnly() ? 0.5 : 1, cursor: isTrialReadOnly() ? "not-allowed" : "pointer" }}>
+                  {isTrialReadOnly() ? "Somente leitura" : "Salvar edição"}
+                </button>
                 <button onClick={cancelEditLog} style={{ ...primaryBtn({ background: "transparent", color: C.textMuted, border: `1px solid ${C.border}` }) }}>Cancelar</button>
               </div>
             ) : (
-              <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
+              <button onClick={addLog} disabled={isTrialReadOnly()} title={isTrialReadOnly() ? "Modo somente leitura — consulta e exportação liberadas" : undefined} style={{ ...primaryBtn(), opacity: isTrialReadOnly() ? 0.5 : 1, cursor: isTrialReadOnly() ? "not-allowed" : "pointer" }}>
+                {isTrialReadOnly() ? "Somente leitura (Assine para evoluir)" : "+ Salvar sessão"}
+              </button>
             )}
           </Section> {currentLogs.length > 0 && (
             <Section title={`Histórico — ${sessaoLabel(currentLogs.length)}`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map((log, idx) => {
@@ -2092,7 +2096,7 @@ export default function Orthopedics({
                 <Download size={15} strokeWidth={1.75} /> {en ? "Export .txt" : "Exportar .txt"}
               </button>
               {!canExportFullReport && (
-                <button type="button" onClick={() => downloadCompleteDossierHTML(user)} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <button type="button" onClick={() => downloadCompleteDossierHTML(user, { patients: pt?.nome ? [pt] : [], assessments: assessmentHistory, logs })} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <Download size={15} strokeWidth={1.75} /> {en ? "Export Complete Record (HTML/PDF)" : "Baixar Prontuário Completo (PDF/HTML)"}
                 </button>
               )}

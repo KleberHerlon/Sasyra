@@ -79,7 +79,16 @@ export function collectAllClinicalRecords({
     const pid = patient.id || patient.nome;
     const unified = getUnifiedPatientRecord(patient);
     const orthoAssessments = rawAssessments.filter((a) => String(a.patientId) === String(pid));
-    const orthoLogs = rawLogs.filter((l) => String(l.patientId) === String(pid));
+    const unifiedLogs = (unified?.specialties || []).flatMap((s) =>
+      (s.logs || []).map((l) => ({ ...l, moduleId: l.moduleId || s.moduleId }))
+    );
+    const orthoLogs = dedupeByKey(
+      [
+        ...rawLogs.filter((l) => String(l.patientId) === String(pid)),
+        ...unifiedLogs,
+      ],
+      (l) => String(l.contentHash || l.id || `${l.moduleId || ""}:${l.recordedAt || l.data || ""}:${l.evolucao || ""}`)
+    );
     return {
       patient,
       unified,
@@ -91,7 +100,10 @@ export function collectAllClinicalRecords({
     };
   });
 
-  const totalAssessments = records.reduce((s, r) => s + (r.orthoAssessments?.length || 0), 0);
+  const totalAssessments = records.reduce(
+    (s, r) => s + (r.orthoAssessments?.length || 0) + ((r.unified?.specialties || []).filter((sp) => sp.assessment && Object.keys(sp.assessment).length > 0).length),
+    0
+  );
   const totalEvolutions = records.reduce((s, r) => s + (r.orthoLogs?.length || 0), 0);
 
   const bundle = {
@@ -129,6 +141,9 @@ export async function collectAllClinicalRecordsFromCloud({
   userId = null,
   professional = null,
   fetchCloudFn = fetchAllCloudClinicalData,
+  patients = null,
+  assessments = null,
+  logs = null,
 } = {}) {
   const storedAuth = safeReadJSON("sasyra_auth_user", {}) || {};
   const resolvedUserId = userId || professional?.id || storedAuth?.id || null;
@@ -137,9 +152,19 @@ export async function collectAllClinicalRecordsFromCloud({
     ? await fetchCloudFn(resolvedUserId).catch(() => null)
     : null;
 
-  const localPatients = safeReadJSON("sasyra_patients", []) || [];
-  const localAssessments = safeReadJSON("sasyra_assessments", []) || [];
-  const localLogs = safeReadJSON("sasyra_logs", []) || [];
+  const lsPatients = safeReadJSON("sasyra_patients", []) || [];
+  const lsAssessments = safeReadJSON("sasyra_assessments", []) || [];
+  const lsLogs = safeReadJSON("sasyra_logs", []) || [];
+
+  const localPatients = mergePatientLists(lsPatients, Array.isArray(patients) ? patients : []);
+  const localAssessments = dedupeByKey(
+    [...lsAssessments, ...(Array.isArray(assessments) ? assessments : [])],
+    (a) => String(a.contentHash || a.id || `${a.patientId}:${a.data || a.date}:${a.queixa || ""}`)
+  );
+  const localLogs = dedupeByKey(
+    [...lsLogs, ...(Array.isArray(logs) ? logs : [])],
+    (l) => String(l.contentHash || l.id || `${l.patientId}:${l.moduleId || "ortopedica"}:${l.recordedAt || l.data || ""}`)
+  );
 
   const prof = {
     nome: professional?.nome || cloud?.profile?.nome || storedAuth?.nome || "Fisioterapeuta Responsável",
@@ -156,6 +181,16 @@ export async function collectAllClinicalRecordsFromCloud({
     [...(cloud?.logs || []), ...localLogs],
     (l) => String(l.contentHash || l.id || `${l.patientId}:${l.moduleId || "ortopedica"}:${l.recordedAt || l.data || ""}`)
   );
+
+  // Garante que pacientes com avaliações/logs não fiquem de fora mesmo se a lista de pacientes estiver incompleta
+  const knownIds = new Set(mergedPatients.map((p) => String(p.id || p.nome)));
+  for (const item of [...mergedAssessments, ...mergedLogs]) {
+    const pid = item?.patientId;
+    if (pid != null && !knownIds.has(String(pid))) {
+      knownIds.add(String(pid));
+      mergedPatients.push({ id: pid, nome: item.patientName || `Paciente ${pid}` });
+    }
+  }
 
   const cloudModuleRows = Array.isArray(cloud?.moduleData) ? cloud.moduleData : [];
   const cloudAiRows = Array.isArray(cloud?.aiAnalyses) ? cloud.aiAnalyses : [];
@@ -180,10 +215,14 @@ export async function collectAllClinicalRecordsFromCloud({
         }))
       );
 
+    const unifiedLogs = (unified?.specialties || []).flatMap((s) =>
+      (s.logs || []).map((l) => ({ ...l, moduleId: l.moduleId || s.moduleId }))
+    );
     const orthoLogs = dedupeByKey(
       [
         ...mergedLogs.filter((l) => String(l.patientId) === pidStr),
         ...ehrLogsFromCloud,
+        ...unifiedLogs,
       ],
       (l) => String(l.contentHash || l.id || `${l.moduleId || ""}:${l.recordedAt || l.data || ""}:${l.evolucao || ""}`)
     ).sort((a, b) => String(b.recordedAt || b.data || b.date || "").localeCompare(String(a.recordedAt || a.data || a.date || "")));
@@ -211,7 +250,11 @@ export async function collectAllClinicalRecordsFromCloud({
   });
 
   const totalAssessments = records.reduce(
-    (sum, r) => sum + (r.orthoAssessments?.length || 0) + (r.moduleRecords?.length || 0),
+    (sum, r) =>
+      sum +
+      (r.orthoAssessments?.length || 0) +
+      (r.moduleRecords?.length || 0) +
+      ((r.unified?.specialties || []).filter((sp) => sp.assessment && Object.keys(sp.assessment).length > 0).length),
     0
   );
   const totalEvolutions = records.reduce((sum, r) => sum + (r.orthoLogs?.length || 0), 0);
@@ -465,6 +508,8 @@ function triggerFileDownload(content, filename, mimeType) {
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  a.rel = "noopener";
+  a.style.display = "none";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

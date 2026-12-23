@@ -32,6 +32,7 @@ import { useSemanticScanner } from "./hooks/useSemanticScanner";
 import { detectCaraterDorChips } from "./utils/clinicalDetection";
 import { formatDateBR } from "./core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
+import { isTrialReadOnly } from "./core/licensing/trialWriteGuard";
 
 function loadConvenioValores() {
   try { const d = localStorage.getItem("sasyra_convenio_valores"); return d ? JSON.parse(d) : {}; } catch { return {}; }
@@ -224,7 +225,8 @@ export default function Assessment({
   const aiDone = Boolean(aiRes && aiRes !== "Carregando...");
 
   const { saving, toast, run: runSave } = useSaveFeedback();
-  const handleSaveClick = () => runSave(async () => { saveAssessment(); });
+  const readOnly = isTrialReadOnly();
+  const handleSaveClick = () => runSave(async () => saveAssessment());
 
   // Chave canônica de cada código CIF (mesma usada pelo bloco "identificados
   // automaticamente") para sincronizar a seleção entre os dois blocos.
@@ -251,10 +253,10 @@ export default function Assessment({
               </option>
             ))}
           </select>
-          <button onClick={handleSaveClick} disabled={saving} style={{ ...primaryBtn({ padding:"8px 16px", fontSize:12 }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}>
-            <Save size={14} strokeWidth={1.75} /> {saving ? "Salvando..." : t("moduleData.ortopedica.fields.saveAssessment")}
+          <button onClick={handleSaveClick} disabled={saving || readOnly} title={readOnly ? "Modo somente leitura — consulta e exportação liberadas" : undefined} style={{ ...primaryBtn({ padding:"8px 16px", fontSize:12 }), opacity: saving || readOnly ? 0.5 : 1, cursor: saving ? "wait" : (readOnly ? "not-allowed" : "pointer") }}>
+            <Save size={14} strokeWidth={1.75} /> {saving ? "Salvando..." : (readOnly ? "Somente leitura" : t("moduleData.ortopedica.fields.saveAssessment"))}
           </button>
-          <button onClick={resetAssessment} style={{ background:"transparent", color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:F, display:"inline-flex", alignItems:"center", gap:6 }}>
+          <button onClick={resetAssessment} disabled={readOnly} style={{ background:"transparent", color:C.amber, border:`1px solid ${C.amber}40`, borderRadius:8, padding:"8px 16px", fontSize:12, fontWeight:600, cursor: readOnly ? "not-allowed" : "pointer", opacity: readOnly ? 0.5 : 1, fontFamily:F, display:"inline-flex", alignItems:"center", gap:6 }}>
             <RotateCcw size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.newAssessment")}
           </button>
         </div> {patientAssessments.length > 0 && (
@@ -941,13 +943,19 @@ export default function Assessment({
         <div style={{ display: "flex", flexDirection:"column", gap:8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <button onClick={() => {
+              if (readOnly) return;
               if (aiRemaining <= 0 && !canUseFeature?.("ai")) {
                 if (plan === "trial") { onUpgrade?.(); return; }
                 runAI(true); return;
               }
               runAI();
-            }} disabled={aiLoad || !queixa} style={{ ...primaryBtn(), opacity: aiLoad || !queixa ? 0.45 : 1 }}> {aiLoad ? <><Sparkles size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.analyzingAI")}</> : <><Search size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.generateAI")}</>}
+            }} disabled={aiLoad || !queixa || readOnly} title={readOnly ? "Análise nova bloqueada no modo somente leitura (sem cobrança)" : undefined} style={{ ...primaryBtn(), opacity: aiLoad || !queixa || readOnly ? 0.45 : 1, cursor: readOnly ? "not-allowed" : "pointer" }}> {aiLoad ? <><Sparkles size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.analyzingAI")}</> : <><Search size={14} strokeWidth={1.75} /> {readOnly ? "Análise bloqueada (Somente leitura)" : t("moduleData.ortopedica.fields.generateAI")}</>}
             </button>
+            {readOnly && (
+              <span style={{ fontSize: 11, color: C.red, background: C.redBg, border: `1px solid ${C.red}40`, borderRadius: 6, padding: "4px 10px", fontWeight: 600 }}>
+                Modo somente leitura — nova análise bloqueada (sem cobrança). Consulta e exportação seguem liberadas.
+              </span>
+            )}
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}> {progSteps.filter(s => !s.done).map(s => (
                 <span key={s.key} style={{ fontSize: 10, color: C.amber, background: C.amberBg, border: `1px solid ${C.amber}30`, borderRadius: 6, padding: "2px 8px" }}>Falta: {s.label}</span>
               ))}

@@ -318,8 +318,19 @@ function PatientList({
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <HelpTips moduleId="default" />
-            <button onClick={() => setShowForm(!showForm)} style={primaryBtn({ padding: "9px 16px", fontSize: 13 })}> {!showForm && <Plus size={15} strokeWidth={2} />}
-              {showForm ? "Cancelar" : "Novo Paciente"}
+            <button
+              onClick={() => {
+                if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; }
+                setShowForm(!showForm);
+              }}
+              disabled={isTrialReadOnly() && !showForm}
+              title={isTrialReadOnly() ? "Modo somente leitura — assine um plano para cadastrar novos pacientes" : undefined}
+              style={{
+                ...primaryBtn({ padding: "9px 16px", fontSize: 13 }),
+                ...(isTrialReadOnly() && !showForm ? { opacity: 0.5, cursor: "not-allowed" } : {}),
+              }}
+            > {!showForm && <Plus size={15} strokeWidth={2} />}
+              {showForm ? "Cancelar" : (isTrialReadOnly() ? "Novo Paciente (Somente leitura)" : "Novo Paciente")}
             </button>
           </div>
         </div>
@@ -1521,7 +1532,7 @@ export default function Sasyra() {
   // ── Module picker (com trava no 3º módulo para All Access) ──
   if (module === "fisioterapia" && !subModule) {
     if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} patients={patients} assessments={assessmentHistory} logs={logs} user={user} /></Suspense></ErrorBoundary>;
     if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "integrations") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Integrations onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
@@ -1590,7 +1601,7 @@ export default function Sasyra() {
   // ── Módulos plug-and-play (data-driven via moduleRegistry + lazy loading) ──
   if (module === "fisioterapia" && subModule && subModule !== "ortopedica") {
     if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} patients={patients} assessments={assessmentHistory} logs={logs} user={user} /></Suspense></ErrorBoundary>;
     if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "integrations") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Integrations onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
