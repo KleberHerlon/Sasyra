@@ -391,6 +391,14 @@ export default function Orthopedics({
       const kept = currentProcs.filter((p) => !prevAutoTags.has(p) || activeTags.has(p));
       const mergedProcs = Array.from(new Set([...kept, ...activeTags]));
       const nextSd = patchSource ? buildDosePatchFromItem(patchSource, prev.structuredDetails) : prev.structuredDetails;
+      if (patchSource?.load && nextSd) {
+        const hasUnit = (v) => /[a-zA-Z%]/.test(String(v || ""));
+        const syncedLoad = hasUnit(patchSource.load) || !nextSd.carga ? String(patchSource.load) : nextSd.carga;
+        const nextByCat = nextSd.byCategory?.["Cinesioterapia e Exercícios"]
+          ? { ...nextSd.byCategory, "Cinesioterapia e Exercícios": { ...nextSd.byCategory["Cinesioterapia e Exercícios"], carga: syncedLoad } }
+          : nextSd.byCategory;
+        return { ...prev, procedimentos: mergedProcs, structuredDetails: { ...nextSd, carga: syncedLoad, ...(nextByCat ? { byCategory: nextByCat } : {}) } };
+      }
       return { ...prev, procedimentos: mergedProcs, structuredDetails: nextSd };
     });
   };
@@ -1134,8 +1142,24 @@ export default function Orthopedics({
   const startEditLog = (log) => {
     setEditingLog(log);
     setEditLogId(log.id);
-    const nextSd = log.structuredDetails && typeof log.structuredDetails === "object" ? log.structuredDetails : {};
+    const rawSd = log.structuredDetails && typeof log.structuredDetails === "object" ? log.structuredDetails : {};
     const nextChecklist = Array.isArray(log.guidedChecklist) ? log.guidedChecklist : [];
+    const cinesioCat = rawSd.byCategory?.["Cinesioterapia e Exercícios"] || {};
+    const checklistLoad = nextChecklist.find((it) => it?.load)?.load || "";
+    const pickBestCarga = (...vals) => {
+      const nonEmpty = vals.map((v) => String(v || "").trim()).filter(Boolean);
+      return nonEmpty.find((v) => /[a-zA-Z%]/.test(v)) || nonEmpty[0] || "";
+    };
+    const bestCarga = pickBestCarga(rawSd.carga, cinesioCat.carga, checklistLoad);
+    const nextSd = bestCarga
+      ? {
+          ...rawSd,
+          carga: bestCarga,
+          ...(rawSd.byCategory?.["Cinesioterapia e Exercícios"]
+            ? { byCategory: { ...rawSd.byCategory, "Cinesioterapia e Exercícios": { ...cinesioCat, carga: bestCarga } } }
+            : {}),
+        }
+      : rawSd;
     const nextPhotos = log.photos && typeof log.photos === "object" ? log.photos : {};
     setGuidedItems(nextChecklist);
     setGuidedEnabled(nextChecklist.length > 0);
@@ -1779,7 +1803,8 @@ export default function Orthopedics({
                 const isSuggestedCat = guidedEnabled && guidedCategories.includes(cat.category);
                 const sd = df.structuredDetails || {};
                 const catSd = (sd.byCategory && sd.byCategory[cat.category]) || {};
-                const updateCatSd = (k, val) => setDf(f => {
+                const updateCatSd = (k, val) => {
+                  setDf(f => {
                   const prevSd = f.structuredDetails || {};
                   const prevByCat = prevSd.byCategory || {};
                   const nextCat = { ...(prevByCat[cat.category] || {}), [k]: val };
@@ -1791,6 +1816,14 @@ export default function Orthopedics({
                   }
                   return { ...f, structuredDetails: { ...prevSd, ...topSync, byCategory: { ...prevByCat, [cat.category]: nextCat } } };
                 });
+                if (cat.category === "Cinesioterapia e Exercícios" && k === "carga") {
+                  setGuidedItems((prev) => {
+                    const idx = prev.findIndex((it) => it.status === "feito" || it.status === "adaptado");
+                    if (idx < 0) return prev;
+                    return prev.map((it, i) => (i === idx ? { ...it, load: val } : it));
+                  });
+                }
+              };
                 return (
                   <div key={cat.category} style={{ marginBottom: 6 }}>
                     <div onClick={() => setExpandedCats(p => open ? p.filter(x => x !== cat.category) : [...p, cat.category])}
@@ -1867,7 +1900,32 @@ export default function Orthopedics({
             <EvolutionStructuredFields
               moduleId="ortopedica"
               value={df.structuredDetails}
-              onChange={(sd) => setDf(f => ({ ...f, structuredDetails: sd }))}
+              onChange={(sd) => {
+                setDf((f) => {
+                  const prevCarga = f.structuredDetails?.carga;
+                  const nextCarga = sd?.carga;
+                  if (nextCarga !== prevCarga && sd?.byCategory?.["Cinesioterapia e Exercícios"]) {
+                    return {
+                      ...f,
+                      structuredDetails: {
+                        ...sd,
+                        byCategory: {
+                          ...sd.byCategory,
+                          "Cinesioterapia e Exercícios": { ...sd.byCategory["Cinesioterapia e Exercícios"], carga: nextCarga || "" },
+                        },
+                      },
+                    };
+                  }
+                  return { ...f, structuredDetails: sd };
+                });
+                if (sd?.carga !== df.structuredDetails?.carga) {
+                  setGuidedItems((prev) => {
+                    const idx = prev.findIndex((it) => it.status === "feito" || it.status === "adaptado");
+                    if (idx < 0) return prev;
+                    return prev.map((it, i) => (i === idx ? { ...it, load: sd?.carga || "" } : it));
+                  });
+                }
+              }}
               baselineAssessment={{ evaMov, scales: assessmentScales }}
               previousLog={currentLogs?.[currentLogs.length - 1] || null}
               currentLogSnapshot={df}

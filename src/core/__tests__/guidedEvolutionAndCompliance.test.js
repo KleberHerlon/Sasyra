@@ -452,5 +452,33 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(getBorgOption("3")?.color).toBe("#CA8A04");
     expect(getBorgOption("5")?.color).toBe("#EA580C");
     expect(getBorgOption("9")?.color).toBe("#B91C1C");
+
+    // 4) Selo IA legado (Orto ai_analyses sem assessment, Cardio module_data e Neuro legado) + carga "1kg"
+    const { hasAnySavedAIAnalysis } = await import("../ai/aiService.js");
+    const cloudPresence = {
+      "30": { modules: ["ortopedica"], any: true }, // Mariana S. (0 assessments, 1 ai_analysis)
+      "22": { modules: ["cardio"], any: true }, // Cardio legado
+      "21": { modules: ["ehr_neurologica"], any: true }, // Neuro
+    };
+    expect(hasAnySavedAIAnalysis("ortopedica", 30, { cloudPresence })).toBe(true);
+    expect(hasAnySavedAIAnalysis("ortopedica", 999, { cloudPresence })).toBe(false);
+    expect(hasAnySavedAIAnalysis("cardioRespiratoria", 22, { cloudPresence })).toBe(true);
+    expect(hasAnySavedAIAnalysis("neurologica", 21, { cloudPresence })).toBe(true);
+
+    const legacyStorage = {
+      getItem: (k) => (k === "sasyra_ai_analysis:ortopedica:legacy1"
+        ? JSON.stringify({ schemaVersion: 1, text: "Hipótese Diagnóstica Funcional: impacto subacromial." })
+        : k === "sasyra_ehr:cardioRespiratoria:c1"
+          ? JSON.stringify({ aiRes: "Análise Cardio antiga" })
+          : null),
+      length: 0,
+      key: () => null,
+    };
+    expect(hasAnySavedAIAnalysis("ortopedica", "legacy1", { storage: legacyStorage })).toBe(true);
+    expect(hasAnySavedAIAnalysis("cardioRespiratoria", "c1", { storage: legacyStorage })).toBe(true);
+    expect(hasAnySavedAIAnalysis("neurologica", "none1", { storage: legacyStorage })).toBe(false);
+
+    const sd1kg = buildDosePatchFromItem({ name: "Rotação externa", load: "1kg" }, {});
+    expect(sd1kg.carga).toBe("1kg");
   });
 });

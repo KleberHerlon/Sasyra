@@ -4,7 +4,7 @@ import { formatDateBR, formatDecimalBR, formatScaleScore, isEnglishLang, todayBR
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { deduplicatePatientsForDisplay } from "../data/moduleAssignment";
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
-import { readSavedAIAnalysis } from "../core/ai/aiService";
+import { hasAnySavedAIAnalysis, readSavedAIAnalysis } from "../core/ai/aiService";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import BorgSelect from "../components/BorgSelect";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
@@ -201,7 +201,7 @@ function generateCIFCardio({ evaMov, sintomas, limitacoes }) {
   return result;
 }
 
-export default function CardioRespiratory({ user, student, students, allPatients, currentModuleId, onSelectStudent, onAddStudent, onUpdateStudent, onDeleteStudent, onUpdateStudentById, plan, onAgenda, onFinanceiro, onSubscription, planLabel, canExportFullReport = true, onPaywallExport }) {
+export default function CardioRespiratory({ user, student, students, allPatients, currentModuleId, onSelectStudent, onAddStudent, onUpdateStudent, onDeleteStudent, onUpdateStudentById, plan, cloudAiPresence = null, onAgenda, onFinanceiro, onSubscription, planLabel, canExportFullReport = true, onPaywallExport }) {
   const { i18n } = useTranslation();
   const language = i18n?.language || "pt-BR";
   const en = isEnglishLang(language);
@@ -693,7 +693,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     <span>{p.nome}</span>
-                    {Boolean(readSavedAIAnalysis("cardioRespiratoria", p.id || p.nome, "cardio")) && (
+                    {hasAnySavedAIAnalysis("cardioRespiratoria", p.id || p.nome, { cloudPresence: cloudAiPresence, legacyKeys: [`sasyra_cardio_${p.id || p.nome}`, `cardio_${p.id || p.nome}`] }) && (
                       <span title="Avaliação com IA gerada" aria-label="Avaliação com IA gerada" style={{ display:"inline-flex", alignItems:"center", fontSize:10, fontWeight:700, color:"#0F766E", background:"rgba(15, 118, 110, 0.1)", border:"1px solid rgba(15, 118, 110, 0.28)", borderRadius:999, padding:"1px 7px", letterSpacing:"0.03em" }}>IA</span>
                     )}
                   </div>

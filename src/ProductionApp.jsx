@@ -37,7 +37,8 @@ import { ModuleActivateConfirmModal, ManageModulesModal } from "./components/Mod
 import LanguageSwitcher from "./components/LanguageSwitcher";
 import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
-import { clearCache } from "./data/supabaseService";
+import { clearCache, fetchAiPresenceMap } from "./data/supabaseService";
+import { hasAnySavedAIAnalysis } from "./core/ai/aiService";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
 import { TRIAL_READ_ONLY_EVENT, isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
@@ -175,7 +176,7 @@ const PROF_LABELS = { fisio: "Fisioterapeuta" };
 
 function PatientList({
   patients, onSelect, onAdd, onLogout, onAgenda, onViewChange, onSupport,
-  user, assessmentHistory, onDelete, onDashboard, plan, theme,
+  user, assessmentHistory, cloudAiPresence, onDelete, onDashboard, plan, theme,
   onToggleTheme, noHeader, onUpdatePatientById,
 }) {
   const { t } = useTranslation();
@@ -410,7 +411,7 @@ function PatientList({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 14, color: C.text, marginBottom: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <span>{p.nome}</span>
-                      {Boolean(aiAnalyses[pid] || (assessmentHistory || []).some((a) => String(a?.patientId) === String(pid) && a?.aiRes)) && (
+                      {hasAnySavedAIAnalysis("ortopedica", pid, { assessmentHistory, cloudPresence: cloudAiPresence }) && (
                         <span
                           title="Avaliação com IA gerada"
                           aria-label="Avaliação com IA gerada"
@@ -1190,6 +1191,11 @@ export default function Sasyra() {
   const { patients: supabasePatients, addPatient: persistNewPatient, updatePatient: persistUpdatedPatient, deletePatient: persistArchivePatient } = useSupabasePatients(userId);
   const { assessments: supabaseAssessments, addAssessment: persistNewAssessment } = useSupabaseAssessments(userId);
   const { logs: supabaseLogs, addLog: persistNewLog } = useSupabaseLogs(userId);
+  const [cloudAiPresence, setCloudAiPresence] = useState({});
+  useEffect(() => {
+    if (!userId) { setCloudAiPresence({}); return; }
+    fetchAiPresenceMap(userId).then(setCloudAiPresence).catch(() => {});
+  }, [userId]);
 
   const [patients, setPatients] = useState(() => { try { const d = localStorage.getItem("sasyra_patients"); return d ? JSON.parse(d) : []; } catch { return []; } });
   const [patientView, setPatientViewState] = useState(true);
@@ -1658,6 +1664,7 @@ export default function Sasyra() {
                 onDeleteStudent={deletePatient}
                 onUpdateStudentById={updatePatientById}
                 plan={plan}
+                cloudAiPresence={cloudAiPresence}
                 onUpgrade={() => { setAppView("plans"); }}
                 canUseFeature={canUseFeature}
                 tryFeature={tryFeature}
@@ -1717,6 +1724,7 @@ export default function Sasyra() {
           onSupport={() => setSupportOpen(true)}
           user={user}
           assessmentHistory={assessmentHistory}
+          cloudAiPresence={cloudAiPresence}
           onDelete={deletePatient}
           onDashboard={goToDashboard}
           plan={plan}
@@ -1790,6 +1798,7 @@ export default function Sasyra() {
             tab={tab}
             setTab={setTab}
             assessmentHistory={assessmentHistory}
+          cloudAiPresence={cloudAiPresence}
             setAssessmentHistory={setAssessmentHistory}
             logs={logs}
             setLogs={setLogs}
