@@ -48,7 +48,7 @@ import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } fr
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
 import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "../components/BeforeAfterPhotosSection";
@@ -1033,7 +1033,7 @@ export default function Orthopedics({
     a.href = url;
     a.download = `SASYRA_Relatorio_${safeText(pt?.nome, "paciente")}_${new Date().toISOString().slice(0, 10)}.txt`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const isMobile = useMediaQuery("(max-width:767px)");
@@ -2033,12 +2033,17 @@ export default function Orthopedics({
 
               {currentLogs.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(currentLogs.length, lang)}</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx) => {
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(currentLogs.length, lang)}</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx, arr) => {
                     const sessaoNum = currentLogs.length - revIdx;
-                    const procs = Array.isArray(l?.procedimentos) ? l.procedimentos.filter(Boolean) : [];
-                    const scales = (Array.isArray(l?.sessionScales) && l.sessionScales.length > 0) ? l.sessionScales : (l?.escalaData ? [l.escalaData] : []);
-                    const adms = Array.isArray(l?.adms) ? l.adms.filter(a => a?.value) : [];
-                    const mrcs = Array.isArray(l?.mrcs) ? l.mrcs.filter(m => m?.value) : [];
+                    const prevLog = arr[revIdx + 1] || null;
+                    const structuredRows = buildSessionFieldRows(
+                      l,
+                      lang,
+                      null,
+                      "ortopedica",
+                      { evaMov, scales: assessmentScales },
+                      prevLog
+                    );
                     const retif = Array.isArray(l?.retificacoes) ? l.retificacoes : [];
                     return (
                     <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 12 }}>
@@ -2046,17 +2051,11 @@ export default function Orthopedics({
                       {l.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime()) && (
                         <div style={{ fontSize: 10, color: "#94A3B8", marginBottom: 4 }}>{en ? "Recorded on" : "Registrado em"} {new Date(l.recordedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}{l.recordedBy?.nome ? ` · ${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}` : ""}</div>
                       )}
-                      {procs.length > 0 && (
-                        <div style={{ fontSize: 11, color: "#374151", marginBottom: 3 }}><strong>{en ? "Procedures" : "Condutas / Procedimentos"}:</strong> {procs.join(", ")}</div>
-                      )}
-                      {l.pa && <div style={{ fontSize: 11, color: "#374151", marginBottom: 3 }}><strong>{en ? "Vital signs" : "Sinais vitais"}:</strong> {en ? "BP" : "P.A."} {l.pa}</div>}
-                      {adms.length > 0 && <div style={{ fontSize: 11, color: "#2563EB", marginBottom: 3 }}><strong>{en ? "Goniometry" : "Goniometria"}:</strong> {adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")}</div>}
-                      {mrcs.length > 0 && <div style={{ fontSize: 11, color: "#7C3AED", marginBottom: 3 }}><strong>{en ? "Strength (MRC)" : "Força (MRC)"}:</strong> {mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")}</div>}
-                      {scales.length > 0 && (
-                        <div style={{ fontSize: 11, color: "#6B46C1", marginBottom: 3 }}><strong>{en ? "Applied scales" : "Escalas aplicadas"}:</strong> {scales.map(s => `${s.shortName || s.scaleName}: ${formatScaleScore(s)}${resolveScaleInterpretation(s, lang) ? ` (${resolveScaleInterpretation(s, lang)})` : ""}`).join(" · ")}</div>
-                      )}
-                      {l.evolucao && <div style={{ fontSize: 12, color: "#374151", margin: "3px 0" }}>{l.evolucao}</div>}
-                      {l.metas && <div style={{ fontSize: 11, color: "#7C8FA6", marginTop: 3 }}>→ {en ? "Next" : "Próxima"}: {l.metas}</div>}
+                      {structuredRows.map(([fieldLabel, fieldVal], rIdx) => (
+                        <div key={`${fieldLabel}-${rIdx}`} style={{ fontSize: 11.5, color: "#374151", marginBottom: 3, lineHeight: 1.45 }}>
+                          <strong>{fieldLabel}:</strong> {fieldVal}
+                        </div>
+                      ))}
                       {retif.length > 0 && retif.map((r, ri) => (
                         <div key={ri} style={{ marginTop: 6, background: "#FFF7ED", border: "1px solid #FDBA74", borderRadius: 6, padding: "8px 10px", fontSize: 11 }}>
                           <div style={{ fontWeight: 800, color: "#C2410C", marginBottom: 3 }}>{en ? "Amended on" : "Retificado em"} {formatDateBR(r.at, lang)}</div>

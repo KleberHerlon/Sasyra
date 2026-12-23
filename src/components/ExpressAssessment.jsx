@@ -37,11 +37,16 @@ export default function ExpressAssessment({
   onSave, onCancel,
 }) {
   const safePt = pt || {};
-  const safeQueixa = typeof queixa === "string" ? queixa : "";
-  const safeLocalDor = Array.isArray(localDor) ? localDor : [];
+  const initialQueixa = typeof queixa === "string" ? queixa : "";
+  const initialLocalDor = Array.isArray(localDor) ? localDor : [];
   const isMobile = useMediaQuery("(max-width:767px)");
   const [draftNome, setDraftNome] = useState(safePt.nome || "");
   const [draftTelefone, setDraftTelefone] = useState(safePt.telefone || "");
+  const [draftQueixa, setDraftQueixa] = useState(initialQueixa);
+  const [draftLocalDor, setDraftLocalDor] = useState(initialLocalDor);
+  const [draftEvaMov, setDraftEvaMov] = useState(evaMov ?? null);
+  const [draftEvaRep, setDraftEvaRep] = useState(evaRep ?? null);
+  const [draftImpressao, setDraftImpressao] = useState(typeof impressaoClinica === "string" ? impressaoClinica : "");
   const [vital, setVital] = useState({ spo2:"", glucose:"", heartRate:"", bpSystolic:"", bpDiastolic:"" });
   const [redFlags, setRedFlags] = useState([]);
   const [laterality, setLaterality] = useState("");
@@ -52,6 +57,9 @@ export default function ExpressAssessment({
     setDraftNome(safePt.nome || "");
     setDraftTelefone(safePt.telefone || "");
   }, [safePt.id, safePt.nome, safePt.telefone]);
+
+  const safeQueixa = typeof draftQueixa === "string" ? draftQueixa : "";
+  const safeLocalDor = Array.isArray(draftLocalDor) ? draftLocalDor : [];
 
   const toggleRedFlag = (f) => setRedFlags(p => p.includes(f) ? p.filter(x => x !== f) : [...p, f]);
 
@@ -76,8 +84,7 @@ export default function ExpressAssessment({
   // ── Queixa principal: detecta condição sem pré-selecionar áreas do mapa ─
   const handleQueixaChange = (v) => {
     const t = typeof v === "function" ? v(safeQueixa) : v;
-    setQueixa?.(t);
-    setQueixaKey?.(t);
+    setDraftQueixa(t);
   };
 
   // ── Derive metadata from queixa for save ────────────────────────────────
@@ -90,6 +97,13 @@ export default function ExpressAssessment({
     if (draftNome !== (safePt.nome || "")) up?.("nome", draftNome);
     if (draftTelefone !== (safePt.telefone || "")) up?.("telefone", draftTelefone);
     const regiaoBase = REGIOES.find(r => safeLocalDor.some(d => d.includes(r))) || null;
+    setQueixa?.(safeQueixa);
+    setQueixaKey?.(patologiaSlug || safeQueixa);
+    setLocalDor?.(safeLocalDor);
+    if (regiaoBase) setRegiao?.(regiaoBase);
+    setEvaMov?.(draftEvaMov);
+    setEvaRep?.(draftEvaRep);
+    setImpressaoClinica?.(draftImpressao);
     const cifCodes = [];
     if (patologiaSlug && evidenceBlock) {
       cifCodes.push(...evidenceBlock.cif);
@@ -106,9 +120,9 @@ export default function ExpressAssessment({
       laterality,
       vitalSigns: vital,
       redFlags,
-      impressaoClinica,
-      evaMov,
-      evaRep,
+      impressaoClinica: draftImpressao,
+      evaMov: draftEvaMov,
+      evaRep: draftEvaRep,
       patologiaSlug,
       autoCIF: cifCodes.map(code => ({ code, qualifier: null, status: "rascunho" })),
       recommendedScales,
@@ -123,8 +137,8 @@ export default function ExpressAssessment({
   const missingForAnalysis = [
     !canSave ? "Queixa principal" : null,
     safeLocalDor.length === 0 ? "Local da dor (BodyMap)" : null,
-    evaMov == null && evaRep == null ? "Intensidade da dor (EVA movimento ou repouso)" : null,
-    !String(impressaoClinica || "").trim() ? "Impressão clínica e conduta imediata" : null,
+    draftEvaMov == null && draftEvaRep == null ? "Intensidade da dor (EVA movimento ou repouso)" : null,
+    !String(draftImpressao || "").trim() ? "Impressão clínica e conduta imediata" : null,
   ].filter(Boolean);
 
   return (
@@ -149,7 +163,13 @@ export default function ExpressAssessment({
       </div> {/* ── 2. Main Complaint ─────────────────────────────────────────────*/}
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> QUEIXA PRINCIPAL</div>
-        <AudioField value={safeQueixa} onChange={handleQueixaChange} placeholder="Ditado por voz: 'Lombalgia com irradiação para perna direita há 2 dias...'" rows={2} /> {patologiaSlug && (
+        <AudioField value={safeQueixa} onChange={handleQueixaChange} placeholder="Ditado por voz: 'Lombalgia com irradiação para perna direita há 2 dias...'" rows={2} />
+        {!canSave && (
+          <div style={{ marginTop: 8, background: C.redBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "8px 12px", fontSize: 11.5, color: C.red, fontWeight: 700 }}>
+            Campo obrigatório faltante para salvar: Queixa principal.
+          </div>
+        )}
+        {patologiaSlug && (
           <div style={{ marginTop: 8, background: C.greenBg, border: `1px solid ${C.green}30`, borderRadius: 8, padding: "8px 12px" }}>
             <span style={{ fontSize: 10, fontWeight: 700, color: C.green }}>Patologia detectada: <strong>{patologiaSlug}</strong></span> {recommendedScales.length > 0 && (
               <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}> Escalas sugeridas: {recommendedScales.join(", ")}
@@ -210,7 +230,7 @@ export default function ExpressAssessment({
           </div>
         )}
 
-        <BodyMap value={safeLocalDor} onChange={(regions) => setLocalDor?.(regions)} sex={safePt.sexo} /> {safeLocalDor.length > 0 && (
+        <BodyMap value={safeLocalDor} onChange={(regions) => setDraftLocalDor(regions)} sex={safePt.sexo} /> {safeLocalDor.length > 0 && (
           <div style={{ marginTop: 10 }}>
             <span style={lbl()}>Lateralidade</span>
             <div style={{ display: "flex", gap: 6 }}> {["Direito","Esquerdo","Bilateral","Não se aplica"].map(opt => (
@@ -229,8 +249,8 @@ export default function ExpressAssessment({
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}> INTENSIDADE DA DOR (EVA)</div>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>
-          <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
-          <EvaSlider label="EVA — Repouso" value={evaRep} onChange={setEvaRep} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
+          <EvaSlider label="EVA — Movimento" value={draftEvaMov} onChange={setDraftEvaMov} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
+          <EvaSlider label="EVA — Repouso" value={draftEvaRep} onChange={setDraftEvaRep} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
         </div>
       </div> {/* ── 5. Critical Safety Card (Red Flags) ───────────────────────────*/}
       <div style={card()}>
@@ -260,7 +280,7 @@ export default function ExpressAssessment({
       </div> {/* ── 6. Clinical Impression / Conduct ──────────────────────────────*/}
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> IMPRESSÃO CLÍNICA E CONDUTA IMEDIATA</div>
-        <AudioField value={impressaoClinica} onChange={setImpressaoClinica} placeholder="Ex: Paciente orientado, sem red flags. Realizado alongamento de isquiotibiais e orientação postural. Retorno em 7 dias para reavaliação." rows={3} />
+        <AudioField value={draftImpressao} onChange={(v) => setDraftImpressao(typeof v === "function" ? v(draftImpressao) : v)} placeholder="Ex: Paciente orientado, sem red flags. Realizado alongamento de isquiotibiais e orientação postural. Retorno em 7 dias para reavaliação." rows={3} />
       </div> {/* ── Background processing info ────────────────────────────────────*/}
       <div style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: C.textMuted }}>

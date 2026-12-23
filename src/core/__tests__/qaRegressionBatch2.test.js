@@ -434,5 +434,14 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     });
     expect(waText).toContain("Dor durante a sessão:");
     expect(waText).toContain("3/10");
+
+    // 6) Regressão real da UI Orto: buildSessionFieldRows importado e usado no relatório e TXT; Express isolado em draft
+    expect(ortoSrc).toMatch(/import\s*\{[^}]*buildSessionFieldRows[^}]*\}\s*from\s*"\.\.\/core\/reports\/reportSanitizer"/);
+    expect(ortoSrc).toContain("const structuredRows = buildSessionFieldRows(");
+    expect(ortoSrc).toContain("setTimeout(() => URL.revokeObjectURL(url), 1000)");
+    expect(expressSrc).toContain("draftQueixa");
+    expect(expressSrc).toContain("draftEvaMov");
+    expect(expressSrc).toContain("draftImpressao");
+    expect(expressSrc).toContain("Campo obrigatório faltante para salvar: Queixa principal.");
   });
 });

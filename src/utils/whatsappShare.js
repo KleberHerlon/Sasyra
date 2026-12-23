@@ -77,9 +77,26 @@ export function buildEvolutionWhatsAppText({
     lines.push(`*MAS (espasticidade):* ${Object.values(log.masSession).filter(v => v).reduce((a, b) => a + Number(b), 0)}`);
   }
   if (log?.evolucao) lines.push(`*Evolução:* ${stripInternalAiMarkersFromClinicalOutput(log.evolucao)}`);
-  if (log?.structuredDetails?.dorDurante !== undefined && log?.structuredDetails?.dorDurante !== null && String(log.structuredDetails.dorDurante).trim() !== "") {
-    lines.push(`*Dor durante a sessão:* ${stripInternalAiMarkersFromClinicalOutput(log.structuredDetails.dorDurante)}`);
+  const sd = log?.structuredDetails || {};
+  const doseParts = [
+    sd.exercicio ? stripInternalAiMarkersFromClinicalOutput(sd.exercicio) : "",
+    sd.series ? `${sd.series} séries` : "",
+    sd.repeticoes ? `${sd.repeticoes} reps` : "",
+    sd.carga || "",
+    sd.tempo || "",
+    sd.borgRealizado ? `Borg ${sd.borgRealizado}` : (sd.borgAlvo ? `Borg ${sd.borgAlvo}` : ""),
+  ].filter(Boolean);
+  if (doseParts.length) lines.push(`*Dose realizada:* ${doseParts.join(" · ")}`);
+  if (sd.dorDurante !== undefined && sd.dorDurante !== null && String(sd.dorDurante).trim() !== "") {
+    lines.push(`*Dor durante a sessão:* ${stripInternalAiMarkersFromClinicalOutput(sd.dorDurante)}`);
   }
+  if (sd.progressaoRegressao) lines.push(`*Progressão / Regressão:* ${stripInternalAiMarkersFromClinicalOutput(sd.progressaoRegressao)}`);
+  if (sd.adesaoDomiciliar) lines.push(`*Adesão domiciliar:* ${stripInternalAiMarkersFromClinicalOutput(sd.adesaoDomiciliar)}`);
+  if (sd.funcaoAvd) lines.push(`*Função / AVD / Trabalho:* ${stripInternalAiMarkersFromClinicalOutput(sd.funcaoAvd)}`);
+  if (sd.sono) lines.push(`*Sono:* ${stripInternalAiMarkersFromClinicalOutput(sd.sono)}`);
+  if (sd.educacaoIntercorrencias) lines.push(`*Orientações e Intercorrências:* ${stripInternalAiMarkersFromClinicalOutput(sd.educacaoIntercorrencias)}`);
+  if (sd.proximosPassos) lines.push(`*Próximos passos e Critérios:* ${stripInternalAiMarkersFromClinicalOutput(sd.proximosPassos)}`);
+  if (sd.proximaReavaliacao) lines.push(`*Próxima reavaliação:* ${stripInternalAiMarkersFromClinicalOutput(sd.proximaReavaliacao)}`);
   if (log?.metas) lines.push(`*Meta para próxima sessão:* ${stripInternalAiMarkersFromClinicalOutput(log.metas)}`);
   lines.push("");
   lines.push(`*Profissional:* ${profName}${profCrefito}`);
