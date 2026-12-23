@@ -260,6 +260,21 @@ export default function Orthopedics({
 }) {
   const { t, i18n } = useTranslation();
   const pid = pt?.id || pt?.nome;
+  const matchesPatient = (recordPid) => {
+    if (recordPid == null || !pt) return false;
+    if (pt.id != null && String(recordPid) === String(pt.id)) return true;
+    const isNumericRecordPid = typeof recordPid === "number" || /^\d+$/.test(String(recordPid));
+    if (!isNumericRecordPid && pt.nome && String(recordPid) === String(pt.nome)) return true;
+    return false;
+  };
+  const sortAssessmentsDesc = (list) => [...list].sort((a, b) => {
+    const nb = Number(b.id);
+    const na = Number(a.id);
+    if (Number.isFinite(nb) && Number.isFinite(na) && nb !== na) return nb - na;
+    const db = Date.parse(b.createdAt || b.data || b.date || 0) || 0;
+    const da = Date.parse(a.createdAt || a.data || a.date || 0) || 0;
+    return db - da;
+  });
   const [focusedSection, setFocusedSection] = useState(null);
 
   // Anamnese
@@ -469,9 +484,9 @@ export default function Orthopedics({
       setEvaRep(snap.evaRep);
       expressSnapshotRef.current = null;
     } else if (pid) {
-      const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+      const patientAssessments = assessmentHistory.filter(a => matchesPatient(a.patientId));
       if (patientAssessments.length > 0) {
-        const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+        const sorted = sortAssessmentsDesc(patientAssessments);
         loadAssessment(sorted[0]);
       }
     }
@@ -483,12 +498,12 @@ export default function Orthopedics({
       lastPidRef.current = null;
       return;
     }
-    const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+    const patientAssessments = assessmentHistory.filter(a => matchesPatient(a.patientId));
     const pidChanged = lastPidRef.current !== pid;
     if (pidChanged) {
       lastPidRef.current = pid;
       if (patientAssessments.length > 0) {
-        const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+        const sorted = sortAssessmentsDesc(patientAssessments);
         loadAssessment(sorted[0]);
         hydratedPidsRef.current.add(pid);
       } else {
@@ -497,7 +512,7 @@ export default function Orthopedics({
       return;
     }
     if (!hydratedPidsRef.current.has(pid) && patientAssessments.length > 0) {
-      const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+      const sorted = sortAssessmentsDesc(patientAssessments);
       loadAssessment(sorted[0]);
       hydratedPidsRef.current.add(pid);
     }
@@ -509,11 +524,11 @@ export default function Orthopedics({
     if (!pid) return;
     let active = true;
     const targetAssessmentId = editingAssessmentIdRef.current;
-    const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+    const patientAssessments = assessmentHistory.filter(a => matchesPatient(a.patientId));
     const activeAssessment = targetAssessmentId != null
-      ? patientAssessments.find(a => a.id === targetAssessmentId)
+      ? patientAssessments.find(a => String(a.id) === String(targetAssessmentId))
       : (patientAssessments.length > 0
-          ? [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0))[0]
+          ? sortAssessmentsDesc(patientAssessments)[0]
           : null);
     fetchLatestSavedAnalysis({
       moduleId: "ortopedica",
@@ -530,18 +545,18 @@ export default function Orthopedics({
         ) {
           return;
         }
-        // Se a avaliação ativa foi criada depois da análise retornada (e não tem aiRes próprio),
-        // essa análise pertence a uma avaliação anterior — não misturar no relatório atual.
-        const assessCreatedMs = activeAssessment?.createdAt
-          ? new Date(activeAssessment.createdAt).getTime()
-          : NaN;
-        const savedCreatedMs = saved.createdAt ? new Date(saved.createdAt).getTime() : NaN;
-        if (
-          Number.isFinite(assessCreatedMs) &&
-          Number.isFinite(savedCreatedMs) &&
-          savedCreatedMs < assessCreatedMs - 60000
-        ) {
-          return;
+        if (saved.assessmentId != null) {
+          const assessCreatedMs = activeAssessment?.createdAt
+            ? new Date(activeAssessment.createdAt).getTime()
+            : NaN;
+          const savedCreatedMs = saved.createdAt ? new Date(saved.createdAt).getTime() : NaN;
+          if (
+            Number.isFinite(assessCreatedMs) &&
+            Number.isFinite(savedCreatedMs) &&
+            savedCreatedMs < assessCreatedMs - 60000
+          ) {
+            return;
+          }
         }
         setAiRes((prev) => (prev ? prev : saved.text));
       })
@@ -569,7 +584,7 @@ export default function Orthopedics({
   }, [queixa, localDor]);
 
   const currentLogs = useMemo(() => {
-    const list = logs.filter(l => l.patientId === pid);
+    const list = logs.filter(l => matchesPatient(l.patientId));
     // Deduplicação apenas de exibição (legado): nunca apaga o registro original.
     const seen = new Set();
     const deduped = list.filter(l => {
@@ -2275,9 +2290,9 @@ export default function Orthopedics({
         readOnly={isTrialReadOnly()}
         onContinueEditing={cancelUnsavedNavigation}
         onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
-          const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+          const patientAssessments = assessmentHistory.filter(a => matchesPatient(a.patientId));
           if (patientAssessments.length > 0) {
-            const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+            const sorted = sortAssessmentsDesc(patientAssessments);
             loadAssessment(sorted[0]);
           } else {
             resetAssessment();

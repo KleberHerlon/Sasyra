@@ -462,7 +462,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
     if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
     hydratingUntilRef.current = Date.now() + 250;
     savedPayloadRef.current = saved;
-    setQueixaCardio(saved.queixaCardio || "");
+    setQueixaCardio(saved.queixaCardio || saved.queixa || "");
     setHistoricoTabagismo(saved.historicoTabagismo || "");
     setComorbidadesCardio((saved.comorbidadesCardio || []).filter(c => typeof c === "string" && c.length > 0));
     setMedicamentosCardio(saved.medicamentosCardio || "");
@@ -503,9 +503,9 @@ export default function CardioRespiratory({ user, student, students, allPatients
     setFreqExercicio(saved.freqExercicio || "");
     setSpo2Alvo(saved.spo2Alvo || "");
     setObsExercicio(saved.obsExercicio || "");
-    setHdaCardio(saved.hdaCardio || "");
-    setDiagnosticoCinesioCardio(saved.diagnosticoCinesioCardio || "");
-    setLocalDor(saved.localDor || []);
+    setHdaCardio(saved.hdaCardio || saved.hda || "");
+    setDiagnosticoCinesioCardio(saved.diagnosticoCinesioCardio || saved.diagnosticoCinesio || "");
+    setLocalDor(saved.localDor || saved.pain?.localDor || []);
     if (Array.isArray(saved.savedScales)) {
       setSavedScales(saved.savedScales);
     }
@@ -529,9 +529,17 @@ export default function CardioRespiratory({ user, student, students, allPatients
       } catch { setSavedScales([]); }
     }
 
-    fetchModuleJsonData(userId, sid, "cardio").then((remoteSaved) => {
-      if (!active || !remoteSaved || Object.keys(remoteSaved).length === 0) return;
-      hydrateCardioState(remoteSaved);
+    fetchModuleJsonData(userId, sid, "cardio").then(async (remoteSaved) => {
+      if (!active) return;
+      let merged = remoteSaved && Object.keys(remoteSaved).length > 0 ? { ...remoteSaved } : null;
+      if (!merged || (!merged.queixaCardio && !merged.queixa)) {
+        const altSaved = await fetchModuleJsonData(userId, sid, "cardiorespiratorio").catch(() => null);
+        if (active && altSaved && Object.keys(altSaved).length > 0) {
+          merged = { ...altSaved, ...(merged || {}) };
+        }
+      }
+      if (!active || !merged || Object.keys(merged).length === 0) return;
+      hydrateCardioState(merged);
     });
     return () => { active = false; };
   }, [sid, userId]);
