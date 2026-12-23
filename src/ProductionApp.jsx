@@ -39,7 +39,7 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { clearCache } from "./data/supabaseService";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
-import { TRIAL_READ_ONLY_EVENT, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
+import { TRIAL_READ_ONLY_EVENT, isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
 import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";

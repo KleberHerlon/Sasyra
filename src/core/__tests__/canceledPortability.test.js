@@ -225,5 +225,9 @@ describe("Portabilidade e Somente Leitura após Cancelamento ou Fim do Trial", (
     expect(assessmentSrc).toContain("disabled={saving || readOnly}");
     expect(assessmentSrc).toContain("disabled={aiLoad || !queixa || readOnly}");
     expect(assessmentSrc).toContain("Análise bloqueada (Somente leitura)");
+
+    // ProductionApp importa isTrialReadOnly antes de usar no PatientList (evita ReferenceError ao abrir Orto)
+    const appSrc = readFileSync(resolve(process.cwd(), "src/ProductionApp.jsx"), "utf8");
+    expect(appSrc).toMatch(/import\s*\{[^}]*isTrialReadOnly[^}]*\}\s*from\s*"\.\/core\/licensing\/trialWriteGuard"/);
   });
 });
