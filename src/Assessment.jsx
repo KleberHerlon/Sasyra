@@ -160,8 +160,13 @@ export default function Assessment({
   }, [queixa]);
   const patientAssessments = (() => {
     const list = assessmentHistory
-      .filter(a => a.patientId === patientId)
-      .sort((a, b) => (b.id || 0) - (a.id || 0));
+      .filter(a => a?.patientId != null && patientId != null && String(a.patientId) === String(patientId))
+      .sort((a, b) => {
+        const nb = Number(b.id);
+        const na = Number(a.id);
+        if (Number.isFinite(nb) && Number.isFinite(na) && nb !== na) return nb - na;
+        return (Date.parse(b.createdAt || b.data || b.date || 0) || 0) - (Date.parse(a.createdAt || a.data || a.date || 0) || 0);
+      });
     // Deduplicação apenas de exibição (legado): mantém o registro original no store.
     // Usa conteúdo clínico (ignora data/id) para exibir uma única versão de cada avaliação.
     const seen = new Set();

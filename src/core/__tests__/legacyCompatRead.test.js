@@ -46,4 +46,29 @@ describe("Compatibilidade retroativa de leitura pré-PR #55 (Orto e Cardio)", ()
     expect(merged.some((a) => a.id === 101 && a.queixa === "Dor ombro antigo")).toBe(true);
     expect(merged.some((a) => a.id === 205 && a.queixa === "Reavaliação ombro")).toBe(true);
   });
+
+  it("deduplicatePatientsForDisplay colapsa paciente duplicado preservando ID real e módulos", async () => {
+    const { deduplicatePatientsForDisplay } = await import("../../data/moduleAssignment.js");
+    const list = [
+      { id: 1766500000001, nome: "DEMONSTRAÇÃO CARDIO", assignedModules: ["cardio"] },
+      { id: 42, nome: "DEMONSTRAÇÃO CARDIO", telefone: "", assignedModules: ["ortopedica", "cardio"] },
+      { id: 7, nome: "Mariana R.", assignedModules: ["ortopedica"] },
+    ];
+    const deduped = deduplicatePatientsForDisplay(list);
+    expect(deduped).toHaveLength(2);
+    const cardio = deduped.find((p) => p.nome === "DEMONSTRAÇÃO CARDIO");
+    expect(cardio.id).toBe(42);
+    expect(cardio.assignedModules).toContain("ortopedica");
+    expect(cardio.assignedModules).toContain("cardio");
+  });
+
+  it("Assessment.jsx compara patientId por String e supabaseService faz parse de JSON string em assessments", () => {
+    const assessSrc = readFileSync(resolve(process.cwd(), "src/Assessment.jsx"), "utf8");
+    const svcSrc = readFileSync(resolve(process.cwd(), "src/data/supabaseService.js"), "utf8");
+    const cardioSrc = readFileSync(resolve(process.cwd(), "src/screens/CardioRespiratory.jsx"), "utf8");
+
+    expect(assessSrc).toContain("String(a.patientId) === String(patientId)");
+    expect(svcSrc).toContain("function parseJsonField(val, fallback)");
+    expect(cardioSrc).toContain("fetchLatestSavedAnalysis");
+  });
 });

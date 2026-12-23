@@ -98,12 +98,14 @@ export default function AppMenu({
         <>
           <div style={{ position: "fixed", inset: 0, zIndex: 190 }} onClick={() => setOpen(false)} />
           <div
+            data-testid="app-menu-dropdown"
             style={{
               position: "absolute",
-              top: "calc(100% + 8px)",
+              top: "calc(100% + 6px)",
               right: 0,
               zIndex: 200,
-              width: "min(320px, 88vw)",
+              width: "min(300px, 88vw)",
+              maxHeight: "calc(100dvh - 72px)",
               background: "var(--surface)",
               border: "1px solid var(--border)",
               borderRadius: 14,
@@ -114,63 +116,64 @@ export default function AppMenu({
               overflow: "hidden",
             }}
           >
-            <div style={{ maxHeight: "80vh", overflowY: "auto", padding: "10px 12px" }}>
-              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "8px 4px 8px" }}>Navegação</div>
+            <div data-testid="app-menu-scroll-body" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "8px 10px" }}>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "4px 4px 4px" }}>Navegação</div>
               {navItems.map(({ k, Icon, lb, onClick }) => {
                 const active = activeItem === k;
                 return (
-                  <button key={k} type="button" onClick={() => go(onClick)} style={{ width: "100%", minHeight: 44, background: active ? C.greenBg : "transparent", border: `1px solid ${active ? "var(--primary)" : "transparent"}`, borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13.5, fontWeight: active ? 700 : 500, color: active ? C.green : C.text, marginBottom: 4, textAlign: "left" }}>
-                    <Icon size={17} strokeWidth={1.75} style={{ color: active ? C.green : C.textSub, flexShrink: 0 }} /> {lb}
+                  <button key={k} type="button" onClick={() => go(onClick)} style={{ width: "100%", minHeight: 36, background: active ? C.greenBg : "transparent", border: `1px solid ${active ? "var(--primary)" : "transparent"}`, borderRadius: 9, padding: "7px 11px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: active ? 700 : 500, color: active ? C.green : C.text, marginBottom: 2, textAlign: "left" }}>
+                    <Icon size={16} strokeWidth={1.75} style={{ color: active ? C.green : C.textSub, flexShrink: 0 }} /> {lb}
                   </button>
                 );
               })}
 
-              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "16px 4px 8px" }}>Paciente atual</div>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "10px 4px 4px" }}>Paciente atual</div>
               {!hasPatient && (
-                <div style={{ fontSize: 11.5, color: C.textMuted, padding: "0 6px 8px", lineHeight: 1.5 }}>Selecione um paciente para ativar estes itens.</div>
+                <div style={{ fontSize: 11, color: C.textMuted, padding: "0 6px 4px", lineHeight: 1.4 }}>Selecione um paciente para ativar estes itens.</div>
               )}
               {patientItems.map(({ k, Icon, lb, onClick }) => {
                 const active = activeItem === k;
                 const disabled = !hasPatient;
                 return (
-                  <button key={k} type="button" disabled={disabled} onClick={() => go(onClick)} style={{ width: "100%", minHeight: 44, background: active ? C.greenBg : "transparent", border: `1px solid ${active ? "var(--primary)" : "transparent"}`, borderRadius: 10, padding: "11px 14px", cursor: disabled ? "not-allowed" : "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13.5, fontWeight: active ? 700 : 500, color: disabled ? C.textMuted : active ? C.green : C.text, opacity: disabled ? 0.5 : 1, marginBottom: 4, textAlign: "left" }}>
-                    <Icon size={17} strokeWidth={1.75} style={{ color: active ? C.green : disabled ? C.textMuted : C.textSub, flexShrink: 0 }} /> {lb}
+                  <button key={k} type="button" disabled={disabled} onClick={() => go(onClick)} style={{ width: "100%", minHeight: 36, background: active ? C.greenBg : "transparent", border: `1px solid ${active ? "var(--primary)" : "transparent"}`, borderRadius: 9, padding: "7px 11px", cursor: disabled ? "not-allowed" : "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: active ? 700 : 500, color: disabled ? C.textMuted : active ? C.green : C.text, opacity: disabled ? 0.5 : 1, marginBottom: 2, textAlign: "left" }}>
+                    <Icon size={16} strokeWidth={1.75} style={{ color: active ? C.green : disabled ? C.textMuted : C.textSub, flexShrink: 0 }} /> {lb}
                   </button>
                 );
               })}
 
-              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "16px 4px 8px", display: "flex", alignItems: "center", gap: 6 }}>Configurações e Preferências</div>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, margin: "10px 4px 4px", display: "flex", alignItems: "center", gap: 6 }}>Configurações e Preferências</div>
 
               {onBackToModules && (
-                <button type="button" onClick={() => go(onBackToModules)} style={{ width: "100%", minHeight: 44, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 6, textAlign: "left" }}>
-                  <LayoutGrid size={16} strokeWidth={1.75} style={{ color: C.textSub }} /> Especialidade / Módulos
+                <button type="button" onClick={() => go(onBackToModules)} style={{ width: "100%", minHeight: 36, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 9, padding: "7px 11px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 10, fontSize: 12.5, fontWeight: 600, color: C.text, marginBottom: 4, textAlign: "left" }}>
+                  <LayoutGrid size={15} strokeWidth={1.75} style={{ color: C.textSub }} /> Especialidade / Módulos
                 </button>
               )}
-              <button type="button" onClick={() => go(() => onNavigate("subscription"))} style={{ width: "100%", minHeight: 44, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 6, textAlign: "left" }}>
-                <Star size={16} strokeWidth={1.75} style={{ color: C.textSub }} /> Plano: {planLabel || "—"}
+              <button type="button" onClick={() => go(() => onNavigate("subscription"))} style={{ width: "100%", minHeight: 36, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 9, padding: "7px 11px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 10, fontSize: 12.5, fontWeight: 600, color: C.text, marginBottom: 4, textAlign: "left" }}>
+                <Star size={15} strokeWidth={1.75} style={{ color: C.textSub }} /> Plano: {planLabel || "—"}
               </button>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Idioma (PT-BR / EN)</span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 36, padding: "0 4px" }}>
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: C.text }}>Idioma (PT-BR / EN)</span>
                 <LanguageSwitcher />
               </div>
               {onToggleTheme && (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "0 4px" }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Modo {theme === "dark" ? "Claro" : "Escuro"}</span>
-                  <button type="button" onClick={() => go(onToggleTheme)} style={{ width: 40, height: 40, borderRadius: 9, background: "var(--surface)", border: "1px solid var(--border)", color: C.textSub, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }} aria-label={theme === "dark" ? "Modo claro" : "Modo escuro"}>
-                    {theme === "dark" ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 36, padding: "0 4px" }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: C.text }}>Modo {theme === "dark" ? "Claro" : "Escuro"}</span>
+                  <button type="button" onClick={() => go(onToggleTheme)} style={{ width: 34, height: 34, borderRadius: 8, background: "var(--surface)", border: "1px solid var(--border)", color: C.textSub, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }} aria-label={theme === "dark" ? "Modo claro" : "Modo escuro"}>
+                    {theme === "dark" ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
                   </button>
                 </div>
               )}
-
-              {onLogout && (
-                <button type="button" onClick={() => go(onLogout)} style={{ width: "100%", minHeight: 44, background: "var(--redBg)", border: "1px solid var(--red)", borderRadius: 10, padding: "11px 14px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 12, fontSize: 13.5, fontWeight: 700, color: "var(--red)", marginTop: 12, textAlign: "left" }}>
-                  <LogOut size={17} strokeWidth={1.75} /> Sair
-                </button>
-              )}
             </div>
 
-            <div style={{ padding: "12px 16px", borderTop: "1px solid var(--border)" }}>
-              <InstagramLink variant="text" />
+            <div data-testid="app-menu-footer" style={{ flexShrink: 0, padding: "8px 10px 10px", borderTop: "1px solid var(--border)", background: "var(--surface)", display: "flex", flexDirection: "column", gap: 8 }}>
+              {onLogout && (
+                <button type="button" onClick={() => go(onLogout)} style={{ width: "100%", minHeight: 38, background: "var(--redBg)", border: "1px solid var(--red)", borderRadius: 9, padding: "8px 12px", cursor: "pointer", fontFamily: F, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700, color: "var(--red)", textAlign: "left" }}>
+                  <LogOut size={16} strokeWidth={1.75} /> Sair
+                </button>
+              )}
+              <div style={{ padding: "0 4px" }}>
+                <InstagramLink variant="text" />
+              </div>
             </div>
           </div>
         </>

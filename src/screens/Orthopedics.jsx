@@ -685,7 +685,7 @@ export default function Orthopedics({
     saveGuardRef.current = true;
     setTimeout(() => { saveGuardRef.current = false; }, 1200);
     const nowIso = new Date().toISOString();
-    const prevEntries = assessmentHistory.filter(a => a.patientId === pid);
+    const prevEntries = assessmentHistory.filter(a => matchesPatient(a.patientId));
     const firstAssessmentForPatient = prevEntries.length === 0;
     if (firstAssessmentForPatient) {
       trackActivationEvent("first_assessment_completed", { moduleId: "ortopedica" });
@@ -706,7 +706,7 @@ export default function Orthopedics({
     const contentHash = computeClinicalRecordHash({ ...coreFields, data: nowIso.slice(0, 10), recordedBy });
 
     const editingId = editingAssessmentIdRef.current;
-    const editingEntry = editingId != null ? assessmentHistory.find(a => a.id === editingId) : null;
+    const editingEntry = editingId != null ? assessmentHistory.find(a => String(a.id) === String(editingId)) : null;
     if (editingEntry) {
       const updatedEntry = {
         ...editingEntry,
@@ -865,10 +865,10 @@ export default function Orthopedics({
         const activeAssessId = editingAssessmentIdRef.current;
         saveAIAnalysisResult("ortopedica", pid, text, { model: result?.model, assessmentId: activeAssessId });
         if (activeAssessId != null && !isTrialReadOnly()) {
-          const existingEntry = assessmentHistory.find(a => a.id === activeAssessId);
+          const existingEntry = assessmentHistory.find(a => String(a.id) === String(activeAssessId));
           if (existingEntry) {
             const updated = { ...existingEntry, aiRes: text, updatedAt: new Date().toISOString() };
-            setAssessmentHistory(prev => prev.map(a => (a.id === activeAssessId ? updated : a)));
+            setAssessmentHistory(prev => prev.map(a => (String(a.id) === String(activeAssessId) ? updated : a)));
             onPersistAssessment?.(updated);
           }
         }
