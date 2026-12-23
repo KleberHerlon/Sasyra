@@ -787,11 +787,39 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   }
 
   const procs = (Array.isArray(log.procedimentos) ? log.procedimentos : []).filter(Boolean);
-  if (procs.length) rows.push([en ? "Procedures" : "Procedimentos", procs.join(", ")]);
+  if (procs.length) {
+    const byCat = d.byCategory && typeof d.byCategory === "object" ? d.byCategory : {};
+    const catDetails = Object.entries(byCat)
+      .map(([cat, cd]) => {
+        if (!cd || typeof cd !== "object") return null;
+        const p = [
+          cd.exercicio ? sd(cd.exercicio) : "",
+          cd.series ? `${cd.series} ${en ? "sets" : "séries"}` : "",
+          cd.repeticoes ? `${cd.repeticoes} reps` : "",
+          cd.carga ? sd(cd.carga) : "",
+          cd.tempo ? sd(cd.tempo) : "",
+          cd.manualTecnicaGrauDose ? sd(cd.manualTecnicaGrauDose) : "",
+          cd.eletroTermoParametros ? sd(cd.eletroTermoParametros) : "",
+        ].filter(Boolean);
+        return p.length ? `${cat}: ${p.join(" · ")}` : null;
+      })
+      .filter(Boolean);
+    const globalDose = [
+      d.series ? `${d.series} ${en ? "sets" : "séries"}` : "",
+      d.repeticoes ? `${d.repeticoes} reps` : "",
+      d.carga ? sd(d.carga) : "",
+      d.tempo ? sd(d.tempo) : "",
+    ].filter(Boolean).join(" · ");
+    const procsFormatted = catDetails.length
+      ? `${procs.join(", ")} (${catDetails.join("; ")})`
+      : (globalDose ? `${procs.join(", ")} (${globalDose})` : procs.join(", "));
+    rows.push([en ? "Procedures" : "Procedimentos", procsFormatted]);
+  }
   if (log.resposta) rows.push([en ? "Response" : "Resposta", en ? translateClinicalTerm(log.resposta, language) : log.resposta]);
 
+  const isManualDupOfDose = d.manualTecnicaGrauDose && d.exercicio && String(d.manualTecnicaGrauDose).trim() === String(d.exercicio).trim();
   const doseParts = [
-    d.exercicio ? sd(d.exercicio) : "",
+    d.exercicio && !isManualDupOfDose ? sd(d.exercicio) : "",
     d.series ? `${d.series} ${en ? "sets" : "séries"}` : "",
     d.repeticoes ? `${d.repeticoes} reps` : "",
     d.carga ? `${d.carga}` : "",
@@ -806,6 +834,13 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   if (d.adesaoDomiciliar) rows.push([en ? "Home adherence" : "Adesão domiciliar", sd(d.adesaoDomiciliar)]);
   if (d.funcaoAvd) rows.push([en ? "Function / ADL / Work" : "Função / AVD / Trabalho", sd(d.funcaoAvd)]);
   if (d.sono) rows.push([en ? "Sleep" : "Sono", sd(d.sono)]);
+  if (d.faseAtual) rows.push([en ? "Current phase" : "Fase atual", sd(d.faseAtual)]);
+  if (d.frequenciaDuracaoPresenca) rows.push([en ? "Frequency / Duration / Attendance" : "Frequência / Duração / Presença", sd(d.frequenciaDuracaoPresenca)]);
+  if (d.manualTecnicaGrauDose) rows.push([en ? "Manual therapy (technique/grade/dose)" : "Terapia manual (técnica/grau/dose)", sd(d.manualTecnicaGrauDose)]);
+  if (d.eletroTermoParametros) rows.push([en ? "Electro / Thermotherapy parameters" : "Parâmetros Eletro/Termoterapia", sd(d.eletroTermoParametros)]);
+  if (d.programaDomiciliarDetalhado) rows.push([en ? "Home program (freq./dose)" : "Programa domiciliar (freq./dose)", sd(d.programaDomiciliarDetalhado)]);
+  if (d.criteriosAvancoAltaEncaminhamento) rows.push([en ? "Progression / Discharge / Referral criteria" : "Critérios de avanço / alta / encaminhamento", sd(d.criteriosAvancoAltaEncaminhamento)]);
+  if (d.redFlagsItemizados) rows.push([en ? "Itemized red flags" : "Red flags itemizados", sd(d.redFlagsItemizados)]);
 
   const scales = (Array.isArray(log.sessionScales) && log.sessionScales.length > 0)
     ? log.sessionScales

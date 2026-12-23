@@ -42,6 +42,9 @@ export default function EvolutionStructuredFields({
       (value.exercicio || value.series || value.repeticoes || value.carga || value.tempo ||
         value.dorDurante || value.borgAlvo || value.borgRealizado || value.progressaoRegressao || value.adesaoDomiciliar ||
         value.funcaoAvd || value.sono || value.educacaoIntercorrencias || value.proximosPassos ||
+        value.faseAtual || value.frequenciaDuracaoPresenca || value.manualTecnicaGrauDose ||
+        value.eletroTermoParametros || value.programaDomiciliarDetalhado ||
+        value.criteriosAvancoAltaEncaminhamento || value.redFlagsItemizados ||
         value.proximaReavaliacao || (value.reassessment && Object.values(value.reassessment).some(Boolean)))
   );
   const [expanded, setExpanded] = useState(hasSavedData);
@@ -123,6 +126,16 @@ export default function EvolutionStructuredFields({
             <div><span style={lbl}>Função / AVD / Trabalho</span><input style={inp} value={s.funcaoAvd || ""} onChange={(e) => patch({ funcaoAvd: e.target.value })} placeholder="Ex: Alcança prateleira sem dor" /></div>
             <div><span style={lbl}>Sono (quando relevante)</span><input style={inp} value={s.sono || ""} onChange={(e) => patch({ sono: e.target.value })} placeholder="Ex: Sem despertar noturno" /></div>
             <div><span style={lbl}>Próx. Reavaliação (data/condição)</span><input style={inp} value={s.proximaReavaliacao || ""} onChange={(e) => patch({ proximaReavaliacao: e.target.value })} placeholder="Ex: 15 dias ou NPRS ≤ 3" /></div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
+            <div><span style={lbl}>Fase atual</span><input style={inp} value={s.faseAtual || ""} onChange={(e) => patch({ faseAtual: e.target.value })} placeholder="Ex: Fase 1 — Controle de dor" /></div>
+            <div><span style={lbl}>Frequência / Duração / Presença</span><input style={inp} value={s.frequenciaDuracaoPresenca || ""} onChange={(e) => patch({ frequenciaDuracaoPresenca: e.target.value })} placeholder="Ex: 2x/sem · 50 min · Presente" /></div>
+            <div><span style={lbl}>Terapia Manual (técnica/grau/dose)</span><input style={inp} value={s.manualTecnicaGrauDose || ""} onChange={(e) => patch({ manualTecnicaGrauDose: e.target.value })} placeholder="Ex: Maitland grau II · 3x30s" /></div>
+            <div><span style={lbl}>Eletro / Termoterapia (parâmetros)</span><input style={inp} value={s.eletroTermoParametros || ""} onChange={(e) => patch({ eletroTermoParametros: e.target.value })} placeholder="Ex: TENS 100 Hz · 200 µs · 20 min" /></div>
+            <div><span style={lbl}>Programa domiciliar (freq./dose)</span><input style={inp} value={s.programaDomiciliarDetalhado || ""} onChange={(e) => patch({ programaDomiciliarDetalhado: e.target.value })} placeholder="Ex: Pendular 2x/dia · 2x15" /></div>
+            <div><span style={lbl}>Critérios (avanço / alta / encam.)</span><input style={inp} value={s.criteriosAvancoAltaEncaminhamento || ""} onChange={(e) => patch({ criteriosAvancoAltaEncaminhamento: e.target.value })} placeholder="Ex: EVA ≤ 3 e elevação ≥ 140°" /></div>
+            <div><span style={lbl}>Red flags itemizados</span><input style={inp} value={s.redFlagsItemizados || ""} onChange={(e) => patch({ redFlagsItemizados: e.target.value })} placeholder="Ex: Sem perda súbita de força / febre" /></div>
           </div>
 
           {/* Reavaliação específica do módulo */}

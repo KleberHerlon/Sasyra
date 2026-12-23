@@ -492,7 +492,24 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
   if (error && isMissingColumnError(error)) {
     ({ data, error } = await client.from("assessments").insert(basePayload).select().single());
   }
-  if (error) throw error;
+  if (error) {
+    // Verificação idempotente: se o INSERT persistiu mas .select().single() falhou/409/timeout,
+    // confirma pelo content_hash antes de lançar erro falso na UI.
+    if (contentHash) {
+      try {
+        const { data: confirmed } = await client
+          .from("assessments")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("content_hash", contentHash)
+          .limit(1);
+        if (Array.isArray(confirmed) && confirmed.length > 0) {
+          return { ...assessment, ...mapAssessmentFromDB(confirmed[0]), contentHash, isLocked: true };
+        }
+      } catch { /* segue para throw error */ }
+    }
+    throw error;
+  }
   return {
     ...assessment,
     ...(data ? mapAssessmentFromDB(data) : {}),
@@ -702,7 +719,7 @@ export async function saveLog(userId, log, { client = supabase } = {}) {
     recorded_at: recordedAt,
     recorded_by: log.recordedBy || {},
     content_hash: contentHash,
-    extra_data: log.extraData || {},
+    extra_data: { ...(log.extraData || {}), ...(baseDb.extra_data || {}) },
     is_locked: true,
   };
 
