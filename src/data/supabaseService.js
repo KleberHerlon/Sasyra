@@ -1335,3 +1335,38 @@ export async function fetchAllCloudClinicalData(userId, { client = supabase } = 
     })),
   };
 }
+
+/**
+ * Busca leve somente-leitura para indicar na lista de pacientes quais IDs possuem
+ * análise por IA salva na nuvem (`ai_analyses` ou `module_data.data.aiRes`),
+ * inclusive registros legados.
+ */
+export async function fetchAiPresenceMap(userId, { client = supabase } = {}) {
+  const map = {};
+  if (!userId || (!IS_CONFIGURED() && client === supabase)) return map;
+  const addEntry = (pid, mod) => {
+    if (pid === undefined || pid === null) return;
+    const key = String(pid);
+    if (!map[key]) map[key] = { modules: [], any: false };
+    map[key].any = true;
+    if (mod && !map[key].modules.includes(mod)) map[key].modules.push(mod);
+  };
+  try {
+    const [aiRes, modRes] = await Promise.all([
+      client.from("ai_analyses").select("patient_id, module_id, specialty_id, response_text").eq("user_id", userId),
+      client.from("module_data").select("patient_id, module, data").eq("user_id", userId),
+    ]);
+    for (const row of aiRes?.data || []) {
+      if (String(row?.response_text || "").trim()) {
+        addEntry(row.patient_id, row.module_id || row.specialty_id || "");
+      }
+    }
+    for (const row of modRes?.data || []) {
+      const d = row?.data;
+      if (d && typeof d === "object" && String(d.aiRes || "").trim()) {
+        addEntry(row.patient_id, row.module || "");
+      }
+    }
+  } catch { /* fallback silencioso — lista continua funcionando */ }
+  return map;
+}

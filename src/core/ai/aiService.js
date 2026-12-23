@@ -80,6 +80,107 @@ export function readSavedAIAnalysis(moduleId, patientId, legacyEnhancerKey = nul
   return "";
 }
 
+const MODULE_AI_ALIASES = {
+  ortopedica: ["ortopedica", "orto", "orthopedics", "geral"],
+  cardiorespiratoria: ["cardioRespiratoria", "cardiorespiratoria", "cardiorrespiratoria", "cardio", "ehr_cardioRespiratoria", "ehr_cardiorespiratoria"],
+  neurologica: ["neurologica", "neurofuncional", "neuro", "ehr_neurologica"],
+};
+
+function normModAlias(mod) {
+  return String(mod || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function moduleMatchesAlias(targetMod, candidateMod) {
+  const t = normModAlias(targetMod);
+  const c = normModAlias(candidateMod);
+  if (!c) return true; // registro legado sem module_id explícito
+  if (t === c) return true;
+  for (const group of Object.values(MODULE_AI_ALIASES)) {
+    const normGroup = group.map(normModAlias);
+    if (normGroup.includes(t) && normGroup.includes(c)) return true;
+  }
+  return false;
+}
+
+function extractTextFromStoredAI(raw) {
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed === "string") return parsed.trim();
+    if (parsed && typeof parsed === "object") {
+      return String(parsed.text || parsed.aiRes || parsed.responseText || parsed.response_text || "").trim();
+    }
+  } catch {
+    return String(raw).trim();
+  }
+  return "";
+}
+
+/**
+ * Detecta se o paciente possui análise por IA salva (formato novo OU legado),
+ * cobrindo cloud (`ai_analyses` / `module_data`), `assessmentHistory` e `localStorage`.
+ * Usado apenas para exibir selo visual discreto na lista de pacientes.
+ */
+export function hasAnySavedAIAnalysis(
+  moduleId,
+  patientId,
+  { assessmentHistory = [], cloudPresence = null, legacyKeys = [], storage = hasStorage() ? localStorage : null } = {}
+) {
+  if (!patientId) return false;
+  const pidStr = String(patientId);
+
+  // 1) Cloud presence (ai_analyses + module_data)
+  if (cloudPresence && typeof cloudPresence === "object") {
+    const entry = cloudPresence[pidStr];
+    if (entry) {
+      const mods = Array.isArray(entry.modules) ? entry.modules : Array.from(entry.modules || []);
+      if (entry.any && mods.length === 0) return true;
+      if (mods.some((m) => moduleMatchesAlias(moduleId, m))) return true;
+    }
+  }
+
+  // 2) Assessment history (Orto avaliações salvas com aiRes)
+  if (Array.isArray(assessmentHistory)) {
+    const hit = assessmentHistory.some(
+      (a) => String(a?.patientId) === pidStr && Boolean(String(a?.aiRes || "").trim())
+    );
+    if (hit) return true;
+  }
+
+  // 3) localStorage (chaves novas, legadas e prefixo com assessmentId)
+  if (storage) {
+    const tNorm = normModAlias(moduleId);
+    const aliases = Object.values(MODULE_AI_ALIASES).find((g) => g.map(normModAlias).includes(tNorm)) || [moduleId];
+    const candidateKeys = new Set(legacyKeys.filter(Boolean));
+    for (const al of aliases) {
+      candidateKeys.add(`${AI_STORAGE_PREFIX}:${al}:${pidStr}`);
+      candidateKeys.add(`sasyra_ehr:${al}:${pidStr}`);
+      candidateKeys.add(`sasyra_${al}_${pidStr}`);
+      candidateKeys.add(`${al}_${pidStr}`);
+    }
+    for (const k of candidateKeys) {
+      try {
+        const txt = extractTextFromStoredAI(storage.getItem(k));
+        if (txt && txt !== "Carregando...") return true;
+      } catch { /* ignore */ }
+    }
+    try {
+      const len = storage.length || 0;
+      for (let i = 0; i < len; i += 1) {
+        const k = storage.key(i);
+        if (!k) continue;
+        const isScopedAi = aliases.some((al) => k.startsWith(`${AI_STORAGE_PREFIX}:${al}:${pidStr}:`));
+        if (isScopedAi) {
+          const txt = extractTextFromStoredAI(storage.getItem(k));
+          if (txt && txt !== "Carregando...") return true;
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  return false;
+}
+
 export function saveAIAnalysisResult(moduleId, patientId, text, meta = {}) {
   if (!patientId || !hasStorage()) return;
   try {
