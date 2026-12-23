@@ -5,6 +5,7 @@ import { NEURO_TESTES } from "../../data/clinicalVideos.js";
 import SCALES from "../../scales.js";
 import { sanitizeChecklistForClinicalDocument } from "../evolution/structuredPlan.js";
 import { buildModuleReassessmentSummary } from "../evolution/reassessmentDelta.js";
+import { deduplicateLogsForDisplay } from "../evolution/logDedup.js";
 
 export function isEnglishLang(language = "pt-BR") {
   return String(language || "pt-BR").toLowerCase().startsWith("en");
@@ -919,7 +920,7 @@ export function buildModuleReportHTML({
   const locale = en ? "en-US" : "pt-BR";
   const disclaimer = en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT;
   const safePain = pain || {};
-  const safeLogs = Array.isArray(logs) ? logs : [];
+  const safeLogs = deduplicateLogsForDisplay(Array.isArray(logs) ? logs : []);
   const safeFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean) : [];
   const safeScales = Array.isArray(scales) ? scales.filter(Boolean) : [];
   const safeCif = Array.isArray(cifList) ? cifList.filter(Boolean) : [];

@@ -39,6 +39,7 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { clearCache, fetchAiPresenceMap } from "./data/supabaseService";
 import { hasAnySavedAIAnalysis } from "./core/ai/aiService";
+import { deduplicateLogsForDisplay } from "./core/evolution/logDedup";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
 import { TRIAL_READ_ONLY_EVENT, isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
@@ -1235,7 +1236,7 @@ export default function Sasyra() {
   }, [supabaseAssessments]);
   useEffect(() => {
     if (supabaseLogs.length > 0) {
-      setLogs(prev => mergeCloudWithLocal(prev, supabaseLogs));
+      setLogs(prev => deduplicateLogsForDisplay(mergeCloudWithLocal(prev, supabaseLogs)));
     }
   }, [supabaseLogs]);
 

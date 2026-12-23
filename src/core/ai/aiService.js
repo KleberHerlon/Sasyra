@@ -81,9 +81,19 @@ export function readSavedAIAnalysis(moduleId, patientId, legacyEnhancerKey = nul
 }
 
 const MODULE_AI_ALIASES = {
-  ortopedica: ["ortopedica", "orto", "orthopedics", "geral"],
-  cardiorespiratoria: ["cardioRespiratoria", "cardiorespiratoria", "cardiorrespiratoria", "cardio", "ehr_cardioRespiratoria", "ehr_cardiorespiratoria"],
-  neurologica: ["neurologica", "neurofuncional", "neuro", "ehr_neurologica"],
+  ortopedica: ["ortopedica", "ortopedico", "orto", "orthopedics", "geral"],
+  cardiorespiratoria: [
+    "cardioRespiratoria",
+    "cardiorespiratoria",
+    "cardiorespiratorio",
+    "cardiorrespiratoria",
+    "cardiorrespiratorio",
+    "cardio",
+    "ehr_cardioRespiratoria",
+    "ehr_cardiorespiratoria",
+    "ehr_cardiorespiratorio",
+  ],
+  neurologica: ["neurologica", "neurologico", "neurofuncional", "neuro", "ehr_neurologica"],
 };
 
 function normModAlias(mod) {

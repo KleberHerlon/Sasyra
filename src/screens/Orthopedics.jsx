@@ -54,6 +54,7 @@ import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
 import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "../components/BeforeAfterPhotosSection";
 import { readOrExtractStructuredPlan } from "../core/ai/aiService";
+import { deduplicateLogsForDisplay } from "../core/evolution/logDedup";
 import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import {
   mapChecklistToCategories,
@@ -676,14 +677,8 @@ export default function Orthopedics({
 
   const currentLogs = useMemo(() => {
     const list = logs.filter(l => matchesPatient(l.patientId));
-    // Deduplicação apenas de exibição (legado): nunca apaga o registro original.
-    const seen = new Set();
-    const deduped = list.filter(l => {
-      const key = l.contentHash || `${l.id || ""}|${l.recordedAt || ""}|${l.data || l.date || ""}|${l.eva ?? ""}|${l.evolucao || ""}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    // Deduplicação apenas de exibição (legado e versões editadas append-only): nunca apaga o registro original.
+    const deduped = deduplicateLogsForDisplay(list);
     // Ordena cronologicamente (mais antiga primeiro) para numeração sequencial 1, 2, 3...
     return deduped.sort((a, b) => {
       const ta = a.recordedAt || a.data || a.date || "";
