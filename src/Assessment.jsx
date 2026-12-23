@@ -32,6 +32,7 @@ import { useSemanticScanner } from "./hooks/useSemanticScanner";
 import { detectCaraterDorChips } from "./utils/clinicalDetection";
 import { formatDateBR } from "./core/reports/reportSanitizer";
 import ClinicalAiFormattedText from "./components/ClinicalAiFormattedText";
+import { StickySaveBar } from "./components/StickySaveBar";
 import { isTrialReadOnly } from "./core/licensing/trialWriteGuard";
 
 function loadConvenioValores() {
@@ -127,6 +128,7 @@ export default function Assessment({
   tryFeature, plan, onUpgrade, aiRemaining, aiLimit, hasExpansion, purchaseAIExpansion, canUseFeature,
   diagnosticoCinesio, setDiagnosticoCinesio,
   onOpenVideoLibrary,
+  hasUnsavedChanges = false,
 }) {
   const { t } = useTranslation();
   const statusLabels = {
@@ -1017,6 +1019,13 @@ export default function Assessment({
           </div>
         )}
       </CollapsibleSection>
+      <StickySaveBar
+        onSave={handleSaveClick}
+        saving={saving}
+        readOnly={readOnly}
+        hasUnsavedChanges={hasUnsavedChanges}
+        saveLabel={t("moduleData.ortopedica.fields.saveAssessment")}
+      />
       <SaveToast toast={toast} />
     </>
   );

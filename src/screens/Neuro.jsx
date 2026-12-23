@@ -4,6 +4,7 @@ import { fetchModuleJsonData, saveModuleJsonData, fetchLogsByPatient } from "../
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "../utils/numericInput";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
+import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import { AudioField, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, Section, useSaveFeedback, SaveToast } from "../components";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
@@ -990,12 +991,37 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   const { saving, toast, run: runSave } = useSaveFeedback();
-  const handleSave = () => {
-    runSave(async () => { await persistNeuro(); });
-  };
-  const handleSaveAssessment = () => {
-    runSave(async () => { saveAssessment(); });
-  };
+  const [savedNeuroFp, setSavedNeuroFp] = useState("");
+  const currentNeuroFp = useMemo(() => JSON.stringify({
+    queixa, diagnosticoMedico, tempoLesao, evaMov, evaRep, savedScales,
+  }), [queixa, diagnosticoMedico, tempoLesao, evaMov, evaRep, savedScales]);
+
+  useEffect(() => {
+    setSavedNeuroFp("");
+  }, [sid]);
+  useEffect(() => {
+    if (!savedNeuroFp && sid) setSavedNeuroFp(currentNeuroFp);
+  }, [sid, savedNeuroFp, currentNeuroFp]);
+
+  const isDirty = Boolean(sid && savedNeuroFp && currentNeuroFp !== savedNeuroFp);
+  const {
+    modalOpen: unsavedModalOpen,
+    guardNavigation,
+    confirmDiscard: confirmDiscardUnsaved,
+    confirmSaveAndLeave: confirmSaveAndLeaveUnsaved,
+    cancelNavigation: cancelUnsavedNavigation,
+  } = useUnsavedChangesGuard({ isDirty, readOnly: isTrialReadOnly() });
+
+  const handleSave = () => runSave(async () => {
+    const res = await persistNeuro();
+    if (res !== false) setSavedNeuroFp(currentNeuroFp);
+    return res;
+  });
+  const handleSaveAssessment = () => runSave(async () => {
+    const res = saveAssessment();
+    if (res !== false) setSavedNeuroFp(currentNeuroFp);
+    return res;
+  });
 
   // ── Assessment history helpers ────────────────────────────────────────────────
   const saveAssessment = () => {
@@ -1341,7 +1367,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
         <div style={{ display:"flex", gap:4, flexWrap:isMobile?"nowrap":"wrap", overflowX:isMobile?"auto":"visible", WebkitOverflowScrolling:"touch", maxWidth:"100%", paddingBottom:isMobile?2:0 }}>
           {[["avaliacao","Avaliação"],["evolucao","Evolução"],["relatorio","Relatório"],["evidencias","Evidências"]].map(([k,lb])=>(
-            <button key={k} onClick={()=>setTab(k)} style={{background:tab===k?C.purpleBg:"transparent",border:`1px solid ${tab===k?C.purple+"50":"transparent"}`,borderRadius:8,padding:isMobile?"6px 12px":"7px 16px",fontSize:isMobile?12:13,fontWeight:tab===k?700:400,color:tab===k?C.purple:C.textMuted,cursor:"pointer",fontFamily:F,whiteSpace:"nowrap",flexShrink:0}}>{lb}</button>
+            <button key={k} onClick={()=>guardNavigation(()=>setTab(k))} style={{background:tab===k?C.purpleBg:"transparent",border:`1px solid ${tab===k?C.purple+"50":"transparent"}`,borderRadius:8,padding:isMobile?"6px 12px":"7px 16px",fontSize:isMobile?12:13,fontWeight:tab===k?700:400,color:tab===k?C.purple:C.textMuted,cursor:"pointer",fontFamily:F,whiteSpace:"nowrap",flexShrink:0}}>{lb}</button>
           ))}
         </div>
 
@@ -1841,8 +1867,16 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
           </CollapsibleSection>
 
           <div className="no-print" style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSaveAssessment} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Avaliação Completa"}</button>
+            <button onClick={handleSaveAssessment} disabled={saving || isTrialReadOnly()} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving || isTrialReadOnly() ? 0.5 : 1, cursor: saving ? "wait" : (isTrialReadOnly() ? "not-allowed" : "pointer") }}> {saving ? "Salvando..." : (isTrialReadOnly() ? "Somente leitura" : "Salvar Avaliação Completa")}</button>
           </div>
+          <StickySaveBar
+            onSave={handleSaveAssessment}
+            saving={saving}
+            readOnly={isTrialReadOnly()}
+            hasUnsavedChanges={isDirty}
+            saveLabel="Salvar Avaliação Completa"
+            accentColor={C.purple}
+          />
         </>}
 
         {/* ════════ TAB: SESSÕES ════════ */}
@@ -1866,10 +1900,18 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             accent={C.purple}
             mode="evolucao"
           />
-          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ tono, tipoMarcha, orteses, scales: appliedScales }} />
+          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ tono, tipoMarcha, orteses, scales: appliedScales }} />
           <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
+            <button onClick={handleSave} disabled={saving || isTrialReadOnly()} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving || isTrialReadOnly() ? 0.5 : 1, cursor: saving ? "wait" : (isTrialReadOnly() ? "not-allowed" : "pointer") }}> {saving ? "Salvando..." : (isTrialReadOnly() ? "Somente leitura" : "Salvar Tudo")}</button>
           </div>
+          <StickySaveBar
+            onSave={handleSave}
+            saving={saving}
+            readOnly={isTrialReadOnly()}
+            hasUnsavedChanges={isDirty}
+            saveLabel="Salvar Tudo"
+            accentColor={C.purple}
+          />
         </>}
 
         {/* ════════ TAB: RELATÓRIO ════════ */}
@@ -1930,6 +1972,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
         initialSpecialty="neurofuncional"
       />
       <SaveToast toast={toast} />
+      <UnsavedChangesModal
+        open={unsavedModalOpen}
+        readOnly={isTrialReadOnly()}
+        onContinueEditing={cancelUnsavedNavigation}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => setSavedNeuroFp(currentNeuroFp))}
+        onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(tab === "avaliacao" ? handleSaveAssessment : handleSave, () => setSavedNeuroFp(currentNeuroFp))}
+        saving={saving}
+      />
     </div>
   );
 }

@@ -49,6 +49,7 @@ import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
 import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "../components/BeforeAfterPhotosSection";
@@ -212,6 +213,22 @@ function SignaturePad({ label, value, onChange }) {
           onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw}
           style={{ border:"1px dashed #CBD5E1", borderRadius:6, cursor:"crosshair", background:"#fff", width:"100%", maxWidth:250 }} />
       )}
+      <UnsavedChangesModal
+        open={unsavedModalOpen}
+        readOnly={isTrialReadOnly()}
+        onContinueEditing={cancelUnsavedNavigation}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
+          setSavedAssessmentFp(currentAssessmentFp);
+          setSavedLogFp(currentLogFp);
+        })}
+        onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(
+          async () => (tab === "diario" ? addLog() : saveAssessment()),
+          () => {
+            setSavedAssessmentFp(currentAssessmentFp);
+            setSavedLogFp(currentLogFp);
+          }
+        )}
+      />
     </div>
   );
 }
@@ -320,6 +337,8 @@ export default function Orthopedics({
   };
 
   const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} });
+  const [savedAssessmentFp, setSavedAssessmentFp] = useState("");
+  const [savedLogFp, setSavedLogFp] = useState(() => JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {} }));
   const [guidedEnabled, setGuidedEnabled] = useState(false);
   const [guidedItems, setGuidedItems] = useState([]);
   const [orthoPhotos, setOrthoPhotos] = useState({});
@@ -350,6 +369,42 @@ export default function Orthopedics({
     setSelectedCif(prev => prev.includes(formatted) ? prev.filter(x => x !== formatted) : [...prev, formatted]);
   };
 
+  const calcAssessmentFp = (src) => JSON.stringify({
+    queixa: src.queixa || "",
+    localDor: src.localDor || [],
+    caraterDor: src.caraterDor || [],
+    tempoDor: src.tempoDor || "",
+    hda: src.hda || "",
+    evaMov: src.evaMov ?? null,
+    evaRep: src.evaRep ?? null,
+    marcha: src.marcha || "",
+    edema: src.edema || "",
+    palpacao: src.palpacao || "",
+    diagnosticoCinesio: src.diagnosticoCinesio || "",
+    obs: src.obs || "",
+    scales: src.scales || [],
+  });
+  const currentAssessmentFp = useMemo(() => calcAssessmentFp({
+    queixa, localDor, caraterDor, tempoDor, hda, evaMov, evaRep,
+    marcha, edema, palpacao, diagnosticoCinesio, obs, scales: assessmentScales,
+  }), [queixa, localDor, caraterDor, tempoDor, hda, evaMov, evaRep, marcha, edema, palpacao, diagnosticoCinesio, obs, assessmentScales]);
+  const currentLogFp = useMemo(() => JSON.stringify({
+    eva: df.eva, procedimentos: df.procedimentos, resposta: df.resposta,
+    evolucao: df.evolucao, metas: df.metas, adms: df.adms, mrcs: df.mrcs,
+    structuredDetails: df.structuredDetails,
+  }), [df.eva, df.procedimentos, df.resposta, df.evolucao, df.metas, df.adms, df.mrcs, df.structuredDetails]);
+
+  const isAssessmentDirty = Boolean(pid && savedAssessmentFp && currentAssessmentFp !== savedAssessmentFp);
+  const isLogDirty = Boolean(pid && tab === "diario" && currentLogFp !== savedLogFp);
+  const isDirty = isAssessmentDirty || isLogDirty;
+  const {
+    modalOpen: unsavedModalOpen,
+    guardNavigation,
+    confirmDiscard: confirmDiscardUnsaved,
+    confirmSaveAndLeave: confirmSaveAndLeaveUnsaved,
+    cancelNavigation: cancelUnsavedNavigation,
+  } = useUnsavedChangesGuard({ isDirty, readOnly: isTrialReadOnly() });
+
   const loadAssessment = (a) => {
     editingAssessmentIdRef.current = a.id != null ? a.id : null;
     setQueixa(a.queixa || ""); setQueixaKey(a.queixaKey || "");
@@ -370,6 +425,7 @@ export default function Orthopedics({
     setImpressaoClinica(a.impressaoClinica || "");
     const cachedAi = a.aiRes || readSavedAIAnalysis("ortopedica", pid, null, a.id) || "";
     setAiRes(cachedAi);
+    setSavedAssessmentFp(calcAssessmentFp(a));
   };
 
   const resetAssessment = () => {
@@ -386,6 +442,7 @@ export default function Orthopedics({
     setAiError(null); setAiFallback(false); setAiLoad(false); setAiRecovering(false);
     setAssessmentScales([]); setSelectedCif([]);
     setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setSavedAssessmentFp(calcAssessmentFp({}));
   };
 
   const lastPidRef = useRef(null);
@@ -658,7 +715,8 @@ export default function Orthopedics({
       setAssessmentHistory(prev => prev.map(a => (a.id === editingId ? updatedEntry : a)));
       hydratedPidsRef.current.add(pid);
       onPersistAssessment?.(updatedEntry);
-      return;
+      setSavedAssessmentFp(currentAssessmentFp);
+      return true;
     }
 
     const todayStr = nowIso.slice(0, 10);
@@ -694,6 +752,8 @@ export default function Orthopedics({
     setAssessmentHistory(prev => [...prev, entry]);
     hydratedPidsRef.current.add(pid);
     onPersistAssessment?.(entry);
+    setSavedAssessmentFp(currentAssessmentFp);
+    return true;
   };
 
   const runAI = async (payPerUse = false) => {
@@ -884,7 +944,10 @@ export default function Orthopedics({
     const newLog = { ...nextLogBase, contentHash };
     setLogs(l => [newLog, ...l]);
     onPersistLog?.(newLog);
-    setDf({ data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    const clearedDf = { data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} };
+    setDf(clearedDf);
+    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {} }));
+    return true;
   };
 
   const logAgeMinutes = (log) => {
@@ -1044,13 +1107,13 @@ export default function Orthopedics({
   const rfEval = evaluateRedFlags(selectedRedFlags, "ortopedica");
 
   const navItems = [
-    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment({ silent: true }); onBackToPatients?.(); }, active: false },
-    { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: onOpenAgenda, active: false },
-    { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: onOpenFinanceiro, active: false },
-    { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => setTab("avaliacao"), active: tab === "avaliacao" },
-    { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => setTab("diario"), active: tab === "diario" },
-    { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => setTab("relatorio"), active: tab === "relatorio" },
-    { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => setTab("evidencias"), active: tab === "evidencias" },
+    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => guardNavigation(() => onBackToPatients?.()), active: false },
+    { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: () => guardNavigation(() => onOpenAgenda?.()), active: false },
+    { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: () => guardNavigation(() => onOpenFinanceiro?.()), active: false },
+    { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => guardNavigation(() => setTab("avaliacao")), active: tab === "avaliacao" },
+    { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => guardNavigation(() => setTab("diario")), active: tab === "diario" },
+    { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => guardNavigation(() => setTab("relatorio")), active: tab === "relatorio" },
+    { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => guardNavigation(() => setTab("evidencias")), active: tab === "evidencias" },
   ];
   const currentSectionLabel = (navItems.find((n) => n.active) || {}).lb || t("nav.assessment");
 
@@ -1199,7 +1262,7 @@ export default function Orthopedics({
                 {onBackToModules && (
                   <button
                     type="button"
-                    onClick={() => { if (pid) saveAssessment({ silent: true }); onBackToModules(); }}
+                    onClick={() => guardNavigation(() => onBackToModules())}
                     style={ghostBtn({ padding: "5px 8px", fontSize: 11, whiteSpace: "nowrap", gap: 4 })}
                     title={t("nav.modulesTooltip")}
                   >
@@ -1489,6 +1552,7 @@ export default function Orthopedics({
               aiRemaining={aiRemaining} aiLimit={aiLimit}
               hasExpansion={hasExpansion} purchaseAIExpansion={purchaseAIExpansion}
               onOpenVideoLibrary={() => setVideoLibraryOpen(true)}
+              hasUnsavedChanges={isAssessmentDirty}
             />
           </Suspense>
         ))}
@@ -1664,6 +1728,13 @@ export default function Orthopedics({
                 {isTrialReadOnly() ? "Somente leitura (Assine para evoluir)" : "+ Salvar sessão"}
               </button>
             )}
+            <StickySaveBar
+              onSave={addLog}
+              onCancel={editLogId ? cancelEditLog : null}
+              readOnly={isTrialReadOnly()}
+              hasUnsavedChanges={isLogDirty}
+              saveLabel={editLogId ? "Salvar edição" : "Salvar sessão"}
+            />
           </Section> {currentLogs.length > 0 && (
             <Section title={`Histórico — ${sessaoLabel(currentLogs.length)}`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map((log, idx) => {
                 const sessaoNum = idx + 1;
@@ -2215,6 +2286,22 @@ export default function Orthopedics({
           </div>
         </div>
       )}
+      <UnsavedChangesModal
+        open={unsavedModalOpen}
+        readOnly={isTrialReadOnly()}
+        onContinueEditing={cancelUnsavedNavigation}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
+          setSavedAssessmentFp(currentAssessmentFp);
+          setSavedLogFp(currentLogFp);
+        })}
+        onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(
+          async () => (tab === "diario" ? addLog() : saveAssessment()),
+          () => {
+            setSavedAssessmentFp(currentAssessmentFp);
+            setSavedLogFp(currentLogFp);
+          }
+        )}
+      />
     </div>
   );
 }
