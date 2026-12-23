@@ -63,7 +63,7 @@ export function useSupabasePatients(userId) {
   const load = useCallback(async (p, s) => {
     setLoading(true);
     try {
-      const res = await fetchPatients(userId, { page: p, search: s });
+      const res = await fetchPatients(userId, { page: p, search: s, all: p === 1 && !s });
       setPatients(res.data || []);
       setTotalPages(res.totalPages || 1);
     } catch {
@@ -162,7 +162,7 @@ export function useSupabaseAssessments(userId) {
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
     setLoading(true);
-    fetchAssessments(userId, { page }).then(res => {
+    fetchAssessments(userId, { page, all: page === 1 }).then(res => {
       setAssessments(res.data || []);
       setTotalPages(res.totalPages || 1);
       setLoading(false);
@@ -231,7 +231,7 @@ export function useSupabaseLogs(userId) {
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
     setLoading(true);
-    fetchLogs(userId, { page }).then(res => {
+    fetchLogs(userId, { page, all: page === 1 }).then(res => {
       setLogs(res.data || []);
       setTotalPages(res.totalPages || 1);
       setLoading(false);

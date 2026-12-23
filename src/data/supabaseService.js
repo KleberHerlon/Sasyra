@@ -81,19 +81,50 @@ function buildPaginatedResponse(data, count, page, perPage) {
 const PATIENT_BASE_FIELDS = "id, user_id, nome, data_nasc, sexo, lateralidade, estado_civil, profissao, convenio, sessoes_auth, telefone, peso, altura, data_cadastro, has_express, express_date, assigned_modules";
 const PATIENT_FIELDS = `${PATIENT_BASE_FIELDS}, archived_at`;
 
-async function _fetchPatients(userId, { page = 1, search = "", includeArchived = false } = {}) {
-  const { limit, offset } = paginate(page);
-  let query = supabase.from("patients").select(PATIENT_FIELDS, { count: "exact" }).eq("user_id", userId);
-  if (!includeArchived) query = query.is("archived_at", null);
-  if (search) query = query.textSearch("search_vector", search, { config: "portuguese" });
-  let { data, count, error } = await query.order("nome", { ascending: true }).range(offset, offset + limit - 1);
-  if (error && isMissingColumnError(error)) {
-    let fallbackQuery = supabase.from("patients").select(PATIENT_BASE_FIELDS, { count: "exact" }).eq("user_id", userId);
-    if (search) fallbackQuery = fallbackQuery.textSearch("search_vector", search, { config: "portuguese" });
-    ({ data, count, error } = await fallbackQuery.order("nome", { ascending: true }).range(offset, offset + limit - 1));
+async function _fetchPatients(userId, { page = 1, search = "", includeArchived = false, all = false } = {}) {
+  const { limit, offset } = paginate(page, all ? MAX_PAGE_SIZE : PAGE_SIZE);
+  const runPaged = async (fields, withArchivedFilter, withOrder = true) => {
+    if (all) {
+      return await fetchAllPages((from, to) => {
+        let q = supabase.from("patients").select(fields).eq("user_id", userId);
+        if (!includeArchived && withArchivedFilter) q = q.is("archived_at", null);
+        if (search) q = q.textSearch("search_vector", search, { config: "portuguese" });
+        if (withOrder) q = q.order("nome", { ascending: true });
+        return q.range(from, to);
+      });
+    }
+    let q = supabase.from("patients").select(fields, { count: "exact" }).eq("user_id", userId);
+    if (!includeArchived && withArchivedFilter) q = q.is("archived_at", null);
+    if (search) q = q.textSearch("search_vector", search, { config: "portuguese" });
+    if (withOrder) q = q.order("nome", { ascending: true });
+    const { data, count, error } = await q.range(offset, offset + limit - 1);
+    if (error) throw error;
+    return { rows: data || [], count: count ?? (data || []).length };
+  };
+
+  let rows = [];
+  let total = 0;
+  try {
+    const res = await runPaged(PATIENT_FIELDS, true, true);
+    rows = Array.isArray(res) ? res : res.rows;
+    total = Array.isArray(res) ? res.length : res.count;
+  } catch (err) {
+    if (isMissingColumnError(err)) {
+      try {
+        const res = await runPaged(PATIENT_BASE_FIELDS, false, true);
+        rows = Array.isArray(res) ? res : res.rows;
+        total = Array.isArray(res) ? res.length : res.count;
+      } catch {
+        const res = await runPaged("*", false, false);
+        rows = Array.isArray(res) ? res : res.rows;
+        total = Array.isArray(res) ? res.length : res.count;
+      }
+    } else {
+      throw err;
+    }
   }
-  if (error) throw error;
-  return buildPaginatedResponse((data || []).map(mapPatientFromDB), count || 0, page, limit);
+  const mapped = rows.filter((r) => includeArchived || !r.archived_at).map(mapPatientFromDB);
+  return buildPaginatedResponse(mapped, all ? mapped.length : total, page, all ? Math.max(mapped.length, 1) : limit);
 }
 
 export async function fetchPatients(userId, opts = {}) {
@@ -283,21 +314,52 @@ async function _fetchFullAssessment(userId, assessmentId) {
   return result;
 }
 
-async function _fetchAssessments(userId, patientId, { page = 1, fromDate, toDate } = {}) {
-  const { limit, offset } = paginate(page);
-  const runQuery = (fields) => {
+async function _fetchAssessments(userId, patientId, { page = 1, fromDate, toDate, all = false } = {}) {
+  const { limit, offset } = paginate(page, all ? MAX_PAGE_SIZE : PAGE_SIZE);
+  const runPaged = async (fields, withOrder = true) => {
+    if (all) {
+      return await fetchAllPages((from, to) => {
+        let q = supabase.from("assessments").select(fields).eq("user_id", userId);
+        if (patientId) q = q.eq("patient_id", patientId);
+        if (fromDate) q = q.gte("data", fromDate);
+        if (toDate) q = q.lte("data", toDate);
+        if (withOrder) q = q.order("data", { ascending: false }).order("id", { ascending: false });
+        return q.range(from, to);
+      });
+    }
     let q = supabase.from("assessments").select(fields, { count: "exact" }).eq("user_id", userId);
     if (patientId) q = q.eq("patient_id", patientId);
     if (fromDate) q = q.gte("data", fromDate);
     if (toDate) q = q.lte("data", toDate);
-    return q.order("data", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limit - 1);
+    if (withOrder) q = q.order("data", { ascending: false }).order("id", { ascending: false });
+    const { data, count, error } = await q.range(offset, offset + limit - 1);
+    if (error) throw error;
+    return { rows: data || [], count: count ?? (data || []).length };
   };
-  let { data, count, error } = await runQuery(ASSESSMENT_FIELDS);
-  if (error && isMissingColumnError(error)) {
-    ({ data, count, error } = await runQuery(ASSESSMENT_BASE_FIELDS));
+
+  let rows = [];
+  let total = 0;
+  try {
+    const res = await runPaged(ASSESSMENT_FIELDS, true);
+    rows = Array.isArray(res) ? res : res.rows;
+    total = Array.isArray(res) ? res.length : res.count;
+  } catch (err) {
+    if (isMissingColumnError(err)) {
+      try {
+        const res = await runPaged(ASSESSMENT_BASE_FIELDS, true);
+        rows = Array.isArray(res) ? res : res.rows;
+        total = Array.isArray(res) ? res.length : res.count;
+      } catch {
+        const res = await runPaged("*", false);
+        rows = Array.isArray(res) ? res : res.rows;
+        total = Array.isArray(res) ? res.length : res.count;
+      }
+    } else {
+      throw err;
+    }
   }
-  if (error) throw error;
-  return buildPaginatedResponse((data || []).map(mapAssessmentFromDB), count || 0, page, limit);
+  const mapped = rows.map(mapAssessmentFromDB);
+  return buildPaginatedResponse(mapped, all ? mapped.length : total, page, all ? Math.max(mapped.length, 1) : limit);
 }
 
 export async function fetchAssessments(userId, opts = {}) {
@@ -513,21 +575,52 @@ function mapAssessmentFromDB(row) {
 const LOG_BASE_FIELDS = `id, user_id, patient_id, data, eva, procedimentos, resposta, evolucao, metas, escalas, escala_data, pa, adms, mrcs, sessao_num, spo2, glucose, heart_rate, is_express_vital, created_at`;
 const LOG_FIELDS = `${LOG_BASE_FIELDS}, module_id, recorded_at, recorded_by, content_hash, extra_data, is_locked`;
 
-async function _fetchLogs(userId, patientId, { page = 1, fromDate, toDate } = {}) {
-  const { limit, offset } = paginate(page);
-  const runQuery = (fields) => {
+async function _fetchLogs(userId, patientId, { page = 1, fromDate, toDate, all = false } = {}) {
+  const { limit, offset } = paginate(page, all ? MAX_PAGE_SIZE : PAGE_SIZE);
+  const runPaged = async (fields, withOrder = true) => {
+    if (all) {
+      return await fetchAllPages((from, to) => {
+        let q = supabase.from("logs").select(fields).eq("user_id", userId);
+        if (patientId) q = q.eq("patient_id", patientId);
+        if (fromDate) q = q.gte("data", fromDate);
+        if (toDate) q = q.lte("data", toDate);
+        if (withOrder) q = q.order("data", { ascending: false }).order("id", { ascending: false });
+        return q.range(from, to);
+      });
+    }
     let q = supabase.from("logs").select(fields, { count: "exact" }).eq("user_id", userId);
     if (patientId) q = q.eq("patient_id", patientId);
     if (fromDate) q = q.gte("data", fromDate);
     if (toDate) q = q.lte("data", toDate);
-    return q.order("data", { ascending: false }).order("id", { ascending: false }).range(offset, offset + limit - 1);
+    if (withOrder) q = q.order("data", { ascending: false }).order("id", { ascending: false });
+    const { data, count, error } = await q.range(offset, offset + limit - 1);
+    if (error) throw error;
+    return { rows: data || [], count: count ?? (data || []).length };
   };
-  let { data, count, error } = await runQuery(LOG_FIELDS);
-  if (error && isMissingColumnError(error)) {
-    ({ data, count, error } = await runQuery(LOG_BASE_FIELDS));
+
+  let rows = [];
+  let total = 0;
+  try {
+    const res = await runPaged(LOG_FIELDS, true);
+    rows = Array.isArray(res) ? res : res.rows;
+    total = Array.isArray(res) ? res.length : res.count;
+  } catch (err) {
+    if (isMissingColumnError(err)) {
+      try {
+        const res = await runPaged(LOG_BASE_FIELDS, true);
+        rows = Array.isArray(res) ? res : res.rows;
+        total = Array.isArray(res) ? res.length : res.count;
+      } catch {
+        const res = await runPaged("*", false);
+        rows = Array.isArray(res) ? res : res.rows;
+        total = Array.isArray(res) ? res.length : res.count;
+      }
+    } else {
+      throw err;
+    }
   }
-  if (error) throw error;
-  return buildPaginatedResponse((data || []).map(mapLogFromDB), count || 0, page, limit);
+  const mapped = rows.map(mapLogFromDB);
+  return buildPaginatedResponse(mapped, all ? mapped.length : total, page, all ? Math.max(mapped.length, 1) : limit);
 }
 
 export async function fetchLogs(userId, opts = {}) {
