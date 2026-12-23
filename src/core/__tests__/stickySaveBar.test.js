@@ -131,4 +131,13 @@ describe("StickySaveBar e proteção de alterações não salvas nos 3 módulos 
     expect(cardioSrc).toContain("<PatientIdentification");
     expect(neuroSrc).toContain("<PatientIdentification");
   });
+
+  it("6) AppMenu fixa o botão Sair no rodapé fora da área rolável e compacta alturas para Full HD e mobile", () => {
+    const menuSrc = readFileSync(resolve(process.cwd(), "src/components/AppMenu.jsx"), "utf8");
+    const footerIdx = menuSrc.indexOf('data-testid="app-menu-footer"');
+    const logoutIdx = menuSrc.indexOf("onLogout && (");
+    expect(footerIdx).toBeGreaterThan(-1);
+    expect(logoutIdx).toBeGreaterThan(footerIdx);
+    expect(menuSrc).toContain('maxHeight: "calc(100dvh - 72px)"');
+  });
 });
