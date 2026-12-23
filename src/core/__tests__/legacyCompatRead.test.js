@@ -47,17 +47,19 @@ describe("Compatibilidade retroativa de leitura pré-PR #55 (Orto e Cardio)", ()
     expect(merged.some((a) => a.id === 205 && a.queixa === "Reavaliação ombro")).toBe(true);
   });
 
-  it("deduplicatePatientsForDisplay colapsa paciente duplicado preservando ID real e módulos", async () => {
+  it("deduplicatePatientsForDisplay colapsa tempId local com ID real sem esconder IDs reais distintos", async () => {
     const { deduplicatePatientsForDisplay } = await import("../../data/moduleAssignment.js");
     const list = [
       { id: 1766500000001, nome: "DEMONSTRAÇÃO CARDIO", assignedModules: ["cardio"] },
-      { id: 42, nome: "DEMONSTRAÇÃO CARDIO", telefone: "", assignedModules: ["ortopedica", "cardio"] },
-      { id: 7, nome: "Mariana R.", assignedModules: ["ortopedica"] },
+      { id: 22, nome: "DEMONSTRAÇÃO CARDIO", telefone: "", assignedModules: ["ortopedica", "cardio"] },
+      { id: 15, nome: "DEMONSTRAÇÃO CARDIO — Paciente Fictício", assignedModules: ["cardioRespiratoria"] },
+      { id: 30, nome: "Mariana S.", assignedModules: ["ortopedica"] },
+      { id: 31, nome: "Mariana R.", assignedModules: ["ortopedica"] },
     ];
     const deduped = deduplicatePatientsForDisplay(list);
-    expect(deduped).toHaveLength(2);
+    expect(deduped).toHaveLength(4);
     const cardio = deduped.find((p) => p.nome === "DEMONSTRAÇÃO CARDIO");
-    expect(cardio.id).toBe(42);
+    expect(cardio.id).toBe(22);
     expect(cardio.assignedModules).toContain("ortopedica");
     expect(cardio.assignedModules).toContain("cardio");
   });

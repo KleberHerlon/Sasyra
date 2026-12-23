@@ -30,37 +30,41 @@ function isTempPatientId(id) {
 
 /**
  * Deduplica lista de pacientes apenas para exibição/seleção (sem apagar registros no banco).
- * Remove duplicatas por ID e colapsa entradas homônimas idênticas (ex.: tempId local vs ID real,
- * ou cadastro duplicado como DEMONSTRAÇÃO CARDIO), preservando o ID real e união de módulos.
+ * Remove duplicatas por ID exato e colapsa apenas tempId local (> 1e12) com mesmo nome de um ID real.
+ * NUNCA colapsa dois pacientes com IDs reais distintos no banco (<= 1e12).
  */
 function deduplicatePatientsForDisplay(patients) {
-  const byKey = new Map();
+  const byId = new Map();
   for (const p of patients || []) {
     if (!p || !p.nome) continue;
-    const normName = String(p.nome).trim().toLowerCase().replace(/\s+/g, " ");
-    const normTel = String(p.telefone || "").replace(/\D/g, "");
-    const dedupeKey = `${normName}|${normTel}`;
-    const existing = byKey.get(dedupeKey) || byKey.get(normName);
-    if (!existing) {
-      byKey.set(dedupeKey, p);
-      if (!normTel) byKey.set(normName, p);
-      continue;
-    }
-    const existingIsTemp = isTempPatientId(existing.id);
-    const currentIsTemp = isTempPatientId(p.id);
-    const mergedModules = Array.from(new Set([...(existing.assignedModules || []), ...(p.assignedModules || [])]));
-    const primary = (existingIsTemp && !currentIsTemp) || (!existingIsTemp && !currentIsTemp && Number(p.id) < Number(existing.id))
-      ? { ...existing, ...p, assignedModules: mergedModules }
-      : { ...p, ...existing, assignedModules: mergedModules };
-    byKey.set(dedupeKey, primary);
-    if (!normTel) byKey.set(normName, primary);
-  }
-  const seenIds = new Set();
-  const result = [];
-  for (const p of byKey.values()) {
     const idKey = String(p.id ?? p.nome);
-    if (seenIds.has(idKey)) continue;
-    seenIds.add(idKey);
+    const existing = byId.get(idKey);
+    if (!existing) {
+      byId.set(idKey, p);
+    } else {
+      const mergedModules = Array.from(new Set([...(existing.assignedModules || []), ...(p.assignedModules || [])]));
+      byId.set(idKey, { ...existing, ...p, assignedModules: mergedModules });
+    }
+  }
+
+  const all = Array.from(byId.values());
+  const realByName = new Map();
+  for (const p of all) {
+    if (isTempPatientId(p.id)) continue;
+    const normName = String(p.nome).trim().toLowerCase().replace(/\s+/g, " ");
+    if (!realByName.has(normName)) realByName.set(normName, p);
+  }
+
+  const result = [];
+  for (const p of all) {
+    if (isTempPatientId(p.id)) {
+      const normName = String(p.nome).trim().toLowerCase().replace(/\s+/g, " ");
+      const real = realByName.get(normName);
+      if (real) {
+        real.assignedModules = Array.from(new Set([...(real.assignedModules || []), ...(p.assignedModules || [])]));
+        continue;
+      }
+    }
     result.push(p);
   }
   return result;
