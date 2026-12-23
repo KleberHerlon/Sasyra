@@ -221,7 +221,36 @@ export default function ExpressAssessment({
       </div> {/* ── 4. Simplified BodyMap ─────────────────────────────────────────*/}
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> LOCAL DA DOR (BodyMap)</div>
-        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 12 }}>Clique nas regiões anatômicas no mapa abaixo</div> {/* Auto-detected region tags */}
+        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 8 }}>Clique nas regiões anatômicas no mapa abaixo ou nos atalhos rápidos</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+          {["Lombar", "Cervical", "Torácica", "Ombro D", "Ombro E", "Quadril D", "Quadril E", "Joelho D", "Joelho E", "Tornozelo D", "Tornozelo E"].map((reg) => {
+            const active = safeLocalDor.includes(reg);
+            return (
+              <button
+                key={reg}
+                type="button"
+                onClick={() => setDraftLocalDor((prev) => {
+                  const list = Array.isArray(prev) ? prev : [];
+                  return list.includes(reg) ? list.filter((x) => x !== reg) : [...list, reg];
+                })}
+                style={{
+                  background: active ? C.greenBg : C.surface,
+                  border: `1px solid ${active ? C.green : C.border}`,
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  fontSize: 11,
+                  fontWeight: active ? 700 : 500,
+                  color: active ? C.green : C.textSub,
+                  cursor: "pointer",
+                  fontFamily: F,
+                }}
+              >
+                {reg}
+              </button>
+            );
+          })}
+        </div>
+        {/* Auto-detected region tags */}
         {safeLocalDor.length > 0 && (
           <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:10 }}> {safeLocalDor.map(r => (
               <span key={r} style={{ fontSize:10, color:C.green, background:C.greenBg, border:`1px solid ${C.green}30`, borderRadius:4, padding:"1px 8px", fontWeight:700 }}> {r}

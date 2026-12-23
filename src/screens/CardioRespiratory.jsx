@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDateBR, formatDecimalBR, formatScaleScore, isEnglishLang, todayBR } from "../core/reports/reportSanitizer";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
@@ -454,10 +454,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
     setLocalDor([]);
     setSavedScales([]);
     setExpandedSections([]);
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = null;
   };
 
   const hydrateCardioState = (saved) => {
     if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = saved;
     setQueixaCardio(saved.queixaCardio || "");
     setHistoricoTabagismo(saved.historicoTabagismo || "");
     setComorbidadesCardio((saved.comorbidadesCardio || []).filter(c => typeof c === "string" && c.length > 0));
@@ -539,19 +543,28 @@ export default function CardioRespiratory({ user, student, students, allPatients
 
   const { saving, toast, run: runSave } = useSaveFeedback();
   const [savedCardioFp, setSavedCardioFp] = useState("");
+  const [logDirty, setLogDirty] = useState(false);
+  const hydratingUntilRef = useRef(0);
+  const savedPayloadRef = useRef(null);
   const currentCardioFp = useMemo(() => JSON.stringify({
     queixaCardio, hdaCardio, diagnosticoCinesioCardio, fc, spo2, paSist, paDiat: paDiast,
     nyha, borg, mrcDispneia, tc6mDistancia, evolucaoCardio, savedScales,
   }), [queixaCardio, hdaCardio, diagnosticoCinesioCardio, fc, spo2, paSist, paDiast, nyha, borg, mrcDispneia, tc6mDistancia, evolucaoCardio, savedScales]);
 
   useEffect(() => {
+    hydratingUntilRef.current = Date.now() + 250;
     setSavedCardioFp("");
+    setLogDirty(false);
   }, [sid]);
   useEffect(() => {
-    if (!savedCardioFp && sid) setSavedCardioFp(currentCardioFp);
+    if (!sid) return;
+    if (Date.now() < hydratingUntilRef.current || !savedCardioFp) {
+      setSavedCardioFp(currentCardioFp);
+    }
   }, [sid, savedCardioFp, currentCardioFp]);
 
-  const isDirty = Boolean(sid && savedCardioFp && currentCardioFp !== savedCardioFp);
+  const isAssessmentDirty = Boolean(sid && savedCardioFp && currentCardioFp !== savedCardioFp);
+  const isDirty = isAssessmentDirty || (tab === "evolucao" && logDirty);
   const {
     modalOpen: unsavedModalOpen,
     guardNavigation,
@@ -562,7 +575,10 @@ export default function CardioRespiratory({ user, student, students, allPatients
 
   const handleSave = () => runSave(async () => {
     const res = await persistCardio();
-    if (res !== false) setSavedCardioFp(currentCardioFp);
+    if (res !== false) {
+      savedPayloadRef.current = buildCardioPayload();
+      setSavedCardioFp(currentCardioFp);
+    }
     return res;
   });
 
@@ -571,8 +587,8 @@ export default function CardioRespiratory({ user, student, students, allPatients
     return [...(students || [])].filter(p => !q || String(p.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q));
   }, [students, studentSearch]);
 
-  const cardioSummary = useMemo(() => `Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${comorbidadesCardio.join(", ")}\nSintomas: ${sintomasCardio.join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`,
-    [student, queixaCardio, comorbidadesCardio, sintomasCardio, fc, spo2, paSist, paDiast, nyha, borg, mrcDispneia, tc6mDistancia, cvf, vef1, relacaoVEF1CVF, minnesotaResult, enhancer.pain, auscultaPulmonar, auscultaCardiaca, edema, jugular, evolucaoCardio]);
+  const cardioSummary = useMemo(() => `Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${(comorbidadesCardio || []).join(", ")}\nSintomas: ${(sintomasCardio || []).join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer?.pain?.evaMov ?? "—"}/10\nEVA Rep: ${enhancer?.pain?.evaRep ?? "—"}/10\nDor local: ${(enhancer?.pain?.localDor || []).join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`,
+    [student, queixaCardio, comorbidadesCardio, sintomasCardio, fc, spo2, paSist, paDiast, nyha, borg, mrcDispneia, tc6mDistancia, cvf, vef1, relacaoVEF1CVF, minnesotaResult, enhancer?.pain, auscultaPulmonar, auscultaCardiaca, edema, jugular, evolucaoCardio]);
 
   if (studentListView) return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding:24 }}>
@@ -1001,9 +1017,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 </div>
             </CollapsibleSection>
 
-            <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"10px 24px" }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Avaliação"}</button>
-            </div> {/*  Escalas Padronizadas */}
+            {/*  Escalas Padronizadas */}
             <CollapsibleSection title="Escalas Padronizadas" status={savedScales.length > 0 ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
                              <ScaleSelector scaleNames={["BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
@@ -1050,9 +1064,6 @@ export default function CardioRespiratory({ user, student, students, allPatients
                   </div>
                 </div>
               )}
-              <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-                <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"10px 24px" }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Evolução"}</button>
-              </div>
             </Section> {(() => {
               const rfEval = evaluateRedFlags(enhancer.redFlags, "cardioRespiratoria");
               if (!rfEval.urgentReferral) return null;
@@ -1072,19 +1083,16 @@ export default function CardioRespiratory({ user, student, students, allPatients
               accent={C.red}
               mode="evolucao"
             />
-            <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ scales: savedScales }} />
+            <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} onDirtyChange={setLogDirty} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ scales: savedScales }} />
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI} fallback={enhancer.aiFallback}
               summaryText={cardioSummary}
               colors={cardioColors} />
-            <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} disabled={saving || isTrialReadOnly()} style={{ ...primaryBtn({ padding:"11px 26px", fontSize:14 }), opacity: saving || isTrialReadOnly() ? 0.5 : 1, cursor: saving ? "wait" : (isTrialReadOnly() ? "not-allowed" : "pointer") }}> {saving ? "Salvando..." : (isTrialReadOnly() ? "Somente leitura" : "Salvar Tudo")}</button>
-            </div>
             <StickySaveBar
               onSave={handleSave}
               saving={saving}
               readOnly={isTrialReadOnly()}
               hasUnsavedChanges={isDirty}
-              saveLabel="Salvar Tudo"
+              saveLabel="Salvar Evolução"
               accentColor={C.red}
             />
           </>
@@ -1162,7 +1170,11 @@ export default function CardioRespiratory({ user, student, students, allPatients
         open={unsavedModalOpen}
         readOnly={isTrialReadOnly()}
         onContinueEditing={cancelUnsavedNavigation}
-        onDiscardAndLeave={() => confirmDiscardUnsaved(() => setSavedCardioFp(currentCardioFp))}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
+          if (savedPayloadRef.current) hydrateCardioState(savedPayloadRef.current);
+          else resetCardioState();
+          setLogDirty(false);
+        })}
         onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(handleSave, () => setSavedCardioFp(currentCardioFp))}
         saving={saving}
       />

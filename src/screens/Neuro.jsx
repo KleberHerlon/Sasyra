@@ -857,10 +857,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     setSavedScales([]);
     setKbList([]);
     setCifAuto([]);
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = null;
   };
 
   const hydrateNeuroState = (saved) => {
     if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = saved;
     setQueixa(saved.queixa || "");
     setDiagnosticoMedico(saved.diagnosticoMedico || "");
     setTempoLesao(saved.tempoLesao || "");
@@ -992,18 +996,27 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
   // ── Save ──────────────────────────────────────────────────────────────────────
   const { saving, toast, run: runSave } = useSaveFeedback();
   const [savedNeuroFp, setSavedNeuroFp] = useState("");
+  const [logDirty, setLogDirty] = useState(false);
+  const hydratingUntilRef = useRef(0);
+  const savedPayloadRef = useRef(null);
   const currentNeuroFp = useMemo(() => JSON.stringify({
     queixa, diagnosticoMedico, tempoLesao, evaMov, evaRep, savedScales,
   }), [queixa, diagnosticoMedico, tempoLesao, evaMov, evaRep, savedScales]);
 
   useEffect(() => {
+    hydratingUntilRef.current = Date.now() + 250;
     setSavedNeuroFp("");
+    setLogDirty(false);
   }, [sid]);
   useEffect(() => {
-    if (!savedNeuroFp && sid) setSavedNeuroFp(currentNeuroFp);
+    if (!sid) return;
+    if (Date.now() < hydratingUntilRef.current || !savedNeuroFp) {
+      setSavedNeuroFp(currentNeuroFp);
+    }
   }, [sid, savedNeuroFp, currentNeuroFp]);
 
-  const isDirty = Boolean(sid && savedNeuroFp && currentNeuroFp !== savedNeuroFp);
+  const isAssessmentDirty = Boolean(sid && savedNeuroFp && currentNeuroFp !== savedNeuroFp);
+  const isDirty = isAssessmentDirty || (tab === "evolucao" && logDirty);
   const {
     modalOpen: unsavedModalOpen,
     guardNavigation,
@@ -1014,12 +1027,18 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
   const handleSave = () => runSave(async () => {
     const res = await persistNeuro();
-    if (res !== false) setSavedNeuroFp(currentNeuroFp);
+    if (res !== false) {
+      savedPayloadRef.current = buildNeuroPayload();
+      setSavedNeuroFp(currentNeuroFp);
+    }
     return res;
   });
   const handleSaveAssessment = () => runSave(async () => {
     const res = saveAssessment();
-    if (res !== false) setSavedNeuroFp(currentNeuroFp);
+    if (res !== false) {
+      savedPayloadRef.current = buildNeuroPayload();
+      setSavedNeuroFp(currentNeuroFp);
+    }
     return res;
   });
 
@@ -1866,9 +1885,6 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             )}
           </CollapsibleSection>
 
-          <div className="no-print" style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSaveAssessment} disabled={saving || isTrialReadOnly()} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving || isTrialReadOnly() ? 0.5 : 1, cursor: saving ? "wait" : (isTrialReadOnly() ? "not-allowed" : "pointer") }}> {saving ? "Salvando..." : (isTrialReadOnly() ? "Somente leitura" : "Salvar Avaliação Completa")}</button>
-          </div>
           <StickySaveBar
             onSave={handleSaveAssessment}
             saving={saving}
@@ -1900,16 +1916,13 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             accent={C.purple}
             mode="evolucao"
           />
-          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ tono, tipoMarcha, orteses, scales: appliedScales }} />
-          <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSave} disabled={saving || isTrialReadOnly()} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving || isTrialReadOnly() ? 0.5 : 1, cursor: saving ? "wait" : (isTrialReadOnly() ? "not-allowed" : "pointer") }}> {saving ? "Salvando..." : (isTrialReadOnly() ? "Somente leitura" : "Salvar Tudo")}</button>
-          </div>
+          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} onDirtyChange={setLogDirty} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ tono, tipoMarcha, orteses, scales: appliedScales }} />
           <StickySaveBar
             onSave={handleSave}
             saving={saving}
             readOnly={isTrialReadOnly()}
             hasUnsavedChanges={isDirty}
-            saveLabel="Salvar Tudo"
+            saveLabel="Salvar Evolução"
             accentColor={C.purple}
           />
         </>}
@@ -1976,7 +1989,11 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
         open={unsavedModalOpen}
         readOnly={isTrialReadOnly()}
         onContinueEditing={cancelUnsavedNavigation}
-        onDiscardAndLeave={() => confirmDiscardUnsaved(() => setSavedNeuroFp(currentNeuroFp))}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
+          if (savedPayloadRef.current) hydrateNeuroState(savedPayloadRef.current);
+          else resetNeuroState();
+          setLogDirty(false);
+        })}
         onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(tab === "avaliacao" ? handleSaveAssessment : handleSave, () => setSavedNeuroFp(currentNeuroFp))}
         saving={saving}
       />

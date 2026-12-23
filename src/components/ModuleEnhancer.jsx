@@ -303,7 +303,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   );
 }
 
-export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = null, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
+export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = null, onDirtyChange = null, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
   const [showForm, setShowForm] = useState(defaultExpanded || false);
   const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
   const clinicianMeta = readStoredClinician() || {};
@@ -317,6 +317,20 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
   const [guidedItems, setGuidedItems] = useState([]);
   const [editLogId, setEditLogId] = useState(null);
   const [editingLog, setEditingLog] = useState(null);
+
+  useEffect(() => {
+    if (typeof onDirtyChange !== "function") return;
+    const hasDraft = Boolean(
+      (f.eva !== "" && f.eva != null) ||
+      (Array.isArray(f.procedimentos) && f.procedimentos.length > 0) ||
+      String(f.resposta || "").trim() ||
+      String(f.evolucao || "").trim() ||
+      String(f.metas || "").trim() ||
+      (f.structuredDetails && Object.values(f.structuredDetails).some((v) => v && (typeof v !== "object" || Object.values(v).some(Boolean)))) ||
+      guidedItems.length > 0
+    );
+    onDirtyChange(hasDraft);
+  }, [f, guidedItems, onDirtyChange]);
 
   const handleToggleGuided = (next) => {
     setGuidedEnabled(next);
@@ -1282,6 +1296,55 @@ export function ReportSection({
             borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
             cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
           }}> {canExportFullReport ? (en ? "Print / PDF" : " Imprimir / PDF") : (en ? "[Pro] Print / PDF (Paid Plans)" : "[Pro] Imprimir / PDF (Planos Pagos)")}
+        </button>
+        <button type="button" onClick={() => {
+          const lines = [];
+          lines.push(`SASYRA — ${en ? "PHYSICAL THERAPY REPORT" : "RELATÓRIO FISIOTERAPÊUTICO"} (${safeText(moduleLabel, en ? "Clinical" : "Clínico").toUpperCase()})`);
+          lines.push(`${en ? "Patient" : "Paciente"}: ${safeText(patientName)}`);
+          lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}`);
+          lines.push(`${en ? "Date" : "Data"}: ${new Date().toLocaleDateString(locale)}`);
+          lines.push("=".repeat(60));
+          if (cd.queixa) lines.push(`${en ? "Chief Complaint" : "Queixa Principal"}: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}`);
+          if (cd.hda) lines.push(`${en ? "HPI" : "HDA"}: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}`);
+          if (cd.diagnosticoCinesio) lines.push(`${en ? "Physical Therapy Diagnosis" : "Diagnóstico Cinesiofuncional"}: ${sanitizeGlasgowInText(cd.diagnosticoCinesio, resolvedGcs)}`);
+          lines.push(`${en ? "Pain (VAS/NPRS)" : "Dor (EVA)"}: ${en ? "Movement" : "Movimento"} ${formatEva(safePain.evaMov)} | ${en ? "Rest" : "Repouso"} ${formatEva(safePain.evaRep)}`);
+          if ((safePain.localDor || []).length > 0) lines.push(`${en ? "Location" : "Localização"}: ${safePain.localDor.map(l => translateClinicalTerm(l, language)).join(", ")}`);
+          if (safeScales.length > 0) {
+            lines.push(`${en ? "Applied Scales" : "Escalas Aplicadas"}:`);
+            safeScales.forEach((s) => {
+              lines.push(`  - ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(resolveScaleInterpretation(s, language))}`);
+            });
+          }
+          if (safeLogs.length > 0) {
+            lines.push(`${en ? "Progress" : "Evoluções"} (${sessaoLabel(safeLogs.length, language)}):`);
+            [...safeLogs].reverse().forEach((l, idx) => {
+              const num = safeLogs.length - idx;
+              lines.push(`  ${en ? "Session" : "Sessão"} ${num} — ${formatDateBR(l.data || l.date, language)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(l.eva)}`);
+              buildSessionFieldRows(l, language, resolvedGcs).forEach(([k, v]) => {
+                lines.push(`    ${k}: ${v}`);
+              });
+            });
+          }
+          if (cleanAi) lines.push(`${en ? "Conduct and Treatment Plan" : "Conduta e Plano de Tratamento"}:\n${cleanAi}`);
+          lines.push("");
+          lines.push(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");
+          const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `SASYRA_Relatorio_${safeText(patientName, "paciente")}_${new Date().toISOString().slice(0, 10)}.txt`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}
+          style={{
+            background: "transparent", color: colors.accent || colors.green,
+            border: `1px solid ${colors.accent || colors.green}50`,
+            borderRadius: 10, padding: "10px 16px", fontSize: 13, fontWeight: 700,
+            cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
+          }}>
+          {en ? "Export .txt" : "Exportar .txt"}
         </button>
         <button type="button" onClick={() => {
           const scalesTxt = safeScales.length > 0

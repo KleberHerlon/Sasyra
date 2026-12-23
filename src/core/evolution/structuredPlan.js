@@ -129,10 +129,13 @@ export function extractStructuredPlanFromAiText(
     }
 
     if (activeSection === "conduct") {
+      const bareLabelRe = /^(?:Condutas?|Interven[cç][õo]es?|Exerc[ií]cios?|Interventions?|Objetivos?|Metas?)\s*:?\s*$/i;
+      if (bareLabelRe.test(itemText)) continue;
       const condMatch = itemText.match(/^(?:Condutas?|Interven[cç][õo]es?|Exerc[ií]cios?|Interventions?)\s*:\s*(.+)$/i);
       const rawIntervention = condMatch ? condMatch[1].trim() : itemText;
       if (
         rawIntervention &&
+        !bareLabelRe.test(rawIntervention) &&
         !/^(?:Objetivo|Meta|Crit[eé]rio|S[ií]ntese padr[aã]o-ouro local|Fase\s*\d+|Phase\s*\d+|Sess[õo]es\s+\d+x)/i.test(rawIntervention)
       ) {
         const dose = extractExplicitDose(rawIntervention);
@@ -196,7 +199,13 @@ export function readStructuredPlan(
 
 export function buildSessionChecklistFromPlan(plan) {
   if (!plan || !Array.isArray(plan.interventions)) return [];
-  return plan.interventions.map((item) => ({
+  const bareLabelRe = /^(?:Condutas?|Interven[cç][õo]es?|Exerc[ií]cios?|Interventions?|Objetivos?|Metas?)\s*:?\s*$/i;
+  return plan.interventions
+    .filter((item) => {
+      const nm = String(item?.name || "").trim();
+      return nm.length > 0 && !bareLabelRe.test(nm);
+    })
+    .map((item) => ({
     id: item.id,
     name: item.name,
     phase: item.phase || "",

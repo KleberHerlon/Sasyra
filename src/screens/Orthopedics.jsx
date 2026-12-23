@@ -213,22 +213,6 @@ function SignaturePad({ label, value, onChange }) {
           onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={stopDraw}
           style={{ border:"1px dashed #CBD5E1", borderRadius:6, cursor:"crosshair", background:"#fff", width:"100%", maxWidth:250 }} />
       )}
-      <UnsavedChangesModal
-        open={unsavedModalOpen}
-        readOnly={isTrialReadOnly()}
-        onContinueEditing={cancelUnsavedNavigation}
-        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
-          setSavedAssessmentFp(currentAssessmentFp);
-          setSavedLogFp(currentLogFp);
-        })}
-        onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(
-          async () => (tab === "diario" ? addLog() : saveAssessment()),
-          () => {
-            setSavedAssessmentFp(currentAssessmentFp);
-            setSavedLogFp(currentLogFp);
-          }
-        )}
-      />
     </div>
   );
 }
@@ -338,7 +322,8 @@ export default function Orthopedics({
 
   const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} });
   const [savedAssessmentFp, setSavedAssessmentFp] = useState("");
-  const [savedLogFp, setSavedLogFp] = useState(() => JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {} }));
+  const [savedLogFp, setSavedLogFp] = useState(() => JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
+  const hydratingUntilRef = useRef(0);
   const [guidedEnabled, setGuidedEnabled] = useState(false);
   const [guidedItems, setGuidedItems] = useState([]);
   const [orthoPhotos, setOrthoPhotos] = useState({});
@@ -391,8 +376,15 @@ export default function Orthopedics({
   const currentLogFp = useMemo(() => JSON.stringify({
     eva: df.eva, procedimentos: df.procedimentos, resposta: df.resposta,
     evolucao: df.evolucao, metas: df.metas, adms: df.adms, mrcs: df.mrcs,
-    structuredDetails: df.structuredDetails,
-  }), [df.eva, df.procedimentos, df.resposta, df.evolucao, df.metas, df.adms, df.mrcs, df.structuredDetails]);
+    structuredDetails: df.structuredDetails, guidedItems, photos: df.photos || {},
+  }), [df.eva, df.procedimentos, df.resposta, df.evolucao, df.metas, df.adms, df.mrcs, df.structuredDetails, guidedItems, df.photos]);
+
+  useEffect(() => {
+    if (!pid) return;
+    if (Date.now() < hydratingUntilRef.current || !savedAssessmentFp) {
+      setSavedAssessmentFp(currentAssessmentFp);
+    }
+  }, [pid, currentAssessmentFp, savedAssessmentFp]);
 
   const isAssessmentDirty = Boolean(pid && savedAssessmentFp && currentAssessmentFp !== savedAssessmentFp);
   const isLogDirty = Boolean(pid && tab === "diario" && currentLogFp !== savedLogFp);
@@ -406,6 +398,7 @@ export default function Orthopedics({
   } = useUnsavedChangesGuard({ isDirty, readOnly: isTrialReadOnly() });
 
   const loadAssessment = (a) => {
+    hydratingUntilRef.current = Date.now() + 250;
     editingAssessmentIdRef.current = a.id != null ? a.id : null;
     setQueixa(a.queixa || ""); setQueixaKey(a.queixaKey || "");
     setLocalDor(a.localDor || []); setCaraterDor(a.caraterDor || []);
@@ -429,6 +422,7 @@ export default function Orthopedics({
   };
 
   const resetAssessment = () => {
+    hydratingUntilRef.current = Date.now() + 250;
     editingAssessmentIdRef.current = null;
     setQueixa(""); setQueixaKey(""); setLocalDor([]); setCaraterDor([]);
     setTempoDor(""); setMelhora([]); setPiora([]); setHda("");
@@ -946,7 +940,8 @@ export default function Orthopedics({
     onPersistLog?.(newLog);
     const clearedDf = { data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} };
     setDf(clearedDf);
-    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {} }));
+    setGuidedItems([]);
+    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
     return true;
   };
 
@@ -1012,6 +1007,7 @@ export default function Orthopedics({
     setEditingLog(null);
     setGuidedItems([]);
     setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
+    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
   };
 
   const handleScaleSave = (result) => {
@@ -1716,18 +1712,6 @@ export default function Orthopedics({
               </div>
             )}
 
-            {editLogId ? (
-              <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-                <button onClick={addLog} disabled={isTrialReadOnly()} style={{ ...primaryBtn(), opacity: isTrialReadOnly() ? 0.5 : 1, cursor: isTrialReadOnly() ? "not-allowed" : "pointer" }}>
-                  {isTrialReadOnly() ? "Somente leitura" : "Salvar edição"}
-                </button>
-                <button onClick={cancelEditLog} style={{ ...primaryBtn({ background: "transparent", color: C.textMuted, border: `1px solid ${C.border}` }) }}>Cancelar</button>
-              </div>
-            ) : (
-              <button onClick={addLog} disabled={isTrialReadOnly()} title={isTrialReadOnly() ? "Modo somente leitura — consulta e exportação liberadas" : undefined} style={{ ...primaryBtn(), opacity: isTrialReadOnly() ? 0.5 : 1, cursor: isTrialReadOnly() ? "not-allowed" : "pointer" }}>
-                {isTrialReadOnly() ? "Somente leitura (Assine para evoluir)" : "+ Salvar sessão"}
-              </button>
-            )}
             <StickySaveBar
               onSave={addLog}
               onCancel={editLogId ? cancelEditLog : null}
@@ -2291,8 +2275,14 @@ export default function Orthopedics({
         readOnly={isTrialReadOnly()}
         onContinueEditing={cancelUnsavedNavigation}
         onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
-          setSavedAssessmentFp(currentAssessmentFp);
-          setSavedLogFp(currentLogFp);
+          const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+          if (patientAssessments.length > 0) {
+            const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+            loadAssessment(sorted[0]);
+          } else {
+            resetAssessment();
+          }
+          cancelEditLog();
         })}
         onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(
           async () => (tab === "diario" ? addLog() : saveAssessment()),

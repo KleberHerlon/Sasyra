@@ -77,5 +77,42 @@ describe("StickySaveBar e proteção de alterações não salvas nos 3 módulos 
     expect(neuroSrc).toContain("<StickySaveBar");
     expect(neuroSrc).toContain("<UnsavedChangesModal");
     expect(neuroSrc).toContain("guardNavigation");
+
+    // Sem botões duplicados acima da StickySaveBar
+    expect(cardioSrc).not.toContain(">Salvar Tudo<");
+    expect(neuroSrc).not.toContain(">Salvar Tudo<");
+    expect(ortoSrc).not.toContain(">+ Salvar sessão<");
+
+    // ReportSection (Neuro/Cardio) possui Exportar .txt e SessionLogSection reporta dirty
+    const enhancerSrc = readFileSync(resolve(process.cwd(), "src/components/ModuleEnhancer.jsx"), "utf8");
+    expect(enhancerSrc).toContain("Exportar .txt");
+    expect(enhancerSrc).toContain("onDirtyChange");
+
+    // Express BodyMap possui atalho direto para Lombar e BodyMap traz lower-back para frente
+    const expressSrc = readFileSync(resolve(process.cwd(), "src/components/ExpressAssessment.jsx"), "utf8");
+    expect(expressSrc).toContain('"Lombar"');
+    const componentsSrc = readFileSync(resolve(process.cwd(), "src/components.jsx"), "utf8");
+    expect(componentsSrc).toContain('path[id="lower-back"]');
+  });
+
+  it("4) Checklist guiado filtra itens vazios como 'Condutas:' / 'Intervenções:'", async () => {
+    const { extractStructuredPlanFromAiText, buildSessionChecklistFromPlan } = await import("../evolution/structuredPlan.js");
+    const aiText = "# Sugestão de Conduta e Plano de Tratamento\n- Condutas:\n- Mobilidade de quadril 3x10\n- Intervenções: \n- Fortalecimento de glúteo médio 3x12";
+    const plan = extractStructuredPlanFromAiText(aiText, { moduleId: "ortopedica", patientId: "p-quadril" });
+    const names = plan.interventions.map((i) => i.name);
+    expect(names).not.toContain("Condutas:");
+    expect(names).not.toContain("Intervenções:");
+    expect(names).toContain("Mobilidade de quadril 3x10");
+    expect(names).toContain("Fortalecimento de glúteo médio 3x12");
+
+    const legacyChecklist = buildSessionChecklistFromPlan({
+      interventions: [
+        { id: "1", name: "Condutas:" },
+        { id: "2", name: "   " },
+        { id: "3", name: "Ponte bipodal 3x12" },
+      ],
+    });
+    expect(legacyChecklist).toHaveLength(1);
+    expect(legacyChecklist[0].name).toBe("Ponte bipodal 3x12");
   });
 });

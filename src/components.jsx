@@ -944,6 +944,8 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
     ["head", "hair"].forEach((slug) => {
       svg.querySelectorAll(`path[id="${slug}"]`).forEach((el) => svg.prepend(el));
     });
+    // Garante que Lombar ("lower-back") fique acima de paths adjacentes para receber cliques no verso
+    svg.querySelectorAll('path[id="lower-back"]').forEach((el) => svg.appendChild(el));
   }, [view, sex, pediatric]);
 
   const tglStyle = (v) => ({
