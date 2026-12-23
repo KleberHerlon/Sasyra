@@ -675,7 +675,7 @@ export default function Orthopedics({
   const fisicoDone = Boolean(marcha || edema || palpacao || (postura?.length > 0) || (forca?.some(f => f?.value)));
   const { steps: progSteps, pct: progPct } = useProgress(pt, queixa, isEvaValid ? evaMov : null, gonio, hasFilledTests ? tests : {}, kb, fisicoDone);
 
-  const saveAssessment = (opts = {}) => {
+  const saveAssessment = async (opts = {}) => {
     if (!pid) return false;
     if (isTrialReadOnly()) {
       if (!opts?.silent) notifyTrialReadOnlyBlocked();
@@ -721,9 +721,16 @@ export default function Orthopedics({
           { at: nowIso, action: "edited", by: recordedBy.nome, crefito: recordedBy.crefito, contentHash },
         ],
       };
-      setAssessmentHistory(prev => prev.map(a => (a.id === editingId ? updatedEntry : a)));
+      setAssessmentHistory(prev => prev.map(a => (String(a.id) === String(editingId) ? updatedEntry : a)));
+      if (onPersistAssessment) {
+        const saved = await onPersistAssessment(updatedEntry);
+        if (saved === null) return false;
+        if (saved?.id != null) {
+          editingAssessmentIdRef.current = saved.id;
+          setAssessmentHistory(prev => prev.map(a => (String(a.id) === String(editingId) ? { ...updatedEntry, ...saved } : a)));
+        }
+      }
       hydratedPidsRef.current.add(pid);
-      onPersistAssessment?.(updatedEntry);
       setSavedAssessmentFp(currentAssessmentFp);
       return true;
     }
@@ -759,8 +766,15 @@ export default function Orthopedics({
       ...coreFields,
     };
     setAssessmentHistory(prev => [...prev, entry]);
+    if (onPersistAssessment) {
+      const saved = await onPersistAssessment(entry);
+      if (saved === null) return false;
+      if (saved?.id != null) {
+        editingAssessmentIdRef.current = saved.id;
+        setAssessmentHistory(prev => prev.map(a => (a.id === entry.id ? { ...entry, ...saved } : a)));
+      }
+    }
     hydratedPidsRef.current.add(pid);
-    onPersistAssessment?.(entry);
     setSavedAssessmentFp(currentAssessmentFp);
     return true;
   };
@@ -898,7 +912,7 @@ export default function Orthopedics({
     }
   };
 
-  const addLog = () => {
+  const addLog = async () => {
     if (isTrialReadOnly()) {
       notifyTrialReadOnlyBlocked();
       return false;
@@ -952,7 +966,13 @@ export default function Orthopedics({
     const contentHash = computeClinicalRecordHash(nextLogBase);
     const newLog = { ...nextLogBase, contentHash };
     setLogs(l => [newLog, ...l]);
-    onPersistLog?.(newLog);
+    if (onPersistLog) {
+      const savedLog = await onPersistLog(newLog);
+      if (savedLog === null) return false;
+      if (savedLog?.id != null) {
+        setLogs(prev => prev.map(l => (l.id === newLog.id ? { ...newLog, ...savedLog } : l)));
+      }
+    }
     const clearedDf = { data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} };
     setDf(clearedDf);
     setGuidedItems([]);

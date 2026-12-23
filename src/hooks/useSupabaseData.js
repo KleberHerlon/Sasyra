@@ -203,8 +203,8 @@ export function useSupabaseAssessments(userId) {
         return saved;
       })
       .catch((err) => {
-        console.error("[useSupabaseAssessments.addAssessment] Falha ao sincronizar (mantido local):", err?.message || err);
-        return clean;
+        console.error("[useSupabaseAssessments.addAssessment] Falha ao sincronizar (rascunho mantido local):", err?.message || err);
+        throw err;
       });
   }, [userId]);
 
@@ -272,8 +272,8 @@ export function useSupabaseLogs(userId) {
         return saved;
       })
       .catch((err) => {
-        console.error("[useSupabaseLogs.addLog] Falha ao sincronizar (mantido local):", err?.message || err);
-        return clean;
+        console.error("[useSupabaseLogs.addLog] Falha ao sincronizar (rascunho mantido local):", err?.message || err);
+        throw err;
       });
   }, [userId]);
 

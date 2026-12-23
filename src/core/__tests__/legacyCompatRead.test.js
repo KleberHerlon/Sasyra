@@ -73,4 +73,15 @@ describe("Compatibilidade retroativa de leitura pré-PR #55 (Orto e Cardio)", ()
     expect(svcSrc).toContain("function parseJsonField(val, fallback)");
     expect(cardioSrc).toContain("fetchLatestSavedAnalysis");
   });
+
+  it("saveAssessment e addLog aguardam persistência confirmada antes de limpar dirty ou mostrar sucesso", () => {
+    const ortoSrc = readFileSync(resolve(process.cwd(), "src/screens/Orthopedics.jsx"), "utf8");
+    const hookSrc = readFileSync(resolve(process.cwd(), "src/hooks/useSupabaseData.js"), "utf8");
+
+    expect(ortoSrc).toContain("const saveAssessment = async (opts = {}) =>");
+    expect(ortoSrc).toContain("const saved = await onPersistAssessment(");
+    expect(ortoSrc).toContain("const addLog = async () =>");
+    expect(ortoSrc).toContain("const savedLog = await onPersistLog(newLog);");
+    expect(hookSrc).toContain("throw err;");
+  });
 });
