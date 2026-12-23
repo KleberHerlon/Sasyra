@@ -3,6 +3,7 @@ import { getSystemPromptForSpecialty } from "./promptRegistry";
 import { buildClinicalFallbackAnalysis } from "./clinicalFallbackEngine";
 import { anonymizeClinicalText } from "./lgpdAnonymizer";
 import { resolveScaleInterpretation } from "../reports/reportSanitizer";
+import { extractStructuredPlanFromAiText, saveStructuredPlan, readStructuredPlan } from "../evolution/structuredPlan";
 
 /**
  * Serviço de IA totalmente isolado do Motor do Prontuário (EHR).
@@ -98,7 +99,27 @@ export function saveAIAnalysisResult(moduleId, patientId, text, meta = {}) {
     if (assessmentId != null && assessmentId !== "") {
       localStorage.setItem(getAIAnalysisStorageKey(moduleId, patientId, assessmentId), JSON.stringify(payload));
     }
+    const structured = extractStructuredPlanFromAiText(text || "", {
+      patientId,
+      assessmentId,
+      moduleId: moduleId || "geral",
+      generatedAt: payload.updatedAt,
+    });
+    saveStructuredPlan(structured);
   } catch {}
+}
+
+export function readOrExtractStructuredPlan(moduleId, patientId, assessmentId = null, fallbackAiText = "") {
+  const saved = readStructuredPlan(moduleId, patientId, assessmentId);
+  if (saved) return saved;
+  if (fallbackAiText && String(fallbackAiText).trim()) {
+    return extractStructuredPlanFromAiText(fallbackAiText, {
+      patientId,
+      assessmentId,
+      moduleId: moduleId || "ortopedica",
+    });
+  }
+  return null;
 }
 
 export function clearSavedAIAnalysis(moduleId, patientId) {

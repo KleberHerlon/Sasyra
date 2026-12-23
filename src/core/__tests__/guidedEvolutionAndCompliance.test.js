@@ -1,0 +1,235 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "fs";
+import { resolve } from "path";
+import {
+  extractStructuredPlanFromAiText,
+  saveStructuredPlan,
+  readStructuredPlan,
+  buildSessionChecklistFromPlan,
+  sanitizeChecklistForClinicalDocument,
+} from "../evolution/structuredPlan";
+import { computeMetricDelta, buildModuleReassessmentSummary } from "../evolution/reassessmentDelta";
+import { saveAIAnalysisResult, readOrExtractStructuredPlan } from "../ai/aiService";
+import {
+  buildModuleReportHTML,
+  buildSessionFieldRows,
+  stripInternalAiMarkersFromClinicalOutput,
+} from "../reports/reportSanitizer";
+import { buildReportWhatsAppText, buildEvolutionWhatsAppText, buildEvolutionReportHtml } from "../../utils/whatsappShare";
+import GuidedEvolutionPanel from "../../components/GuidedEvolutionPanel";
+import BeforeAfterPhotosSection from "../../components/BeforeAfterPhotosSection";
+import EvolutionStructuredFields from "../../components/EvolutionStructuredFields";
+
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
+  };
+}
+
+describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA no Documento Final)", () => {
+  beforeEach(() => {
+    globalThis.localStorage = createMemoryStorage();
+  });
+
+  it("1) Plano estruturado interno extrai campos explícitos sem inventar dados ausentes e isola por paciente/avaliação/módulo", () => {
+    const aiText = [
+      "# Alertas de segurança",
+      "- Encaminhar ao médico se déficit motor progressivo.",
+      "# Conduta e plano de tratamento",
+      "- Fase 1 — Controle álgico e ADM (Semanas 1 a 2):",
+      "- Sessões 2x/semana, sessões de 45 min.",
+      "- Condutas: Mobilização escapular 3 séries 12 repetições 2 kg Borg 3-4/10.",
+      "- Alongamento peitoral menor.",
+      "- Meta curto prazo: Reduzir EVA para <= 3/10.",
+      "- Critério para avançar: ADM ativa indolor.",
+      "- Reavaliar em 2 semanas.",
+    ].join("\n");
+
+    const planA = extractStructuredPlanFromAiText(aiText, {
+      patientId: "p-1",
+      assessmentId: "av-1",
+      moduleId: "ortopedica",
+    });
+
+    expect(planA.currentPhase).toContain("Fase 1");
+    expect(planA.phaseDuration).toContain("Semanas 1 a 2");
+    expect(planA.sessionFrequency).toContain("2x/semana");
+    expect(planA.sessionDuration).toContain("45 min");
+    expect(planA.goals.shortTerm[0]).toContain("Reduzir EVA");
+    expect(planA.redFlags.length + planA.referralCriteria.length).toBeGreaterThan(0);
+    expect(planA.interventions[0].sets).toBe("3");
+    expect(planA.interventions[0].reps).toBe("12");
+    expect(planA.interventions[0].load).toBe("2 kg");
+    expect(planA.interventions[0].targetIntensity).toBe("Borg 3-4/10");
+
+    // Segundo item não tem séries/reps/carga/Borg no texto: NUNCA pode inventar!
+    expect(planA.interventions[1].name).toContain("Alongamento peitoral menor");
+    expect(planA.interventions[1].sets).toBe("");
+    expect(planA.interventions[1].reps).toBe("");
+    expect(planA.interventions[1].load).toBe("");
+    expect(planA.interventions[1].targetIntensity).toBe("");
+
+    saveStructuredPlan(planA);
+    expect(readStructuredPlan("ortopedica", "p-1", "av-1")?.currentPhase).toContain("Fase 1");
+    // Isolamento estrito entre pacientes e módulos
+    expect(readStructuredPlan("ortopedica", "p-2", "av-1")).toBeNull();
+    expect(readStructuredPlan("neuro", "p-1", "av-1")).toBeNull();
+
+    // Compatibilidade com análises antigas somente em texto
+    const legacyPlan = readOrExtractStructuredPlan("ortopedica", "p-legado", "av-old", "# Conduta e plano de tratamento\n- Treino de marcha");
+    expect(legacyPlan.interventions).toHaveLength(1);
+    expect(legacyPlan.interventions[0].sets).toBe("");
+  });
+
+  it("2) Checklist guiado: interruptor desligado por padrão, feito/adaptado/não feito, remoção, adição manual e sanitização de origem", () => {
+    const plan = extractStructuredPlanFromAiText("# Conduta e plano de tratamento\n- Ponte glútea 3 séries 10 repetições");
+    const checklist = buildSessionChecklistFromPlan(plan);
+    expect(checklist).toHaveLength(1);
+    expect(checklist[0].origin).toBe("sugerido");
+    expect(checklist[0].status).toBe("pendente");
+
+    // Painel inicia com interruptor desligado por padrão
+    const offHtml = renderToStaticMarkup(createElement(GuidedEvolutionPanel, { plan, enabled: false, items: checklist }));
+    expect(offHtml).toContain("Usar sugestão da IA como roteiro");
+    expect(offHtml).not.toContain("Ponte glútea");
+
+    // Quando ligado na tela interna do fisioterapeuta, exibe selo IA discreto
+    const onHtml = renderToStaticMarkup(createElement(GuidedEvolutionPanel, { plan, enabled: true, items: checklist }));
+    expect(onHtml).toContain("Ponte glútea");
+    expect(onHtml).toContain("IA");
+
+    // Marca feito / adaptado / não feito + adição manual
+    const modified = [
+      { ...checklist[0], status: "adaptado", reason: "Dor ao elevar", load: "sem carga", origin: "adaptado" },
+      { id: "manual_1", name: "Crioterapia local", status: "feito", reason: "", sets: "", reps: "", load: "", time: "15 min", origin: "manual" },
+      { id: "skip_1", name: "Agachamento", status: "nao_feito", reason: "Fadiga", origin: "sugerido" },
+    ];
+    const sanitized = sanitizeChecklistForClinicalDocument(modified);
+    expect(sanitized).toHaveLength(3);
+    expect(sanitized[0].origin).toBeUndefined();
+    expect(JSON.stringify(sanitized)).not.toMatch(/"origin"|sugerido|manual|\bIA\b/);
+  });
+
+  it("3) Reavaliação com delta (vs basal e sessão anterior) para Orto, Cardio e Neuro sem apagar valores originais", () => {
+    const d = computeMetricDelta(4, 8, 6, { lowerIsBetter: true, unit: "/10" });
+    expect(d.deltaVsBaseline).toBe("-4 /10");
+    expect(d.deltaVsPrevious).toBe("-2 /10");
+    expect(d.status).toBe("melhora");
+
+    const ortoRows = buildModuleReassessmentSummary(
+      "ortopedica",
+      { eva: 4, reassessment: { ases: 62 } },
+      { evaMov: 8, scales: [{ scale: "ases", raw: 43, max: 100, pct: 43 }] },
+      { eva: 6, reassessment: { ases: 50 } }
+    );
+    expect(ortoRows.find((r) => r.label.includes("Dor"))?.deltaVsBaseline).toBe("-4 /10");
+    expect(ortoRows.find((r) => r.label === "ASES")?.deltaVsBaseline).toBe("+19 %");
+
+    const cardioRows = buildModuleReassessmentSummary(
+      "cardiorespiratorio",
+      { reassessment: { tc6m: 460, borg: 3, spo2: 96, mlhfq: 25, bode: 3 } },
+      { scales: [{ scale: "mwt6", raw: 380 }, { scale: "mlhfq", raw: 40 }, { scale: "bode", raw: 5 }] },
+      { reassessment: { tc6m: 420 } }
+    );
+    expect(cardioRows.find((r) => r.label === "TC6M")?.deltaVsBaseline).toBe("+80 m");
+    expect(cardioRows.find((r) => r.label === "MLHFQ")?.deltaVsBaseline).toBe("-15 pts");
+    expect(cardioRows.find((r) => r.label === "BODE")?.deltaVsBaseline).toBe("-2 pts");
+
+    const neuroRows = buildModuleReassessmentSummary(
+      "neuro",
+      { reassessment: { marcoFuncional: "Marcha supervisionada 50m", berg: 46, barthel: 80, quedas: 0 } },
+      { scales: [{ scale: "bbs", raw: 36 }, { scale: "barthel", raw: 65 }], quedas: 2 },
+      { reassessment: { berg: 42 } }
+    );
+    expect(neuroRows.find((r) => r.label.includes("Berg"))?.deltaVsBaseline).toBe("+10 pts");
+    expect(neuroRows.find((r) => r.label.includes("Barthel"))?.deltaVsBaseline).toBe("+15 pts");
+    expect(neuroRows.find((r) => r.label.includes("Quedas"))?.deltaVsBaseline).toBe("-2");
+
+    // EvolutionStructuredFields recolhido por padrão e com AudioField nos últimos 2 campos
+    const fieldsSrc = readFileSync(resolve(process.cwd(), "src/components/EvolutionStructuredFields.jsx"), "utf8");
+    expect(fieldsSrc).toContain("<AudioField");
+    const fieldsHtml = renderToStaticMarkup(createElement(EvolutionStructuredFields, { moduleId: "neuro" }));
+    expect(fieldsHtml).toContain("Recolhido");
+  });
+
+  it("4) Express incompleto, Cadastro simplificado, Fallback com telemetria e Fotos com consentimento", () => {
+    const ortoSrc = readFileSync(resolve(process.cwd(), "src/screens/Orthopedics.jsx"), "utf8");
+    expect(ortoSrc).not.toContain("a.aiRes || a.impressaoClinica");
+    expect(ortoSrc).toContain("AudioField value={df.metas}");
+
+    const assessmentSrc = readFileSync(resolve(process.cwd(), "src/Assessment.jsx"), "utf8");
+    expect(assessmentSrc).toContain("Preencha a Queixa Principal para gerar análise");
+
+    const prodSrc = readFileSync(resolve(process.cwd(), "src/ProductionApp.jsx"), "utf8");
+    expect(prodSrc).toContain("Cadastro rápido: informe o nome (obrigatório) e telefone opcional");
+
+    const aiClientSrc = readFileSync(resolve(process.cwd(), "src/lib/aiClient.js"), "utf8");
+    expect(aiClientSrc).toContain("PROXY_TIMEOUT_MS = 95000");
+    expect(aiClientSrc).toContain("errorCategory");
+
+    const workerSrc = readFileSync(resolve(process.cwd(), "worker/index.js"), "utf8");
+    expect(workerSrc).toContain("errorCategory");
+    expect(workerSrc).toContain("diagnostics");
+
+    const photoHtml = renderToStaticMarkup(createElement(BeforeAfterPhotosSection, { value: { consentSigned: false }, patientName: "Maria" }));
+    expect(photoHtml).toContain("Fotos Clínicas (Antes / Depois)");
+    expect(photoHtml).not.toContain("Adicionar foto");
+  });
+
+  it("5) REGRA ABSOLUTA: zero menção à IA, sugestão da IA, selo IA, roteiro ou origem no relatório final, PDF, WhatsApp e evolução", () => {
+    saveAIAnalysisResult("ortopedica", "p-clean", "# Conduta e plano de tratamento\n- Exercício pendular 3 séries 10 repetições");
+    const dirtyLog = {
+      id: 1,
+      data: "2026-12-23",
+      eva: 4,
+      phaseWorked: "Fase 1 — Controle álgico [IA]",
+      guidedChecklist: [
+        { id: "1", name: "Exercício pendular [IA]", status: "adaptado", reason: "sugestão da IA adaptada", sets: "3", reps: "10", origin: "adaptado" },
+        { id: "2", name: "Crioterapia", status: "feito", origin: "manual" },
+      ],
+      evolucao: "Boa tolerância ao roteiro da IA, paciente sem dor.",
+      metas: "Progredir carga conforme plano da IA.",
+      structuredDetails: { adesaoDomiciliar: "Integral", funcaoAvd: "Eleva braço a 120°" },
+    };
+
+    const rows = buildSessionFieldRows(dirtyLog, "pt-BR", null, "ortopedica", { evaMov: 8 }, null);
+    const rowsText = rows.map(([k, v]) => `${k}: ${v}`).join("\n");
+    const reportHtml = buildModuleReportHTML({
+      moduleLabel: "Fisioterapia Ortopédica",
+      moduleId: "ortopedica",
+      patient: { nome: "Paciente Teste" },
+      assessment: { queixa: "Dor no ombro D", evaMov: 8 },
+      logs: [dirtyLog],
+      aiRes: "# Resumo do caso\n- Dor no ombro D.\n\n# Conduta e plano de tratamento\n- Exercício pendular.",
+      photos: {
+        consentSigned: true,
+        consentSigner: "Paciente Teste",
+        consentDate: "2026-12-23",
+        includeInReport: false, // não ativado: não entra!
+        beforePhotos: [{ id: "b1", dataUrl: "data:image/jpeg;base64,AAA", date: "2026-12-23" }],
+      },
+      language: "pt-BR",
+    });
+
+    const waReport = buildReportWhatsAppText({
+      moduleLabel: "Fisioterapia Ortopédica",
+      patientName: "Paciente Teste",
+      logs: [dirtyLog],
+      language: "pt-BR",
+    });
+    const waEvo = buildEvolutionWhatsAppText({ log: dirtyLog, patientName: "Paciente Teste", moduleLabel: "Fisioterapia Ortopédica" });
+    const printEvo = buildEvolutionReportHtml({ log: dirtyLog, patientName: "Paciente Teste", moduleLabel: "Fisioterapia Ortopédica", professional: { nome: "Dr. Teste" } });
+
+    for (const output of [rowsText, reportHtml, waReport, waEvo, printEvo]) {
+      expect(output).not.toMatch(/sugest[aã]o\s+da\s+IA|plano\s+da\s+IA|selo\s*IA|item\s+sugerido\s+pela\s+IA|origem\s*:|Apoio\s+IA|AI\s+Support|Intelig[eê]ncia\s+Artificial|Artificial\s+Intelligence|\[IA\]/i);
+    }
+    expect(reportHtml).not.toContain("data:image/jpeg;base64,AAA");
+    expect(stripInternalAiMarkersFromClinicalOutput("Conduta [IA] com sugestão da IA origem: sugerido")).toBe("Conduta com");
+  });
+});

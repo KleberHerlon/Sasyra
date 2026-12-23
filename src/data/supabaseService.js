@@ -334,7 +334,7 @@ function buildAssessmentDBPayloads(userId, assessment) {
     forca: assessment.forca || [],
     gonio: assessment.gonio || [],
     tests: assessment.tests || {},
-    aiRes: assessment.aiRes || assessment.impressaoClinica || "",
+    aiRes: assessment.aiRes || "",
   });
 
   const basePayload = {

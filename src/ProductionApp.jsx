@@ -253,9 +253,16 @@ function PatientList({
 
   const handleAdd = () => {
     if (!f.nome.trim()) return;
-    onAdd({ ...normalizePatientAnthropometrics(f), id: Date.now(), data: new Date().toISOString().slice(0, 10), assignedModules: ["ortopedica"] });
+    const newPatient = {
+      ...normalizePatientAnthropometrics(f),
+      id: Date.now(),
+      data: new Date().toISOString().slice(0, 10),
+      assignedModules: ["ortopedica"],
+    };
+    onAdd(newPatient);
     setF({ nome: "", dataNasc: "", sexo: "", profissao: "", convenio: "", telefone: "", peso: "", altura: "" });
     setShowForm(false);
+    onSelect?.(newPatient);
   };
 
   const modalOverlay = {
@@ -330,27 +337,20 @@ function PatientList({
         )}
         {showForm && (
           <div style={{ ...cardStyle(), marginBottom: 16, borderColor: "var(--primary)" }}>
+            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 12 }}>
+              Cadastro rápido: informe o nome (obrigatório) e telefone opcional. Os demais dados podem ser completados na seção recolhida <strong>Identificação do Paciente</strong> dentro da avaliação.
+            </div>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "12px 16px", marginBottom: 16 }}> {[
-                { k: "nome", l: t("patient.nameLabel"), pl: "Nome do paciente" },
-                { k: "dataNasc", l: t("patient.birthLabel"), pl: "", type: "date" },
-                { k: "sexo", l: t("patient.sexLabel"), type: "select", opts: ["", "Feminino", "Masculino", "Outro"] },
-                { k: "profissao", l: t("patient.professionLabel"), pl: "Profissão" },
-                { k: "convenio", l: t("patient.insuranceLabel"), type: "select", opts: ["", "Particular", "Unimed", "Bradesco Saúde", "Amil", "SulAmérica", "Hapvida", "NotreDame", "IPSEMG", "SUS / NASF", "Outro"] },
-                { k: "telefone", l: t("patient.phoneLabel"), pl: "(99) 99999-9999" },
-                { k: "peso", l: t("patient.weightLabel"), pl: "kg" },
-                { k: "altura", l: t("patient.heightLabel"), pl: "cm" },
-              ].map(({ k, l, pl, type, opts }) => (
+                { k: "nome", l: `${t("patient.nameLabel")} *`, pl: "Nome completo do paciente" },
+                { k: "telefone", l: `${t("patient.phoneLabel")} (opcional)`, pl: "(99) 99999-9999" },
+              ].map(({ k, l, pl }) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span> {opts ? (
-                    <select value={f[k]} onChange={e => setF(p => ({ ...p, [k]: e.target.value }))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o || "Selecionar..."}</option>)}
-                    </select>
-                  ) : (
-                    <input type={type || "text"} value={f[k]} placeholder={pl || ""} onChange={e => setF(p => ({ ...p, [k]: e.target.value }))} style={inp()} />
-                  )}
+                  <span style={lbl()}>{l}</span>
+                  <input type="text" value={f[k]} placeholder={pl || ""} onChange={e => setF(p => ({ ...p, [k]: e.target.value }))} style={inp()} />
                 </div>
               ))}
             </div>
-            <button onClick={handleAdd} disabled={!f.nome.trim()} style={{ ...primaryBtn({ width: "100%", justifyContent: "center", padding: "11px", fontSize: 14 }), opacity: f.nome.trim() ? 1 : 0.45, cursor: f.nome.trim() ? "pointer" : "not-allowed" }}> Cadastrar Paciente
+            <button onClick={handleAdd} disabled={!f.nome.trim()} style={{ ...primaryBtn({ width: "100%", justifyContent: "center", padding: "11px", fontSize: 14 }), opacity: f.nome.trim() ? 1 : 0.45, cursor: f.nome.trim() ? "pointer" : "not-allowed" }}> Cadastrar e Abrir Avaliação
             </button>
           </div>
         )}

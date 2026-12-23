@@ -948,9 +948,12 @@ export default function Assessment({
               runAI();
             }} disabled={aiLoad || !queixa} style={{ ...primaryBtn(), opacity: aiLoad || !queixa ? 0.45 : 1 }}> {aiLoad ? <><Sparkles size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.analyzingAI")}</> : <><Search size={14} strokeWidth={1.75} /> {t("moduleData.ortopedica.fields.generateAI")}</>}
             </button>
-            <div style={{ display: "flex", gap: 6 }}> {progSteps.filter(s => !s.done).map(s => (
-                <span key={s.key} style={{ fontSize: 10, color: C.amber, background: C.amberBg, border: `1px solid ${C.amber}30`, borderRadius: 6, padding: "2px 8px" }}>Pendente: {s.label}</span>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}> {progSteps.filter(s => !s.done).map(s => (
+                <span key={s.key} style={{ fontSize: 10, color: C.amber, background: C.amberBg, border: `1px solid ${C.amber}30`, borderRadius: 6, padding: "2px 8px" }}>Falta: {s.label}</span>
               ))}
+              {!queixa?.trim() && (
+                <span style={{ fontSize: 10, color: C.red, background: C.redBg, border: `1px solid ${C.red}30`, borderRadius: 6, padding: "2px 8px", fontWeight: 700 }}>Preencha a Queixa Principal para gerar análise</span>
+              )}
             </div>
           </div> {aiLoad && (
             <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.greenBg, border: `1px solid ${C.green}30`, borderRadius: 10, padding: "12px 14px" }}>

@@ -3,6 +3,8 @@ import { groupCifByDomain } from "../../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../../config/site.js";
 import { NEURO_TESTES } from "../../data/clinicalVideos.js";
 import SCALES from "../../scales.js";
+import { sanitizeChecklistForClinicalDocument } from "../evolution/structuredPlan.js";
+import { buildModuleReassessmentSummary } from "../evolution/reassessmentDelta.js";
 
 export function isEnglishLang(language = "pt-BR") {
   return String(language || "pt-BR").toLowerCase().startsWith("en");
@@ -719,12 +721,59 @@ export function extractSpecialTestsRows(tests, language = "pt-BR") {
  * em tela, HTML/PDF e compartilhamento. Inclui os campos neurológicos
  * (fadiga, tônus, tolerância ortostática, MAS, fadiga central, vitais, etc.).
  */
-export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = null) {
+/**
+ * Regra absoluta de saída documental: remove qualquer marca interna de IA,
+ * selo "IA", "sugestão da IA", "plano da IA", "roteiro" ou origem de item
+ * antes de exibir em relatório final, PDF, impressão, WhatsApp, TXT ou evolução final.
+ */
+export function stripInternalAiMarkersFromClinicalOutput(text = "") {
+  return String(text ?? "")
+    .replace(/\b(?:sugest[aã]o\s+da\s+IA|plano\s+da\s+IA|item\s+sugerido\s+pela\s+IA|gerado\s+pela\s+IA|usar\s+sugest[aã]o\s+da\s+IA\s+como\s+roteiro|roteiro\s+da\s+IA)\b/gi, "")
+    .replace(/\b(?:origem\s*:\s*(?:sugerido|adaptado|manual))\b/gi, "")
+    .replace(/\[?\b(?:selo\s*IA|IA)\b\]?\s*/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = null, moduleId = null, baselineAssessment = null, previousLog = null) {
   const en = isEnglishLang(language);
   const rows = [];
+  const d = log.structuredDetails || {};
+  const sd = (v) => stripInternalAiMarkersFromClinicalOutput(v);
+
+  if (log.phaseWorked || d.phaseWorked) {
+    rows.push([en ? "Phase / Goal" : "Fase / Meta trabalhada", sd(log.phaseWorked || d.phaseWorked)]);
+  }
+
+  const checklist = sanitizeChecklistForClinicalDocument(log.guidedChecklist || d.guidedChecklist || []);
+  if (checklist.length) {
+    const statusLabel = { feito: en ? "Done" : "Realizado", adaptado: en ? "Adapted" : "Adaptado", nao_feito: en ? "Not done" : "Não realizado" };
+    const itemsTxt = checklist.map((it) => {
+      const dose = [it.sets && `${it.sets}x`, it.reps, it.load, it.time, it.realizedIntensity].filter(Boolean).join(" ");
+      const reason = it.reason ? ` — ${sd(it.reason)}` : "";
+      return `${sd(it.name)}: ${statusLabel[it.status] || it.status}${dose ? ` (${sd(dose)})` : ""}${reason}`;
+    }).join(" · ");
+    rows.push([en ? "Conducts" : "Condutas da sessão", itemsTxt]);
+  }
+
   const procs = (Array.isArray(log.procedimentos) ? log.procedimentos : []).filter(Boolean);
   if (procs.length) rows.push([en ? "Procedures" : "Procedimentos", procs.join(", ")]);
   if (log.resposta) rows.push([en ? "Response" : "Resposta", en ? translateClinicalTerm(log.resposta, language) : log.resposta]);
+
+  const doseParts = [
+    d.exercicio ? sd(d.exercicio) : "",
+    d.series ? `${d.series} ${en ? "sets" : "séries"}` : "",
+    d.repeticoes ? `${d.repeticoes} reps` : "",
+    d.carga ? `${d.carga}` : "",
+    d.tempo ? `${d.tempo}` : "",
+    d.borgRealizado ? `Borg ${d.borgRealizado}` : (d.borgAlvo ? `Borg ${d.borgAlvo}` : ""),
+  ].filter(Boolean);
+  if (doseParts.length) rows.push([en ? "Performed dose" : "Dose realizada", doseParts.join(" · ")]);
+  if (d.progressaoRegressao) rows.push([en ? "Progression / Regression" : "Progressão / Regressão", sd(d.progressaoRegressao)]);
+  if (d.adesaoDomiciliar) rows.push([en ? "Home adherence" : "Adesão domiciliar", sd(d.adesaoDomiciliar)]);
+  if (d.funcaoAvd) rows.push([en ? "Function / ADL / Work" : "Função / AVD / Trabalho", sd(d.funcaoAvd)]);
+  if (d.sono) rows.push([en ? "Sleep" : "Sono", sd(d.sono)]);
+
   const scales = (Array.isArray(log.sessionScales) && log.sessionScales.length > 0)
     ? log.sessionScales
     : (log.escalaData ? [log.escalaData] : []);
@@ -756,8 +805,20 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
     const masTotal = Object.values(log.masSession).filter(v => v).reduce((a, b) => a + Number(b), 0);
     rows.push([en ? "MAS (spasticity)" : "MAS (espasticidade)", String(masTotal)]);
   }
-  if (log.evolucao) rows.push([en ? "Progress" : "Evolução", sanitizeGlasgowInText(log.evolucao, gcsScore)]);
-  if (log.metas) rows.push([en ? "Next session goal" : "Meta próxima sessão", sanitizeGlasgowInText(log.metas, gcsScore)]);
+
+  const reassessmentRows = buildModuleReassessmentSummary(moduleId || log.moduleId || "ortopedica", { ...log, reassessment: d.reassessment || log.reassessment }, baselineAssessment, previousLog);
+  if (reassessmentRows.length) {
+    rows.push([
+      en ? "Reassessment (Delta)" : "Reavaliação (Delta)",
+      reassessmentRows.map((rr) => `${rr.label}: ${rr.value}${rr.deltaVsBaseline ? ` (Δ basal: ${rr.deltaVsBaseline})` : ""}${rr.deltaVsPrevious ? ` · (Δ ant.: ${rr.deltaVsPrevious})` : ""}`).join(" · "),
+    ]);
+  }
+  if (d.reassessment?.neuroRedFlags) rows.push([en ? "Safety / Red Flags" : "Segurança / Red Flags", sd(d.reassessment.neuroRedFlags)]);
+  if (d.educacaoIntercorrencias) rows.push([en ? "Education & Events" : "Orientações e Intercorrências", sd(d.educacaoIntercorrencias)]);
+  if (log.evolucao) rows.push([en ? "Progress" : "Evolução", sd(sanitizeGlasgowInText(log.evolucao, gcsScore))]);
+  if (d.proximosPassos) rows.push([en ? "Next steps & Criteria" : "Próximos passos e Critérios", sd(d.proximosPassos)]);
+  if (log.metas) rows.push([en ? "Next session goal" : "Meta próxima sessão", sd(sanitizeGlasgowInText(log.metas, gcsScore))]);
+  if (d.proximaReavaliacao) rows.push([en ? "Next reassessment" : "Próxima reavaliação", sd(d.proximaReavaliacao)]);
   return rows;
 }
 
@@ -769,15 +830,18 @@ function evaColorHex(v) {
 
 export function buildModuleReportHTML({
   moduleLabel = "Clínico",
+  moduleId = null,
   patientName = "—",
   patient = null,
   professional = null,
   clinicalData = null,
+  assessment = null,
   scales = [],
   cifList = [],
   pain = {},
   logs = [],
   redFlags = [],
+  photos = null,
   aiRes = "",
   generatedAt = new Date(),
   language = "pt-BR",
@@ -814,7 +878,8 @@ export function buildModuleReportHTML({
         const authorLabel = l?.recordedBy?.nome
           ? `${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}`
           : null;
-        const fieldRows = buildSessionFieldRows(l, language, resolvedGcs);
+        const prevLog = i + 1 < safeLogs.length ? safeLogs[i + 1] : null;
+        const fieldRows = buildSessionFieldRows(l, language, resolvedGcs, moduleId, assessment || cd, prevLog);
         return `
         <div class="report-block" style="border-left:3px solid ${color};padding-left:12px;margin-bottom:12px">
           <p><strong>${en ? "Session" : "Sessão"} ${safeLogs.length - i}</strong> — ${escapeHtml(dateStr)} — ${en ? "VAS/NPRS" : "EVA"} <strong style="color:${color}">${escapeHtml(evaLabel)}</strong></p>
@@ -1003,7 +1068,26 @@ ${cifHtml}
   <h2>${en ? "Session History" : "Histórico de Sessões"} (${safeLogs.length})</h2>
   ${logsHtml}
 </div>
-${validAiHtml ? `<div class="report-block"><h2>${en ? "Evidence-Based Clinical Analysis (AI Support)" : "Análise Clínica Baseada em Evidências (Apoio IA)"}</h2><div class="ai-editorial">${validAiHtml}<div class="ai-disclaimer">${escapeHtml(disclaimer)}</div></div></div>` : ""}
+${(photos?.includeInReport && photos?.consentSigned && ((photos.beforePhotos?.length || 0) > 0 || (photos.afterPhotos?.length || 0) > 0)) ? `
+<div class="report-block">
+  <h2>${en ? "Clinical Photo Comparison (Before / After)" : "Comparativo Fotográfico Clínico (Antes / Depois)"}</h2>
+  <div style="font-size:11px;color:#475569;margin-bottom:8px">${en ? "Signed consent" : "Consentimento assinado"}: ${escapeHtml(safeText(photos.consentSigner || pt.nome))} (${escapeHtml(formatDateBR(photos.consentDate, language))})</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div>
+      <strong style="font-size:11px">${en ? "Before" : "Antes"}</strong>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+        ${(photos.beforePhotos || []).map((p) => `<img src="${escapeHtml(p.dataUrl)}" alt="Antes" style="width:120px;height:96px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1" />`).join("")}
+      </div>
+    </div>
+    <div>
+      <strong style="font-size:11px">${en ? "After" : "Depois"}</strong>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+        ${(photos.afterPhotos || []).map((p) => `<img src="${escapeHtml(p.dataUrl)}" alt="Depois" style="width:120px;height:96px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1" />`).join("")}
+      </div>
+    </div>
+  </div>
+</div>` : ""}
+${validAiHtml ? `<div class="report-block"><h2>${en ? "Clinical Reasoning & Care Plan" : "Raciocínio Clínico e Conduta"}</h2><div class="ai-editorial">${validAiHtml}</div></div>` : ""}
 <hr/><p class="report-block" style="text-align:center;color:#64748b;font-size:11px">
 <strong>${escapeHtml(profName)}</strong>${profCrefito} · ${en ? `SASYRA — Health Assistance and Analysis in ${escapeHtml(safeText(moduleLabel, "Health"))}` : `SASYRA — Sistema de Assistência e Análise em ${escapeHtml(safeText(moduleLabel, "Saúde"))}`}<br/>
 ${en ? "Generated on" : "Documento gerado em"} ${escapeHtml(generatedAt.toLocaleString(locale))}

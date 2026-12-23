@@ -8,7 +8,12 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import GuidedEvolutionPanel from "./GuidedEvolutionPanel";
+import EvolutionStructuredFields from "./EvolutionStructuredFields";
+import BeforeAfterPhotosSection from "./BeforeAfterPhotosSection";
+import { readOrExtractStructuredPlan } from "../core/ai/aiService";
+import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { getSasyraLogoPrintSvg } from "./SasyraLogo";
@@ -296,7 +301,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   );
 }
 
-export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null }) {
+export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
   const [showForm, setShowForm] = useState(defaultExpanded || false);
   const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
   const clinicianMeta = readStoredClinician() || {};
@@ -304,11 +309,22 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
   const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
   const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
-  const [f, setF] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+  const [f, setF] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, photos: {}, ...neuroBase });
+  const [guidedEnabled, setGuidedEnabled] = useState(false);
+  const [guidedItems, setGuidedItems] = useState([]);
+
+  const handleToggleGuided = (next) => {
+    setGuidedEnabled(next);
+    if (next && guidedItems.length === 0) {
+      const plan = readOrExtractStructuredPlan(specialty || "geral", patientId, assessmentId, aiRes);
+      if (plan) setGuidedItems(buildSessionChecklistFromPlan(plan));
+    }
+  };
 
   const handleSave = () => {
-    addLog({ ...f });
-    setF({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+    addLog({ ...f, guidedChecklist: guidedItems, phaseWorked: f.structuredDetails?.phaseWorked || "" });
+    setF({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, photos: {}, ...neuroBase });
+    setGuidedItems([]);
     setShowForm(false);
   };
 
@@ -326,6 +342,14 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
         </button>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <GuidedEvolutionPanel
+            plan={guidedEnabled ? readOrExtractStructuredPlan(specialty || "geral", patientId, assessmentId, aiRes) : null}
+            enabled={guidedEnabled}
+            onToggle={handleToggleGuided}
+            items={guidedItems}
+            onChangeItems={setGuidedItems}
+            accent={colors.accent || colors.green}
+          />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
             <div>
               <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Data</span>
@@ -495,6 +519,20 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               ))}
             </div>
           )}
+          <EvolutionStructuredFields
+            moduleId={specialty || "ortopedica"}
+            value={f.structuredDetails}
+            onChange={(sd) => setF((p) => ({ ...p, structuredDetails: sd }))}
+            baselineAssessment={baselineAssessment}
+            previousLog={logs?.[0] || null}
+            currentLogSnapshot={f}
+          />
+          <BeforeAfterPhotosSection
+            value={f.photos}
+            onChange={(ph) => setF((p) => ({ ...p, photos: ph }))}
+            patientName={patientName}
+            title="Fotos da Evolução (Antes / Depois) — Opcional"
+          />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" onClick={handleSave}
               style={{

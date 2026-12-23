@@ -207,21 +207,23 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
     expect(htmlEn).toContain("No impairment");
     expect(htmlEn).toContain("Low risk");
     expect(htmlEn).toContain("No support");
-    expect(htmlEn).toContain(escapeHtml(AI_CLINICAL_DISCLAIMER_EN));
+    expect(htmlEn).not.toContain("AI Support");
+    expect(htmlEn).not.toContain("Artificial Intelligence");
     expect(htmlEn).not.toMatch(/Moderado|Sem rebaixamento|Baixo risco|Sem suporte|7,42|1,72|Dados do Paciente|Avaliação da Dor|Histórico de Sessões|Fisioterapeuta Responsável|Nenhum sinal de alerta|Sistema de Assistência|Documento gerado em/);
 
     const waEn = buildReportWhatsAppText({ ...commonArgs, moduleLabel: "Orthopedic Physical Therapy", language: "en" });
     expect(waEn).toContain("Physical Therapy Report");
     expect(waEn).toContain("Applied Clinical Scales");
     expect(waEn).toContain("7/10");
-    expect(waEn).toContain(AI_CLINICAL_DISCLAIMER_EN);
+    expect(waEn).not.toContain("Artificial Intelligence");
     expect(waEn).not.toMatch(/Queixa Principal|Escalas Clínicas Aplicadas|Fisioterapeuta Responsável/);
 
     const htmlPt = buildModuleReportHTML({ ...commonArgs, moduleLabel: "Fisioterapia Ortopédica", language: "pt-BR" });
     expect(htmlPt).toContain('<html lang="pt-BR">');
     expect(htmlPt).toContain("Dados do Paciente");
     expect(htmlPt).toContain("10/05/1990");
-    expect(htmlPt).toContain(AI_CLINICAL_DISCLAIMER_PT);
+    expect(htmlPt).not.toContain("Inteligência Artificial");
+    expect(htmlPt).not.toContain("Apoio IA");
 
     // Sem chaves cruas no bundle PT-BR
     expect(i18n.t("moduleData.ortopedica.sections.aiAnalysis", { lng: "pt-BR" })).not.toBe("moduleData.ortopedica.sections.aiAnalysis");

@@ -136,7 +136,7 @@ describe("Go-Live Security, Billing & Legal Compliance", () => {
     });
     expect(reportHtmlMissingCrefito).toContain("CREFITO não informado");
     expect(reportHtmlMissingCrefito).toContain("Registro eletrônico:");
-    expect(reportHtmlMissingCrefito).toContain(AI_CLINICAL_DISCLAIMER_PT);
+    expect(reportHtmlMissingCrefito).not.toContain("Inteligência Artificial");
   });
 
   it("permite cancelamento transparente via /api/billing/cancel mantendo prontuarios intactos", async () => {

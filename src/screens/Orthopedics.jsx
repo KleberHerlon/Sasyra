@@ -48,7 +48,12 @@ import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } fr
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
+import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
+import BeforeAfterPhotosSection from "../components/BeforeAfterPhotosSection";
+import { readOrExtractStructuredPlan } from "../core/ai/aiService";
+import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
@@ -313,7 +318,18 @@ export default function Orthopedics({
     try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch { /* ignore */ }
   };
 
-  const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} });
+  const [guidedEnabled, setGuidedEnabled] = useState(false);
+  const [guidedItems, setGuidedItems] = useState([]);
+  const [orthoPhotos, setOrthoPhotos] = useState({});
+
+  const handleToggleGuided = (next) => {
+    setGuidedEnabled(next);
+    if (next && guidedItems.length === 0) {
+      const plan = readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes);
+      if (plan) setGuidedItems(buildSessionChecklistFromPlan(plan));
+    }
+  };
   const [expandedCats, setExpandedCats] = useState([]);
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -350,7 +366,8 @@ export default function Orthopedics({
     setDiagnosticoCinesio(a.diagnosticoCinesio || "");
     setAssessmentScales(Array.isArray(a.scales) ? a.scales : []);
     setSelectedCif(Array.isArray(a.selectedCif) ? a.selectedCif : []);
-    const cachedAi = a.aiRes || a.impressaoClinica || readSavedAIAnalysis("ortopedica", pid, null, a.id) || "";
+    setImpressaoClinica(a.impressaoClinica || "");
+    const cachedAi = a.aiRes || readSavedAIAnalysis("ortopedica", pid, null, a.id) || "";
     setAiRes(cachedAi);
   };
 
@@ -816,6 +833,8 @@ export default function Orthopedics({
     }
     const nextLogBase = {
       ...df,
+      guidedChecklist: guidedItems,
+      phaseWorked: df.structuredDetails?.phaseWorked || "",
       id: Date.now(),
       patientId: pid,
       moduleId: "ortopedica",
@@ -960,8 +979,8 @@ export default function Orthopedics({
         if (l.metas) lines.push(`    ${en ? "Goal" : "Meta"}: ${l.metas}`);
       });
     }
-    const cleanAi = sanitizeAiForReport(aiRes);
-    if (cleanAi) lines.push(`${en ? "AI Analysis" : "Análise IA"}:\n${cleanAi}`);
+    const cleanAi = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(aiRes));
+    if (cleanAi) lines.push(`${en ? "Clinical Reasoning & Care Plan" : "Raciocínio Clínico e Conduta"}:\n${cleanAi}`);
     lines.push("");
     lines.push(en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT);
     const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
@@ -1461,6 +1480,14 @@ export default function Orthopedics({
           )}
 
           <Section title="Registrar Nova Sessão" icon={<Calendar size={15} strokeWidth={1.75} />}>
+            <GuidedEvolutionPanel
+              plan={guidedEnabled ? readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes) : null}
+              enabled={guidedEnabled}
+              onToggle={handleToggleGuided}
+              items={guidedItems}
+              onChangeItems={setGuidedItems}
+              accent={C.green}
+            />
             <Row cols="1fr 120px 1fr" mobileCols="1fr">
               <Field l="Data"><input type="date" value={df.data} onChange={e => setDf(f => ({ ...f, data: e.target.value }))} style={inp()} /></Field>
               <Field l="P.A. (mmHg)">
@@ -1523,12 +1550,26 @@ export default function Orthopedics({
               </Field>
             </Row>
             <Field l="Meta para próxima sessão">
-              <input value={df.metas} onChange={e => setDf(f => ({ ...f, metas: e.target.value }))} style={inp()} placeholder="Progressão de carga, novo exercício…" />
+              <AudioField value={df.metas} onChange={v => setDf(f => ({ ...f, metas: typeof v === "function" ? v(f.metas) : v }))} rows={2} placeholder="Progressão de carga, novo exercício…" />
             </Field>
             <Field l="Evolução clínica / prontuário">
               <AudioField value={df.evolucao} onChange={v => setDf(f => ({ ...f, evolucao: typeof v === "function" ? v(f.evolucao) : v }))} rows={3}
                 placeholder="Paciente refere melhora de… Apresenta… Realizado… Tolerou bem…" />
             </Field>
+            <EvolutionStructuredFields
+              moduleId="ortopedica"
+              value={df.structuredDetails}
+              onChange={(sd) => setDf(f => ({ ...f, structuredDetails: sd }))}
+              baselineAssessment={{ evaMov, scales: assessmentScales }}
+              previousLog={currentLogs?.[currentLogs.length - 1] || null}
+              currentLogSnapshot={df}
+            />
+            <BeforeAfterPhotosSection
+              value={df.photos?.consentSigned ? df.photos : orthoPhotos}
+              onChange={(ph) => { setOrthoPhotos(ph); setDf(f => ({ ...f, photos: ph })); }}
+              patientName={pt.nome}
+              title="Fotos Clínicas (Antes / Depois) — Opcional"
+            />
 
             <div style={{ display: "flex", gap: 14, marginTop: 4, marginBottom: 6 }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
