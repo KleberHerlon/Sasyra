@@ -409,7 +409,22 @@ function PatientList({
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 14, color: C.text, marginBottom: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <span>{p.nome}</span> {p.hasExpress && (
+                      <span>{p.nome}</span>
+                      {Boolean(aiAnalyses[pid] || (assessmentHistory || []).some((a) => String(a?.patientId) === String(pid) && a?.aiRes)) && (
+                        <span
+                          title="Avaliação com IA gerada"
+                          aria-label="Avaliação com IA gerada"
+                          style={{
+                            display: "inline-flex", alignItems: "center", fontSize: 10, fontWeight: 700,
+                            color: "#0F766E", background: "rgba(15, 118, 110, 0.1)",
+                            border: "1px solid rgba(15, 118, 110, 0.28)", borderRadius: 999,
+                            padding: "1px 7px", letterSpacing: "0.03em",
+                          }}
+                        >
+                          IA
+                        </span>
+                      )}
+                      {p.hasExpress && (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: C.amber, background: C.amberBg, borderRadius: 6, padding: "2px 8px", fontWeight: 600 }}>
                           <Zap size={11} strokeWidth={1.75} /> Atendimento Express · Evolução Pendente
                         </span>

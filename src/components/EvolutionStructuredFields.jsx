@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { AudioField } from "../components";
+import BorgSelect from "./BorgSelect";
 import { buildModuleReassessmentSummary } from "../core/evolution/reassessmentDelta";
 
 const F = "'Inter','Segoe UI',system-ui,-apple-system,sans-serif";
@@ -107,8 +108,8 @@ export default function EvolutionStructuredFields({
             <div><span style={lbl}>Repetições</span><input style={inp} value={s.repeticoes || ""} onChange={(e) => patch({ repeticoes: e.target.value })} placeholder="Ex: 12" /></div>
             <div><span style={lbl}>Carga</span><input style={inp} value={s.carga || ""} onChange={(e) => patch({ carga: e.target.value })} placeholder="Ex: 2 kg / faixa média" /></div>
             <div><span style={lbl}>Tempo</span><input style={inp} value={s.tempo || ""} onChange={(e) => patch({ tempo: e.target.value })} placeholder="Ex: 20 min" /></div>
-            <div><span style={lbl}>Borg Alvo</span><input style={inp} value={s.borgAlvo || ""} onChange={(e) => patch({ borgAlvo: e.target.value })} placeholder="Ex: 3–4/10" /></div>
-            <div><span style={lbl}>Borg Realizado</span><input style={inp} value={s.borgRealizado || ""} onChange={(e) => patch({ borgRealizado: e.target.value })} placeholder="Ex: 4/10" /></div>
+            <div><span style={lbl}>Borg Alvo</span><BorgSelect label="Borg Alvo" value={s.borgAlvo || ""} onChange={(v) => patch({ borgAlvo: v })} placeholder="Selecionar Borg alvo…" /></div>
+            <div><span style={lbl}>Borg Realizado</span><BorgSelect label="Borg Realizado" value={s.borgRealizado || ""} onChange={(v) => patch({ borgRealizado: v })} placeholder="Selecionar Borg realizado…" /></div>
             <div><span style={lbl}>Dor durante a sessão/exercício</span><input style={inp} value={s.dorDurante ?? ""} onChange={(e) => patch({ dorDurante: e.target.value })} placeholder="Ex: 3/10" /></div>
             <div><span style={lbl}>Progressão / Regressão</span><input style={inp} value={s.progressaoRegressao || ""} onChange={(e) => patch({ progressaoRegressao: e.target.value })} placeholder="Ex: Progrediu carga" /></div>
           </div>
@@ -161,7 +162,7 @@ export default function EvolutionStructuredFields({
             {isCardio && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
                 <div><span style={lbl}>Dispneia (0–10)</span><input style={inp} value={r.dispneia || ""} onChange={(e) => patchR({ dispneia: e.target.value })} placeholder="Ex: 2" /></div>
-                <div><span style={lbl}>Borg</span><input style={inp} value={r.borg || ""} onChange={(e) => patchR({ borg: e.target.value })} placeholder="Ex: 3" /></div>
+                <div><span style={lbl}>Borg</span><BorgSelect label="Borg (Reavaliação)" value={r.borg || ""} onChange={(v) => patchR({ borg: v })} placeholder="Selecionar Borg…" /></div>
                 <div><span style={lbl}>mMRC (0–4)</span><input style={inp} value={r.mmrc || ""} onChange={(e) => patchR({ mmrc: e.target.value })} placeholder="Ex: 1" /></div>
                 <div><span style={lbl}>NYHA (1–4)</span><input style={inp} value={r.nyha || ""} onChange={(e) => patchR({ nyha: e.target.value })} placeholder="Ex: 2" /></div>
                 <div><span style={lbl}>SpO₂ (%)</span><input style={inp} value={r.spo2 || ""} onChange={(e) => patchR({ spo2: e.target.value })} placeholder="Ex: 96" /></div>

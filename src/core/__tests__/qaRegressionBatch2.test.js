@@ -329,7 +329,7 @@ describe("Regressão Lote 2 — Isolamento IA, BodyMap, NPRS/ASES, Agenda Mês, 
       aiRes: oldSavedPt,
       language: "pt-BR",
     });
-    expect(reportHtmlPt).toContain("Conduta e Plano de Tratamento");
+    expect(reportHtmlPt).not.toContain("Raciocínio Clínico e Conduta");
     expect(reportHtmlPt).not.toContain("Sugestão de Conduta");
 
     expect(getSystemPromptForSpecialty("fisioterapia", "pt-BR")).toContain("# Sugestão de Conduta e Plano de Tratamento");

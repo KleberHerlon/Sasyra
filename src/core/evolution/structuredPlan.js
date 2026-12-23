@@ -96,8 +96,13 @@ export function extractStructuredPlanFromAiText(
     if (!itemText) continue;
 
     if (activeSection === "alerts") {
-      if (/encaminh|refer/i.test(itemText)) plan.referralCriteria.push(itemText);
-      else plan.redFlags.push(itemText);
+      const isGenericNote = /^(?:monitorar|acompanhar|esta an[áa]lise|n[ãa]o substitui|reavaliar|evitar sobrecarga|individualizar|manter comunica)/i.test(itemText);
+      const hasClinicalFlag = /(?:dor|febre|d[eé]ficit|parestesia|perda|edema|dispneia|spo2|cianose|s[ií]ncope|instabilidade|fratura|infec|tromb|alerta|urg[eê]n|encaminh|bandeira|queda|noturna|progressiv|red flag)/i.test(itemText);
+      if (/encaminh|refer/i.test(itemText)) {
+        plan.referralCriteria.push(itemText);
+      } else if (!isGenericNote || hasClinicalFlag) {
+        plan.redFlags.push(itemText);
+      }
       continue;
     }
 

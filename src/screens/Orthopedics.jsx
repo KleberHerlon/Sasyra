@@ -343,7 +343,21 @@ export default function Orthopedics({
 
   const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} });
   const [savedAssessmentFp, setSavedAssessmentFp] = useState("");
-  const [savedLogFp, setSavedLogFp] = useState(() => JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
+  const EMPTY_LOG_FP = JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} });
+  const calcLogFp = (logObj, checklist = []) => JSON.stringify({
+    eva: logObj?.eva ?? "",
+    procedimentos: Array.isArray(logObj?.procedimentos) ? logObj.procedimentos : [],
+    resposta: logObj?.resposta || "",
+    evolucao: logObj?.evolucao || "",
+    metas: logObj?.metas || "",
+    adms: Array.isArray(logObj?.adms) ? logObj.adms : [],
+    mrcs: Array.isArray(logObj?.mrcs) ? logObj.mrcs : [],
+    structuredDetails: logObj?.structuredDetails || {},
+    guidedItems: Array.isArray(checklist) ? checklist : [],
+    photos: logObj?.photos || {},
+  });
+  const [savedLogFp, setSavedLogFp] = useState(EMPTY_LOG_FP);
+  const savingLogRef = useRef(false);
   const hydratingUntilRef = useRef(0);
   const [guidedEnabled, setGuidedEnabled] = useState(false);
   const [guidedItems, setGuidedItems] = useState([]);
@@ -986,77 +1000,104 @@ export default function Orthopedics({
       notifyTrialReadOnlyBlocked();
       return false;
     }
-    const nowIso = new Date().toISOString();
-    const recordedBy = {
-      nome: user?.nome || "Fisioterapeuta",
-      crefito: user?.crefito || "",
-    };
-    if (editLogId && editingLog) {
-      // Edição dentro da janela de 1 hora: preserva o original íntegro em audit trail
-      // (COFFITO/LGPD) e aplica a nova versão sem apagar histórico.
-      const prevSnapshot = {
-        eva: editingLog.eva, procedimentos: editingLog.procedimentos || [],
-        resposta: editingLog.resposta || "", evolucao: editingLog.evolucao || "",
-        metas: editingLog.metas || "", pa: editingLog.pa || "",
-        adms: editingLog.adms || [], mrcs: editingLog.mrcs || [],
-        sessionScales: editingLog.sessionScales || [], escalaData: editingLog.escalaData || null,
+    if (savingLogRef.current) return false;
+    if (!editLogId && !isLogDirty) return false;
+    savingLogRef.current = true;
+    try {
+      const nowIso = new Date().toISOString();
+      const recordedBy = {
+        nome: user?.nome || "Fisioterapeuta",
+        crefito: user?.crefito || "",
       };
-      const updated = {
-        ...editingLog,
+      if (editLogId && editingLog) {
+        const prevSnapshot = {
+          eva: editingLog.eva, procedimentos: editingLog.procedimentos || [],
+          resposta: editingLog.resposta || "", evolucao: editingLog.evolucao || "",
+          metas: editingLog.metas || "", pa: editingLog.pa || "",
+          adms: editingLog.adms || [], mrcs: editingLog.mrcs || [],
+          sessionScales: editingLog.sessionScales || [], escalaData: editingLog.escalaData || null,
+        };
+        const updated = {
+          ...editingLog,
+          ...df,
+          guidedChecklist: guidedItems,
+          phaseWorked: df.structuredDetails?.faseAtual || df.structuredDetails?.phaseWorked || "",
+          editedAt: nowIso,
+          auditTrail: [
+            ...(Array.isArray(editingLog.auditTrail) ? editingLog.auditTrail : []).slice(-19),
+            { at: nowIso, action: "edited_within_window", by: recordedBy.nome, crefito: recordedBy.crefito, previous: prevSnapshot },
+          ],
+        };
+        const contentHash = computeClinicalRecordHash({ ...updated, structuredDetails: df.structuredDetails, guidedChecklist: guidedItems, editedAt: nowIso });
+        const updatedWithHash = { ...updated, contentHash };
+        let persisted = updatedWithHash;
+        if (onPersistLog) {
+          const savedLog = await onPersistLog(updatedWithHash);
+          if (savedLog === null) return false;
+          if (savedLog?.id != null) {
+            persisted = {
+              ...updatedWithHash,
+              ...savedLog,
+              procedimentos: savedLog.procedimentos?.length ? savedLog.procedimentos : updatedWithHash.procedimentos,
+              structuredDetails: Object.keys(savedLog.structuredDetails || {}).length ? savedLog.structuredDetails : updatedWithHash.structuredDetails,
+              guidedChecklist: savedLog.guidedChecklist?.length ? savedLog.guidedChecklist : updatedWithHash.guidedChecklist,
+              photos: Object.keys(savedLog.photos || {}).length ? savedLog.photos : updatedWithHash.photos,
+            };
+          }
+        }
+        setLogs(prev => prev.map(l => (l.id === editLogId ? persisted : l)));
+        setEditLogId(null);
+        setEditingLog(null);
+        setGuidedItems([]);
+        setGuidedEnabled(false);
+        setExpandedCats([]);
+        setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
+        setSavedLogFp(EMPTY_LOG_FP);
+        return true;
+      }
+      const nextLogBase = {
         ...df,
         guidedChecklist: guidedItems,
         phaseWorked: df.structuredDetails?.faseAtual || df.structuredDetails?.phaseWorked || "",
-        editedAt: nowIso,
-        auditTrail: [
-          ...(Array.isArray(editingLog.auditTrail) ? editingLog.auditTrail : []).slice(-19),
-          { at: nowIso, action: "edited_within_window", by: recordedBy.nome, crefito: recordedBy.crefito, previous: prevSnapshot },
-        ],
+        id: Date.now(),
+        patientId: pid,
+        moduleId: "ortopedica",
+        sessaoNum: currentLogs.length + 1,
+        recordedAt: nowIso,
+        recordedBy,
+        immutableNotice: true,
+        isLocked: true,
       };
-      const contentHash = computeClinicalRecordHash({ ...updated, structuredDetails: df.structuredDetails });
-      const updatedWithHash = { ...updated, contentHash };
-      setLogs(prev => prev.map(l => (l.id === editLogId ? updatedWithHash : l)));
+      const contentHash = computeClinicalRecordHash(nextLogBase);
+      const newLog = { ...nextLogBase, contentHash };
+      let persistedNew = newLog;
       if (onPersistLog) {
-        const savedLog = await onPersistLog(updatedWithHash);
+        const savedLog = await onPersistLog(newLog);
         if (savedLog === null) return false;
         if (savedLog?.id != null) {
-          setLogs(prev => prev.map(l => (l.id === editLogId ? { ...updatedWithHash, ...savedLog } : l)));
+          persistedNew = {
+            ...newLog,
+            ...savedLog,
+            procedimentos: savedLog.procedimentos?.length ? savedLog.procedimentos : newLog.procedimentos,
+            structuredDetails: Object.keys(savedLog.structuredDetails || {}).length ? savedLog.structuredDetails : newLog.structuredDetails,
+            guidedChecklist: savedLog.guidedChecklist?.length ? savedLog.guidedChecklist : newLog.guidedChecklist,
+            photos: Object.keys(savedLog.photos || {}).length ? savedLog.photos : newLog.photos,
+          };
         }
       }
-      setEditLogId(null);
-      setEditingLog(null);
+      setLogs(l => [persistedNew, ...l]);
+      const clearedDf = { data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} };
+      setDf(clearedDf);
       setGuidedItems([]);
-      setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
-      setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
+      setGuidedEnabled(false);
+      setExpandedCats([]);
+      setSavedLogFp(EMPTY_LOG_FP);
       return true;
+    } catch {
+      return false;
+    } finally {
+      savingLogRef.current = false;
     }
-    const nextLogBase = {
-      ...df,
-      guidedChecklist: guidedItems,
-      phaseWorked: df.structuredDetails?.phaseWorked || "",
-      id: Date.now(),
-      patientId: pid,
-      moduleId: "ortopedica",
-      sessaoNum: currentLogs.length + 1,
-      recordedAt: nowIso,
-      recordedBy,
-      immutableNotice: true,
-      isLocked: true,
-    };
-    const contentHash = computeClinicalRecordHash(nextLogBase);
-    const newLog = { ...nextLogBase, contentHash };
-    setLogs(l => [newLog, ...l]);
-    if (onPersistLog) {
-      const savedLog = await onPersistLog(newLog);
-      if (savedLog === null) return false;
-      if (savedLog?.id != null) {
-        setLogs(prev => prev.map(l => (l.id === newLog.id ? { ...newLog, ...savedLog } : l)));
-      }
-    }
-    const clearedDf = { data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} };
-    setDf(clearedDf);
-    setGuidedItems([]);
-    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
-    return true;
   };
 
   const logAgeMinutes = (log) => {
@@ -1097,7 +1138,11 @@ export default function Orthopedics({
     const nextChecklist = Array.isArray(log.guidedChecklist) ? log.guidedChecklist : [];
     const nextPhotos = log.photos && typeof log.photos === "object" ? log.photos : {};
     setGuidedItems(nextChecklist);
-    setDf({
+    setGuidedEnabled(nextChecklist.length > 0);
+    const catsFromSd = nextSd.byCategory && typeof nextSd.byCategory === "object" ? Object.keys(nextSd.byCategory) : [];
+    const catsFromChecklist = nextChecklist.length > 0 ? mapChecklistToCategories(nextChecklist, PROCEDIMENTOS_CATEGORIES) : [];
+    setExpandedCats(Array.from(new Set([...catsFromSd, ...catsFromChecklist])));
+    const loadedDf = {
       data: log.data || log.date || todayBR(),
       eva: log.eva ?? "",
       procedimentos: Array.isArray(log.procedimentos) ? log.procedimentos : [],
@@ -1113,15 +1158,19 @@ export default function Orthopedics({
       structuredDetails: nextSd,
       guidedChecklist: nextChecklist,
       photos: nextPhotos,
-    });
+    };
+    setDf(loadedDf);
+    setSavedLogFp(calcLogFp(loadedDf, nextChecklist));
   };
 
   const cancelEditLog = () => {
     setEditLogId(null);
     setEditingLog(null);
     setGuidedItems([]);
+    setGuidedEnabled(false);
+    setExpandedCats([]);
     setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
-    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
+    setSavedLogFp(EMPTY_LOG_FP);
   };
 
   const handleScaleSave = (result) => {
@@ -1197,8 +1246,6 @@ export default function Orthopedics({
         });
       });
     }
-    const cleanAi = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(aiRes));
-    if (cleanAi) lines.push(`${en ? "Clinical Reasoning & Care Plan" : "Raciocínio Clínico e Conduta"}:\n${cleanAi}`);
     lines.push("");
     lines.push(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");
     const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
@@ -2204,36 +2251,6 @@ export default function Orthopedics({
                         ))}
                       </div>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              {cleanOrthoAi && (
-                <div className="report-block" style={{ marginBottom: 18, background: "#fff", borderRadius: 12, border: "1px solid #0F6E5640", overflow: "hidden" }}>
-                  <div style={{ background: "linear-gradient(135deg, #0F6E5615, #0F6E5608)", borderBottom: "1px solid #0F6E5630", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0F6E56" }}>{en ? "SASYRA — Clinical Reasoning & Care Plan" : "SASYRA — Raciocínio Clínico e Conduta"}</div>
-                    <div style={{ fontSize: 10, color: "#7C8FA6" }}>{safeText(pt.nome)}</div>
-                  </div>
-                  <div style={{ padding: "14px 16px" }}>
-                    <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor="#1a202c" headingColor="#0F6E56" forFinalDocument={true} showDisclaimer={false} />
-                    <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
-                      <button type="button" onClick={() => {
-                        if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
-                        const editorialHtml = renderClinicalAiToHtml(aiRes);
-                        const html = `<!DOCTYPE html><html lang="${en ? "en" : "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — ${en ? "AI Analysis" : "Análise IA"}</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}.ai-disclaimer{margin-top:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(lang)}</div><h1 style="font-size:18px;color:#0F766E">${en ? "Clinical Analysis (Orthopedics)" : "Análise Clínica (Ortopedia)"}</h1><p><strong>${en ? "Patient" : "Paciente"}:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}<div class="ai-disclaimer">${escapeHtml(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).")}</div></body></html>`;
-                        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = `SASYRA_${en ? "AI_Analysis" : "Analise_IA"}_${safeText(pt.nome, en ? "patient" : "paciente")}_${new Date().toISOString().slice(0, 10)}.html`;
-                        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                        URL.revokeObjectURL(url);
-                      }} style={{ background: "#0F766E", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}> {canExportFullReport ? <><Download size={13} strokeWidth={1.75} /> {en ? "Download Analysis" : "Baixar Análise"}</> : <><Lock size={13} strokeWidth={1.75} /> {en ? "Download (Plans)" : "Baixar (Planos)"}</>}
-                      </button>
-                      <button type="button" onClick={() => navigator.clipboard?.writeText(cleanOrthoAi)} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <Copy size={13} strokeWidth={1.75} /> {en ? "Copy" : "Copiar"}
-                      </button>
-                    </div>
                   </div>
                 </div>
               )}

@@ -76,7 +76,7 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     expect(resetSrc).toContain("getSession");
     expect(resetSrc).toContain("updateUser");
 
-    expect(swSrc).toContain('CACHE_NAME = "sasyra-v36"');
+    expect(swSrc).toContain('CACHE_NAME = "sasyra-v37"');
     expect(swSrc).toContain('event.request.mode === "navigate"');
     expect(headersSrc).toContain("/index.html");
     expect(headersSrc).toContain("/sw.js");
@@ -383,8 +383,9 @@ describe("Regressão dos bugs críticos de produção (BUG-01..BUG-05) e IA/CIF"
     expect(orthoHtml).toContain("Antálgica");
     expect(orthoHtml).toContain("Lasègue (SLR)");
     expect(orthoHtml).toContain("Slump Test");
-    expect(orthoHtml).toContain("<h4><strong>1. Hipótese Diagnóstica</strong></h4>");
+    expect(orthoHtml).not.toContain("Raciocínio Clínico e Conduta");
     expect(orthoHtml).not.toContain("$\\le$");
+    expect(renderClinicalAiToHtml(rawMarkdown)).toContain("<h4><strong>1. Hipótese Diagnóstica</strong></h4>");
 
     const appSrc = readFileSync(resolve(ROOT, "src/App.jsx"), "utf8");
     const i18nSrc = readFileSync(resolve(ROOT, "src/i18n/core.js"), "utf8");
