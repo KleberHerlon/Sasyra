@@ -400,21 +400,22 @@ export default function Orthopedics({
 
   const handleToggleGuided = (next) => {
     setGuidedEnabled(next);
+    let activePlan = null;
     let activeItems = guidedItems;
-    if (next && guidedItems.length === 0) {
-      const plan = readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes);
-      if (plan) {
-        activeItems = buildSessionChecklistFromPlan(plan);
+    if (next) {
+      activePlan = readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes);
+      if (guidedItems.length === 0 && activePlan) {
+        activeItems = buildSessionChecklistFromPlan(activePlan);
         setGuidedItems(activeItems);
       }
     }
-    if (next && activeItems.length > 0) {
+    if (next && (activeItems.length > 0 || activePlan)) {
       const matchedCats = mapChecklistToCategories(activeItems, PROCEDIMENTOS_CATEGORIES);
       if (matchedCats.length > 0) {
         setExpandedCats((prev) => Array.from(new Set([...prev, ...matchedCats])));
       }
       setDf((prev) => {
-        const patch = buildPreFilledSessionPatch(activeItems, PROCEDIMENTOS_CATEGORIES, prev.procedimentos, prev.structuredDetails);
+        const patch = buildPreFilledSessionPatch(activeItems, PROCEDIMENTOS_CATEGORIES, prev.procedimentos, prev.structuredDetails, activePlan);
         return { ...prev, procedimentos: patch.procedimentos, structuredDetails: patch.structuredDetails };
       });
     }
@@ -1735,12 +1736,18 @@ export default function Orthopedics({
                       <div style={{ padding: "8px 4px 4px 10px" }}>
                         <TagSelect options={cat.items} value={df.procedimentos} onChange={handleProcedimentosChange} />
                         {isSuggestedCat && (
-                          <div style={{ marginTop: 8, padding: "8px 10px", background: "var(--cardAlt)", border: "1px solid var(--border)", borderRadius: 8, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 6 }}>
-                            <input type="text" placeholder="Exercício / intervenção" value={sd.exercise || ""} onChange={e => updateSd("exercise", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Séries" value={sd.sets || ""} onChange={e => updateSd("sets", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Reps" value={sd.reps || ""} onChange={e => updateSd("reps", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Carga" value={sd.load || ""} onChange={e => updateSd("load", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
-                            <input type="text" placeholder="Dor (0-10)" value={sd.painDuring || ""} onChange={e => updateSd("painDuring", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                          <div style={{ marginTop: 8, padding: "8px 10px", background: "var(--cardAlt)", border: "1px solid var(--border)", borderRadius: 8, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 6 }}>
+                            <input type="text" placeholder="Exercício / intervenção" value={sd.exercicio || ""} onChange={e => updateSd("exercicio", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Séries" value={sd.series || ""} onChange={e => updateSd("series", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Reps" value={sd.repeticoes || ""} onChange={e => updateSd("repeticoes", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Carga" value={sd.carga || ""} onChange={e => updateSd("carga", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            <input type="text" placeholder="Dor (0-10)" value={sd.dorDurante ?? ""} onChange={e => updateSd("dorDurante", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px" })} />
+                            {cat.category === "Terapia Manual" && (
+                              <input type="text" placeholder="Grau / técnica / dose manual" value={sd.manualTecnicaGrauDose || ""} onChange={e => updateSd("manualTecnicaGrauDose", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" })} />
+                            )}
+                            {(cat.category === "Eletroterapia" || cat.category === "Termoterapia") && (
+                              <input type="text" placeholder="Parâmetros (Hz / µs / min / temp.)" value={sd.eletroTermoParametros || ""} onChange={e => updateSd("eletroTermoParametros", e.target.value)} style={inp({ fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" })} />
+                            )}
                           </div>
                         )}
                       </div>

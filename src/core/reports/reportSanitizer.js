@@ -806,6 +806,13 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   if (d.adesaoDomiciliar) rows.push([en ? "Home adherence" : "Adesão domiciliar", sd(d.adesaoDomiciliar)]);
   if (d.funcaoAvd) rows.push([en ? "Function / ADL / Work" : "Função / AVD / Trabalho", sd(d.funcaoAvd)]);
   if (d.sono) rows.push([en ? "Sleep" : "Sono", sd(d.sono)]);
+  if (d.faseAtual) rows.push([en ? "Current phase" : "Fase atual", sd(d.faseAtual)]);
+  if (d.frequenciaDuracaoPresenca) rows.push([en ? "Frequency / Duration / Attendance" : "Frequência / Duração / Presença", sd(d.frequenciaDuracaoPresenca)]);
+  if (d.manualTecnicaGrauDose) rows.push([en ? "Manual therapy (technique/grade/dose)" : "Terapia manual (técnica/grau/dose)", sd(d.manualTecnicaGrauDose)]);
+  if (d.eletroTermoParametros) rows.push([en ? "Electro / Thermotherapy parameters" : "Parâmetros Eletro/Termoterapia", sd(d.eletroTermoParametros)]);
+  if (d.programaDomiciliarDetalhado) rows.push([en ? "Home program (freq./dose)" : "Programa domiciliar (freq./dose)", sd(d.programaDomiciliarDetalhado)]);
+  if (d.criteriosAvancoAltaEncaminhamento) rows.push([en ? "Progression / Discharge / Referral criteria" : "Critérios de avanço / alta / encaminhamento", sd(d.criteriosAvancoAltaEncaminhamento)]);
+  if (d.redFlagsItemizados) rows.push([en ? "Itemized red flags" : "Red flags itemizados", sd(d.redFlagsItemizados)]);
 
   const scales = (Array.isArray(log.sessionScales) && log.sessionScales.length > 0)
     ? log.sessionScales

@@ -273,16 +273,7 @@ export function RedFlagsSection({ redFlags, setRedFlags, flags, colors }) {
   );
 }
 
-const PROCEDIMENTOS_CATEGORIES = [
-  { category: "Eletroterapia", items: ["TENS", "FES", "Ultrassom terapêutico", "Laser de baixa potência", "Magnetoterapia"] },
-  { category: "Termoterapia", items: ["Crioterapia", "Termoterapia"] },
-  { category: "Terapia Manual", items: ["Massagem terapêutica", "Mobilização articular", "Manipulação", "Tração", "Dry needling", "Ventosaterapia", "Liberação miofascial"] },
-  { category: "Bandagens Funcionais", items: ["Bandagem funcional", "Kinesio taping"] },
-  { category: "Cinesioterapia e Exercícios", items: ["RPG", "Pilates clínico", "Cinesioterapia", "Treino de força", "Treino proprioceptivo", "Treino funcional", "Exercício neuromotor"] },
-  { category: "Hidroterapia", items: ["Hidroterapia"] },
-  { category: "Alongamento", items: ["Alongamento global"] },
-  { category: "Abordagens Cognitivo-Comportamentais", items: ["PNE – Educação em Dor", "Graded Exposure", "CFT – Terapia Funcional Cognitiva"] },
-];
+import { PROCEDIMENTOS_CATEGORIES } from "../data/orthoKnowledgeBase";
 
 function ProcedimentosCategorizados({ value, onChange, colors, categories, highlightedCategories = [], structuredDetails = {}, onChangeDetails = null }) {
   const cats = categories || PROCEDIMENTOS_CATEGORIES;
@@ -310,12 +301,18 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories, highl
               <div style={{ padding: "8px 4px 4px 10px" }}>
                 <TagSelect options={cat.items} value={value} onChange={onChange} colors={colors} />
                 {isHighlighted && onChangeDetails && (
-                  <div style={{ marginTop: 8, padding: "8px 10px", background: colors.cardAlt || colors.surface, border: `1px solid ${colors.border}`, borderRadius: 8, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 6 }}>
-                    <input type="text" placeholder="Exercício / intervenção" value={structuredDetails.exercise || ""} onChange={e => onChangeDetails("exercise", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
-                    <input type="text" placeholder="Séries" value={structuredDetails.sets || ""} onChange={e => onChangeDetails("sets", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
-                    <input type="text" placeholder="Reps" value={structuredDetails.reps || ""} onChange={e => onChangeDetails("reps", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
-                    <input type="text" placeholder="Carga" value={structuredDetails.load || ""} onChange={e => onChangeDetails("load", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
-                    <input type="text" placeholder="Dor (0-10)" value={structuredDetails.painDuring || ""} onChange={e => onChangeDetails("painDuring", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                  <div style={{ marginTop: 8, padding: "8px 10px", background: colors.cardAlt || colors.surface, border: `1px solid ${colors.border}`, borderRadius: 8, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 6 }}>
+                    <input type="text" placeholder="Exercício / intervenção" value={structuredDetails.exercicio || ""} onChange={e => onChangeDetails("exercicio", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Séries" value={structuredDetails.series || ""} onChange={e => onChangeDetails("series", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Reps" value={structuredDetails.repeticoes || ""} onChange={e => onChangeDetails("repeticoes", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Carga" value={structuredDetails.carga || ""} onChange={e => onChangeDetails("carga", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    <input type="text" placeholder="Dor (0-10)" value={structuredDetails.dorDurante ?? ""} onChange={e => onChangeDetails("dorDurante", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px" }} />
+                    {cat.category === "Terapia Manual" && (
+                      <input type="text" placeholder="Grau / técnica / dose manual" value={structuredDetails.manualTecnicaGrauDose || ""} onChange={e => onChangeDetails("manualTecnicaGrauDose", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" }} />
+                    )}
+                    {(cat.category === "Eletroterapia" || cat.category === "Termoterapia") && (
+                      <input type="text" placeholder="Parâmetros (Hz / µs / min / temp.)" value={structuredDetails.eletroTermoParametros || ""} onChange={e => onChangeDetails("eletroTermoParametros", e.target.value)} style={{ width: "100%", boxSizing: "border-box", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 6, color: colors.text, fontSize: 11, padding: "6px 8px", gridColumn: "1 / -1" }} />
+                    )}
                   </div>
                 )}
               </div>
@@ -403,17 +400,18 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
 
   const handleToggleGuided = (next) => {
     setGuidedEnabled(next);
+    let activePlan = null;
     let activeItems = guidedItems;
-    if (next && guidedItems.length === 0) {
-      const plan = readOrExtractStructuredPlan(specialty || "geral", patientId, assessmentId, aiRes);
-      if (plan) {
-        activeItems = buildSessionChecklistFromPlan(plan);
+    if (next) {
+      activePlan = readOrExtractStructuredPlan(specialty || "geral", patientId, assessmentId, aiRes);
+      if (guidedItems.length === 0 && activePlan) {
+        activeItems = buildSessionChecklistFromPlan(activePlan);
         setGuidedItems(activeItems);
       }
     }
-    if (next && activeItems.length > 0) {
+    if (next && (activeItems.length > 0 || activePlan)) {
       setF((prev) => {
-        const patch = buildPreFilledSessionPatch(activeItems, activeCategories, prev.procedimentos, prev.structuredDetails);
+        const patch = buildPreFilledSessionPatch(activeItems, activeCategories, prev.procedimentos, prev.structuredDetails, activePlan);
         return { ...prev, procedimentos: patch.procedimentos, structuredDetails: patch.structuredDetails };
       });
     }

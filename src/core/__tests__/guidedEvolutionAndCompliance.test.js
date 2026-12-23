@@ -296,29 +296,50 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(tags).toContain("Cinesioterapia");
 
     const sd = buildDosePatchFromItem(items[0], {});
-    expect(sd.exercise).toBe("Cinesioterapia para ombro");
-    expect(sd.sets).toBe("3");
-    expect(sd.reps).toBe("12");
-    expect(sd.load).toBe("2 kg");
+    expect(sd.exercicio).toBe("Cinesioterapia para ombro");
+    expect(sd.series).toBe("3");
+    expect(sd.repeticoes).toBe("12");
+    expect(sd.carga).toBe("2 kg");
 
     const { buildPreFilledSessionPatch } = await import("../evolution/panelMapping.js");
     const prefill = buildPreFilledSessionPatch(
       [
-        { id: "a", name: "Cinesioterapia e Treino de força de manguito", sets: "3", reps: "12", load: "2 kg" },
-        { id: "b", name: "Mobilização articular glenoumeral" },
-        { id: "c", name: "Alongamento global de cadeia anterior" },
+        { id: "a", name: "Cinesioterapia isométrica e fortalecimento de manguito rotador e controle escapular", sets: "3", reps: "12", load: "2 kg" },
+        { id: "b", name: "Exercício ativo-assistido e elevação acima da cabeça" },
+        { id: "c", name: "Mobilização articular glenoumeral" },
+        { id: "d", name: "Alongamento específico de cápsula posterior" },
+        { id: "e", name: "Educação em ergonomia e programa domiciliar" },
       ],
       PROCEDIMENTOS_CATEGORIES,
       [],
-      {}
+      {},
+      {
+        currentPhase: "Fase 1 — Controle álgico",
+        sessionFrequency: "2x/semana",
+        sessionDuration: "50 min",
+        homeGuidelines: "Pendular 2x/dia · 2x15",
+        progressionCriteria: "EVA <= 3 e ADM >= 140°",
+        dischargeCriteria: "DASH < 15",
+        redFlags: ["Perda súbita de força", "Febre local"],
+      }
     );
-    expect(prefill.procedimentos).toContain("Cinesioterapia");
-    expect(prefill.procedimentos).toContain("Treino de força");
+    expect(prefill.procedimentos).toContain("Exercício isométrico");
+    expect(prefill.procedimentos).toContain("Exercício ativo-assistido");
+    expect(prefill.procedimentos).toContain("Fortalecimento de manguito rotador");
+    expect(prefill.procedimentos).toContain("Controle escapular");
+    expect(prefill.procedimentos).toContain("Elevação acima da cabeça");
     expect(prefill.procedimentos).toContain("Mobilização articular");
-    expect(prefill.procedimentos).toContain("Alongamento global");
+    expect(prefill.procedimentos).toContain("Alongamento específico");
+    expect(prefill.procedimentos).toContain("Educação em ergonomia");
+    expect(prefill.procedimentos).toContain("Programa domiciliar");
     expect(prefill.procedimentos).not.toContain("Hidroterapia");
-    expect(prefill.structuredDetails.exercise).toBe("Cinesioterapia e Treino de força de manguito");
-    expect(prefill.structuredDetails.sets).toBe("3");
+    expect(prefill.structuredDetails.exercicio).toBe("Cinesioterapia isométrica e fortalecimento de manguito rotador e controle escapular");
+    expect(prefill.structuredDetails.series).toBe("3");
+    expect(prefill.structuredDetails.faseAtual).toBe("Fase 1 — Controle álgico");
+    expect(prefill.structuredDetails.frequenciaDuracaoPresenca).toContain("2x/semana");
+    expect(prefill.structuredDetails.programaDomiciliarDetalhado).toBe("Pendular 2x/dia · 2x15");
+    expect(prefill.structuredDetails.criteriosAvancoAltaEncaminhamento).toContain("EVA <= 3");
+    expect(prefill.structuredDetails.redFlagsItemizados).toContain("Perda súbita de força");
   });
 
   it("7) saveAssessment confirma persistência por content_hash se .select().single() falhar após INSERT", async () => {

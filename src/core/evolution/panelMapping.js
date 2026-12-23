@@ -16,7 +16,7 @@ const CATEGORY_RULES = [
   // Ortopedia / Geral
   {
     category: "Cinesioterapia e Exercícios",
-    keywords: ["cinesio", "exerc", "forca", "fortalec", "carga", "resist", "proprio", "funcional", "neuromotor", "pilates", "rpg", "manguito", "rotador", "isometr", "excentr", "concentr", "mobilidade", "pendular", "elevacao"],
+    keywords: ["cinesio", "exerc", "forca", "fortalec", "carga", "resist", "proprio", "funcional", "neuromotor", "pilates", "rpg", "manguito", "rotador", "isometr", "ativo-assist", "ativo assist", "escapul", "excentr", "concentr", "mobilidade", "pendular", "elevacao", "acima da cabeca"],
   },
   {
     category: "Terapia Manual",
@@ -44,7 +44,7 @@ const CATEGORY_RULES = [
   },
   {
     category: "Abordagens Cognitivo-Comportamentais",
-    keywords: ["pne", "educa", "graded", "exposicao", "cft", "cognitiv"],
+    keywords: ["pne", "educa", "ergonom", "domiciliar", "casa", "graded", "exposicao", "cft", "cognitiv"],
   },
   // Neurofuncional
   {
@@ -105,6 +105,17 @@ export function mapChecklistToCategories(items = [], categories = []) {
   return Array.from(matchedSet);
 }
 
+const SPECIFIC_TAG_KEYWORDS = [
+  { tag: "Exercício isométrico", keywords: ["isometr"] },
+  { tag: "Exercício ativo-assistido", keywords: ["ativo-assist", "ativo assist", "pendular"] },
+  { tag: "Fortalecimento de manguito rotador", keywords: ["manguito", "rotador"] },
+  { tag: "Controle escapular", keywords: ["escapul"] },
+  { tag: "Elevação acima da cabeça", keywords: ["acima da cabeca", "elevacao", "overhead"] },
+  { tag: "Alongamento específico", keywords: ["alongamento especific", "peitoral", "capsula posterior", "seletivo"] },
+  { tag: "Educação em ergonomia", keywords: ["ergonom", "postura laboral", "posto de trabalho"] },
+  { tag: "Programa domiciliar", keywords: ["domiciliar", "em casa", "autocuidado"] },
+];
+
 export function matchProcedureTagsForItem(item, categories = []) {
   const haystack = normText(item?.name || "");
   if (!haystack) return [];
@@ -112,10 +123,12 @@ export function matchProcedureTagsForItem(item, categories = []) {
   for (const cat of categories || []) {
     const catMatched = matchItemToCategories(item, [cat]).length > 0;
     const itemHits = (cat.items || []).filter((proc) => haystack.includes(normText(proc)));
-    if (itemHits.length > 0) {
-      tags.push(...itemHits);
+    const specHits = SPECIFIC_TAG_KEYWORDS
+      .filter((r) => (cat.items || []).includes(r.tag) && r.keywords.some((kw) => haystack.includes(kw)))
+      .map((r) => r.tag);
+    if (itemHits.length > 0 || specHits.length > 0) {
+      tags.push(...itemHits, ...specHits);
     } else if (catMatched && cat.items?.length > 0) {
-      // Fallback para o primeiro procedimento canônico da categoria (ex.: "Cinesioterapia")
       const primary = cat.items.find((p) => normText(p) === "cinesioterapia") || cat.items[0];
       tags.push(primary);
     }
@@ -123,20 +136,33 @@ export function matchProcedureTagsForItem(item, categories = []) {
   return Array.from(new Set(tags));
 }
 
-export function buildDosePatchFromItem(item, currentStructured = {}) {
-  if (!item) return currentStructured;
+export function buildDosePatchFromItem(item, currentStructured = {}, plan = null) {
+  if (!item && !plan) return currentStructured;
   const sd = { ...(currentStructured || {}) };
-  if (!sd.exercise && item.name) sd.exercise = item.name;
-  if (!sd.sets && item.sets) sd.sets = String(item.sets);
-  if (!sd.reps && item.reps) sd.reps = String(item.reps);
-  if (!sd.load && item.load) sd.load = String(item.load);
-  if (!sd.time && item.time) sd.time = String(item.time);
-  if (!sd.targetIntensity && item.targetIntensity) sd.targetIntensity = String(item.targetIntensity);
-  if (!sd.realizedIntensity && item.realizedIntensity) sd.realizedIntensity = String(item.realizedIntensity);
+  if (item) {
+    if (!sd.exercicio && item.name) sd.exercicio = item.name;
+    if (!sd.series && item.sets) sd.series = String(item.sets);
+    if (!sd.repeticoes && item.reps) sd.repeticoes = String(item.reps);
+    if (!sd.carga && item.load) sd.carga = String(item.load);
+    if (!sd.tempo && item.time) sd.tempo = String(item.time);
+    if (!sd.borgAlvo && item.targetIntensity) sd.borgAlvo = String(item.targetIntensity);
+    if (!sd.borgRealizado && item.realizedIntensity) sd.borgRealizado = String(item.realizedIntensity);
+  }
+  if (plan) {
+    if (!sd.faseAtual && plan.currentPhase) sd.faseAtual = plan.currentPhase;
+    const freqDur = [plan.sessionFrequency, plan.sessionDuration].filter(Boolean).join(" · ");
+    if (!sd.frequenciaDuracaoPresenca && freqDur) sd.frequenciaDuracaoPresenca = `${freqDur} · Presente`;
+    if (!sd.programaDomiciliarDetalhado && plan.homeGuidelines) sd.programaDomiciliarDetalhado = plan.homeGuidelines;
+    const criteria = [plan.progressionCriteria, plan.dischargeCriteria, plan.referralCriteria].filter(Boolean).join(" | ");
+    if (!sd.criteriosAvancoAltaEncaminhamento && criteria) sd.criteriosAvancoAltaEncaminhamento = criteria;
+    if (!sd.redFlagsItemizados && Array.isArray(plan.redFlags) && plan.redFlags.length > 0) {
+      sd.redFlagsItemizados = plan.redFlags.join("; ");
+    }
+  }
   return sd;
 }
 
-export function buildPreFilledSessionPatch(items = [], categories = [], currentProcs = [], currentStructured = {}) {
+export function buildPreFilledSessionPatch(items = [], categories = [], currentProcs = [], currentStructured = {}, plan = null) {
   const tags = [];
   let patchItem = null;
   for (const it of items || []) {
@@ -149,6 +175,6 @@ export function buildPreFilledSessionPatch(items = [], categories = [], currentP
     }
   }
   const mergedProcs = Array.from(new Set([...(Array.isArray(currentProcs) ? currentProcs : []), ...tags]));
-  const nextStructured = patchItem ? buildDosePatchFromItem(patchItem, currentStructured) : currentStructured;
+  const nextStructured = buildDosePatchFromItem(patchItem, currentStructured, plan);
   return { procedimentos: mergedProcs, structuredDetails: nextStructured };
 }

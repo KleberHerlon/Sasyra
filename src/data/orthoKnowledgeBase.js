@@ -7,10 +7,10 @@ export const PROCEDIMENTOS_CATEGORIES = [
   { category: "Termoterapia", items: ["Crioterapia", "Termoterapia"] },
   { category: "Terapia Manual", items: ["Massagem terapêutica", "Mobilização articular", "Manipulação", "Tração", "Dry needling", "Ventosaterapia", "Liberação miofascial"] },
   { category: "Bandagens Funcionais", items: ["Bandagem funcional", "Kinesio taping"] },
-  { category: "Cinesioterapia e Exercícios", items: ["RPG", "Pilates clínico", "Cinesioterapia", "Treino de força", "Treino proprioceptivo", "Treino funcional", "Exercício neuromotor"] },
+  { category: "Cinesioterapia e Exercícios", items: ["RPG", "Pilates clínico", "Cinesioterapia", "Exercício isométrico", "Exercício ativo-assistido", "Fortalecimento de manguito rotador", "Controle escapular", "Elevação acima da cabeça", "Treino de força", "Treino proprioceptivo", "Treino funcional", "Exercício neuromotor"] },
   { category: "Hidroterapia", items: ["Hidroterapia"] },
-  { category: "Alongamento", items: ["Alongamento global"] },
-  { category: "Abordagens Cognitivo-Comportamentais", items: ["PNE – Educação em Dor", "Graded Exposure", "CFT – Terapia Funcional Cognitiva"] },
+  { category: "Alongamento", items: ["Alongamento global", "Alongamento específico"] },
+  { category: "Abordagens Cognitivo-Comportamentais", items: ["PNE – Educação em Dor", "Educação em ergonomia", "Programa domiciliar", "Graded Exposure", "CFT – Terapia Funcional Cognitiva"] },
 ];
 
 export const REGION_TO_JOINT = {
