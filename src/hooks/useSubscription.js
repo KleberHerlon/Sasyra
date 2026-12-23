@@ -537,14 +537,21 @@ export function useSubscription() {
     return true;
   }, [isTrial, sub, saveSub, aiAnalysesUsed, currentMonth]);
 
+  const isCanceledOrExpired = Boolean(trialStatus?.isCanceledOrExpired);
+
   const canAddPatient = useCallback((currentCount) => {
     if (plan === "avulso") return false;
+    if (isCanceledOrExpired) return false;
     if (isTrial && trialStatus.isOver) return false;
     return currentCount < limits.maxPatients;
-  }, [plan, limits, isTrial, trialStatus.isOver]);
+  }, [plan, limits, isTrial, trialStatus.isOver, isCanceledOrExpired]);
 
   const canUseFeature = useCallback((feature) => {
     if (plan === "avulso") return false;
+    if (isCanceledOrExpired) {
+      if (feature === "exportDossier" || feature === "exportTxt") return true;
+      return false;
+    }
     if (isTrial) {
       if (feature === "exportReport" || feature === "reportPremium") return false;
       if (feature === "ai") return trialStatus.canRunEvaluation;
@@ -568,10 +575,10 @@ export function useSubscription() {
     if (feature === "agenda") return plan !== "avulso";
     if (feature === "finance") return plan !== "avulso";
     return true;
-  }, [plan, limits, hasQuota, aiRemaining, isTrial]);
+  }, [plan, limits, hasQuota, aiRemaining, isTrial, trialStatus.canRunEvaluation, isCanceledOrExpired]);
 
   const consumeAI = useCallback((force = false) => {
-    if (plan === "avulso") return false;
+    if (plan === "avulso" || isCanceledOrExpired) return false;
     if (isTrial) {
       if (!trialStatus.canRunEvaluation && !force) return false;
       saveSub({

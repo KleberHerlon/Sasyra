@@ -36,12 +36,30 @@ export default function ExpressAssessment({
   evaMov, setEvaMov, evaRep, setEvaRep,
   onSave, onCancel,
 }) {
+  const safePt = pt || {};
+  const initialQueixa = typeof queixa === "string" ? queixa : "";
+  const initialLocalDor = Array.isArray(localDor) ? localDor : [];
   const isMobile = useMediaQuery("(max-width:767px)");
+  const [draftNome, setDraftNome] = useState(safePt.nome || "");
+  const [draftTelefone, setDraftTelefone] = useState(safePt.telefone || "");
+  const [draftQueixa, setDraftQueixa] = useState(initialQueixa);
+  const [draftLocalDor, setDraftLocalDor] = useState(initialLocalDor);
+  const [draftEvaMov, setDraftEvaMov] = useState(evaMov ?? null);
+  const [draftEvaRep, setDraftEvaRep] = useState(evaRep ?? null);
+  const [draftImpressao, setDraftImpressao] = useState(typeof impressaoClinica === "string" ? impressaoClinica : "");
   const [vital, setVital] = useState({ spo2:"", glucose:"", heartRate:"", bpSystolic:"", bpDiastolic:"" });
   const [redFlags, setRedFlags] = useState([]);
   const [laterality, setLaterality] = useState("");
   const [selectedRegion, setSelectedRegion] = useState("");
   const [showVitalAlert, setShowVitalAlert] = useState(false);
+
+  useEffect(() => {
+    setDraftNome(safePt.nome || "");
+    setDraftTelefone(safePt.telefone || "");
+  }, [safePt.id, safePt.nome, safePt.telefone]);
+
+  const safeQueixa = typeof draftQueixa === "string" ? draftQueixa : "";
+  const safeLocalDor = Array.isArray(draftLocalDor) ? draftLocalDor : [];
 
   const toggleRedFlag = (f) => setRedFlags(p => p.includes(f) ? p.filter(x => x !== f) : [...p, f]);
 
@@ -65,19 +83,27 @@ export default function ExpressAssessment({
 
   // ── Queixa principal: detecta condição sem pré-selecionar áreas do mapa ─
   const handleQueixaChange = (v) => {
-    const t = typeof v === "function" ? v(queixa) : v;
-    setQueixa(t);
-    setQueixaKey(t);
+    const t = typeof v === "function" ? v(safeQueixa) : v;
+    setDraftQueixa(t);
   };
 
   // ── Derive metadata from queixa for save ────────────────────────────────
-  const patologiaSlug = queixa ? detectKB(queixa) : null;
+  const patologiaSlug = safeQueixa ? detectKB(safeQueixa) : null;
   const evidenceBlock = patologiaSlug ? EVIDENCE[patologiaSlug] : null;
   const cifSuggestions = evidenceBlock?.cif || [];
   const recommendedScales = patologiaSlug ? (PATOLOGIA_ESCALAS[patologiaSlug] || evidenceBlock?.escalas || []) : [];
 
   const handleSave = () => {
-    const regiaoBase = REGIOES.find(r => localDor.some(d => d.includes(r))) || null;
+    if (draftNome !== (safePt.nome || "")) up?.("nome", draftNome);
+    if (draftTelefone !== (safePt.telefone || "")) up?.("telefone", draftTelefone);
+    const regiaoBase = REGIOES.find(r => safeLocalDor.some(d => d.includes(r))) || null;
+    setQueixa?.(safeQueixa);
+    setQueixaKey?.(patologiaSlug || safeQueixa);
+    setLocalDor?.(safeLocalDor);
+    if (regiaoBase) setRegiao?.(regiaoBase);
+    setEvaMov?.(draftEvaMov);
+    setEvaRep?.(draftEvaRep);
+    setImpressaoClinica?.(draftImpressao);
     const cifCodes = [];
     if (patologiaSlug && evidenceBlock) {
       cifCodes.push(...evidenceBlock.cif);
@@ -87,16 +113,16 @@ export default function ExpressAssessment({
         if (!cifCodes.includes(code)) cifCodes.push(code);
       }
     }
-    onSave({
-      queixa,
-      localDor,
+    onSave?.({
+      queixa: safeQueixa,
+      localDor: safeLocalDor,
       regiao: regiaoBase,
       laterality,
       vitalSigns: vital,
       redFlags,
-      impressaoClinica,
-      evaMov,
-      evaRep,
+      impressaoClinica: draftImpressao,
+      evaMov: draftEvaMov,
+      evaRep: draftEvaRep,
       patologiaSlug,
       autoCIF: cifCodes.map(code => ({ code, qualifier: null, status: "rascunho" })),
       recommendedScales,
@@ -106,7 +132,14 @@ export default function ExpressAssessment({
     });
   };
 
-  const canSave = queixa.trim().length > 0;
+  const canSave = safeQueixa.trim().length > 0;
+  const missingForSave = !canSave ? ["Queixa principal (obrigatória para salvar o atendimento)"] : [];
+  const missingForAnalysis = [
+    !canSave ? "Queixa principal" : null,
+    safeLocalDor.length === 0 ? "Local da dor (BodyMap)" : null,
+    draftEvaMov == null && draftEvaRep == null ? "Intensidade da dor (EVA movimento ou repouso)" : null,
+    !String(draftImpressao || "").trim() ? "Impressão clínica e conduta imediata" : null,
+  ].filter(Boolean);
 
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: isMobile ? "8px" : "12px 16px 40px" }}> {/* Header badge */}
@@ -120,17 +153,23 @@ export default function ExpressAssessment({
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12 }}>
           <div>
             <span style={lbl()}>Nome completo</span>
-            <input value={pt.nome} onChange={e => up("nome", e.target.value)} placeholder="Nome do paciente" style={inp()} />
+            <input value={draftNome} onChange={e => setDraftNome(e.target.value)} placeholder="Nome do paciente" style={inp()} />
           </div>
           <div>
             <span style={lbl()}>Telefone</span>
-            <input value={pt.telefone} onChange={e => up("telefone", e.target.value)} placeholder="(00) 00000-0000" style={inp()} />
+            <input value={draftTelefone} onChange={e => setDraftTelefone(e.target.value)} placeholder="(00) 00000-0000" style={inp()} />
           </div>
         </div>
       </div> {/* ── 2. Main Complaint ─────────────────────────────────────────────*/}
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> QUEIXA PRINCIPAL</div>
-        <AudioField value={queixa} onChange={handleQueixaChange} placeholder="Ditado por voz: 'Lombalgia com irradiação para perna direita há 2 dias...'" rows={2} /> {patologiaSlug && (
+        <AudioField value={safeQueixa} onChange={handleQueixaChange} placeholder="Ditado por voz: 'Lombalgia com irradiação para perna direita há 2 dias...'" rows={2} />
+        {!canSave && (
+          <div style={{ marginTop: 8, background: C.redBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "8px 12px", fontSize: 11.5, color: C.red, fontWeight: 700 }}>
+            Campo obrigatório faltante para salvar: Queixa principal.
+          </div>
+        )}
+        {patologiaSlug && (
           <div style={{ marginTop: 8, background: C.greenBg, border: `1px solid ${C.green}30`, borderRadius: 8, padding: "8px 12px" }}>
             <span style={{ fontSize: 10, fontWeight: 700, color: C.green }}>Patologia detectada: <strong>{patologiaSlug}</strong></span> {recommendedScales.length > 0 && (
               <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}> Escalas sugeridas: {recommendedScales.join(", ")}
@@ -182,16 +221,45 @@ export default function ExpressAssessment({
       </div> {/* ── 4. Simplified BodyMap ─────────────────────────────────────────*/}
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> LOCAL DA DOR (BodyMap)</div>
-        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 12 }}>Clique nas regiões anatômicas no mapa abaixo</div> {/* Auto-detected region tags */}
-        {localDor.length > 0 && (
-          <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:10 }}> {localDor.map(r => (
+        <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 8 }}>Clique nas regiões anatômicas no mapa abaixo ou nos atalhos rápidos</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+          {["Lombar", "Cervical", "Torácica", "Ombro D", "Ombro E", "Quadril D", "Quadril E", "Joelho D", "Joelho E", "Tornozelo D", "Tornozelo E"].map((reg) => {
+            const active = safeLocalDor.includes(reg);
+            return (
+              <button
+                key={reg}
+                type="button"
+                onClick={() => setDraftLocalDor((prev) => {
+                  const list = Array.isArray(prev) ? prev : [];
+                  return list.includes(reg) ? list.filter((x) => x !== reg) : [...list, reg];
+                })}
+                style={{
+                  background: active ? C.greenBg : C.surface,
+                  border: `1px solid ${active ? C.green : C.border}`,
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  fontSize: 11,
+                  fontWeight: active ? 700 : 500,
+                  color: active ? C.green : C.textSub,
+                  cursor: "pointer",
+                  fontFamily: F,
+                }}
+              >
+                {reg}
+              </button>
+            );
+          })}
+        </div>
+        {/* Auto-detected region tags */}
+        {safeLocalDor.length > 0 && (
+          <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:10 }}> {safeLocalDor.map(r => (
               <span key={r} style={{ fontSize:10, color:C.green, background:C.greenBg, border:`1px solid ${C.green}30`, borderRadius:4, padding:"1px 8px", fontWeight:700 }}> {r}
               </span>
             ))}
           </div>
         )}
 
-        <BodyMap value={localDor} onChange={handleBodyMapChange} sex={pt.sexo} /> {localDor.length > 0 && (
+        <BodyMap value={safeLocalDor} onChange={(regions) => setDraftLocalDor(regions)} sex={safePt.sexo} /> {safeLocalDor.length > 0 && (
           <div style={{ marginTop: 10 }}>
             <span style={lbl()}>Lateralidade</span>
             <div style={{ display: "flex", gap: 6 }}> {["Direito","Esquerdo","Bilateral","Não se aplica"].map(opt => (
@@ -210,8 +278,8 @@ export default function ExpressAssessment({
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 12 }}> INTENSIDADE DA DOR (EVA)</div>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>
-          <EvaSlider label="EVA — Movimento" value={evaMov} onChange={setEvaMov} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
-          <EvaSlider label="EVA — Repouso" value={evaRep} onChange={setEvaRep} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
+          <EvaSlider label="EVA — Movimento" value={draftEvaMov} onChange={setDraftEvaMov} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
+          <EvaSlider label="EVA — Repouso" value={draftEvaRep} onChange={setDraftEvaRep} colors={{ text: C.text, textMuted: C.textMuted, card: C.card, border: C.border, font: F, accent: C.green }} />
         </div>
       </div> {/* ── 5. Critical Safety Card (Red Flags) ───────────────────────────*/}
       <div style={card()}>
@@ -241,14 +309,38 @@ export default function ExpressAssessment({
       </div> {/* ── 6. Clinical Impression / Conduct ──────────────────────────────*/}
       <div style={card()}>
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> IMPRESSÃO CLÍNICA E CONDUTA IMEDIATA</div>
-        <AudioField value={impressaoClinica} onChange={setImpressaoClinica} placeholder="Ex: Paciente orientado, sem red flags. Realizado alongamento de isquiotibiais e orientação postural. Retorno em 7 dias para reavaliação." rows={3} />
+        <AudioField value={draftImpressao} onChange={(v) => setDraftImpressao(typeof v === "function" ? v(draftImpressao) : v)} placeholder="Ex: Paciente orientado, sem red flags. Realizado alongamento de isquiotibiais e orientação postural. Retorno em 7 dias para reavaliação." rows={3} />
       </div> {/* ── Background processing info ────────────────────────────────────*/}
       <div style={{ background: C.cardAlt, border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: C.textMuted }}>
           <span></span>
           <span>Ao salvar, o sistema processará em segundo plano: classificação CIF automática (rascunho), sugestão de escalas funcionais e vínculo com tabela de honorários CREFITO.</span>
         </div>
-      </div> {/* ── Buttons ───────────────────────────────────────────────────────*/}
+      </div>
+      {(missingForSave.length > 0 || missingForAnalysis.length > 0) && (
+        <div
+          role={missingForSave.length > 0 ? "alert" : "status"}
+          style={{
+            background: missingForSave.length > 0 ? C.redBg : C.amberBg,
+            border: `1px solid ${missingForSave.length > 0 ? C.red : C.amber}`,
+            borderRadius: 10,
+            padding: "10px 14px",
+            marginBottom: 14,
+          }}
+        >
+          {missingForSave.length > 0 && (
+            <div style={{ fontSize: 12, fontWeight: 700, color: C.red, marginBottom: missingForAnalysis.length > 0 ? 6 : 0 }}>
+              Campos faltantes para salvar: {missingForSave.join(" · ")}
+            </div>
+          )}
+          {missingForAnalysis.length > 0 && (
+            <div style={{ fontSize: 11.5, color: missingForSave.length > 0 ? C.text : C.amber, lineHeight: 1.5 }}>
+              <strong>Faltam para análise clínica completa:</strong> {missingForAnalysis.join(", ")}.
+            </div>
+          )}
+        </div>
+      )}
+      {/* ── Buttons ───────────────────────────────────────────────────────*/}
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={handleSave} disabled={!canSave}
           style={{ flex: 1, background: canSave ? C.green : C.border, color: canSave ? "#061A0C" : C.textDim, border: "none", borderRadius: 8, padding: "13px 20px", fontSize: 14, fontWeight: 800, cursor: canSave ? "pointer" : "not-allowed", fontFamily: F, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}> Salvar Atendimento Express

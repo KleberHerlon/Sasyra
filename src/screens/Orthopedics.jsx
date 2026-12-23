@@ -48,10 +48,17 @@ import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } fr
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
+import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
+import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
+import BeforeAfterPhotosSection from "../components/BeforeAfterPhotosSection";
+import { readOrExtractStructuredPlan } from "../core/ai/aiService";
+import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import ClinicalAiFormattedText from "../components/ClinicalAiFormattedText";
 import WhatsAppShareModal from "../components/WhatsAppShareModal";
 import { buildEvolutionWhatsAppText, buildEvolutionReportHtml, buildReportWhatsAppText } from "../utils/whatsappShare";
+import { downloadCompleteDossierHTML } from "../core/reports/fullBackupExport";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import {
   EVIDENCE, KB, generateCIF, calcIMC,
@@ -59,8 +66,8 @@ import {
 } from "../data/orthoKnowledgeBase";
 import { dedupeCifCodeStrings, groupCifByDomain, evaToQualifier } from "../data/cifEngine";
 
-const Assessment = lazy(() => import("../Assessment"));
-const ExpressAssessment = lazy(() => import("../components/ExpressAssessment"));
+import Assessment from "../Assessment";
+import ExpressAssessment from "../components/ExpressAssessment";
 const EvidencePanel = lazy(() => import("../components/EvidencePanel"));
 
 const LazyFallback = () => (
@@ -313,7 +320,21 @@ export default function Orthopedics({
     try { localStorage.setItem("sasyra_signatures", JSON.stringify(next)); } catch { /* ignore */ }
   };
 
-  const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+  const [df, setDf] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} });
+  const [savedAssessmentFp, setSavedAssessmentFp] = useState("");
+  const [savedLogFp, setSavedLogFp] = useState(() => JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
+  const hydratingUntilRef = useRef(0);
+  const [guidedEnabled, setGuidedEnabled] = useState(false);
+  const [guidedItems, setGuidedItems] = useState([]);
+  const [orthoPhotos, setOrthoPhotos] = useState({});
+
+  const handleToggleGuided = (next) => {
+    setGuidedEnabled(next);
+    if (next && guidedItems.length === 0) {
+      const plan = readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes);
+      if (plan) setGuidedItems(buildSessionChecklistFromPlan(plan));
+    }
+  };
   const [expandedCats, setExpandedCats] = useState([]);
   const [scaleModal, setScaleModal] = useState({ open: false, scale: null });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -333,7 +354,51 @@ export default function Orthopedics({
     setSelectedCif(prev => prev.includes(formatted) ? prev.filter(x => x !== formatted) : [...prev, formatted]);
   };
 
+  const calcAssessmentFp = (src) => JSON.stringify({
+    queixa: src.queixa || "",
+    localDor: src.localDor || [],
+    caraterDor: src.caraterDor || [],
+    tempoDor: src.tempoDor || "",
+    hda: src.hda || "",
+    evaMov: src.evaMov ?? null,
+    evaRep: src.evaRep ?? null,
+    marcha: src.marcha || "",
+    edema: src.edema || "",
+    palpacao: src.palpacao || "",
+    diagnosticoCinesio: src.diagnosticoCinesio || "",
+    obs: src.obs || "",
+    scales: src.scales || [],
+  });
+  const currentAssessmentFp = useMemo(() => calcAssessmentFp({
+    queixa, localDor, caraterDor, tempoDor, hda, evaMov, evaRep,
+    marcha, edema, palpacao, diagnosticoCinesio, obs, scales: assessmentScales,
+  }), [queixa, localDor, caraterDor, tempoDor, hda, evaMov, evaRep, marcha, edema, palpacao, diagnosticoCinesio, obs, assessmentScales]);
+  const currentLogFp = useMemo(() => JSON.stringify({
+    eva: df.eva, procedimentos: df.procedimentos, resposta: df.resposta,
+    evolucao: df.evolucao, metas: df.metas, adms: df.adms, mrcs: df.mrcs,
+    structuredDetails: df.structuredDetails, guidedItems, photos: df.photos || {},
+  }), [df.eva, df.procedimentos, df.resposta, df.evolucao, df.metas, df.adms, df.mrcs, df.structuredDetails, guidedItems, df.photos]);
+
+  useEffect(() => {
+    if (!pid) return;
+    if (Date.now() < hydratingUntilRef.current || !savedAssessmentFp) {
+      setSavedAssessmentFp(currentAssessmentFp);
+    }
+  }, [pid, currentAssessmentFp, savedAssessmentFp]);
+
+  const isAssessmentDirty = Boolean(pid && savedAssessmentFp && currentAssessmentFp !== savedAssessmentFp);
+  const isLogDirty = Boolean(pid && tab === "diario" && currentLogFp !== savedLogFp);
+  const isDirty = isAssessmentDirty || isLogDirty;
+  const {
+    modalOpen: unsavedModalOpen,
+    guardNavigation,
+    confirmDiscard: confirmDiscardUnsaved,
+    confirmSaveAndLeave: confirmSaveAndLeaveUnsaved,
+    cancelNavigation: cancelUnsavedNavigation,
+  } = useUnsavedChangesGuard({ isDirty, readOnly: isTrialReadOnly() });
+
   const loadAssessment = (a) => {
+    hydratingUntilRef.current = Date.now() + 250;
     editingAssessmentIdRef.current = a.id != null ? a.id : null;
     setQueixa(a.queixa || ""); setQueixaKey(a.queixaKey || "");
     setLocalDor(a.localDor || []); setCaraterDor(a.caraterDor || []);
@@ -350,11 +415,14 @@ export default function Orthopedics({
     setDiagnosticoCinesio(a.diagnosticoCinesio || "");
     setAssessmentScales(Array.isArray(a.scales) ? a.scales : []);
     setSelectedCif(Array.isArray(a.selectedCif) ? a.selectedCif : []);
-    const cachedAi = a.aiRes || a.impressaoClinica || readSavedAIAnalysis("ortopedica", pid, null, a.id) || "";
+    setImpressaoClinica(a.impressaoClinica || "");
+    const cachedAi = a.aiRes || readSavedAIAnalysis("ortopedica", pid, null, a.id) || "";
     setAiRes(cachedAi);
+    setSavedAssessmentFp(calcAssessmentFp(a));
   };
 
   const resetAssessment = () => {
+    hydratingUntilRef.current = Date.now() + 250;
     editingAssessmentIdRef.current = null;
     setQueixa(""); setQueixaKey(""); setLocalDor([]); setCaraterDor([]);
     setTempoDor(""); setMelhora([]); setPiora([]); setHda("");
@@ -368,12 +436,47 @@ export default function Orthopedics({
     setAiError(null); setAiFallback(false); setAiLoad(false); setAiRecovering(false);
     setAssessmentScales([]); setSelectedCif([]);
     setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setSavedAssessmentFp(calcAssessmentFp({}));
   };
 
   const lastPidRef = useRef(null);
   const hydratedPidsRef = useRef(new Set());
   const saveGuardRef = useRef(false);
   const editingAssessmentIdRef = useRef(null);
+  const expressSnapshotRef = useRef(null);
+
+  const captureExpressSnapshot = () => {
+    expressSnapshotRef.current = {
+      queixa,
+      queixaKey,
+      localDor: Array.isArray(localDor) ? [...localDor] : [],
+      regiao,
+      impressaoClinica,
+      evaMov,
+      evaRep,
+    };
+  };
+
+  const restoreExpressSnapshot = () => {
+    const snap = expressSnapshotRef.current;
+    if (snap) {
+      setQueixa(snap.queixa);
+      setQueixaKey(snap.queixaKey);
+      setLocalDor(snap.localDor);
+      if (snap.regiao !== undefined) setRegiao?.(snap.regiao);
+      setImpressaoClinica(snap.impressaoClinica);
+      setEvaMov(snap.evaMov);
+      setEvaRep(snap.evaRep);
+      expressSnapshotRef.current = null;
+    } else if (pid) {
+      const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+      if (patientAssessments.length > 0) {
+        const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+        loadAssessment(sorted[0]);
+      }
+    }
+    setIsExpress(false);
+  };
   useEffect(() => {
     if (!pid) {
       resetAssessment();
@@ -540,7 +643,7 @@ export default function Orthopedics({
     },
     [evaMov, evaRep, avds, localDor, gonio, forca, tests, yellowFlagsState, tempoDor, queixaKeys, cifSuggestions]
   );
-  const imc = useMemo(() => calcIMC(pt.peso, pt.altura), [pt.peso, pt.altura]);
+  const imc = useMemo(() => calcIMC(pt?.peso, pt?.altura), [pt?.peso, pt?.altura]);
 
   const cifForReport = useMemo(() => {
     if (!Array.isArray(autoCIF) || autoCIF.length === 0) return [];
@@ -606,7 +709,8 @@ export default function Orthopedics({
       setAssessmentHistory(prev => prev.map(a => (a.id === editingId ? updatedEntry : a)));
       hydratedPidsRef.current.add(pid);
       onPersistAssessment?.(updatedEntry);
-      return;
+      setSavedAssessmentFp(currentAssessmentFp);
+      return true;
     }
 
     const todayStr = nowIso.slice(0, 10);
@@ -642,6 +746,8 @@ export default function Orthopedics({
     setAssessmentHistory(prev => [...prev, entry]);
     hydratedPidsRef.current.add(pid);
     onPersistAssessment?.(entry);
+    setSavedAssessmentFp(currentAssessmentFp);
+    return true;
   };
 
   const runAI = async (payPerUse = false) => {
@@ -811,11 +917,14 @@ export default function Orthopedics({
       onPersistLog?.(updated);
       setEditLogId(null);
       setEditingLog(null);
-      setDf({ data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+      setGuidedItems([]);
+      setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
       return;
     }
     const nextLogBase = {
       ...df,
+      guidedChecklist: guidedItems,
+      phaseWorked: df.structuredDetails?.phaseWorked || "",
       id: Date.now(),
       patientId: pid,
       moduleId: "ortopedica",
@@ -829,7 +938,11 @@ export default function Orthopedics({
     const newLog = { ...nextLogBase, contentHash };
     setLogs(l => [newLog, ...l]);
     onPersistLog?.(newLog);
-    setDf({ data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    const clearedDf = { data: nowIso.slice(0, 10), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, photos: {} };
+    setDf(clearedDf);
+    setGuidedItems([]);
+    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
+    return true;
   };
 
   const logAgeMinutes = (log) => {
@@ -866,6 +979,10 @@ export default function Orthopedics({
   const startEditLog = (log) => {
     setEditingLog(log);
     setEditLogId(log.id);
+    const nextSd = log.structuredDetails && typeof log.structuredDetails === "object" ? log.structuredDetails : {};
+    const nextChecklist = Array.isArray(log.guidedChecklist) ? log.guidedChecklist : [];
+    const nextPhotos = log.photos && typeof log.photos === "object" ? log.photos : {};
+    setGuidedItems(nextChecklist);
     setDf({
       data: log.data || log.date || todayBR(),
       eva: log.eva ?? "",
@@ -879,13 +996,18 @@ export default function Orthopedics({
       pa: log.pa || "",
       adms: Array.isArray(log.adms) ? log.adms : [],
       mrcs: Array.isArray(log.mrcs) ? log.mrcs : [],
+      structuredDetails: nextSd,
+      guidedChecklist: nextChecklist,
+      photos: nextPhotos,
     });
   };
 
   const cancelEditLog = () => {
     setEditLogId(null);
     setEditingLog(null);
-    setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
+    setGuidedItems([]);
+    setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [], structuredDetails: {}, guidedChecklist: [], photos: {} });
+    setSavedLogFp(JSON.stringify({ eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, guidedItems: [], photos: {} }));
   };
 
   const handleScaleSave = (result) => {
@@ -956,37 +1078,38 @@ export default function Orthopedics({
       [...currentLogs].reverse().forEach((l, i) => {
         const num = currentLogs.length - i;
         lines.push(`  ${en ? "Session" : "Sessão"} ${num} — ${formatDateBR(l.data || l.date, lang)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(l.eva)}`);
-        if (l.evolucao) lines.push(`    ${en ? "Progress" : "Evolução"}: ${l.evolucao}`);
-        if (l.metas) lines.push(`    ${en ? "Goal" : "Meta"}: ${l.metas}`);
+        buildSessionFieldRows(l, lang).forEach(([k, v]) => {
+          lines.push(`    ${k}: ${v}`);
+        });
       });
     }
-    const cleanAi = sanitizeAiForReport(aiRes);
-    if (cleanAi) lines.push(`${en ? "AI Analysis" : "Análise IA"}:\n${cleanAi}`);
+    const cleanAi = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(aiRes));
+    if (cleanAi) lines.push(`${en ? "Clinical Reasoning & Care Plan" : "Raciocínio Clínico e Conduta"}:\n${cleanAi}`);
     lines.push("");
-    lines.push(en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT);
+    lines.push(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");
     const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = `SASYRA_Relatorio_${safeText(pt?.nome, "paciente")}_${new Date().toISOString().slice(0, 10)}.txt`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const isMobile = useMediaQuery("(max-width:767px)");
   const isCompactNav = useMediaQuery("(max-width:960px)");
   const [now] = useState(() => Date.now());
-  const calcIdade = useMemo(() => pt.dataNasc ? `${Math.floor((now - new Date(pt.dataNasc).getTime()) / 31557600000)} anos` : "—", [pt.dataNasc, now]);
+  const calcIdade = useMemo(() => pt?.dataNasc ? `${Math.floor((now - new Date(pt.dataNasc).getTime()) / 31557600000)} anos` : "—", [pt?.dataNasc, now]);
   const rfEval = evaluateRedFlags(selectedRedFlags, "ortopedica");
 
   const navItems = [
-    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => { if (pid) saveAssessment({ silent: true }); onBackToPatients?.(); }, active: false },
-    { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: onOpenAgenda, active: false },
-    { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: onOpenFinanceiro, active: false },
-    { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => setTab("avaliacao"), active: tab === "avaliacao" },
-    { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => setTab("diario"), active: tab === "diario" },
-    { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => setTab("relatorio"), active: tab === "relatorio" },
-    { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => setTab("evidencias"), active: tab === "evidencias" },
+    { k: "patients", IconComp: Users, lb: t("nav.patients"), onClick: () => guardNavigation(() => onBackToPatients?.()), active: false },
+    { k: "agenda", IconComp: Calendar, lb: t("nav.agenda"), onClick: () => guardNavigation(() => onOpenAgenda?.()), active: false },
+    { k: "financeiro", IconComp: Wallet, lb: t("nav.financial"), onClick: () => guardNavigation(() => onOpenFinanceiro?.()), active: false },
+    { k: "avaliacao", IconComp: ClipboardList, lb: t("nav.assessment"), onClick: () => guardNavigation(() => setTab("avaliacao")), active: tab === "avaliacao" },
+    { k: "diario", IconComp: TrendingUp, lb: t("nav.evolution"), onClick: () => guardNavigation(() => setTab("diario")), active: tab === "diario" },
+    { k: "relatorio", IconComp: BarChart3, lb: t("nav.report"), onClick: () => guardNavigation(() => setTab("relatorio")), active: tab === "relatorio" },
+    { k: "evidencias", IconComp: FlaskConical, lb: t("nav.evidence"), onClick: () => guardNavigation(() => setTab("evidencias")), active: tab === "evidencias" },
   ];
   const currentSectionLabel = (navItems.find((n) => n.active) || {}).lb || t("nav.assessment");
 
@@ -1135,7 +1258,7 @@ export default function Orthopedics({
                 {onBackToModules && (
                   <button
                     type="button"
-                    onClick={() => { if (pid) saveAssessment({ silent: true }); onBackToModules(); }}
+                    onClick={() => guardNavigation(() => onBackToModules())}
                     style={ghostBtn({ padding: "5px 8px", fontSize: 11, whiteSpace: "nowrap", gap: 4 })}
                     title={t("nav.modulesTooltip")}
                   >
@@ -1159,7 +1282,7 @@ export default function Orthopedics({
             flexWrap: isMobile ? "wrap" : "nowrap",
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, flexWrap: isMobile ? "wrap" : "nowrap", maxWidth: "100%" }}>
-              {pt.nome && (
+              {pt?.nome && (
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 999, padding: "3px 10px 3px 4px" }}>
                   <div style={{ width: 22, height: 22, background: C.greenBg, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: C.green, flexShrink: 0 }}>
                     {pt.nome[0]?.toUpperCase()}
@@ -1171,7 +1294,15 @@ export default function Orthopedics({
               )}
               <button
                 type="button"
-                onClick={() => setIsExpress(e => !e)}
+                onClick={() => {
+                  setTab("avaliacao");
+                  if (isExpress) {
+                    restoreExpressSnapshot();
+                  } else {
+                    captureExpressSnapshot();
+                    setIsExpress(true);
+                  }
+                }}
                 style={{
                   background: isExpress ? C.amberBg : C.surface,
                   border: `1px solid ${isExpress ? C.amber : C.border}`,
@@ -1222,7 +1353,7 @@ export default function Orthopedics({
                     key={s.key}
                     type="button"
                     onClick={() => {
-                      if (isExpress) setIsExpress(false);
+                      if (isExpress) restoreExpressSnapshot();
                       setTab("avaliacao");
                       setFocusedSection({ key: s.key, ts: Date.now() });
                     }}
@@ -1355,18 +1486,19 @@ export default function Orthopedics({
         )}
 
         {isExpress ? (
-          <Suspense fallback={<LazyFallback />}>
-            <ExpressAssessment
-              pt={pt} up={up}
-              queixa={queixa} setQueixa={setQueixa} setQueixaKey={setQueixaKey}
-              localDor={localDor} setLocalDor={setLocalDor}
-              setRegiao={setRegiao}
-              impressaoClinica={impressaoClinica} setImpressaoClinica={setImpressaoClinica}
-              evaMov={evaMov} setEvaMov={setEvaMov} evaRep={evaRep} setEvaRep={setEvaRep}
-              onSave={saveExpressAssessment}
-              onCancel={() => setIsExpress(false)}
-            />
-          </Suspense>
+          <ExpressAssessment
+            pt={pt} up={up}
+            queixa={queixa} setQueixa={setQueixa} setQueixaKey={setQueixaKey}
+            localDor={localDor} setLocalDor={setLocalDor}
+            setRegiao={setRegiao}
+            impressaoClinica={impressaoClinica} setImpressaoClinica={setImpressaoClinica}
+            evaMov={evaMov} setEvaMov={setEvaMov} evaRep={evaRep} setEvaRep={setEvaRep}
+            onSave={(data) => {
+              expressSnapshotRef.current = null;
+              saveExpressAssessment(data);
+            }}
+            onCancel={restoreExpressSnapshot}
+          />
         ) : (tab === "avaliacao" && (
           <Suspense fallback={<LazyFallback />}>
             <Assessment
@@ -1416,6 +1548,7 @@ export default function Orthopedics({
               aiRemaining={aiRemaining} aiLimit={aiLimit}
               hasExpansion={hasExpansion} purchaseAIExpansion={purchaseAIExpansion}
               onOpenVideoLibrary={() => setVideoLibraryOpen(true)}
+              hasUnsavedChanges={isAssessmentDirty}
             />
           </Suspense>
         ))}
@@ -1461,6 +1594,14 @@ export default function Orthopedics({
           )}
 
           <Section title="Registrar Nova Sessão" icon={<Calendar size={15} strokeWidth={1.75} />}>
+            <GuidedEvolutionPanel
+              plan={guidedEnabled ? readOrExtractStructuredPlan("ortopedica", pid, editingAssessmentIdRef.current, aiRes) : null}
+              enabled={guidedEnabled}
+              onToggle={handleToggleGuided}
+              items={guidedItems}
+              onChangeItems={setGuidedItems}
+              accent={C.green}
+            />
             <Row cols="1fr 120px 1fr" mobileCols="1fr">
               <Field l="Data"><input type="date" value={df.data} onChange={e => setDf(f => ({ ...f, data: e.target.value }))} style={inp()} /></Field>
               <Field l="P.A. (mmHg)">
@@ -1523,12 +1664,26 @@ export default function Orthopedics({
               </Field>
             </Row>
             <Field l="Meta para próxima sessão">
-              <input value={df.metas} onChange={e => setDf(f => ({ ...f, metas: e.target.value }))} style={inp()} placeholder="Progressão de carga, novo exercício…" />
+              <AudioField value={df.metas} onChange={v => setDf(f => ({ ...f, metas: typeof v === "function" ? v(f.metas) : v }))} rows={2} placeholder="Progressão de carga, novo exercício…" />
             </Field>
             <Field l="Evolução clínica / prontuário">
               <AudioField value={df.evolucao} onChange={v => setDf(f => ({ ...f, evolucao: typeof v === "function" ? v(f.evolucao) : v }))} rows={3}
                 placeholder="Paciente refere melhora de… Apresenta… Realizado… Tolerou bem…" />
             </Field>
+            <EvolutionStructuredFields
+              moduleId="ortopedica"
+              value={df.structuredDetails}
+              onChange={(sd) => setDf(f => ({ ...f, structuredDetails: sd }))}
+              baselineAssessment={{ evaMov, scales: assessmentScales }}
+              previousLog={currentLogs?.[currentLogs.length - 1] || null}
+              currentLogSnapshot={df}
+            />
+            <BeforeAfterPhotosSection
+              value={df.photos?.consentSigned ? df.photos : orthoPhotos}
+              onChange={(ph) => { setOrthoPhotos(ph); setDf(f => ({ ...f, photos: ph })); }}
+              patientName={pt.nome}
+              title="Fotos Clínicas (Antes / Depois) — Opcional"
+            />
 
             <div style={{ display: "flex", gap: 14, marginTop: 4, marginBottom: 6 }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", userSelect: "none" }}
@@ -1557,14 +1712,13 @@ export default function Orthopedics({
               </div>
             )}
 
-            {editLogId ? (
-              <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-                <button onClick={addLog} style={primaryBtn()}>Salvar edição</button>
-                <button onClick={cancelEditLog} style={{ ...primaryBtn({ background: "transparent", color: C.textMuted, border: `1px solid ${C.border}` }) }}>Cancelar</button>
-              </div>
-            ) : (
-              <button onClick={addLog} style={primaryBtn()}>+ Salvar sessão</button>
-            )}
+            <StickySaveBar
+              onSave={addLog}
+              onCancel={editLogId ? cancelEditLog : null}
+              readOnly={isTrialReadOnly()}
+              hasUnsavedChanges={isLogDirty}
+              saveLabel={editLogId ? "Salvar edição" : "Salvar sessão"}
+            />
           </Section> {currentLogs.length > 0 && (
             <Section title={`Histórico — ${sessaoLabel(currentLogs.length)}`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map((log, idx) => {
                 const sessaoNum = idx + 1;
@@ -1910,16 +2064,16 @@ export default function Orthopedics({
               {cleanOrthoAi && (
                 <div className="report-block" style={{ marginBottom: 18, background: "#fff", borderRadius: 12, border: "1px solid #0F6E5640", overflow: "hidden" }}>
                   <div style={{ background: "linear-gradient(135deg, #0F6E5615, #0F6E5608)", borderBottom: "1px solid #0F6E5630", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0F6E56" }}>{en ? "SASYRA — Evidence-Based Clinical Analysis" : "SASYRA — Análise Clínica Baseada em Evidências"}</div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0F6E56" }}>{en ? "SASYRA — Clinical Reasoning & Care Plan" : "SASYRA — Raciocínio Clínico e Conduta"}</div>
                     <div style={{ fontSize: 10, color: "#7C8FA6" }}>{safeText(pt.nome)}</div>
                   </div>
                   <div style={{ padding: "14px 16px" }}>
-                    <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor="#1a202c" headingColor="#0F6E56" />
+                    <ClinicalAiFormattedText text={aiRes} fontSize={12.5} lineHeight={1.7} textColor="#1a202c" headingColor="#0F6E56" forFinalDocument={true} showDisclaimer={false} />
                     <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", borderTop: "1px solid #E2E8F0", paddingTop: 10 }}>
                       <button type="button" onClick={() => {
                         if (!canExportFullReport && typeof onPaywallExport === "function") { onPaywallExport(); return; }
                         const editorialHtml = renderClinicalAiToHtml(aiRes);
-                        const html = `<!DOCTYPE html><html lang="${en ? "en" : "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — ${en ? "AI Analysis" : "Análise IA"}</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}.ai-disclaimer{margin-top:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(lang)}</div><h1 style="font-size:18px;color:#0F766E">${en ? "Clinical Analysis (Orthopedics)" : "Análise Clínica (Ortopedia)"}</h1><p><strong>${en ? "Patient" : "Paciente"}:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}<div class="ai-disclaimer">${escapeHtml(en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT)}</div></body></html>`;
+                        const html = `<!DOCTYPE html><html lang="${en ? "en" : "pt-BR"}"><head><meta charset="UTF-8"><title>SASYRA — ${en ? "AI Analysis" : "Análise IA"}</title><style>@page{margin:15mm}body{font-family:Inter,sans-serif;color:#0F172A;line-height:1.7;font-size:13.5px;padding:40px;max-width:800px;margin:0 auto}h3{color:#0F6E56;font-size:13px;text-transform:uppercase;margin:14px 0 6px}h4{font-size:13px;margin:10px 0 4px}ul{margin:4px 0 8px 18px}p{margin:4px 0}.ai-disclaimer{margin-top:14px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#92400e}</style></head><body><div style="margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F766E">${getSasyraLogoPrintSvg(lang)}</div><h1 style="font-size:18px;color:#0F766E">${en ? "Clinical Analysis (Orthopedics)" : "Análise Clínica (Ortopedia)"}</h1><p><strong>${en ? "Patient" : "Paciente"}:</strong> ${escapeHtml(safeText(pt.nome))}</p>${editorialHtml || `<p>${escapeHtml(cleanOrthoAi)}</p>`}<div class="ai-disclaimer">${escapeHtml(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).")}</div></body></html>`;
                         const blob = new Blob([html], { type: "text/html;charset=utf-8" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
@@ -1939,12 +2093,17 @@ export default function Orthopedics({
 
               {currentLogs.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(currentLogs.length, lang)}</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx) => {
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(currentLogs.length, lang)}</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx, arr) => {
                     const sessaoNum = currentLogs.length - revIdx;
-                    const procs = Array.isArray(l?.procedimentos) ? l.procedimentos.filter(Boolean) : [];
-                    const scales = (Array.isArray(l?.sessionScales) && l.sessionScales.length > 0) ? l.sessionScales : (l?.escalaData ? [l.escalaData] : []);
-                    const adms = Array.isArray(l?.adms) ? l.adms.filter(a => a?.value) : [];
-                    const mrcs = Array.isArray(l?.mrcs) ? l.mrcs.filter(m => m?.value) : [];
+                    const prevLog = arr[revIdx + 1] || null;
+                    const structuredRows = buildSessionFieldRows(
+                      l,
+                      lang,
+                      null,
+                      "ortopedica",
+                      { evaMov, scales: assessmentScales },
+                      prevLog
+                    );
                     const retif = Array.isArray(l?.retificacoes) ? l.retificacoes : [];
                     return (
                     <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 12 }}>
@@ -1952,17 +2111,11 @@ export default function Orthopedics({
                       {l.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime()) && (
                         <div style={{ fontSize: 10, color: "#94A3B8", marginBottom: 4 }}>{en ? "Recorded on" : "Registrado em"} {new Date(l.recordedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}{l.recordedBy?.nome ? ` · ${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}` : ""}</div>
                       )}
-                      {procs.length > 0 && (
-                        <div style={{ fontSize: 11, color: "#374151", marginBottom: 3 }}><strong>{en ? "Procedures" : "Condutas / Procedimentos"}:</strong> {procs.join(", ")}</div>
-                      )}
-                      {l.pa && <div style={{ fontSize: 11, color: "#374151", marginBottom: 3 }}><strong>{en ? "Vital signs" : "Sinais vitais"}:</strong> {en ? "BP" : "P.A."} {l.pa}</div>}
-                      {adms.length > 0 && <div style={{ fontSize: 11, color: "#2563EB", marginBottom: 3 }}><strong>{en ? "Goniometry" : "Goniometria"}:</strong> {adms.map(a => `${a.joint} ${a.movement}: ${a.value}°`).join(" · ")}</div>}
-                      {mrcs.length > 0 && <div style={{ fontSize: 11, color: "#7C3AED", marginBottom: 3 }}><strong>{en ? "Strength (MRC)" : "Força (MRC)"}:</strong> {mrcs.map(m => `${m.muscle}: ${m.value}/5`).join(" · ")}</div>}
-                      {scales.length > 0 && (
-                        <div style={{ fontSize: 11, color: "#6B46C1", marginBottom: 3 }}><strong>{en ? "Applied scales" : "Escalas aplicadas"}:</strong> {scales.map(s => `${s.shortName || s.scaleName}: ${formatScaleScore(s)}${resolveScaleInterpretation(s, lang) ? ` (${resolveScaleInterpretation(s, lang)})` : ""}`).join(" · ")}</div>
-                      )}
-                      {l.evolucao && <div style={{ fontSize: 12, color: "#374151", margin: "3px 0" }}>{l.evolucao}</div>}
-                      {l.metas && <div style={{ fontSize: 11, color: "#7C8FA6", marginTop: 3 }}>→ {en ? "Next" : "Próxima"}: {l.metas}</div>}
+                      {structuredRows.map(([fieldLabel, fieldVal], rIdx) => (
+                        <div key={`${fieldLabel}-${rIdx}`} style={{ fontSize: 11.5, color: "#374151", marginBottom: 3, lineHeight: 1.45 }}>
+                          <strong>{fieldLabel}:</strong> {fieldVal}
+                        </div>
+                      ))}
                       {retif.length > 0 && retif.map((r, ri) => (
                         <div key={ri} style={{ marginTop: 6, background: "#FFF7ED", border: "1px solid #FDBA74", borderRadius: 6, padding: "8px 10px", fontSize: 11 }}>
                           <div style={{ fontWeight: 800, color: "#C2410C", marginBottom: 3 }}>{en ? "Amended on" : "Retificado em"} {formatDateBR(r.at, lang)}</div>
@@ -1997,6 +2150,11 @@ export default function Orthopedics({
               <button type="button" onClick={handleExportReportTxt} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <Download size={15} strokeWidth={1.75} /> {en ? "Export .txt" : "Exportar .txt"}
               </button>
+              {!canExportFullReport && (
+                <button type="button" onClick={() => downloadCompleteDossierHTML(user, { patients: pt?.nome ? [pt] : [], assessments: assessmentHistory, logs })} style={{ background: "transparent", color: "#0F766E", border: "1px solid #0F766E50", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: F, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Download size={15} strokeWidth={1.75} /> {en ? "Export Complete Record (HTML/PDF)" : "Baixar Prontuário Completo (PDF/HTML)"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setWaShare({
@@ -2112,6 +2270,28 @@ export default function Orthopedics({
           </div>
         </div>
       )}
+      <UnsavedChangesModal
+        open={unsavedModalOpen}
+        readOnly={isTrialReadOnly()}
+        onContinueEditing={cancelUnsavedNavigation}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
+          const patientAssessments = assessmentHistory.filter(a => a.patientId === pid);
+          if (patientAssessments.length > 0) {
+            const sorted = [...patientAssessments].sort((a, b) => (b.id || 0) - (a.id || 0));
+            loadAssessment(sorted[0]);
+          } else {
+            resetAssessment();
+          }
+          cancelEditLog();
+        })}
+        onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(
+          async () => (tab === "diario" ? addLog() : saveAssessment()),
+          () => {
+            setSavedAssessmentFp(currentAssessmentFp);
+            setSavedLogFp(currentLogFp);
+          }
+        )}
+      />
     </div>
   );
 }

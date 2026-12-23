@@ -4,6 +4,7 @@ import { fetchModuleJsonData, saveModuleJsonData, fetchLogsByPatient } from "../
 import { normalizeDecimalString, normalizePatientAnthropometrics } from "../utils/numericInput";
 import AssignFromOtherModules from "../components/AssignFromOtherModules";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
+import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import { AudioField, EvaSlider, TagSelect, SingleSelect, GonioRow, MRCRow, TestCard, Row, HonorariosCard, Section, useSaveFeedback, SaveToast } from "../components";
 import { useClinicalScan } from "../hooks/useClinicalScan.js";
 import { useSemanticScanner } from "../hooks/useSemanticScanner.js";
@@ -856,10 +857,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     setSavedScales([]);
     setKbList([]);
     setCifAuto([]);
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = null;
   };
 
   const hydrateNeuroState = (saved) => {
     if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = saved;
     setQueixa(saved.queixa || "");
     setDiagnosticoMedico(saved.diagnosticoMedico || "");
     setTempoLesao(saved.tempoLesao || "");
@@ -990,12 +995,52 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
   // ── Save ──────────────────────────────────────────────────────────────────────
   const { saving, toast, run: runSave } = useSaveFeedback();
-  const handleSave = () => {
-    runSave(async () => { await persistNeuro(); });
-  };
-  const handleSaveAssessment = () => {
-    runSave(async () => { saveAssessment(); });
-  };
+  const [savedNeuroFp, setSavedNeuroFp] = useState("");
+  const [logDirty, setLogDirty] = useState(false);
+  const hydratingUntilRef = useRef(0);
+  const savedPayloadRef = useRef(null);
+  const currentNeuroFp = useMemo(() => JSON.stringify({
+    queixa, diagnosticoMedico, tempoLesao, evaMov, evaRep, savedScales,
+  }), [queixa, diagnosticoMedico, tempoLesao, evaMov, evaRep, savedScales]);
+
+  useEffect(() => {
+    hydratingUntilRef.current = Date.now() + 250;
+    setSavedNeuroFp("");
+    setLogDirty(false);
+  }, [sid]);
+  useEffect(() => {
+    if (!sid) return;
+    if (Date.now() < hydratingUntilRef.current || !savedNeuroFp) {
+      setSavedNeuroFp(currentNeuroFp);
+    }
+  }, [sid, savedNeuroFp, currentNeuroFp]);
+
+  const isAssessmentDirty = Boolean(sid && savedNeuroFp && currentNeuroFp !== savedNeuroFp);
+  const isDirty = isAssessmentDirty || (tab === "evolucao" && logDirty);
+  const {
+    modalOpen: unsavedModalOpen,
+    guardNavigation,
+    confirmDiscard: confirmDiscardUnsaved,
+    confirmSaveAndLeave: confirmSaveAndLeaveUnsaved,
+    cancelNavigation: cancelUnsavedNavigation,
+  } = useUnsavedChangesGuard({ isDirty, readOnly: isTrialReadOnly() });
+
+  const handleSave = () => runSave(async () => {
+    const res = await persistNeuro();
+    if (res !== false) {
+      savedPayloadRef.current = buildNeuroPayload();
+      setSavedNeuroFp(currentNeuroFp);
+    }
+    return res;
+  });
+  const handleSaveAssessment = () => runSave(async () => {
+    const res = saveAssessment();
+    if (res !== false) {
+      savedPayloadRef.current = buildNeuroPayload();
+      setSavedNeuroFp(currentNeuroFp);
+    }
+    return res;
+  });
 
   // ── Assessment history helpers ────────────────────────────────────────────────
   const saveAssessment = () => {
@@ -1182,7 +1227,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
           <div style={{...card(), marginBottom:16, border:`1px solid ${C.purple}50`}}>
             <div style={{ fontSize:14, fontWeight:700, color:C.purple, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
+            <div style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {(editingStudent ? [
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -1191,7 +1236,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 {k:"telefone",l:"Telefone",pl:"(99) 99999-9999"},
                 {k:"peso",l:"Peso (kg)",pl:"kg"},
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
-              ].map(({k,l,pl,type,opts})=>(
+              ] : [
+                {k:"nome",l:"Nome completo *",pl:"Nome do paciente"},
+                {k:"telefone",l:"Telefone (opcional)",pl:"(99) 99999-9999"},
+              ]).map(({k,l,pl,type,opts})=>(
                 <div key={k}><span style={lbl()}>{l}</span> {opts ? <select value={f[k]} onChange={e=>setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
                   </select> : <input type={type||"text"} value={f[k]} placeholder={pl||""} onChange={e=>setF(p=>({...p,[k]:e.target.value}))} style={inp()} />}
                 </div>
@@ -1205,7 +1253,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 Object.entries(normalizedF).forEach(([k,v])=>onUpdateStudent?.(k,v));
                 setEditingStudent(null);
               } else {
-                onAddStudent?.({...normalizedF, id:Date.now(), data:new Date().toISOString().slice(0,10), assignedModules: [currentModuleId]});
+                const novo = {...normalizedF, id:Date.now(), data:todayBR(), assignedModules: [currentModuleId]};
+                onAddStudent?.(novo);
+                onSelectStudent?.(novo);
+                setStudentListView(false);
               }
               setF({nome:"",dataNasc:"",sexo:"",profissao:"",convenio:"",telefone:"",peso:"",altura:""}); setShowForm(false);
             }} disabled={!f.nome.trim()} style={{...primaryBtn({width:"100%",justifyContent:"center",padding:"11px",fontSize:14}),opacity:f.nome.trim()?1:0.4,cursor:f.nome.trim()?"pointer":"not-allowed"}}> {editingStudent ? "Salvar Alterações" : "Cadastrar Paciente"}
@@ -1225,13 +1276,13 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 <div style={{width:40,height:40,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:800,color:C.purple,flexShrink:0}}>{p.nome[0]?.toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontWeight:700,fontSize:14,color:C.text,marginBottom:2}}>{p.nome}</div>
-                  <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}>{p.sexo&&<span>{p.sexo}</span>}{p.dataNasc&&<span>Nasc: {formatDateBR(p.dataNasc)}</span>}{p.convenio&&<span>{p.convenio}</span>}</div>
+                  {p.telefone && <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}><span>{p.telefone}</span></div>}
                 </div>
                 <span style={{color:C.purple,fontSize:16}}>→</span>
               </button>
               <div style={{display:"flex",gap:4}}>
-                <button onClick={()=>setEditTarget(p)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title="Editar">Editar</button>
-                <button onClick={()=>{setDeleteTarget(p);setDeleteStep(1)}} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title="Excluir">Excluir</button>
+                <button onClick={()=>{if(isTrialReadOnly()){notifyTrialReadOnlyBlocked();return;}setEditTarget(p)}} disabled={isTrialReadOnly()} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:isTrialReadOnly()?"not-allowed":"pointer",opacity:isTrialReadOnly()?0.45:1,minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title={isTrialReadOnly()?"Edição bloqueada no modo somente leitura":"Editar"}>Editar</button>
+                <button onClick={()=>{if(isTrialReadOnly()){notifyTrialReadOnlyBlocked();return;}setDeleteTarget(p);setDeleteStep(1)}} disabled={isTrialReadOnly()} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:isTrialReadOnly()?"not-allowed":"pointer",opacity:isTrialReadOnly()?0.45:1,minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title={isTrialReadOnly()?"Exclusão bloqueada no modo somente leitura":"Excluir"}>Excluir</button>
               </div>
             </div>
           ))}
@@ -1335,7 +1386,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
 
         <div style={{ display:"flex", gap:4, flexWrap:isMobile?"nowrap":"wrap", overflowX:isMobile?"auto":"visible", WebkitOverflowScrolling:"touch", maxWidth:"100%", paddingBottom:isMobile?2:0 }}>
           {[["avaliacao","Avaliação"],["evolucao","Evolução"],["relatorio","Relatório"],["evidencias","Evidências"]].map(([k,lb])=>(
-            <button key={k} onClick={()=>setTab(k)} style={{background:tab===k?C.purpleBg:"transparent",border:`1px solid ${tab===k?C.purple+"50":"transparent"}`,borderRadius:8,padding:isMobile?"6px 12px":"7px 16px",fontSize:isMobile?12:13,fontWeight:tab===k?700:400,color:tab===k?C.purple:C.textMuted,cursor:"pointer",fontFamily:F,whiteSpace:"nowrap",flexShrink:0}}>{lb}</button>
+            <button key={k} onClick={()=>guardNavigation(()=>setTab(k))} style={{background:tab===k?C.purpleBg:"transparent",border:`1px solid ${tab===k?C.purple+"50":"transparent"}`,borderRadius:8,padding:isMobile?"6px 12px":"7px 16px",fontSize:isMobile?12:13,fontWeight:tab===k?700:400,color:tab===k?C.purple:C.textMuted,cursor:"pointer",fontFamily:F,whiteSpace:"nowrap",flexShrink:0}}>{lb}</button>
           ))}
         </div>
 
@@ -1834,9 +1885,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             )}
           </CollapsibleSection>
 
-          <div className="no-print" style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSaveAssessment} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Avaliação Completa"}</button>
-          </div>
+          <StickySaveBar
+            onSave={handleSaveAssessment}
+            saving={saving}
+            readOnly={isTrialReadOnly()}
+            hasUnsavedChanges={isDirty}
+            saveLabel="Salvar Avaliação Completa"
+            accentColor={C.purple}
+          />
         </>}
 
         {/* ════════ TAB: SESSÕES ════════ */}
@@ -1860,10 +1916,15 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             accent={C.purple}
             mode="evolucao"
           />
-          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} />
-          <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
-            <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({padding:"11px 26px",fontSize:14}), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
-          </div>
+          <SessionLogSection logs={allLogs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} onDirtyChange={setLogDirty} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ tono, tipoMarcha, orteses, scales: appliedScales }} />
+          <StickySaveBar
+            onSave={handleSave}
+            saving={saving}
+            readOnly={isTrialReadOnly()}
+            hasUnsavedChanges={isDirty}
+            saveLabel="Salvar Evolução"
+            accentColor={C.purple}
+          />
         </>}
 
         {/* ════════ TAB: RELATÓRIO ════════ */}
@@ -1924,6 +1985,18 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
         initialSpecialty="neurofuncional"
       />
       <SaveToast toast={toast} />
+      <UnsavedChangesModal
+        open={unsavedModalOpen}
+        readOnly={isTrialReadOnly()}
+        onContinueEditing={cancelUnsavedNavigation}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
+          if (savedPayloadRef.current) hydrateNeuroState(savedPayloadRef.current);
+          else resetNeuroState();
+          setLogDirty(false);
+        })}
+        onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(tab === "avaliacao" ? handleSaveAssessment : handleSave, () => setSavedNeuroFp(currentNeuroFp))}
+        saving={saving}
+      />
     </div>
   );
 }

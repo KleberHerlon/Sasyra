@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDateBR, formatDecimalBR, formatScaleScore, isEnglishLang, todayBR } from "../core/reports/reportSanitizer";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
+import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import CifAndHonorarios from "../components/CifAndHonorarios";
 import CifSection from "../components/CifSection";
 import { CIF } from "../data/cif";
@@ -453,10 +454,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
     setLocalDor([]);
     setSavedScales([]);
     setExpandedSections([]);
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = null;
   };
 
   const hydrateCardioState = (saved) => {
     if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) return;
+    hydratingUntilRef.current = Date.now() + 250;
+    savedPayloadRef.current = saved;
     setQueixaCardio(saved.queixaCardio || "");
     setHistoricoTabagismo(saved.historicoTabagismo || "");
     setComorbidadesCardio((saved.comorbidadesCardio || []).filter(c => typeof c === "string" && c.length > 0));
@@ -537,17 +542,53 @@ export default function CardioRespiratory({ user, student, students, allPatients
   // O Body Map (localDor) é preenchido exclusivamente por cliques manuais do avaliador.
 
   const { saving, toast, run: runSave } = useSaveFeedback();
-  const handleSave = () => {
-    runSave(async () => { await persistCardio(); });
-  };
+  const [savedCardioFp, setSavedCardioFp] = useState("");
+  const [logDirty, setLogDirty] = useState(false);
+  const hydratingUntilRef = useRef(0);
+  const savedPayloadRef = useRef(null);
+  const currentCardioFp = useMemo(() => JSON.stringify({
+    queixaCardio, hdaCardio, diagnosticoCinesioCardio, fc, spo2, paSist, paDiat: paDiast,
+    nyha, borg, mrcDispneia, tc6mDistancia, evolucaoCardio, savedScales,
+  }), [queixaCardio, hdaCardio, diagnosticoCinesioCardio, fc, spo2, paSist, paDiast, nyha, borg, mrcDispneia, tc6mDistancia, evolucaoCardio, savedScales]);
+
+  useEffect(() => {
+    hydratingUntilRef.current = Date.now() + 250;
+    setSavedCardioFp("");
+    setLogDirty(false);
+  }, [sid]);
+  useEffect(() => {
+    if (!sid) return;
+    if (Date.now() < hydratingUntilRef.current || !savedCardioFp) {
+      setSavedCardioFp(currentCardioFp);
+    }
+  }, [sid, savedCardioFp, currentCardioFp]);
+
+  const isAssessmentDirty = Boolean(sid && savedCardioFp && currentCardioFp !== savedCardioFp);
+  const isDirty = isAssessmentDirty || (tab === "evolucao" && logDirty);
+  const {
+    modalOpen: unsavedModalOpen,
+    guardNavigation,
+    confirmDiscard: confirmDiscardUnsaved,
+    confirmSaveAndLeave: confirmSaveAndLeaveUnsaved,
+    cancelNavigation: cancelUnsavedNavigation,
+  } = useUnsavedChangesGuard({ isDirty, readOnly: isTrialReadOnly() });
+
+  const handleSave = () => runSave(async () => {
+    const res = await persistCardio();
+    if (res !== false) {
+      savedPayloadRef.current = buildCardioPayload();
+      setSavedCardioFp(currentCardioFp);
+    }
+    return res;
+  });
 
   const filteredCardioStudents = useMemo(() => {
     const q = String(studentSearch || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return [...(students || [])].filter(p => !q || String(p.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q));
   }, [students, studentSearch]);
 
-  const cardioSummary = useMemo(() => `Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${comorbidadesCardio.join(", ")}\nSintomas: ${sintomasCardio.join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer.pain.evaMov}/10\nEVA Rep: ${enhancer.pain.evaRep}/10\nDor local: ${enhancer.pain.localDor.join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`,
-    [student, queixaCardio, comorbidadesCardio, sintomasCardio, fc, spo2, paSist, paDiast, nyha, borg, mrcDispneia, tc6mDistancia, cvf, vef1, relacaoVEF1CVF, minnesotaResult, enhancer.pain, auscultaPulmonar, auscultaCardiaca, edema, jugular, evolucaoCardio]);
+  const cardioSummary = useMemo(() => `Paciente: ${student?.nome || "—"}\nQueixa: ${queixaCardio}\nComorbidades: ${(comorbidadesCardio || []).join(", ")}\nSintomas: ${(sintomasCardio || []).join(", ")}\nFC: ${fc} bpm | SpO2: ${spo2}% | PA: ${paSist}/${paDiast} mmHg\nNYHA: ${nyha}\nBorg: ${borg}\nmMRC: ${mrcDispneia}\nTC6M: ${tc6mDistancia}m\nEspirometria: CVF ${cvf}L, VEF1 ${vef1}L, Rel ${relacaoVEF1CVF}%\nMLHFQ: ${minnesotaResult?.total || "—"}/105\nEVA Mov: ${enhancer?.pain?.evaMov ?? "—"}/10\nEVA Rep: ${enhancer?.pain?.evaRep ?? "—"}/10\nDor local: ${(enhancer?.pain?.localDor || []).join(", ")}\nAusculta pulmonar: ${auscultaPulmonar}\nAusculta cardíaca: ${auscultaCardiaca}\nEdema: ${edema}\nJugular: ${jugular}\nEvolução: ${evolucaoCardio}`,
+    [student, queixaCardio, comorbidadesCardio, sintomasCardio, fc, spo2, paSist, paDiast, nyha, borg, mrcDispneia, tc6mDistancia, cvf, vef1, relacaoVEF1CVF, minnesotaResult, enhancer?.pain, auscultaPulmonar, auscultaCardiaca, edema, jugular, evolucaoCardio]);
 
   if (studentListView) return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:F, color:C.text, padding:24 }}>
@@ -569,7 +610,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
           <div style={{ ...card(), marginBottom:16, border:`1px solid ${C.red}50` }}>
             <div style={{ fontSize:14, fontWeight:700, color:C.red, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}> {editingStudent ? "Editar Paciente" : "+ Novo Paciente"}
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {[
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"12px 16px", marginBottom:14 }}> {(editingStudent ? [
                 {k:"nome",l:"Nome completo",pl:"Nome do paciente"},
                 {k:"dataNasc",l:"Nascimento",pl:"",type:"date"},
                 {k:"sexo",l:"Sexo",type:"select",opts:["","Feminino","Masculino","Outro"]},
@@ -578,7 +619,10 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 {k:"telefone",l:"Telefone",pl:"(99) 99999-9999"},
                 {k:"peso",l:"Peso (kg)",pl:"kg"},
                 {k:"altura",l:"Altura (cm)",pl:"cm"},
-              ].map(({k,l,pl,type,opts}) => (
+              ] : [
+                {k:"nome",l:"Nome completo *",pl:"Nome do paciente"},
+                {k:"telefone",l:"Telefone (opcional)",pl:"(99) 99999-9999"},
+              ]).map(({k,l,pl,type,opts}) => (
                 <div key={k}>
                   <span style={lbl()}>{l}</span> {opts ? (
                     <select value={f[k]} onChange={e => setF(p=>({...p,[k]:e.target.value}))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o||"Selecionar…"}</option>)}
@@ -597,7 +641,10 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 Object.entries(f).forEach(([k, v]) => onUpdateStudent(k, v));
                 setEditingStudent(null);
               } else {
-                onAddStudent({ ...f, id:Date.now(), data:new Date().toISOString().slice(0,10), assignedModules: [currentModuleId] });
+                const novo = { ...f, id:Date.now(), data:todayBR(), assignedModules: [currentModuleId] };
+                onAddStudent(novo);
+                onSelectStudent?.(novo);
+                setStudentListView(false);
               }
               setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" });
               setShowForm(false);
@@ -624,20 +671,23 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
-                  <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}> {p.sexo && <span>{p.sexo}</span>}
-                    {p.dataNasc && <span>Nasc: {formatDateBR(p.dataNasc)}</span>}
-                    {p.convenio && <span>{p.convenio}</span>}
-                  </div>
+                  {p.telefone && (
+                    <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
+                      <span>{p.telefone}</span>
+                    </div>
+                  )}
                 </div>
                 <span style={{ color:C.red, fontSize:16 }}>→</span>
               </button>
               <div style={{ display:"flex", gap:4 }}>
-                <button onClick={() => { setEditTarget(p); }}
-                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Editar paciente">Editar </button>
-                <button onClick={() => { setDeleteTarget(p); setDeleteStep(1); }}
-                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor:"pointer", width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title="Excluir paciente">Excluir </button>
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setEditTarget(p); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
+                  title={isTrialReadOnly() ? "Edição bloqueada no modo somente leitura" : "Editar paciente"}>Editar </button>
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setDeleteTarget(p); setDeleteStep(1); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
+                  title={isTrialReadOnly() ? "Exclusão bloqueada no modo somente leitura" : "Excluir paciente"}>Excluir </button>
               </div>
             </div>
           ))}
@@ -711,12 +761,12 @@ export default function CardioRespiratory({ user, student, students, allPatients
       <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:isMobile?"10px 12px":"0 24px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", minHeight:isMobile?"auto":60, gap:isMobile?8:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <LogoSVG C={C} F={F}/>
-          <button onClick={()=>setStudentListView(true)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={onAgenda} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
-          {onFinanceiro && <button onClick={onFinanceiro} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
+          <button onClick={() => guardNavigation(() => setStudentListView(true))} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Trocar paciente"> Pacientes</button> {onAgenda && <button onClick={() => guardNavigation(onAgenda)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Agenda"> Agenda</button>}
+          {onFinanceiro && <button onClick={() => guardNavigation(onFinanceiro)} style={ghostBtn({ padding:"5px 10px", fontSize:11 })} title="Financeiro"> Financeiro</button>}
           <HelpTips moduleId="cardio" colors={C} />
         </div>
         <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}> {[["avaliacao","","Avaliação"],["evolucao","","Evolução"],["relatorio","","Relatório"],["evidencias","","Evidências"]].map(([k,ic,lb]) => (
-            <button key={k} onClick={() => setTab(k)} style={{ background:tab === k ? C.redBg : "transparent", border:`1px solid ${tab === k ? C.red + "50" : "transparent"}`, borderRadius:8, padding:isMobile?"5px 10px":"7px 16px", fontSize:isMobile?11:13, fontWeight:tab === k ? 700 : 400, color:tab === k ? C.red : C.textMuted, cursor:"pointer", fontFamily:F }}>{ic} {lb}</button>
+            <button key={k} onClick={() => guardNavigation(() => setTab(k))} style={{ background:tab === k ? C.redBg : "transparent", border:`1px solid ${tab === k ? C.red + "50" : "transparent"}`, borderRadius:8, padding:isMobile?"5px 10px":"7px 16px", fontSize:isMobile?11:13, fontWeight:tab === k ? 700 : 400, color:tab === k ? C.red : C.textMuted, cursor:"pointer", fontFamily:F }}>{ic} {lb}</button>
           ))}
         </div>
         <div style={{ display:"flex", alignItems:"center", gap:6 }}> {onSubscription && (
@@ -968,9 +1018,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 </div>
             </CollapsibleSection>
 
-            <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"10px 24px" }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Avaliação"}</button>
-            </div> {/*  Escalas Padronizadas */}
+            {/*  Escalas Padronizadas */}
             <CollapsibleSection title="Escalas Padronizadas" status={savedScales.length > 0 ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
                              <ScaleSelector scaleNames={["BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
@@ -990,6 +1038,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
               summaryText={cardioSummary}
               patientName={student?.nome || ""} moduleLabel="Fisioterapia Cardiorrespiratória"
               colors={cardioColors} />
+            <StickySaveBar
+              onSave={handleSave}
+              saving={saving}
+              readOnly={isTrialReadOnly()}
+              hasUnsavedChanges={isDirty}
+              saveLabel="Salvar Avaliação"
+              accentColor={C.red}
+            />
           </>
         )}
 
@@ -1009,9 +1065,6 @@ export default function CardioRespiratory({ user, student, students, allPatients
                   </div>
                 </div>
               )}
-              <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-                <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"10px 24px" }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Evolução"}</button>
-              </div>
             </Section> {(() => {
               const rfEval = evaluateRedFlags(enhancer.redFlags, "cardioRespiratoria");
               if (!rfEval.urgentReferral) return null;
@@ -1031,13 +1084,18 @@ export default function CardioRespiratory({ user, student, students, allPatients
               accent={C.red}
               mode="evolucao"
             />
-            <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} />
+            <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} onDirtyChange={setLogDirty} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ scales: savedScales }} />
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI} fallback={enhancer.aiFallback}
               summaryText={cardioSummary}
               colors={cardioColors} />
-            <div style={{ display:"flex", justifyContent:"flex-end", gap:10, marginTop:4 }}>
-              <button onClick={handleSave} disabled={saving} style={{ ...primaryBtn({ padding:"11px 26px", fontSize:14 }), opacity: saving ? 0.6 : 1, cursor: saving ? "wait" : "pointer" }}> {saving ? "Salvando..." : "Salvar Tudo"}</button>
-            </div>
+            <StickySaveBar
+              onSave={handleSave}
+              saving={saving}
+              readOnly={isTrialReadOnly()}
+              hasUnsavedChanges={isDirty}
+              saveLabel="Salvar Evolução"
+              accentColor={C.red}
+            />
           </>
         )}
 
@@ -1109,6 +1167,18 @@ export default function CardioRespiratory({ user, student, students, allPatients
         })()}
       </div>
       <SaveToast toast={toast} />
+      <UnsavedChangesModal
+        open={unsavedModalOpen}
+        readOnly={isTrialReadOnly()}
+        onContinueEditing={cancelUnsavedNavigation}
+        onDiscardAndLeave={() => confirmDiscardUnsaved(() => {
+          if (savedPayloadRef.current) hydrateCardioState(savedPayloadRef.current);
+          else resetCardioState();
+          setLogDirty(false);
+        })}
+        onSaveAndLeave={() => confirmSaveAndLeaveUnsaved(handleSave, () => setSavedCardioFp(currentCardioFp))}
+        saving={saving}
+      />
     </div>
   );
 }

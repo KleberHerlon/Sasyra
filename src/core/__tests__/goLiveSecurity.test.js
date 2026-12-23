@@ -125,7 +125,8 @@ describe("Go-Live Security, Billing & Legal Compliance", () => {
     expect(dossierHtml).toContain("69.397.814/0001-08");
     expect(dossierHtml).toContain("CREFITO-3/123456-F");
     expect(dossierHtml).toContain("Paciente Teste LGPD");
-    expect(dossierHtml).toContain(AI_CLINICAL_DISCLAIMER_PT);
+    expect(dossierHtml).toContain("Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");
+    expect(dossierHtml).not.toMatch(/Intelig[eê]ncia Artificial|IA e COFFITO/i);
 
     const reportHtmlMissingCrefito = buildModuleReportHTML({
       moduleLabel: "Ortopedia",
@@ -136,7 +137,7 @@ describe("Go-Live Security, Billing & Legal Compliance", () => {
     });
     expect(reportHtmlMissingCrefito).toContain("CREFITO não informado");
     expect(reportHtmlMissingCrefito).toContain("Registro eletrônico:");
-    expect(reportHtmlMissingCrefito).toContain(AI_CLINICAL_DISCLAIMER_PT);
+    expect(reportHtmlMissingCrefito).not.toContain("Inteligência Artificial");
   });
 
   it("permite cancelamento transparente via /api/billing/cancel mantendo prontuarios intactos", async () => {

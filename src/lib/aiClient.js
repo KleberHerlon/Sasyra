@@ -11,7 +11,7 @@ export { isValidAiText, stripRawUrls };
 
 const GEMINI_DIRECT_TIMEOUT_MS = 20000;
 const DEEPSEEK_DIRECT_TIMEOUT_MS = 30000;
-const PROXY_TIMEOUT_MS = 60000;
+const PROXY_TIMEOUT_MS = 95000;
 const RECOVERY_WINDOW_MS = 300000;
 const RECOVERY_POLL_TIMEOUT_MS = 300000;
 const RECOVERY_POLL_INTERVAL_MS = 2000;
@@ -317,7 +317,26 @@ export async function runAIAnalysis(payload, signal, onRecovering, poll = {}) {
 
   let lastStatus = null;
   let lastCode = null;
+  let lastDiagnostics = null;
   let shouldPoll = false;
+
+  const classifyClientErr = (err, provider, model) => {
+    const isTimeout = err?.name === "TimeoutError" || err?.code === "AI_TIMEOUT" || err?.status === 504;
+    const category = isTimeout
+      ? "timeout"
+      : err?.status === 429
+        ? "rate_limit"
+        : err?.code === "AI_PROVIDER_INSUFFICIENT_BALANCE"
+          ? "insufficient_balance"
+          : (err?.status >= 500 ? "provider_5xx" : "network_or_client");
+    return {
+      provider,
+      model,
+      timeout: isTimeout,
+      errorCategory: category,
+      status: err?.status || (isTimeout ? 504 : 503),
+    };
+  };
 
   const settle = (res) => {
     if (!res) return null;
@@ -327,12 +346,14 @@ export async function runAIAnalysis(payload, signal, onRecovering, poll = {}) {
   };
 
   try {
+    const proxyStartedAt = Date.now();
     const res = await withTimeout(callProxy(proxyPayload, signal), PROXY_TIMEOUT_MS, "Servidor de IA");
     const settled = settle(res);
     if (settled) return settled;
     // Resposta vazia/inválida: o Worker pode ter gravado antes de perder a resposta.
     shouldPoll = true;
-    console.warn("Serviço principal de IA retornou conteúdo vazio/inválido, tentando recuperação/fallback.");
+    lastDiagnostics = { provider: "worker_proxy", model: proxyPayload.model, timeout: false, errorCategory: "empty_response", status: 200, elapsedMs: Date.now() - proxyStartedAt };
+    console.warn("Serviço principal de IA retornou conteúdo vazio/inválido, tentando recuperação/fallback.", lastDiagnostics);
   } catch (proxyErr) {
     if (
       proxyErr.name === "AbortError" ||
@@ -342,18 +363,14 @@ export async function runAIAnalysis(payload, signal, onRecovering, poll = {}) {
     ) {
       throw proxyErr;
     }
-    // Falha DEFINITIVA do provedor (503/502 com código explícito): o servidor não
-    // gravou análise nenhuma, então NÃO há o que recuperar via /api/ai/latest.
-    // Vai direto ao fallback em vez de esperar o polling de recuperação.
     const definitiveFailure =
       proxyErr.code === "AI_PROVIDER_UNAVAILABLE" ||
       proxyErr.code === "AI_PROVIDER_INSUFFICIENT_BALANCE";
-    // Erros de timeout/rede podem ter gravado a análise antes de a resposta se
-    // perder → só nesses casos faz polling de /api/ai/latest.
     shouldPoll = !definitiveFailure;
     lastStatus = proxyErr.status || null;
     lastCode = proxyErr.code || null;
-    console.warn("Serviço principal de IA indisponível, tentando recuperação/fallback:", proxyErr.message);
+    lastDiagnostics = proxyErr.diagnostics || classifyClientErr(proxyErr, "worker_proxy", proxyPayload.model);
+    console.warn("Serviço principal de IA indisponível, tentando recuperação/fallback:", { message: proxyErr.message, ...lastDiagnostics });
   }
 
   // Recuperação: se o servidor já gravou uma análise válida (mas a resposta se
@@ -410,5 +427,6 @@ export async function runAIAnalysis(payload, signal, onRecovering, poll = {}) {
   const unavailableErr = new Error(CLINICAL_AI_UNAVAILABLE_MSG);
   unavailableErr.status = lastStatus || 503;
   unavailableErr.code = lastCode || "AI_PROVIDER_UNAVAILABLE";
+  unavailableErr.diagnostics = lastDiagnostics;
   throw unavailableErr;
 }

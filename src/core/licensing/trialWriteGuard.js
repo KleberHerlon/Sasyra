@@ -1,4 +1,4 @@
-import { evaluateTrialStatus } from "./moduleEntitlements";
+import { evaluateTrialStatus, isSubscriptionCanceledOrExpired } from "./moduleEntitlements";
 
 /**
  * Trava central de escrita do Trial Gratuito.
@@ -35,8 +35,21 @@ function readSubscription() {
  */
 export function getTrialWriteStatus() {
   const sub = readSubscription();
-  if (!sub || sub.plan !== "trial") {
-    return { blocked: false, isTrial: false, isExpired: false, isLimitReached: false, reason: null };
+  if (!sub) {
+    return { blocked: false, isTrial: false, isExpired: false, isLimitReached: false, isCanceled: false, reason: null };
+  }
+  if (isSubscriptionCanceledOrExpired(sub)) {
+    return {
+      blocked: true,
+      isTrial: sub.plan === "trial",
+      isExpired: true,
+      isLimitReached: false,
+      isCanceled: true,
+      reason: "Sua assinatura está cancelada ou expirada.",
+    };
+  }
+  if (sub.plan !== "trial") {
+    return { blocked: false, isTrial: false, isExpired: false, isLimitReached: false, isCanceled: false, reason: null };
   }
   const status = evaluateTrialStatus(sub);
   return {
@@ -44,6 +57,7 @@ export function getTrialWriteStatus() {
     isTrial: true,
     isExpired: Boolean(status.isExpired),
     isLimitReached: Boolean(status.isLimitReached),
+    isCanceled: false,
     reason: status.isExpired
       ? "O período de 7 dias da sua amostra grátis terminou."
       : "Você utilizou as 5 avaliações com IA da sua amostra grátis.",

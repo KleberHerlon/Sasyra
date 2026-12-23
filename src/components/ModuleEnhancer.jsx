@@ -4,11 +4,17 @@ import { Loader2, AlertTriangle, RotateCcw } from "lucide-react";
 import { GonioRow, MRCRow, JOINTS, MVMT, MUSCLES, AudioField } from "../components";
 import { AI_LIMITS, AI_OVERAGE } from "../data/plans";
 import { evaluateTrialStatus } from "../core/licensing/moduleEntitlements";
+import { isTrialReadOnly } from "../core/licensing/trialWriteGuard";
 import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import GuidedEvolutionPanel from "./GuidedEvolutionPanel";
+import EvolutionStructuredFields from "./EvolutionStructuredFields";
+import BeforeAfterPhotosSection from "./BeforeAfterPhotosSection";
+import { readOrExtractStructuredPlan } from "../core/ai/aiService";
+import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import { groupCifByDomain } from "../data/cifEngine";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site";
 import { getSasyraLogoPrintSvg } from "./SasyraLogo";
@@ -178,6 +184,7 @@ export function useEnhancer(moduleName, studentId, storageKey) {
     setPain: ehr.setPain,
     logs: ehr.logs,
     addLog: ehr.addLog,
+    updateLog: ehr.updateLog,
     setLogs: ehr.setLogs,
     redFlags: ehr.redFlags,
     setRedFlags: ehr.setRedFlags,
@@ -296,7 +303,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories }) {
   );
 }
 
-export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null }) {
+export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = null, onDirtyChange = null, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
   const [showForm, setShowForm] = useState(defaultExpanded || false);
   const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
   const clinicianMeta = readStoredClinician() || {};
@@ -304,11 +311,94 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
   const resolvedExtensions = extensions || getModuleProtocol(normalizeEHRModuleKey(specialty))?.sessionExtensions || [];
   const hasNeuroFields = specialty === "neuro" || resolvedExtensions.includes("masSession");
   const neuroBase = hasNeuroFields ? { fadiga: 0, tonusHoje: "", queixaDia: "", toleranciaOrtostatica: "", fadigaCentral: [], pa: "", heartRate: "", spo2: "", masSession: {} } : {};
-  const [f, setF] = useState({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+  const emptyLogForm = { data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], structuredDetails: {}, photos: {}, ...neuroBase };
+  const [f, setF] = useState(emptyLogForm);
+  const [guidedEnabled, setGuidedEnabled] = useState(false);
+  const [guidedItems, setGuidedItems] = useState([]);
+  const [editLogId, setEditLogId] = useState(null);
+  const [editingLog, setEditingLog] = useState(null);
+
+  useEffect(() => {
+    if (typeof onDirtyChange !== "function") return;
+    const hasDraft = Boolean(
+      (f.eva !== "" && f.eva != null) ||
+      (Array.isArray(f.procedimentos) && f.procedimentos.length > 0) ||
+      String(f.resposta || "").trim() ||
+      String(f.evolucao || "").trim() ||
+      String(f.metas || "").trim() ||
+      (f.structuredDetails && Object.values(f.structuredDetails).some((v) => v && (typeof v !== "object" || Object.values(v).some(Boolean)))) ||
+      guidedItems.length > 0
+    );
+    onDirtyChange(hasDraft);
+  }, [f, guidedItems, onDirtyChange]);
+
+  const handleToggleGuided = (next) => {
+    setGuidedEnabled(next);
+    if (next && guidedItems.length === 0) {
+      const plan = readOrExtractStructuredPlan(specialty || "geral", patientId, assessmentId, aiRes);
+      if (plan) setGuidedItems(buildSessionChecklistFromPlan(plan));
+    }
+  };
+
+  const startEditLog = (log) => {
+    const nextSd = log.structuredDetails && typeof log.structuredDetails === "object" ? log.structuredDetails : {};
+    const nextChecklist = Array.isArray(log.guidedChecklist) ? log.guidedChecklist : [];
+    const nextPhotos = log.photos && typeof log.photos === "object" ? log.photos : {};
+    setEditingLog(log);
+    setEditLogId(log.id);
+    setGuidedItems(nextChecklist);
+    setGuidedEnabled(nextChecklist.length > 0);
+    setF({
+      data: log.data || log.date || todayBR(),
+      eva: log.eva ?? "",
+      procedimentos: Array.isArray(log.procedimentos) ? log.procedimentos : [],
+      resposta: log.resposta || "",
+      evolucao: log.evolucao || "",
+      metas: log.metas || "",
+      adms: Array.isArray(log.adms) ? log.adms : [],
+      mrcs: Array.isArray(log.mrcs) ? log.mrcs : [],
+      structuredDetails: nextSd,
+      photos: nextPhotos,
+      ...(hasNeuroFields ? {
+        fadiga: log.fadiga ?? 0,
+        tonusHoje: log.tonusHoje || "",
+        queixaDia: log.queixaDia || "",
+        toleranciaOrtostatica: log.toleranciaOrtostatica || "",
+        fadigaCentral: Array.isArray(log.fadigaCentral) ? log.fadigaCentral : [],
+        pa: log.pa || "",
+        heartRate: log.heartRate || "",
+        spo2: log.spo2 || "",
+        masSession: log.masSession && typeof log.masSession === "object" ? log.masSession : {},
+      } : {}),
+    });
+    setShowForm(true);
+  };
+
+  const cancelEditLog = () => {
+    setEditLogId(null);
+    setEditingLog(null);
+    setF(emptyLogForm);
+    setGuidedItems([]);
+    setGuidedEnabled(false);
+    setShowForm(Boolean(defaultExpanded));
+  };
 
   const handleSave = () => {
-    addLog({ ...f });
-    setF({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", adms: [], mrcs: [], ...neuroBase });
+    const payload = { ...f, guidedChecklist: guidedItems, phaseWorked: f.structuredDetails?.phaseWorked || "" };
+    if (editLogId && editingLog) {
+      if (typeof updateLog === "function") {
+        updateLog(editLogId, payload);
+      } else if (typeof setLogs === "function") {
+        setLogs((prev) => (Array.isArray(prev) ? prev.map((l) => (l.id === editLogId ? { ...l, ...payload, updatedAt: new Date().toISOString() } : l)) : prev));
+      }
+      setEditLogId(null);
+      setEditingLog(null);
+    } else {
+      addLog(payload);
+    }
+    setF(emptyLogForm);
+    setGuidedItems([]);
+    setGuidedEnabled(false);
     setShowForm(false);
   };
 
@@ -326,6 +416,14 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
         </button>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <GuidedEvolutionPanel
+            plan={guidedEnabled ? readOrExtractStructuredPlan(specialty || "geral", patientId, assessmentId, aiRes) : null}
+            enabled={guidedEnabled}
+            onToggle={handleToggleGuided}
+            items={guidedItems}
+            onChangeItems={setGuidedItems}
+            accent={colors.accent || colors.green}
+          />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
             <div>
               <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 5, display: "block" }}>Data</span>
@@ -495,14 +593,29 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
               ))}
             </div>
           )}
+          <EvolutionStructuredFields
+            moduleId={specialty || "ortopedica"}
+            value={f.structuredDetails}
+            onChange={(sd) => setF((p) => ({ ...p, structuredDetails: sd }))}
+            baselineAssessment={baselineAssessment}
+            previousLog={logs?.[0] || null}
+            currentLogSnapshot={f}
+          />
+          <BeforeAfterPhotosSection
+            value={f.photos}
+            onChange={(ph) => setF((p) => ({ ...p, photos: ph }))}
+            patientName={patientName}
+            title="Fotos da Evolução (Antes / Depois) — Opcional"
+          />
           <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" onClick={handleSave}
+            <button type="button" onClick={handleSave} disabled={isTrialReadOnly()}
+              title={isTrialReadOnly() ? "Modo somente leitura — consulta e exportação liberadas" : undefined}
               style={{
                 background: colors.accent || colors.green, color: "#fff", border: "none",
                 borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
-                cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-              }}>Salvar {sessionLabel.toLowerCase()}</button>
-            <button type="button" onClick={() => setShowForm(false)}
+                cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.5 : 1, fontFamily: colors.font || "'Inter',sans-serif",
+              }}>{isTrialReadOnly() ? "Somente leitura" : (editLogId ? "Salvar edição" : `Salvar ${sessionLabel.toLowerCase()}`)}</button>
+            <button type="button" onClick={editLogId ? cancelEditLog : () => setShowForm(false)}
               style={{
                 background: "transparent", border: `1px solid ${colors.border}`,
                 borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 500,
@@ -558,6 +671,26 @@ export function SessionLogSection({ logs, addLog, colors, sessionLabel = "Sessã
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 18, fontWeight: 900, color: STYLE.evaColor(log.eva), lineHeight: 1 }}>{log.eva}<span style={{ fontSize: 9, fontWeight: 400, color: colors.textMuted }}>/10</span></span>
+                  {(typeof updateLog === "function" || typeof setLogs === "function") && (
+                    <button
+                      type="button"
+                      onClick={() => startEditLog(log)}
+                      title="Editar evolução"
+                      style={{
+                        background: colors.card,
+                        color: colors.text,
+                        border: `1px solid ${colors.border}`,
+                        borderRadius: 6,
+                        padding: "3px 8px",
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        fontFamily: colors.font || "'Inter',sans-serif",
+                      }}
+                    >
+                      Editar
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -791,14 +924,20 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
       </h3>
       <p style={{ fontSize: 11, color: colors.textMuted, margin: "0 0 12px", lineHeight: 1.6 }}> A IA cruzará os dados preenchidos com evidências científicas e gerará hipótese diagnóstica, plano de tratamento e prognóstico.
       </p>
-      <button type="button" onClick={handleRun} disabled={isGenerating}
+      <button type="button" onClick={() => { if (!isTrialReadOnly()) handleRun(); }} disabled={isGenerating || isTrialReadOnly()}
+        title={isTrialReadOnly() ? "Análise nova bloqueada no modo somente leitura (sem cobrança)" : undefined}
         style={{
           background: colors.accent || colors.green, color: "#fff", border: "none",
           borderRadius: 10, padding: "10px 20px", fontSize: 13, fontWeight: 700,
-          cursor: isGenerating ? "wait" : "pointer", fontFamily: colors.font || "'Inter',sans-serif",
-          opacity: isGenerating ? 0.6 : 1,
-        }}> {isGenerating ? (<><Loader2 size={14} strokeWidth={2} style={{ animation: "sasyra-spin 1s linear infinite" }} /> Gerando análise…</>) : " Gerar análise"}
-      </button> {isGenerating && (
+          cursor: isGenerating ? "wait" : (isTrialReadOnly() ? "not-allowed" : "pointer"), fontFamily: colors.font || "'Inter',sans-serif",
+          opacity: isGenerating || isTrialReadOnly() ? 0.5 : 1,
+        }}> {isGenerating ? (<><Loader2 size={14} strokeWidth={2} style={{ animation: "sasyra-spin 1s linear infinite" }} /> Gerando análise…</>) : (isTrialReadOnly() ? "Análise bloqueada (Somente leitura)" : " Gerar análise")}
+      </button>
+      {isTrialReadOnly() && (
+        <div style={{ marginTop: 8, fontSize: 11.5, color: "#DC2626", fontWeight: 600 }}>
+          Modo somente leitura — nova análise bloqueada (sem cobrança). Consulta e exportação seguem liberadas.
+        </div>
+      )} {isGenerating && (
         <div style={{ marginTop: 14, background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <Loader2 size={20} strokeWidth={2} style={{ color: colors.accent || colors.green, animation: "sasyra-spin 1s linear infinite", flexShrink: 0 }} />
           <div>
@@ -1140,7 +1279,7 @@ export function ReportSection({
           <div className="report-block" style={{ marginTop: 10 }}>
             <strong style={{ color: "#0f6e56" }}> {en ? "Evidence-Based Clinical Analysis:" : "Análise Clínica Baseada em Evidências:"}</strong>
             <div style={{ marginTop: 6, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "10px 14px" }}>
-              <ClinicalAiFormattedText text={sanitizedAiDisplay} fontSize={11.5} lineHeight={1.6} textColor="#374151" headingColor="#0f6e56" />
+              <ClinicalAiFormattedText text={sanitizedAiDisplay} fontSize={11.5} lineHeight={1.6} textColor="#374151" headingColor="#0f6e56" forFinalDocument={true} showDisclaimer={false} />
             </div>
           </div>
         )}
@@ -1159,6 +1298,55 @@ export function ReportSection({
           }}> {canExportFullReport ? (en ? "Print / PDF" : " Imprimir / PDF") : (en ? "[Pro] Print / PDF (Paid Plans)" : "[Pro] Imprimir / PDF (Planos Pagos)")}
         </button>
         <button type="button" onClick={() => {
+          const lines = [];
+          lines.push(`SASYRA — ${en ? "PHYSICAL THERAPY REPORT" : "RELATÓRIO FISIOTERAPÊUTICO"} (${safeText(moduleLabel, en ? "Clinical" : "Clínico").toUpperCase()})`);
+          lines.push(`${en ? "Patient" : "Paciente"}: ${safeText(patientName)}`);
+          lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}`);
+          lines.push(`${en ? "Date" : "Data"}: ${new Date().toLocaleDateString(locale)}`);
+          lines.push("=".repeat(60));
+          if (cd.queixa) lines.push(`${en ? "Chief Complaint" : "Queixa Principal"}: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}`);
+          if (cd.hda) lines.push(`${en ? "HPI" : "HDA"}: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}`);
+          if (cd.diagnosticoCinesio) lines.push(`${en ? "Physical Therapy Diagnosis" : "Diagnóstico Cinesiofuncional"}: ${sanitizeGlasgowInText(cd.diagnosticoCinesio, resolvedGcs)}`);
+          lines.push(`${en ? "Pain (VAS/NPRS)" : "Dor (EVA)"}: ${en ? "Movement" : "Movimento"} ${formatEva(safePain.evaMov)} | ${en ? "Rest" : "Repouso"} ${formatEva(safePain.evaRep)}`);
+          if ((safePain.localDor || []).length > 0) lines.push(`${en ? "Location" : "Localização"}: ${safePain.localDor.map(l => translateClinicalTerm(l, language)).join(", ")}`);
+          if (safeScales.length > 0) {
+            lines.push(`${en ? "Applied Scales" : "Escalas Aplicadas"}:`);
+            safeScales.forEach((s) => {
+              lines.push(`  - ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(resolveScaleInterpretation(s, language))}`);
+            });
+          }
+          if (safeLogs.length > 0) {
+            lines.push(`${en ? "Progress" : "Evoluções"} (${sessaoLabel(safeLogs.length, language)}):`);
+            [...safeLogs].reverse().forEach((l, idx) => {
+              const num = safeLogs.length - idx;
+              lines.push(`  ${en ? "Session" : "Sessão"} ${num} — ${formatDateBR(l.data || l.date, language)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(l.eva)}`);
+              buildSessionFieldRows(l, language, resolvedGcs).forEach(([k, v]) => {
+                lines.push(`    ${k}: ${v}`);
+              });
+            });
+          }
+          if (cleanAi) lines.push(`${en ? "Conduct and Treatment Plan" : "Conduta e Plano de Tratamento"}:\n${cleanAi}`);
+          lines.push("");
+          lines.push(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");
+          const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `SASYRA_Relatorio_${safeText(patientName, "paciente")}_${new Date().toISOString().slice(0, 10)}.txt`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}
+          style={{
+            background: "transparent", color: colors.accent || colors.green,
+            border: `1px solid ${colors.accent || colors.green}50`,
+            borderRadius: 10, padding: "10px 16px", fontSize: 13, fontWeight: 700,
+            cursor: "pointer", fontFamily: colors.font || "'Inter',sans-serif",
+          }}>
+          {en ? "Export .txt" : "Exportar .txt"}
+        </button>
+        <button type="button" onClick={() => {
           const scalesTxt = safeScales.length > 0
             ? `\n${en ? "Applied Scales" : "Escalas Aplicadas"}:\n${safeScales.map(s => `- ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(resolveScaleInterpretation(s, language))}`).join("\n")}\n`
             : "";
@@ -1172,7 +1360,7 @@ export function ReportSection({
           const locs = (safePain.localDor || []).map(l => translateClinicalTerm(l, language));
           const txt = en
             ? `SASYRA ${safeText(moduleLabel, "CLINICAL").toUpperCase()} REPORT\nPatient: ${safeText(pt.nome || patientName)}\nPhysical Therapist: ${safeText(resolvedProfessional.nome, "Professional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nDate: ${new Date().toLocaleDateString("en-US")}\n\n${cd.queixa ? `Chief Complaint: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HPI: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}VAS/NPRS Mov: ${formatEva(safePain.evaMov)} | VAS/NPRS Rest: ${formatEva(safePain.evaRep)}\nLocation: ${safeList(locs)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "None"}\n${sessionsTxt}\nAI Analysis:\n${cleanAi || "None"}\n\nSASYRA — Health Assistance and Analysis System`
-            : `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HDA: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\nAnálise IA:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
+            : `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HDA: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\nRaciocínio Clínico e Conduta:\n${cleanAi || "Nenhuma"}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
           navigator.clipboard?.writeText(txt).then(() => {
             setCopiedReport(true);
             setTimeout(() => setCopiedReport(false), 2000);

@@ -39,7 +39,7 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { clearCache } from "./data/supabaseService";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
-import { TRIAL_READ_ONLY_EVENT, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
+import { TRIAL_READ_ONLY_EVENT, isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
 import { filterPatientsByModule, MODULE_LABELS } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
@@ -253,9 +253,16 @@ function PatientList({
 
   const handleAdd = () => {
     if (!f.nome.trim()) return;
-    onAdd({ ...normalizePatientAnthropometrics(f), id: Date.now(), data: new Date().toISOString().slice(0, 10), assignedModules: ["ortopedica"] });
+    const newPatient = {
+      ...normalizePatientAnthropometrics(f),
+      id: Date.now(),
+      data: new Date().toISOString().slice(0, 10),
+      assignedModules: ["ortopedica"],
+    };
+    onAdd(newPatient);
     setF({ nome: "", dataNasc: "", sexo: "", profissao: "", convenio: "", telefone: "", peso: "", altura: "" });
     setShowForm(false);
+    onSelect?.(newPatient);
   };
 
   const modalOverlay = {
@@ -311,8 +318,19 @@ function PatientList({
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <HelpTips moduleId="default" />
-            <button onClick={() => setShowForm(!showForm)} style={primaryBtn({ padding: "9px 16px", fontSize: 13 })}> {!showForm && <Plus size={15} strokeWidth={2} />}
-              {showForm ? "Cancelar" : "Novo Paciente"}
+            <button
+              onClick={() => {
+                if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; }
+                setShowForm(!showForm);
+              }}
+              disabled={isTrialReadOnly() && !showForm}
+              title={isTrialReadOnly() ? "Modo somente leitura — assine um plano para cadastrar novos pacientes" : undefined}
+              style={{
+                ...primaryBtn({ padding: "9px 16px", fontSize: 13 }),
+                ...(isTrialReadOnly() && !showForm ? { opacity: 0.5, cursor: "not-allowed" } : {}),
+              }}
+            > {!showForm && <Plus size={15} strokeWidth={2} />}
+              {showForm ? "Cancelar" : (isTrialReadOnly() ? "Novo Paciente (Somente leitura)" : "Novo Paciente")}
             </button>
           </div>
         </div>
@@ -330,27 +348,20 @@ function PatientList({
         )}
         {showForm && (
           <div style={{ ...cardStyle(), marginBottom: 16, borderColor: "var(--primary)" }}>
+            <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 12 }}>
+              Cadastro rápido: informe o nome (obrigatório) e telefone opcional. Os demais dados podem ser completados na seção recolhida <strong>Identificação do Paciente</strong> dentro da avaliação.
+            </div>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "12px 16px", marginBottom: 16 }}> {[
-                { k: "nome", l: t("patient.nameLabel"), pl: "Nome do paciente" },
-                { k: "dataNasc", l: t("patient.birthLabel"), pl: "", type: "date" },
-                { k: "sexo", l: t("patient.sexLabel"), type: "select", opts: ["", "Feminino", "Masculino", "Outro"] },
-                { k: "profissao", l: t("patient.professionLabel"), pl: "Profissão" },
-                { k: "convenio", l: t("patient.insuranceLabel"), type: "select", opts: ["", "Particular", "Unimed", "Bradesco Saúde", "Amil", "SulAmérica", "Hapvida", "NotreDame", "IPSEMG", "SUS / NASF", "Outro"] },
-                { k: "telefone", l: t("patient.phoneLabel"), pl: "(99) 99999-9999" },
-                { k: "peso", l: t("patient.weightLabel"), pl: "kg" },
-                { k: "altura", l: t("patient.heightLabel"), pl: "cm" },
-              ].map(({ k, l, pl, type, opts }) => (
+                { k: "nome", l: `${t("patient.nameLabel")} *`, pl: "Nome completo do paciente" },
+                { k: "telefone", l: `${t("patient.phoneLabel")} (opcional)`, pl: "(99) 99999-9999" },
+              ].map(({ k, l, pl }) => (
                 <div key={k}>
-                  <span style={lbl()}>{l}</span> {opts ? (
-                    <select value={f[k]} onChange={e => setF(p => ({ ...p, [k]: e.target.value }))} style={sel()}> {opts.map(o =><option key={o} value={o}>{o || "Selecionar..."}</option>)}
-                    </select>
-                  ) : (
-                    <input type={type || "text"} value={f[k]} placeholder={pl || ""} onChange={e => setF(p => ({ ...p, [k]: e.target.value }))} style={inp()} />
-                  )}
+                  <span style={lbl()}>{l}</span>
+                  <input type="text" value={f[k]} placeholder={pl || ""} onChange={e => setF(p => ({ ...p, [k]: e.target.value }))} style={inp()} />
                 </div>
               ))}
             </div>
-            <button onClick={handleAdd} disabled={!f.nome.trim()} style={{ ...primaryBtn({ width: "100%", justifyContent: "center", padding: "11px", fontSize: 14 }), opacity: f.nome.trim() ? 1 : 0.45, cursor: f.nome.trim() ? "pointer" : "not-allowed" }}> Cadastrar Paciente
+            <button onClick={handleAdd} disabled={!f.nome.trim()} style={{ ...primaryBtn({ width: "100%", justifyContent: "center", padding: "11px", fontSize: 14 }), opacity: f.nome.trim() ? 1 : 0.45, cursor: f.nome.trim() ? "pointer" : "not-allowed" }}> Cadastrar e Abrir Avaliação
             </button>
           </div>
         )}
@@ -408,11 +419,11 @@ function PatientList({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 12, color: C.textMuted, display: "flex", gap: 10, flexWrap: "wrap" }}> {p.sexo && <span>{p.sexo}</span>}
-                      {p.dataNasc && <span>Nasc: {formatDateBR(p.dataNasc)}</span>}
-                      {p.profissao && <span>{p.profissao}</span>}
-                      {p.convenio && <span>{p.convenio}</span>}
-                    </div>
+                    {p.telefone && (
+                      <div style={{ fontSize: 12, color: C.textMuted, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        <span>{p.telefone}</span>
+                      </div>
+                    )}
                     <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 6 }}> {(p.assignedModules || ["ortopedica"]).map(mid => (
                         <span key={mid} style={{ background: C.greenBg, borderRadius: 6, padding: "2px 8px", fontSize: 10, fontWeight: 600, color: C.green }}> {MODULE_LABELS[mid] || mid}
                         </span>
@@ -421,14 +432,16 @@ function PatientList({
                   </div>
                   <ArrowRight size={17} strokeWidth={1.75} style={{ color: C.green, flexShrink: 0 }} />
                 </button>
-                <button onClick={() => setAssignTarget(p)}
-                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: "pointer", width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
-                  title="Atribuir a módulos">
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setAssignTarget(p); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
+                  title={isTrialReadOnly() ? "Modo somente leitura" : "Atribuir a módulos"}>
                   <Users size={16} strokeWidth={1.75} />
                 </button>
-                <button onClick={() => setDeleteTarget(p)}
-                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: "pointer", width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
-                  title="Excluir paciente">
+                <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setDeleteTarget(p); }}
+                  disabled={isTrialReadOnly()}
+                  style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}
+                  title={isTrialReadOnly() ? "Exclusão bloqueada no modo somente leitura" : "Excluir paciente"}>
                   <Trash2 size={16} strokeWidth={1.75} />
                 </button>
                 <button onClick={() => onDashboard?.(p)}
@@ -759,7 +772,7 @@ function FisioSubModulePicker({
             </div>
           </div>
         )}
-        {trialStatus?.isOver && (
+        {trialStatus?.isTrial && trialStatus?.isOver && (
           <div style={{
             display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
             background: C.redBg, color: C.red,
@@ -1224,13 +1237,19 @@ export default function Sasyra() {
   };
 
   const selectPatient = (p) => {
-    setPt(prev => ({ ...prev, ...normalizePatientAnthropometrics(p) }));
-    if (p.hasExpress) {
+    setPt({
+      nome: "", dataNasc: "", sexo: "", lateralidade: "", estadoCivil: "",
+      profissao: "", convenio: "", sessoesAuth: "", telefone: "", peso: "", altura: "",
+      data: new Date().toISOString().slice(0, 10),
+      ...normalizePatientAnthropometrics(p || {}),
+    });
+    if (p?.hasExpress) {
       setShowExpressModal(true);
     }
     // Ao trocar de paciente, retorna sempre para a aba "Avaliação" (nunca abre
     // preso em "Relatório" nem salta direto para "Evolução").
     setTab("avaliacao");
+    setIsExpress(false);
     setPatientView(false);
   };
 
@@ -1283,7 +1302,7 @@ export default function Sasyra() {
   };
 
   const updatePatientById = (id, updates) => {
-    if (trialStatus?.isOver) {
+    if (isTrialReadOnly() || trialStatus?.isOver) {
       setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para editar pacientes." });
       setPaywallOpen(true);
       return;
@@ -1299,7 +1318,7 @@ export default function Sasyra() {
   };
 
   const deletePatient = (p) => {
-    if (trialStatus?.isOver) {
+    if (isTrialReadOnly() || trialStatus?.isOver) {
       setPaywallFeature({ name: "Amostra Grátis encerrada", desc: "Sua amostra grátis terminou. Assine um plano para excluir/arquivar pacientes." });
       setPaywallOpen(true);
       return;
@@ -1515,7 +1534,7 @@ export default function Sasyra() {
   // ── Module picker (com trava no 3º módulo para All Access) ──
   if (module === "fisioterapia" && !subModule) {
     if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} patients={patients} assessments={assessmentHistory} logs={logs} user={user} /></Suspense></ErrorBoundary>;
     if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "integrations") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Integrations onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
@@ -1584,7 +1603,7 @@ export default function Sasyra() {
   // ── Módulos plug-and-play (data-driven via moduleRegistry + lazy loading) ──
   if (module === "fisioterapia" && subModule && subModule !== "ortopedica") {
     if (appView === "plans") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Plans onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
-    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;
+    if (appView === "subscription") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><SubscriptionSettings onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} patients={patients} assessments={assessmentHistory} logs={logs} user={user} /></Suspense></ErrorBoundary>;
     if (appView === "agenda") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Agenda patients={patients} onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "financeiro") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Financeiro onNavigateToPatient={navigateToPatientFromAgenda} onNavigate={navigateAppView} /></Suspense></ErrorBoundary>;
     if (appView === "integrations") return <ErrorBoundary><Suspense fallback={<LazyFallback />}><Integrations onNavigate={(v) => v === "back" ? setAppView("patients") : setAppView(v)} /></Suspense></ErrorBoundary>;

@@ -451,12 +451,20 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
             result = res;
             break;
           }
-          // Resposta vazia/inválida NÃO interrompe: tenta o próximo provedor.
           lastErr = new Error(`${candidate.provider} retornou conteúdo vazio/inválido`);
-          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, model, specialty: body?.specialty || null, elapsedMs: Date.now() - providerStartedAt, textLength: res?.text?.length || 0 }));
+          lastErr.provider = candidate.provider;
+          lastErr.model = model;
+          lastErr.errorCategory = "empty_response";
+          console.warn(JSON.stringify({ event: "ai_provider_empty", provider: candidate.provider, model, errorCategory: "empty_response", specialty: body?.specialty || null, elapsedMs: Date.now() - providerStartedAt, textLength: res?.text?.length || 0 }));
         } catch (err) {
+          const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError" || err?.status === 504;
+          const errorCategory = isTimeout ? "timeout" : err?.status === 429 ? "rate_limit" : /402|insufficient_balance/i.test(err?.message || "") ? "insufficient_balance" : err?.status >= 500 ? "provider_5xx" : "provider_error";
+          err.provider = err.provider || candidate.provider;
+          err.model = err.model || model;
+          err.timeout = isTimeout;
+          err.errorCategory = err.errorCategory || errorCategory;
           lastErr = err;
-          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, model, specialty: body?.specialty || null, moduleId: body?._moduleId || null, elapsedMs: Date.now() - providerStartedAt, status: err?.status || null, timeout: err?.name === "TimeoutError" || err?.name === "AbortError", message: err?.message || "" }));
+          console.warn(JSON.stringify({ event: "ai_provider_error", provider: candidate.provider, model, errorCategory: err.errorCategory, specialty: body?.specialty || null, moduleId: body?._moduleId || null, elapsedMs: Date.now() - providerStartedAt, status: err?.status || null, timeout: isTimeout, message: err?.message || "" }));
           if (err.status === 429 && providers.length === 1) break;
         }
       }
@@ -476,12 +484,20 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           );
         }
         const isInsufficientBalance = /402|insufficient_balance/i.test(errMsg);
-        console.error(JSON.stringify({ event: "ai_provider_failed", specialty: body?.specialty || null, moduleId: body?._moduleId || null, status: lastErr?.status || 503, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
+        const diagnostics = {
+          provider: lastErr?.provider || null,
+          model: lastErr?.model || null,
+          timeout: Boolean(lastErr?.timeout),
+          errorCategory: lastErr?.errorCategory || (isInsufficientBalance ? "insufficient_balance" : "provider_unavailable"),
+          status: lastErr?.status || 503,
+        };
+        console.error(JSON.stringify({ event: "ai_provider_failed", specialty: body?.specialty || null, moduleId: body?._moduleId || null, ...diagnostics, invalidResult: !result, resultTextLength: result?.text?.length ?? 0, message: errMsg }));
         return jsonResponse(
           {
             error: CLINICAL_AI_UNAVAILABLE_MSG,
             code: isInsufficientBalance ? "AI_PROVIDER_INSUFFICIENT_BALANCE" : "AI_PROVIDER_UNAVAILABLE",
             retryable: true,
+            diagnostics,
           },
           isInsufficientBalance ? 502 : 503,
           corsHeaders

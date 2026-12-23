@@ -182,6 +182,7 @@ export async function savePatient(userId, patient, { client = supabase } = {}) {
 }
 
 export async function archivePatient(userId, patientId, { client = supabase } = {}) {
+  assertTrialWritable();
   const archivedAt = new Date().toISOString();
   const useLocal = !IS_CONFIGURED() && client === supabase;
   if (useLocal) {
@@ -334,7 +335,7 @@ function buildAssessmentDBPayloads(userId, assessment) {
     forca: assessment.forca || [],
     gonio: assessment.gonio || [],
     tests: assessment.tests || {},
-    aiRes: assessment.aiRes || assessment.impressaoClinica || "",
+    aiRes: assessment.aiRes || "",
   });
 
   const basePayload = {
@@ -633,7 +634,11 @@ function mapLogFromDB(row) {
   // Campos neurológicos são persistidos em `extra_data` (coluna JSONB) pelo
   // `useClinicalEnhancer`/`saveLog`. Ao ler de volta do Supabase, re-elevamos
   // para o nível superior para que histórico/relatório exibam TUDO preenchido.
-  const extra = row.extra_data && typeof row.extra_data === "object" ? row.extra_data : {};
+  let rawExtra = row.extra_data;
+  if (typeof rawExtra === "string") {
+    try { rawExtra = JSON.parse(rawExtra); } catch { rawExtra = {}; }
+  }
+  const extra = rawExtra && typeof rawExtra === "object" ? rawExtra : {};
   return {
     id: row.id,
     patientId: row.patient_id,
@@ -664,11 +669,22 @@ function mapLogFromDB(row) {
     queixaDia: extra.queixaDia ?? null,
     fadigaCentral: Array.isArray(extra.fadigaCentral) ? extra.fadigaCentral : [],
     masSession: extra.masSession && typeof extra.masSession === "object" ? extra.masSession : null,
+    structuredDetails: extra.structuredDetails && typeof extra.structuredDetails === "object" ? extra.structuredDetails : {},
+    guidedChecklist: Array.isArray(extra.guidedChecklist) ? extra.guidedChecklist : [],
+    phaseWorked: extra.phaseWorked || "",
+    photos: extra.photos && typeof extra.photos === "object" ? extra.photos : {},
     isLocked: row.is_locked ?? true,
   };
 }
 
 function mapLogToDB(l, userId) {
+  const extraData = {
+    ...(l.extraData && typeof l.extraData === "object" ? l.extraData : {}),
+    ...(l.structuredDetails && Object.keys(l.structuredDetails).length > 0 ? { structuredDetails: l.structuredDetails } : {}),
+    ...(Array.isArray(l.guidedChecklist) && l.guidedChecklist.length > 0 ? { guidedChecklist: l.guidedChecklist } : {}),
+    ...(l.phaseWorked ? { phaseWorked: l.phaseWorked } : {}),
+    ...(l.photos && Object.keys(l.photos).length > 0 ? { photos: l.photos } : {}),
+  };
   return {
     user_id: userId,
     patient_id: Number(l.patientId),
@@ -688,6 +704,7 @@ function mapLogToDB(l, userId) {
     glucose: l.glucose || null,
     heart_rate: l.heartRate || null,
     is_express_vital: l.isExpressVital || false,
+    ...(Object.keys(extraData).length > 0 ? { extra_data: extraData } : {}),
   };
 }
 
@@ -1080,13 +1097,25 @@ async function fetchAllWithFieldFallback(client, table, extFields, baseFields, u
         .range(from, to)
     );
   } catch (err) {
-    if (!isMissingColumnError(err)) throw err;
+    if (isMissingColumnError(err)) {
+      try {
+        return await fetchAllPages((from, to) =>
+          client
+            .from(table)
+            .select(baseFields)
+            .eq("user_id", userId)
+            .order(orderCol, { ascending: false })
+            .range(from, to)
+        );
+      } catch {
+        // Fallback final sem depender de lista fixa de colunas
+      }
+    }
     return await fetchAllPages((from, to) =>
       client
         .from(table)
-        .select(baseFields)
+        .select("*")
         .eq("user_id", userId)
-        .order(orderCol, { ascending: false })
         .range(from, to)
     );
   }

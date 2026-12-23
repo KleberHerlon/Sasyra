@@ -1,6 +1,6 @@
 import { groupCifByDomain } from "../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site.js";
-import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, isEnglishLang, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer.js";
+import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, isEnglishLang, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer.js";
 
 /**
  * Formata telefone brasileiro para link oficial `wa.me/` (apenas dígitos com DDI 55).
@@ -76,8 +76,28 @@ export function buildEvolutionWhatsAppText({
   if (log?.masSession && Object.values(log.masSession).some(v => v)) {
     lines.push(`*MAS (espasticidade):* ${Object.values(log.masSession).filter(v => v).reduce((a, b) => a + Number(b), 0)}`);
   }
-  if (log?.evolucao) lines.push(`*Evolução:* ${log.evolucao}`);
-  if (log?.metas) lines.push(`*Meta para próxima sessão:* ${log.metas}`);
+  if (log?.evolucao) lines.push(`*Evolução:* ${stripInternalAiMarkersFromClinicalOutput(log.evolucao)}`);
+  const sd = log?.structuredDetails || {};
+  const doseParts = [
+    sd.exercicio ? stripInternalAiMarkersFromClinicalOutput(sd.exercicio) : "",
+    sd.series ? `${sd.series} séries` : "",
+    sd.repeticoes ? `${sd.repeticoes} reps` : "",
+    sd.carga || "",
+    sd.tempo || "",
+    sd.borgRealizado ? `Borg ${sd.borgRealizado}` : (sd.borgAlvo ? `Borg ${sd.borgAlvo}` : ""),
+  ].filter(Boolean);
+  if (doseParts.length) lines.push(`*Dose realizada:* ${doseParts.join(" · ")}`);
+  if (sd.dorDurante !== undefined && sd.dorDurante !== null && String(sd.dorDurante).trim() !== "") {
+    lines.push(`*Dor durante a sessão:* ${stripInternalAiMarkersFromClinicalOutput(sd.dorDurante)}`);
+  }
+  if (sd.progressaoRegressao) lines.push(`*Progressão / Regressão:* ${stripInternalAiMarkersFromClinicalOutput(sd.progressaoRegressao)}`);
+  if (sd.adesaoDomiciliar) lines.push(`*Adesão domiciliar:* ${stripInternalAiMarkersFromClinicalOutput(sd.adesaoDomiciliar)}`);
+  if (sd.funcaoAvd) lines.push(`*Função / AVD / Trabalho:* ${stripInternalAiMarkersFromClinicalOutput(sd.funcaoAvd)}`);
+  if (sd.sono) lines.push(`*Sono:* ${stripInternalAiMarkersFromClinicalOutput(sd.sono)}`);
+  if (sd.educacaoIntercorrencias) lines.push(`*Orientações e Intercorrências:* ${stripInternalAiMarkersFromClinicalOutput(sd.educacaoIntercorrencias)}`);
+  if (sd.proximosPassos) lines.push(`*Próximos passos e Critérios:* ${stripInternalAiMarkersFromClinicalOutput(sd.proximosPassos)}`);
+  if (sd.proximaReavaliacao) lines.push(`*Próxima reavaliação:* ${stripInternalAiMarkersFromClinicalOutput(sd.proximaReavaliacao)}`);
+  if (log?.metas) lines.push(`*Meta para próxima sessão:* ${stripInternalAiMarkersFromClinicalOutput(log.metas)}`);
   lines.push("");
   lines.push(`*Profissional:* ${profName}${profCrefito}`);
   if (recordedLabel) lines.push(`_Registro eletrônico em ${recordedLabel}_`);
@@ -166,11 +186,11 @@ ${mrcs.length ? `<h2>Força Muscular (MRC)</h2><p>${escapeHtml(mrcs.map(m => `${
 
 ${scalesHtml ? `<h2>Escalas Aplicadas na Sessão</h2><table><thead><tr><th>Escala</th><th>Pontuação</th><th>Interpretação</th></tr></thead><tbody>${scalesHtml}</tbody></table>` : ""}
 
-${log?.evolucao ? `<h2>Evolução Clínica</h2><p>${escapeHtml(log.evolucao)}</p>` : ""}
+${log?.evolucao ? `<h2>Evolução Clínica</h2><p>${escapeHtml(stripInternalAiMarkersFromClinicalOutput(log.evolucao))}</p>` : ""}
 
 ${retifHtml ? `<h2>Retificações / Adendos</h2>${retifHtml}` : ""}
 
-${log?.metas ? `<h2>Meta para Próxima Sessão</h2><p>${escapeHtml(log.metas)}</p>` : ""}
+${log?.metas ? `<h2>Meta para Próxima Sessão</h2><p>${escapeHtml(stripInternalAiMarkersFromClinicalOutput(log.metas))}</p>` : ""}
 
 <div class="footer">
   <strong>${escapeHtml(profName)}</strong>${escapeHtml(profCrefito)} · SASYRA — Sistema de Assistência e Análise em Saúde<br/>
@@ -265,12 +285,7 @@ export function buildReportWhatsAppText({
       : ["Procedimentos", "Resposta", "Evolução", "Meta próxima sessão"];
     const lastRows = buildSessionFieldRows(last, language, resolvedGcs).filter(([k]) => !excluded.includes(k));
     for (const [k, v] of lastRows) lines.push(`*${k}:* ${safeText(v)}`);
-    if (last.evolucao) lines.push(`*${en ? "Progress" : "Evolução"}:* ${sanitizeGlasgowInText(last.evolucao, resolvedGcs).slice(0, 220)}`);
-  }
-
-  const cleanAi = sanitizeGlasgowInText(sanitizeAiForReport(aiRes), resolvedGcs);
-  if (cleanAi) {
-    lines.push("", `_${en ? AI_CLINICAL_DISCLAIMER_EN : AI_CLINICAL_DISCLAIMER_PT}_`);
+    if (last.evolucao) lines.push(`*${en ? "Progress" : "Evolução"}:* ${stripInternalAiMarkersFromClinicalOutput(sanitizeGlasgowInText(last.evolucao, resolvedGcs)).slice(0, 220)}`);
   }
 
   lines.push(

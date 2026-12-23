@@ -40,8 +40,15 @@ applyTheme(getInitialTheme())
 // PWA — registra service worker, força atualização imediata e gerencia install prompt
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
+    const hadController = Boolean(navigator.serviceWorker.controller)
+    let refreshing = false
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return
+      refreshing = true
+      window.location.reload()
+    })
     navigator.serviceWorker
-      .register(import.meta.env.BASE_URL + 'sw.js')
+      .register(import.meta.env.BASE_URL + 'sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         reg.update().catch(() => {})
       })

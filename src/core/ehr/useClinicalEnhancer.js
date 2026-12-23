@@ -219,11 +219,72 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
             toleranciaOrtostatica: log.toleranciaOrtostatica || null,
             fadigaCentral: log.fadigaCentral || [],
             masSession: log.masSession || null,
+            structuredDetails: log.structuredDetails || null,
+            guidedChecklist: Array.isArray(log.guidedChecklist) ? log.guidedChecklist : null,
+            phaseWorked: log.phaseWorked || null,
+            photos: log.photos || null,
           },
         }).catch(() => {});
       }
     }
     return log;
+  }, [commitField, studentId, canonicalModule]);
+
+  const updateLog = useCallback((logId, updates = {}) => {
+    try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return null; }
+    const savedAuth = readStoredUser() || {};
+    const existing = (recordRef.current?.logs || []).find((l) => l.id === logId);
+    if (!existing) return null;
+    const nowIso = new Date().toISOString();
+    const auditEntry = {
+      action: "edited",
+      at: nowIso,
+      by: savedAuth?.nome || "Fisioterapeuta",
+      crefito: savedAuth?.crefito || "",
+    };
+    const merged = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      moduleId: existing.moduleId || canonicalModule,
+      recordedAt: existing.recordedAt || nowIso,
+      recordedBy: existing.recordedBy || { nome: savedAuth?.nome || "Fisioterapeuta", crefito: savedAuth?.crefito || "" },
+      updatedAt: nowIso,
+      auditTrail: [...(Array.isArray(existing.auditTrail) ? existing.auditTrail : []).slice(-19), auditEntry],
+    };
+    const contentHash = computeClinicalRecordHash({
+      patientId: studentId,
+      moduleId: canonicalModule,
+      data: merged.data || merged.date,
+      eva: merged.eva ?? null,
+      procedimentos: merged.procedimentos || [],
+      resposta: merged.resposta || "",
+      evolucao: merged.evolucao || "",
+      metas: merged.metas || "",
+      recordedAt: merged.recordedAt,
+      recordedBy: merged.recordedBy,
+    });
+    const updatedLog = { ...merged, contentHash };
+    commitField("logs", (prev) => (Array.isArray(prev) ? prev.map((l) => (l.id === logId ? updatedLog : l)) : [updatedLog]));
+    if (studentId && savedAuth?.id) {
+      saveLog(savedAuth.id, {
+        ...updatedLog,
+        patientId: studentId,
+        moduleId: canonicalModule,
+        extraData: {
+          fadiga: updatedLog.fadiga ?? null,
+          tonusHoje: updatedLog.tonusHoje || null,
+          toleranciaOrtostatica: updatedLog.toleranciaOrtostatica || null,
+          fadigaCentral: updatedLog.fadigaCentral || [],
+          masSession: updatedLog.masSession || null,
+          structuredDetails: updatedLog.structuredDetails || null,
+          guidedChecklist: Array.isArray(updatedLog.guidedChecklist) ? updatedLog.guidedChecklist : null,
+          phaseWorked: updatedLog.phaseWorked || null,
+          photos: updatedLog.photos || null,
+        },
+      }).catch(() => {});
+    }
+    return updatedLog;
   }, [commitField, studentId, canonicalModule]);
 
   return {
@@ -233,6 +294,7 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
     logs: record.logs || [],
     setLogs,
     addLog,
+    updateLog,
     redFlags: record.redFlags || [],
     setRedFlags,
   };
