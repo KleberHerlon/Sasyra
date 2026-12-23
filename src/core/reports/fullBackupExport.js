@@ -426,8 +426,7 @@ export function buildCompleteDossierHTML(bundle = collectAllClinicalRecords()) {
 
         const aiTexts = dedupeByKey(
           [
-            ...cloudAi.map((ai) => stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(ai.responseText || ""))),
-            ...orthoAssessments.map((a) => stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(a?.aiRes || a?.impressaoClinica || ""))),
+            ...orthoAssessments.map((a) => stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(a?.impressaoClinica || ""))),
           ].filter(Boolean),
           (txt) => txt.slice(0, 120)
         );
@@ -540,7 +539,7 @@ export function buildCompleteBackupTXT(bundle) {
       if (a.evaMov != null || a.evaRep != null) lines.push(`    EVA: Mov ${a.evaMov ?? "—"}/10 | Rep ${a.evaRep ?? "—"}/10`);
       if (a.hda) lines.push(`    HDA: ${String(a.hda).replace(/\n+/g, " ")}`);
       if (a.diagnosticoCinesio) lines.push(`    Diagnóstico: ${a.diagnosticoCinesio}`);
-      const cleanPlan = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(String(a.impressaoClinica || a.aiRes || ""))).replace(/\s+/g, " ").trim();
+      const cleanPlan = stripInternalAiMarkersFromClinicalOutput(sanitizeAiForReport(String(a.impressaoClinica || ""))).replace(/\s+/g, " ").trim();
       if (cleanPlan) lines.push(`    Conduta e Plano de Tratamento: ${cleanPlan}`);
       if (a.photos?.consentSigned && a.photos?.includeInReport !== false && (a.photos.beforeDataUrl || a.photos.afterDataUrl)) {
         lines.push("    Fotos clínicas: Anexadas com consentimento assinado.");

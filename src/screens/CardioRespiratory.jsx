@@ -4,7 +4,9 @@ import { formatDateBR, formatDecimalBR, formatScaleScore, isEnglishLang, todayBR
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { deduplicatePatientsForDisplay } from "../data/moduleAssignment";
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
+import { readSavedAIAnalysis } from "../core/ai/aiService";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
+import BorgSelect from "../components/BorgSelect";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
 import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import CifAndHonorarios from "../components/CifAndHonorarios";
@@ -689,7 +691,12 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <div style={{ width:40, height:40, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.red, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2 }}>{p.nome}</div>
+                  <div style={{ fontWeight:700, fontSize:14, color:C.text, marginBottom:2, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                    <span>{p.nome}</span>
+                    {Boolean(readSavedAIAnalysis("cardioRespiratoria", p.id || p.nome, "cardio")) && (
+                      <span title="Avaliação com IA gerada" aria-label="Avaliação com IA gerada" style={{ display:"inline-flex", alignItems:"center", fontSize:10, fontWeight:700, color:"#0F766E", background:"rgba(15, 118, 110, 0.1)", border:"1px solid rgba(15, 118, 110, 0.28)", borderRadius:999, padding:"1px 7px", letterSpacing:"0.03em" }}>IA</span>
+                    )}
+                  </div>
                   {p.telefone && (
                     <div style={{ fontSize:11, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap" }}>
                       <span>{p.telefone}</span>
@@ -941,7 +948,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               </div>
               <div style={{ marginBottom:14 }}>
                 <span style={lbl()}>Borg (CR10) — Dispneia / Esforço percebido</span>
-                <NumericField label="Borg (0-10)" value={borg} onChange={setBorg} min={0} max={10} step={0.5} unit="" />
+                <BorgSelect label="Borg (CR10)" value={borg} onChange={setBorg} />
               </div>
               <div>
                 <span style={lbl()}>mMRC — Dispneia (atividades diárias)</span>
@@ -961,7 +968,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 <div><span style={lbl()}>FC alvo (bpm)</span><input type="number" value={fcAlvo} onChange={e=>setFcAlvo(e.target.value)} style={inp()} min={30} max={220} placeholder="Ex: 110" /></div>
                 <div><span style={lbl()}>% FC reserva</span><input type="number" value={pctFcReserva} onChange={e=>setPctFcReserva(e.target.value)} style={inp()} min={0} max={100} placeholder="Ex: 60" /></div>
                 <div><span style={lbl()}>Borg alvo (CR10)</span>
-                  <SingleSelect options={[{value:"0",label:"0 — Nenhum"},{value:"0.5",label:"0.5 — Muito, muito leve"},{value:"1",label:"1 — Muito leve"},{value:"2",label:"2 — Leve"},{value:"3",label:"3 — Moderado"},{value:"4",label:"4 — Pouco intenso"},{value:"5",label:"5-6 — Intenso"},{value:"7",label:"7-9 — Muito intenso"},{value:"10",label:"10 — Máximo"}]} value={borgAlvo} onChange={setBorgAlvo} activeColor={C.green} /></div>
+                  <BorgSelect label="Borg alvo (CR10)" value={borgAlvo} onChange={setBorgAlvo} placeholder="Selecionar Borg alvo…" /></div>
               </Row>
               <Row cols={isMobile?"1fr":"1fr 1fr 1fr 1fr"} gap="8px 14px" style={{marginTop:8}}>
                 <div><span style={lbl()}>Tipo de exercício</span><SingleSelect options={["Aeróbio contínuo","Aeróbio intervalado","Resistido","Combinado (aeróbio + resistido)","Inspiratório (IMT)","Funcional"]} value={tipoExercicio} onChange={setTipoExercicio} activeColor={C.green} /></div>

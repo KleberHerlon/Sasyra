@@ -157,7 +157,7 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
   const setLogs = useCallback((updater) => commitField("logs", updater), [commitField]);
   const setRedFlags = useCallback((updater) => commitField("redFlags", updater), [commitField]);
 
-  const addLog = useCallback((entry) => {
+  const addLog = useCallback(async (entry) => {
     try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return null; }
     const nowIso = new Date().toISOString();
     const localDate = todayBR();
@@ -194,22 +194,9 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
     });
     const log = { ...logBase, contentHash };
 
-    commitField("logs", prev => [log, ...(Array.isArray(prev) ? prev : [])]);
-    if (studentId) {
-      appendCentralEvent(studentId, {
-        moduleId: canonicalModule,
-        type: "session",
-        occurredAt: log.data || log.date || nowIso,
-        summary: log.evolucao || log.resposta || `Sessão (${canonicalModule})`,
-        data: {
-          eva: log.eva ?? null,
-          procedimentos: log.procedimentos || [],
-          metas: log.metas || "",
-          contentHash,
-        },
-      });
-      if (savedAuth?.id) {
-        saveLog(savedAuth.id, {
+    if (studentId && savedAuth?.id) {
+      try {
+        await saveLog(savedAuth.id, {
           ...log,
           patientId: studentId,
           moduleId: canonicalModule,
@@ -224,13 +211,31 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
             phaseWorked: log.phaseWorked || null,
             photos: log.photos || null,
           },
-        }).catch(() => {});
+        });
+      } catch (err) {
+        console.error("[useClinicalEnhancer.addLog] Falha ao sincronizar:", err?.message || err);
+        return null;
       }
+    }
+    commitField("logs", prev => [log, ...(Array.isArray(prev) ? prev : [])]);
+    if (studentId) {
+      appendCentralEvent(studentId, {
+        moduleId: canonicalModule,
+        type: "session",
+        occurredAt: log.data || log.date || nowIso,
+        summary: log.evolucao || log.resposta || `Sessão (${canonicalModule})`,
+        data: {
+          eva: log.eva ?? null,
+          procedimentos: log.procedimentos || [],
+          metas: log.metas || "",
+          contentHash,
+        },
+      });
     }
     return log;
   }, [commitField, studentId, canonicalModule]);
 
-  const updateLog = useCallback((logId, updates = {}) => {
+  const updateLog = useCallback(async (logId, updates = {}) => {
     try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return null; }
     const savedAuth = readStoredUser() || {};
     const existing = (recordRef.current?.logs || []).find((l) => l.id === logId);
@@ -263,27 +268,33 @@ export function useClinicalEnhancer(moduleKey, studentId, legacyStorageKey) {
       metas: merged.metas || "",
       recordedAt: merged.recordedAt,
       recordedBy: merged.recordedBy,
+      updatedAt: nowIso,
     });
     const updatedLog = { ...merged, contentHash };
-    commitField("logs", (prev) => (Array.isArray(prev) ? prev.map((l) => (l.id === logId ? updatedLog : l)) : [updatedLog]));
     if (studentId && savedAuth?.id) {
-      saveLog(savedAuth.id, {
-        ...updatedLog,
-        patientId: studentId,
-        moduleId: canonicalModule,
-        extraData: {
-          fadiga: updatedLog.fadiga ?? null,
-          tonusHoje: updatedLog.tonusHoje || null,
-          toleranciaOrtostatica: updatedLog.toleranciaOrtostatica || null,
-          fadigaCentral: updatedLog.fadigaCentral || [],
-          masSession: updatedLog.masSession || null,
-          structuredDetails: updatedLog.structuredDetails || null,
-          guidedChecklist: Array.isArray(updatedLog.guidedChecklist) ? updatedLog.guidedChecklist : null,
-          phaseWorked: updatedLog.phaseWorked || null,
-          photos: updatedLog.photos || null,
-        },
-      }).catch(() => {});
+      try {
+        await saveLog(savedAuth.id, {
+          ...updatedLog,
+          patientId: studentId,
+          moduleId: canonicalModule,
+          extraData: {
+            fadiga: updatedLog.fadiga ?? null,
+            tonusHoje: updatedLog.tonusHoje || null,
+            toleranciaOrtostatica: updatedLog.toleranciaOrtostatica || null,
+            fadigaCentral: updatedLog.fadigaCentral || [],
+            masSession: updatedLog.masSession || null,
+            structuredDetails: updatedLog.structuredDetails || null,
+            guidedChecklist: Array.isArray(updatedLog.guidedChecklist) ? updatedLog.guidedChecklist : null,
+            phaseWorked: updatedLog.phaseWorked || null,
+            photos: updatedLog.photos || null,
+          },
+        });
+      } catch (err) {
+        console.error("[useClinicalEnhancer.updateLog] Falha ao sincronizar edição:", err?.message || err);
+        return null;
+      }
     }
+    commitField("logs", (prev) => (Array.isArray(prev) ? prev.map((l) => (l.id === logId ? updatedLog : l)) : [updatedLog]));
     return updatedLog;
   }, [commitField, studentId, canonicalModule]);
 

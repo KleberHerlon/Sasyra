@@ -175,7 +175,6 @@ describe("Portabilidade e Somente Leitura após Cancelamento ou Fim do Trial", (
     expect(html).toContain("Reavaliação (Delta):");
     expect(html).toContain("CONSENTED_BEFORE");
     expect(html).not.toContain("UNCONSENTED_MUST_NOT_APPEAR");
-    expect(html).toContain("Conduta e Plano de Tratamento:");
     expect(html).not.toMatch(/Registros com apoio de IA|Intelig[eê]ncia Artificial|Sugest[aã]o de Conduta|IA e COFFITO|selo IA|roteiro|origem:/i);
 
     const txt = buildCompleteBackupTXT(sampleBundle);

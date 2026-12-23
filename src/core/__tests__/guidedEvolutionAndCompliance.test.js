@@ -268,7 +268,8 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     const waEvo = buildEvolutionWhatsAppText({ log: dirtyLog, patientName: "Paciente Teste", moduleLabel: "Fisioterapia Ortopédica" });
     const printEvo = buildEvolutionReportHtml({ log: dirtyLog, patientName: "Paciente Teste", moduleLabel: "Fisioterapia Ortopédica", professional: { nome: "Dr. Teste" } });
 
-    expect(reportHtml).toContain("Conduta e Plano de Tratamento");
+    expect(reportHtml).not.toContain("Raciocínio Clínico e Conduta");
+    expect(reportHtml).not.toContain("Conduta e Plano de Tratamento");
     for (const output of [rowsText, reportHtml, finalClinicalCardHtml, waReport, waEvo, printEvo]) {
       expect(output).not.toMatch(/Sugest[aã]o\s+de\s+Conduta|Suggested\s+Conduct|sugest[aã]o\s+da\s+IA|plano\s+da\s+IA|selo\s*IA|item\s+sugerido\s+pela\s+IA|origem\s*:|Apoio\s+IA|AI\s+Support|Intelig[eê]ncia\s+Artificial|Artificial\s+Intelligence|\[IA\]/i);
     }
@@ -397,5 +398,59 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(svcSrc).toContain("Verificação idempotente: se o INSERT persistiu");
     expect(svcSrc).toContain('.eq("content_hash", contentHash)');
     expect(svcSrc).toContain("extra_data: { ...(log.extraData || {}), ...(baseDb.extra_data || {}) }");
+  });
+
+  it("8) v37: relatório final sem Raciocínio Clínico/IA, critérios sem '.,', red flags reais, carga '1 kg' preservada e Borg CR10", async () => {
+    const { buildModuleReportHTML } = await import("../reports/reportSanitizer.js");
+    const { buildReportWhatsAppText } = await import("../../utils/whatsappShare.js");
+    const { buildDosePatchFromItem } = await import("../evolution/panelMapping.js");
+    const { BORG_CR10_OPTIONS, getBorgOption, normalizeBorgValue } = await import("../../components/BorgSelect.jsx");
+
+    // 1) Relatório HTML/PDF e WhatsApp nunca incluem "Raciocínio Clínico e Conduta" nem termos de IA mesmo quando aiRes é passado
+    const html = buildModuleReportHTML({
+      patient: { nome: "Ana R." },
+      moduleLabel: "Fisioterapia Ortopédica",
+      clinicalData: { queixa: "Dor no ombro direito" },
+      pain: { evaMov: 6, evaRep: 2, localDor: ["Ombro D"] },
+      logs: [{ data: "2026-12-23", eva: 4, evolucao: "Evolução clínica neutra.", structuredDetails: { exercicio: "Rotação externa", carga: "1 kg" } }],
+      aiRes: "# Conduta e plano de tratamento\nSugestão de IA com roteiro e origem.",
+      language: "pt-BR",
+    });
+    expect(html).not.toContain("Raciocínio Clínico e Conduta");
+    expect(html).not.toContain("Clinical Reasoning & Care Plan");
+    expect(html).not.toMatch(/\b(IA|Intelig[êe]ncia Artificial|sugest[ãa]o|roteiro|origem)\b/i);
+    expect(html).toContain("1 kg");
+
+    const wa = buildReportWhatsAppText({
+      patientName: "Ana R.",
+      moduleLabel: "Fisioterapia Ortopédica",
+      clinicalData: { queixa: "Dor no ombro direito" },
+      pain: { evaMov: 6, evaRep: 2, localDor: ["Ombro D"] },
+      logs: [{ data: "2026-12-23", eva: 4, evolucao: "Boa tolerância.", structuredDetails: { exercicio: "Rotação externa", carga: "1 kg" } }],
+      aiRes: "Raciocínio Clínico e Conduta com IA",
+      language: "pt-BR",
+    });
+    expect(wa).not.toContain("Raciocínio Clínico");
+    expect(wa).not.toMatch(/\b(IA|Intelig[êe]ncia Artificial|sugest[ãa]o|roteiro|origem)\b/i);
+
+    // 2) Critérios sem ".," e Red Flags filtradas
+    const plan = extractStructuredPlanFromAiText(
+      "# Alertas de segurança\n- Esta análise apoia o raciocínio clínico e não substitui avaliação.\n- Perda súbita de força ou febre local\n# Conduta e plano de tratamento\n- Critério de avanço: EVA <= 3.\n- Critério de avanço: ADM >= 140°.\n- Critério de alta: DASH < 15."
+    );
+    expect(plan.redFlags).toEqual(["Perda súbita de força ou febre local"]);
+    const sd = buildDosePatchFromItem({ name: "Rotação externa", load: "1 kg" }, {}, plan);
+    expect(sd.carga).toBe("1 kg");
+    expect(sd.criteriosAvancoAltaEncaminhamento).not.toContain(".,");
+    expect(sd.criteriosAvancoAltaEncaminhamento).toContain("EVA <= 3");
+    expect(sd.criteriosAvancoAltaEncaminhamento).toContain("ADM >= 140°");
+    expect(sd.redFlagsItemizados).toBe("Perda súbita de força ou febre local");
+
+    // 3) Borg CR10 colorido (0, 0.5, 1..10)
+    expect(BORG_CR10_OPTIONS.map((o) => o.value)).toEqual(["0", "0.5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+    expect(normalizeBorgValue("Borg 4/10")).toBe("4");
+    expect(getBorgOption("0")?.color).toBe("#16A34A");
+    expect(getBorgOption("3")?.color).toBe("#CA8A04");
+    expect(getBorgOption("5")?.color).toBe("#EA580C");
+    expect(getBorgOption("9")?.color).toBe("#B91C1C");
   });
 });

@@ -188,14 +188,26 @@ export function buildDosePatchFromItem(item, currentStructured = {}, plan = null
     if (!sd.borgRealizado && item.realizedIntensity) sd.borgRealizado = String(item.realizedIntensity);
   }
   if (plan) {
+    const normalizeList = (val) =>
+      (Array.isArray(val) ? val : [val])
+        .flatMap((v) => String(v || "").split(/\s*[•\n]\s*|\.(?=\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/))
+        .map((s) => s.replace(/^[\s.,;•-]+|[\s.,;]+$/g, "").trim())
+        .filter((s) => s.length > 2);
     if (!sd.faseAtual && plan.currentPhase) sd.faseAtual = plan.currentPhase;
     const freqDur = [plan.sessionFrequency, plan.sessionDuration].filter(Boolean).join(" · ");
     if (!sd.frequenciaDuracaoPresenca && freqDur) sd.frequenciaDuracaoPresenca = `${freqDur} · Presente`;
-    if (!sd.programaDomiciliarDetalhado && plan.homeGuidelines) sd.programaDomiciliarDetalhado = plan.homeGuidelines;
-    const criteria = [plan.progressionCriteria, plan.dischargeCriteria, plan.referralCriteria].filter(Boolean).join(" | ");
+    const homeRaw = plan.homeGuidelines || (Array.isArray(plan.homeGuidance) ? normalizeList(plan.homeGuidance).join(" · ") : "");
+    if (!sd.programaDomiciliarDetalhado && homeRaw) sd.programaDomiciliarDetalhado = homeRaw;
+    const criteriaItems = Array.from(new Set([
+      ...normalizeList(plan.progressionCriteria),
+      ...normalizeList(plan.dischargeCriteria),
+      ...normalizeList(plan.referralCriteria),
+    ]));
+    const criteria = criteriaItems.join(" · ");
     if (!sd.criteriosAvancoAltaEncaminhamento && criteria) sd.criteriosAvancoAltaEncaminhamento = criteria;
     if (!sd.redFlagsItemizados && Array.isArray(plan.redFlags) && plan.redFlags.length > 0) {
-      sd.redFlagsItemizados = plan.redFlags.join("; ");
+      const cleanFlags = Array.from(new Set(normalizeList(plan.redFlags)));
+      if (cleanFlags.length > 0) sd.redFlagsItemizados = cleanFlags.join(" · ");
     }
   }
   return sd;

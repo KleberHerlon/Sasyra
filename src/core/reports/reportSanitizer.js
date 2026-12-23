@@ -1155,7 +1155,6 @@ ${(photos?.includeInReport && photos?.consentSigned && ((photos.beforePhotos?.le
     </div>
   </div>
 </div>` : ""}
-${validAiHtml ? `<div class="report-block"><h2>${en ? "Clinical Reasoning & Care Plan" : "Raciocínio Clínico e Conduta"}</h2><div class="ai-editorial">${validAiHtml}</div></div>` : ""}
 <hr/><p class="report-block" style="text-align:center;color:#64748b;font-size:11px">
 <strong>${escapeHtml(profName)}</strong>${profCrefito} · ${en ? `SASYRA — Health Assistance and Analysis in ${escapeHtml(safeText(moduleLabel, "Health"))}` : `SASYRA — Sistema de Assistência e Análise em ${escapeHtml(safeText(moduleLabel, "Saúde"))}`}<br/>
 ${en ? "Generated on" : "Documento gerado em"} ${escapeHtml(generatedAt.toLocaleString(locale))}

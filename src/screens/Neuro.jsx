@@ -12,6 +12,7 @@ import { detectCaraterDorChips } from "../utils/clinicalDetection.js";
 import { computeClinicalRecordHash } from "../utils/integrityHash";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { formatDateBR, formatScaleScore, isEnglishLang, sanitizeGlasgowInText, todayBR } from "../core/reports/reportSanitizer";
+import { readSavedAIAnalysis } from "../core/ai/aiService";
 import { CIF } from "../data/cif.js";
 import { generateNeuroCIF, groupCifByDomain } from "../data/cifEngine.js";
 import ScaleSelector from "../components/ScaleSelector";
@@ -1275,7 +1276,12 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 style={{flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer", textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, transition:"all 0.12s"}}>
                 <div style={{width:40,height:40,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:800,color:C.purple,flexShrink:0}}>{p.nome[0]?.toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
-                  <div style={{fontWeight:700,fontSize:14,color:C.text,marginBottom:2}}>{p.nome}</div>
+                  <div style={{fontWeight:700,fontSize:14,color:C.text,marginBottom:2,display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                    <span>{p.nome}</span>
+                    {Boolean(readSavedAIAnalysis("neurologica", p.id || p.nome, "neuro")) && (
+                      <span title="Avaliação com IA gerada" aria-label="Avaliação com IA gerada" style={{display:"inline-flex",alignItems:"center",fontSize:10,fontWeight:700,color:"#0F766E",background:"rgba(15, 118, 110, 0.1)",border:"1px solid rgba(15, 118, 110, 0.28)",borderRadius:999,padding:"1px 7px",letterSpacing:"0.03em"}}>IA</span>
+                    )}
+                  </div>
                   {p.telefone && <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}><span>{p.telefone}</span></div>}
                 </div>
                 <span style={{color:C.purple,fontSize:16}}>→</span>
