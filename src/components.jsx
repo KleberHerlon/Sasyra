@@ -629,8 +629,28 @@ export const CREFITO_REGIOES = {
   "Norte":                  { consulta: 140, sessao: 130, avaliacao: 210, relatorio: 95  },
 };
 
-export function HonorariosCard({ convenio, regiao, sessoesAuth }) {
-  const [custom, setCustom] = useState({ avaliacao: null, sessao: null, consulta: null, relatorio: null });
+export function HonorariosCard({ convenio, regiao, sessoesAuth, patientId = null }) {
+  const [custom, setCustom] = useState(() => {
+    let savedSessao = null;
+    if (patientId != null && typeof localStorage !== "undefined") {
+      try {
+        const map = JSON.parse(localStorage.getItem("sasyra_valores_paciente") || "{}");
+        if (map[patientId] != null) savedSessao = Number(map[patientId]);
+      } catch { /* ignore */ }
+    }
+    return { avaliacao: null, sessao: savedSessao, consulta: null, relatorio: null };
+  });
+  const updateSessionPrice = (v) => {
+    setCustom((c) => ({ ...c, sessao: v }));
+    if (patientId != null && typeof localStorage !== "undefined") {
+      try {
+        const map = JSON.parse(localStorage.getItem("sasyra_valores_paciente") || "{}");
+        if (v == null || v === "") delete map[patientId];
+        else map[patientId] = Number(v);
+        localStorage.setItem("sasyra_valores_paciente", JSON.stringify(map));
+      } catch { /* ignore */ }
+    }
+  };
   if (convenio !== "Particular") return null;
   const tabela = CREFITO_REGIOES[regiao] || CREFITO_REGIOES["Centro-Oeste"];
   const sessoes = parseInt(sessoesAuth) || 10;
@@ -646,16 +666,16 @@ export function HonorariosCard({ convenio, regiao, sessoesAuth }) {
   return (
     <div style={{ background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:12, padding:"16px 18px", marginTop:12 }}>
       <div style={{ fontSize:10, fontWeight:700, color:C.purple, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12, display:"flex", alignItems:"center", gap:6 }}><Wallet size={13} strokeWidth={1.75} /> HONORÁRIOS CREFITO — REFERÊNCIA PARA ATENDIMENTO PARTICULAR</div>
-      <div style={{ fontSize:10, color:C.textMuted, marginBottom:10 }}>Baseado na Tabela de Honorários do COFFITO (Res. 424/2013) e reajustes regionais. Valores em R$ (referência 2024).</div>
+      <div style={{ fontSize:10, color:C.textMuted, marginBottom:10 }}>Baseado na Tabela de Honorários do COFFITO (Res. 424/2013) e reajustes regionais. O valor por sessão fica sincronizado com Financeiro &gt; Pacientes.</div>
       <div style={{ background:C.card, borderRadius:8, padding:"10px 14px", border:`1px solid ${C.purple}30`, marginBottom:10 }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <span style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase" }}>Valor por sessão</span>
-          <span style={{ fontSize:18, fontWeight:900, color:C.purple }}>R$ {eff.sessao.toFixed(2)}</span>
+          <span style={{ fontSize:18, fontWeight:900, color:C.purple }}>R$ {eff.sessao.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:8, marginBottom:10 }}>
         <MoneyCell label="Avaliação / Triagem" suggested={tabela.avaliacao} value={custom.avaliacao} onChange={(v)=>setCustom(c=>({...c, avaliacao:v}))} btnStyle={btnStyle}/>
-        <MoneyCell label="Sessão de Fisioterapia" suggested={tabela.sessao} value={custom.sessao} onChange={(v)=>setCustom(c=>({...c, sessao:v}))} btnStyle={btnStyle}/>
+        <MoneyCell label="Sessão de Fisioterapia" suggested={tabela.sessao} value={custom.sessao} onChange={updateSessionPrice} btnStyle={btnStyle}/>
         <MoneyCell label="Consulta de Retorno" suggested={tabela.consulta} value={custom.consulta} onChange={(v)=>setCustom(c=>({...c, consulta:v}))} btnStyle={btnStyle}/>
         <MoneyCell label="Relatório / Laudo" suggested={tabela.relatorio} value={custom.relatorio} onChange={(v)=>setCustom(c=>({...c, relatorio:v}))} btnStyle={btnStyle}/>
       </div>

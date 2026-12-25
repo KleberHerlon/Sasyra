@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { OnboardingDica } from "../components";
 import { assertTrialWritable, notifyTrialReadOnlyBlocked } from "../core/licensing/trialWriteGuard";
 import { formatDateBR } from "../core/reports/reportSanitizer";
+import { deduplicateLogsForDisplay } from "../core/evolution/logDedup";
 
 const C = {
   bg: "var(--bg)", surface: "var(--surface)", card: "var(--card)", cardAlt: "var(--cardAlt)",
@@ -120,11 +121,22 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
     try { const d = localStorage.getItem("sasyra_patients"); return d ? JSON.parse(d) : []; } catch { return []; }
   }, []);
 
-  const resolvePatient = (pid) => patients.find(pt => String(pt.id) === String(pid) || (pt.nome && pt.nome === pid));
-  const resolvePatientName = (pid) => resolvePatient(pid)?.nome || "Paciente sem nome";
+  const allAssessments = useMemo(() => {
+    try { const d = localStorage.getItem("sasyra_assessments"); return d ? JSON.parse(d) : []; } catch { return []; }
+  }, []);
+
+  const resolvePatient = (pid) => {
+    if (pid === null || pid === undefined || pid === "") return null;
+    const direct = patients.find(pt => String(pt.id) === String(pid) || (pt.nome && pt.nome === pid));
+    if (direct) return direct;
+    const fromAss = allAssessments.find(a => String(a?.patientId) === String(pid) && a?.patientName);
+    return fromAss ? { id: pid, nome: fromAss.patientName, convenio: fromAss.convenio || "" } : null;
+  };
+  const resolvePatientName = (pid, fallbackLog = null) =>
+    resolvePatient(pid)?.nome || fallbackLog?.patientName || fallbackLog?.pacienteNome || "Registro legado (sem paciente vinculado)";
 
   const allLogs = useMemo(() => {
-    try { const d = localStorage.getItem("sasyra_logs"); return d ? JSON.parse(d) : []; } catch { return []; }
+    try { const d = localStorage.getItem("sasyra_logs"); return deduplicateLogsForDisplay(d ? JSON.parse(d) : []); } catch { return []; }
   }, []);
 
   const logsInPeriod = useMemo(() => {
@@ -189,11 +201,12 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
   const patientSummary = useMemo(() => {
     const map = {};
     logsInPeriod.forEach(log => {
-      const pid = log.patientId;
-      if (!map[pid]) map[pid] = { patientId: pid, nome: "", convenio: "", sessions: 0, logIds: [], valorConvenio: null, dataPrevistaConvenio: null };
-      const p = resolvePatient(pid);
-      if (p) { map[pid].nome = p.nome; map[pid].convenio = p.convenio || ""; }
-      else map[pid].nome = resolvePatientName(pid);
+      const rawPid = log.patientId ?? log.patient_id;
+      const p = resolvePatient(rawPid);
+      const nome = p?.nome || log?.patientName || log?.pacienteNome || "";
+      if (!p && !nome) return;
+      const pid = rawPid != null && rawPid !== "" ? String(rawPid) : nome;
+      if (!map[pid]) map[pid] = { patientId: rawPid ?? pid, nome: nome || resolvePatientName(rawPid, log), convenio: p?.convenio || "", sessions: 0, logIds: [], valorConvenio: null, dataPrevistaConvenio: null };
       map[pid].sessions++;
       map[pid].logIds.push(log.id);
     });
@@ -267,10 +280,12 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
   const comissaoProfissionais = useMemo(() => {
     const map = {};
     logsInPeriod.forEach(l => {
-      const pid = l.patientId;
-      const p = resolvePatient(pid);
-      const nome = p?.nome || resolvePatientName(pid);
-      const valor = calcSessionValue(p?.convenio, pid);
+      const rawPid = l.patientId ?? l.patient_id;
+      const p = resolvePatient(rawPid);
+      const nome = p?.nome || l?.patientName || l?.pacienteNome || "";
+      if (!p && !nome) return;
+      const pid = rawPid != null && rawPid !== "" ? String(rawPid) : nome;
+      const valor = calcSessionValue(p?.convenio, rawPid ?? pid);
       const recebido = pagamentos[String(l.id)] ? valor : 0;
       if (!map[pid]) map[pid] = { nome, sessions: 0, total: 0, recebido: 0 };
       map[pid].sessions++;
@@ -278,7 +293,7 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
       map[pid].recebido += recebido;
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [logsInPeriod, pagamentos, patients, valoresPaciente]);
+  }, [logsInPeriod, pagamentos, patients, valoresPaciente, allAssessments]);
 
   const handleAddDespesa = () => {
     if (!editDespesa?.descricao?.trim() || !editDespesa?.valor) return;

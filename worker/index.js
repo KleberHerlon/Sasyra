@@ -744,8 +744,10 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
     }
 
     if (method === "POST" && path === "/api/billing/webhook") {
+      const startedAt = Date.now();
       const parsed = await readJsonBody(request);
       if (!parsed.ok || !parsed.body) {
+        console.error(JSON.stringify({ event: "billing_webhook_invalid_json", elapsedMs: Date.now() - startedAt }));
         return jsonResponse({ error: "Corpo JSON inválido." }, 400, corsHeaders);
       }
       try {
@@ -759,11 +761,57 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           supabaseClient: supabaseAdmin,
           config: getBillingConfig(env),
         });
+        const elapsedMs = Date.now() - startedAt;
+        if (result.warning) {
+          console.error(JSON.stringify({
+            event: "billing_webhook_warning",
+            provider: result.provider,
+            eventType: result.eventType,
+            externalEventId: result.externalEventId,
+            warning: result.warning,
+            elapsedMs,
+          }));
+        } else {
+          console.log(JSON.stringify({
+            event: result.duplicate ? "billing_webhook_duplicate" : "billing_webhook_processed",
+            provider: result.provider,
+            eventType: result.eventType,
+            externalEventId: result.externalEventId,
+            action: result.action,
+            elapsedMs,
+          }));
+        }
         return jsonResponse(result, result.status || 200, corsHeaders);
       } catch (err) {
-        console.error(JSON.stringify({ event: "billing_webhook_error", message: err?.message }));
+        console.error(JSON.stringify({ event: "billing_webhook_error", message: err?.message, elapsedMs: Date.now() - startedAt }));
         return jsonResponse({ error: err?.message || "Erro ao processar webhook de pagamento." }, 500, corsHeaders);
       }
+    }
+
+    if (method === "GET" && path === "/api/billing/webhook-health") {
+      const authHeader = request.headers.get("authorization");
+      const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "").trim() : "";
+      if (!token || !supabaseAdmin) {
+        return jsonResponse({ error: "Autenticação obrigatória." }, 401, corsHeaders);
+      }
+      const { data } = await supabaseAdmin.auth.getUser(token);
+      if (!data?.user) {
+        return jsonResponse({ error: "Sessão inválida." }, 401, corsHeaders);
+      }
+      const sinceIso = new Date(Date.now() - 7 * 86400000).toISOString();
+      const { data: recentEvents, error: evErr } = await supabaseAdmin
+        .from("billing_events")
+        .select("id, provider, event_type, external_event_id, processed_at")
+        .gte("processed_at", sinceIso)
+        .order("processed_at", { ascending: false })
+        .limit(50);
+      return jsonResponse({
+        ok: !evErr,
+        provider: getBillingConfig(env).provider,
+        mode: getBillingConfig(env).mode,
+        eventsLast7Days: Array.isArray(recentEvents) ? recentEvents.length : 0,
+        lastEventAt: recentEvents?.[0]?.processed_at || null,
+      }, 200, corsHeaders);
     }
 
     if (method === "GET" && path === "/api/modules/status") {
