@@ -508,5 +508,97 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(critRow?.[1]).toBe("Critérios de alta: EVA <= 2");
     expect(rfRow?.[1]).toBe("Red Flag: dor noturna progressiva");
     expect(rfRow?.[1]).not.toContain("_Red Flag_");
+
+    // 7) v41: deduplicação Z vs +00:00 e pares idênticos (Bruno 4 -> 2 sessões)
+    const brunoDedup = deduplicateLogsForDisplay([
+      { id: 1766500001000, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T15:00:00.123Z", eva: 6, evolucao: "Sessão 1", procedimentos: ["Cinesioterapia"] },
+      { id: 801, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T15:00:00.123+00:00", eva: 6, evolucao: "Sessão 1", procedimentos: ["Cinesioterapia"] },
+      { id: 1766500002000, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T16:00:00.000Z", eva: 4, evolucao: "Sessão 2", procedimentos: ["Terapia Manual"] },
+      { id: 802, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T16:05:00.000+00:00", eva: 4, evolucao: "Sessão 2", procedimentos: ["Terapia Manual"] },
+    ]);
+    expect(brunoDedup).toHaveLength(2);
+    expect(brunoDedup.map((l) => l.id)).toEqual([801, 802]);
+
+    // 8) v42: saveAssessment faz fallback seguro removendo coluna ausente no schema cache (PGRST204/42703)
+    const { saveAssessment } = await import("../../data/supabaseService");
+    const insertedPayloads = [];
+    const mockClient = {
+      from: (table) => {
+        if (table === "assessments") {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }) }) }),
+            insert: (payload) => {
+              insertedPayloads.push(payload);
+              return {
+                select: () => ({
+                  single: async () => {
+                    if ("supersedes_id" in payload) {
+                      return { data: null, error: { code: "PGRST204", message: "Could not find the 'supersedes_id' column of 'assessments' in the schema cache" } };
+                    }
+                    if ("recommended_scales" in payload) {
+                      return { data: null, error: { code: "PGRST204", message: "Could not find the 'recommended_scales' column of 'assessments' in the schema cache" } };
+                    }
+                    return {
+                      data: { id: 901, patient_id: payload.patient_id, data: payload.data, queixa: payload.queixa, created_at: "2026-12-25T15:00:00Z" },
+                      error: null,
+                    };
+                  },
+                }),
+              };
+            },
+          };
+        }
+        return {};
+      },
+    };
+    const saved = await saveAssessment("11111111-1111-1111-1111-111111111111", {
+      patientId: 42,
+      data: "2026-12-25",
+      queixa: "Dor lombar teste V42",
+    }, { client: mockClient });
+    expect(saved.id).toBe(901);
+    expect(saved.queixa).toBe("Dor lombar teste V42");
+    expect(insertedPayloads.length).toBe(3);
+    expect("recommended_scales" in insertedPayloads[2]).toBe(false);
+
+    // 9) v43: saveAssessment verifica existência em patients e limpa supersedes_id local se 23503
+    const fkAttempts = [];
+    const fkMockClient = {
+      from: (table) => {
+        if (table === "patients") {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: [{ id: 42 }], error: null }) }) }) }),
+          };
+        }
+        if (table === "assessments") {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }) }) }),
+            insert: (payload) => {
+              fkAttempts.push(payload);
+              return {
+                select: () => ({
+                  single: async () => {
+                    if (payload.supersedes_id != null) {
+                      return { data: null, error: { code: "23503", message: 'insert on table "assessments" violates foreign key constraint "assessments_supersedes_id_fkey"', details: "Key (supersedes_id)=(999) is not present in table \"assessments\"." } };
+                    }
+                    return { data: { id: 902, patient_id: payload.patient_id, data: payload.data, queixa: payload.queixa, created_at: "2026-12-25T15:30:00Z" }, error: null };
+                  },
+                }),
+              };
+            },
+          };
+        }
+        return {};
+      },
+    };
+    const savedFk = await saveAssessment("11111111-1111-1111-1111-111111111111", {
+      patientId: 42,
+      supersedesId: 999,
+      data: "2026-12-25",
+      queixa: "Dor ombro teste V43",
+    }, { client: fkMockClient });
+    expect(savedFk.id).toBe(902);
+    expect(fkAttempts).toHaveLength(2);
+    expect(fkAttempts[1].supersedes_id).toBeNull();
   });
 });

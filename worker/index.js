@@ -762,7 +762,21 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           config: getBillingConfig(env),
         });
         const elapsedMs = Date.now() - startedAt;
-        if (result.warning) {
+        if (result.status === 401) {
+          const cfg = getBillingConfig(env);
+          console.error(JSON.stringify({
+            event: "billing_webhook_unauthorized",
+            provider: result.provider || cfg.provider || "asaas",
+            billingMode: cfg.mode,
+            authReason: result.authReason || "unauthorized",
+            hasAsaasHeader: Boolean(headerObj["asaas-access-token"]),
+            incomingTokenLen: result.incomingTokenLen ?? 0,
+            configuredTokenLen: result.configuredTokenLen ?? 0,
+            hasStripeHeader: Boolean(headerObj["stripe-signature"]),
+            eventType: parsed.body?.event || parsed.body?.type || "unknown",
+            elapsedMs,
+          }));
+        } else if (result.warning) {
           console.error(JSON.stringify({
             event: "billing_webhook_warning",
             provider: result.provider,
@@ -805,10 +819,12 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         .gte("processed_at", sinceIso)
         .order("processed_at", { ascending: false })
         .limit(50);
+      const billingCfg = getBillingConfig(env);
       return jsonResponse({
         ok: !evErr,
-        provider: getBillingConfig(env).provider,
-        mode: getBillingConfig(env).mode,
+        provider: billingCfg.provider,
+        mode: billingCfg.mode,
+        webhookAuthConfigured: Boolean(billingCfg.asaasWebhookToken || billingCfg.stripeWebhookSecret),
         eventsLast7Days: Array.isArray(recentEvents) ? recentEvents.length : 0,
         lastEventAt: recentEvents?.[0]?.processed_at || null,
       }, 200, corsHeaders);

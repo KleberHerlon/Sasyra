@@ -416,5 +416,26 @@ describe("Billing Gateway Service (Asaas & Stripe)", () => {
     });
     expect(refund.ok).toBe(true);
     expect(supabase.updates[0].payload).toMatchObject({ billing_status: "refunded", next_billing: null });
+
+    // 5) Diagnóstico seguro de 401 (missing_header vs token_mismatch) e trim de espaços
+    const missing = await processBillingWebhook({
+      provider: "asaas",
+      headers: {},
+      body: { id: "evt_x", event: "PAYMENT_CONFIRMED" },
+      supabaseClient: supabase,
+      config: cfg,
+    });
+    expect(missing.status).toBe(401);
+    expect(missing.authReason).toBe("missing_header");
+
+    const mismatch = await processBillingWebhook({
+      provider: "asaas",
+      headers: { "asaas-access-token": "wrong" },
+      body: { id: "evt_x", event: "PAYMENT_CONFIRMED" },
+      supabaseClient: supabase,
+      config: cfg,
+    });
+    expect(mismatch.status).toBe(401);
+    expect(mismatch.authReason).toBe("token_mismatch");
   });
 });

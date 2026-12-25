@@ -651,16 +651,34 @@ export async function processBillingWebhook({
       : config.provider);
 
   if (detectedProvider === "asaas" && config.asaasWebhookToken) {
-    const incomingToken = headers["asaas-access-token"] || headers["Asaas-Access-Token"];
+    const rawHeader = headers["asaas-access-token"] || headers["Asaas-Access-Token"] || "";
+    const incomingToken = String(rawHeader).trim();
+    if (!incomingToken) {
+      return {
+        ok: false,
+        status: 401,
+        authReason: "missing_header",
+        incomingTokenLen: 0,
+        configuredTokenLen: config.asaasWebhookToken.length,
+        error: "Token de webhook Asaas ausente no header asaas-access-token.",
+      };
+    }
     if (incomingToken !== config.asaasWebhookToken) {
-      return { ok: false, status: 401, error: "Token de webhook Asaas inválido." };
+      return {
+        ok: false,
+        status: 401,
+        authReason: "token_mismatch",
+        incomingTokenLen: incomingToken.length,
+        configuredTokenLen: config.asaasWebhookToken.length,
+        error: "Token de webhook Asaas inválido.",
+      };
     }
   }
 
   if (detectedProvider === "stripe" && config.stripeWebhookSecret) {
     const sig = headers["stripe-signature"];
     if (!sig) {
-      return { ok: false, status: 401, error: "Assinatura Stripe ausente no webhook." };
+      return { ok: false, status: 401, authReason: "missing_header", error: "Assinatura Stripe ausente no webhook." };
     }
   }
 

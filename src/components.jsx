@@ -1420,7 +1420,12 @@ export function useSaveFeedback() {
         notifyTrialReadOnlyBlocked();
         return false;
       }
-      setToast({ ok: false, text: "Não foi possível salvar. Verifique sua conexão e tente novamente." });
+      const errCode = err?.code || err?.status;
+      const rawConstraint = `${err?.constraint || ""} ${err?.details || ""} ${err?.message || ""}`;
+      const fkMatch = rawConstraint.match(/Key \(([^)]+)\)=/i) || rawConstraint.match(/constraint "([^"]+)"/i);
+      const fkHint = errCode === "23503" && fkMatch?.[1] ? `: ${fkMatch[1]}` : "";
+      const safeDetail = errCode ? ` (código ${errCode}${fkHint})` : "";
+      setToast({ ok: false, text: `Não foi possível salvar${safeDetail}. Verifique sua conexão e tente novamente.` });
       return false;
     } finally {
       setSaving(false);
