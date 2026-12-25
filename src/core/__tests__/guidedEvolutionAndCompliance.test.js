@@ -560,5 +560,45 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(saved.queixa).toBe("Dor lombar teste V42");
     expect(insertedPayloads.length).toBe(3);
     expect("recommended_scales" in insertedPayloads[2]).toBe(false);
+
+    // 9) v43: saveAssessment verifica existência em patients e limpa supersedes_id local se 23503
+    const fkAttempts = [];
+    const fkMockClient = {
+      from: (table) => {
+        if (table === "patients") {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: [{ id: 42 }], error: null }) }) }) }),
+          };
+        }
+        if (table === "assessments") {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }) }) }),
+            insert: (payload) => {
+              fkAttempts.push(payload);
+              return {
+                select: () => ({
+                  single: async () => {
+                    if (payload.supersedes_id != null) {
+                      return { data: null, error: { code: "23503", message: 'insert on table "assessments" violates foreign key constraint "assessments_supersedes_id_fkey"', details: "Key (supersedes_id)=(999) is not present in table \"assessments\"." } };
+                    }
+                    return { data: { id: 902, patient_id: payload.patient_id, data: payload.data, queixa: payload.queixa, created_at: "2026-12-25T15:30:00Z" }, error: null };
+                  },
+                }),
+              };
+            },
+          };
+        }
+        return {};
+      },
+    };
+    const savedFk = await saveAssessment("11111111-1111-1111-1111-111111111111", {
+      patientId: 42,
+      supersedesId: 999,
+      data: "2026-12-25",
+      queixa: "Dor ombro teste V43",
+    }, { client: fkMockClient });
+    expect(savedFk.id).toBe(902);
+    expect(fkAttempts).toHaveLength(2);
+    expect(fkAttempts[1].supersedes_id).toBeNull();
   });
 });

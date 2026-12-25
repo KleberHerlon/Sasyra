@@ -763,11 +763,15 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         });
         const elapsedMs = Date.now() - startedAt;
         if (result.status === 401) {
+          const cfg = getBillingConfig(env);
           console.error(JSON.stringify({
             event: "billing_webhook_unauthorized",
-            provider: result.provider || "asaas",
+            provider: result.provider || cfg.provider || "asaas",
+            billingMode: cfg.mode,
             authReason: result.authReason || "unauthorized",
             hasAsaasHeader: Boolean(headerObj["asaas-access-token"]),
+            incomingTokenLen: result.incomingTokenLen ?? 0,
+            configuredTokenLen: result.configuredTokenLen ?? 0,
             hasStripeHeader: Boolean(headerObj["stripe-signature"]),
             eventType: parsed.body?.event || parsed.body?.type || "unknown",
             elapsedMs,

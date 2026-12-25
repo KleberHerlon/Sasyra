@@ -654,10 +654,24 @@ export async function processBillingWebhook({
     const rawHeader = headers["asaas-access-token"] || headers["Asaas-Access-Token"] || "";
     const incomingToken = String(rawHeader).trim();
     if (!incomingToken) {
-      return { ok: false, status: 401, authReason: "missing_header", error: "Token de webhook Asaas ausente no header asaas-access-token." };
+      return {
+        ok: false,
+        status: 401,
+        authReason: "missing_header",
+        incomingTokenLen: 0,
+        configuredTokenLen: config.asaasWebhookToken.length,
+        error: "Token de webhook Asaas ausente no header asaas-access-token.",
+      };
     }
     if (incomingToken !== config.asaasWebhookToken) {
-      return { ok: false, status: 401, authReason: "token_mismatch", error: "Token de webhook Asaas inválido." };
+      return {
+        ok: false,
+        status: 401,
+        authReason: "token_mismatch",
+        incomingTokenLen: incomingToken.length,
+        configuredTokenLen: config.asaasWebhookToken.length,
+        error: "Token de webhook Asaas inválido.",
+      };
     }
   }
 

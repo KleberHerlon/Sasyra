@@ -496,8 +496,9 @@ function buildAssessmentDBPayloads(userId, assessment) {
 export async function saveAssessment(userId, assessment, { client = supabase } = {}) {
   assertTrialWritable();
   const useLocal = !IS_CONFIGURED() && client === supabase;
+  let patientExistsInDb = null;
   if (!useLocal) {
-    const resolvedPid = await resolvePatientIdForWrite(assessment.patientId, {
+    let resolvedPid = await resolvePatientIdForWrite(assessment.patientId, {
       userId,
       patientHint: assessment.patientHint || null,
       client,
@@ -505,6 +506,30 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
     if (resolvedPid == null) {
       throw new Error("Paciente ainda não sincronizado com o banco de dados.");
     }
+    // Verifica explicitamente se o patient_id existe em public.patients para este user_id antes do INSERT
+    // evitando 23503 por ID local/legado/órfão.
+    try {
+      const { data: ptRows, error: ptErr } = await client
+        .from("patients")
+        .select("id")
+        .eq("id", resolvedPid)
+        .eq("user_id", userId)
+        .limit(1);
+      if (!ptErr && Array.isArray(ptRows)) {
+        patientExistsInDb = ptRows.length > 0;
+        if (!patientExistsInDb) {
+          const localList = lsGet("sasyra_patients") || [];
+          const hint = assessment.patientHint || localList.find((p) => String(p?.id) === String(assessment.patientId) || String(p?.id) === String(resolvedPid));
+          if (hint?.nome) {
+            const recoveredPid = await resolvePatientIdForWrite(null, { userId, patientHint: hint, client });
+            if (recoveredPid != null) {
+              resolvedPid = recoveredPid;
+              patientExistsInDb = true;
+            }
+          }
+        }
+      }
+    } catch { /* mocks unitários podem não implementar patients.select */ }
     assessment = { ...assessment, patientId: resolvedPid };
   }
 
@@ -549,15 +574,29 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
       ({ data, error } = await client.from("assessments").insert(payloadToInsert).select().single());
     }
   }
+  // Se supersedes_id apontar para ID local/inexistente (FK 23503), limpa supersedes_id e tenta novamente.
+  if (error?.code === "23503" && payloadToInsert.supersedes_id != null) {
+    const errText = `${error?.message || ""} ${error?.details || ""} ${error?.constraint || ""}`;
+    if (/supersedes_id/i.test(errText)) {
+      const nextPayload = { ...payloadToInsert, supersedes_id: null };
+      payloadToInsert = nextPayload;
+      ({ data, error } = await client.from("assessments").insert(payloadToInsert).select().single());
+    }
+  }
   if (error) {
     console.error("[saveAssessment] Falha no insert:", {
       code: error?.code || null,
       status: error?.status || null,
+      constraint: error?.constraint || null,
       message: error?.message || null,
       details: error?.details || null,
       hint: error?.hint || null,
       patientId: assessment.patientId,
       isTempPid: isTempRecordId(assessment.patientId),
+      hasUserId: Boolean(userId),
+      userIdIsUuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(userId || "")),
+      patientExistsInDb,
+      hasSupersedesId: payloadToInsert.supersedes_id != null,
       hasHash: Boolean(contentHash),
     });
     // Verificação idempotente: se o INSERT persistiu mas .select().single() falhou/409/timeout,

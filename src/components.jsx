@@ -1421,7 +1421,10 @@ export function useSaveFeedback() {
         return false;
       }
       const errCode = err?.code || err?.status;
-      const safeDetail = errCode ? ` (${errCode})` : "";
+      const rawConstraint = `${err?.constraint || ""} ${err?.details || ""} ${err?.message || ""}`;
+      const fkMatch = rawConstraint.match(/Key \(([^)]+)\)=/i) || rawConstraint.match(/constraint "([^"]+)"/i);
+      const fkHint = errCode === "23503" && fkMatch?.[1] ? `: ${fkMatch[1]}` : "";
+      const safeDetail = errCode ? ` (código ${errCode}${fkHint})` : "";
       setToast({ ok: false, text: `Não foi possível salvar${safeDetail}. Verifique sua conexão e tente novamente.` });
       return false;
     } finally {
