@@ -494,7 +494,7 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
   }
   if (error) {
     // Verificação idempotente: se o INSERT persistiu mas .select().single() falhou/409/timeout,
-    // confirma pelo content_hash antes de lançar erro falso na UI.
+    // confirma pelo content_hash ou por registro recente equivalente antes de lançar erro falso na UI.
     if (contentHash) {
       try {
         const { data: confirmed } = await client
@@ -506,8 +506,30 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
         if (Array.isArray(confirmed) && confirmed.length > 0) {
           return { ...assessment, ...mapAssessmentFromDB(confirmed[0]), contentHash, isLocked: true };
         }
-      } catch { /* segue para throw error */ }
+      } catch { /* segue para verificação por paciente/data/queixa */ }
     }
+    try {
+      const targetPid = Number(assessment.patientId);
+      if (Number.isFinite(targetPid)) {
+        const { data: recentRows } = await client
+          .from("assessments")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("patient_id", targetPid)
+          .order("id", { ascending: false })
+          .limit(3);
+        const targetDate = assessment.date || assessment.data || todayBR();
+        const targetQueixa = String(assessment.queixa || "").trim();
+        const matched = (recentRows || []).find((r) => {
+          const rDate = r.data || r.date || "";
+          const rQueixa = String(r.queixa || "").trim();
+          return rDate === targetDate && rQueixa === targetQueixa;
+        });
+        if (matched) {
+          return { ...assessment, ...mapAssessmentFromDB(matched), contentHash, isLocked: true };
+        }
+      }
+    } catch { /* segue para throw error */ }
     throw error;
   }
   return {

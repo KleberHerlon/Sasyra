@@ -188,11 +188,11 @@ export function buildDosePatchFromItem(item, currentStructured = {}, plan = null
     if (!sd.borgRealizado && item.realizedIntensity) sd.borgRealizado = String(item.realizedIntensity);
   }
   if (plan) {
-    const normalizeList = (val) =>
-      (Array.isArray(val) ? val : [val])
-        .flatMap((v) => String(v || "").split(/\s*[•\n]\s*|\.(?=\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/))
-        .map((s) => s.replace(/^[\s.,;•-]+|[\s.,;]+$/g, "").trim())
-        .filter((s) => s.length > 2);
+  const normalizeList = (val) =>
+    (Array.isArray(val) ? val : [val])
+      .flatMap((v) => String(v || "").split(/\s*[•\n]\s*|\.(?=\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/))
+      .map((s) => s.replace(/^[\s.,:;•-]+|[\s.,:;]+$/g, "").trim())
+      .filter((s) => s.length > 2 && !/^(?:crit[eé]rios?\s+de\s+(?:avan[cç]o|alta|encaminhamento)|red\s*flags?)$/i.test(s));
     if (!sd.faseAtual && plan.currentPhase) sd.faseAtual = plan.currentPhase;
     const freqDur = [plan.sessionFrequency, plan.sessionDuration].filter(Boolean).join(" · ");
     if (!sd.frequenciaDuracaoPresenca && freqDur) sd.frequenciaDuracaoPresenca = `${freqDur} · Presente`;

@@ -770,7 +770,17 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   const en = isEnglishLang(language);
   const rows = [];
   const d = resolveStructuredDetailsFromLog(log);
-  const sd = (v) => stripInternalAiMarkersFromClinicalOutput(v);
+  const sd = (v) =>
+    stripInternalAiMarkersFromClinicalOutput(v)
+      .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+      .replace(/__([^_\n]+)__/g, "$1")
+      .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,;:!?]|$)/g, "$1$2")
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1$2")
+      .replace(/`([^`\n]+)`/g, "$1")
+      .replace(/:\s*[.,;]+\s*/g, ": ")
+      .replace(/\.\s*,+\s*/g, ". ")
+      .replace(/^[.,;\s]+|[.,;\s]+$/g, "")
+      .trim();
 
   if (log.phaseWorked || d.phaseWorked) {
     rows.push([en ? "Phase / Goal" : "Fase / Meta trabalhada", sd(log.phaseWorked || d.phaseWorked)]);

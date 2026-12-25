@@ -494,5 +494,19 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(hasAnySavedAIAnalysis("cardioRespiratoria", 15, {
       cloudPresence: { "15": { modules: ["cardiorespiratorio"], any: true } },
     })).toBe(true);
+
+    // 6) v40: relatório limpa markdown cru "_Red Flag_" e pontuação quebrada "Critérios de alta:.,"
+    const cleanRows = buildSessionFieldRows({
+      eva: 4,
+      structuredDetails: {
+        criteriosAvancoAltaEncaminhamento: "Critérios de alta:., EVA <= 2",
+        redFlagsItemizados: "_Red Flag_: dor noturna progressiva",
+      },
+    }, "pt-BR");
+    const critRow = cleanRows.find(([k]) => k.includes("Critérios"));
+    const rfRow = cleanRows.find(([k]) => k.includes("Red flags"));
+    expect(critRow?.[1]).toBe("Critérios de alta: EVA <= 2");
+    expect(rfRow?.[1]).toBe("Red Flag: dor noturna progressiva");
+    expect(rfRow?.[1]).not.toContain("_Red Flag_");
   });
 });

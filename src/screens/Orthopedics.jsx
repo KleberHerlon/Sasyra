@@ -807,15 +807,16 @@ export default function Orthopedics({
           { at: nowIso, action: "edited", by: recordedBy.nome, crefito: recordedBy.crefito, contentHash },
         ],
       };
-      setAssessmentHistory(prev => prev.map(a => (String(a.id) === String(editingId) ? updatedEntry : a)));
+      let finalUpdated = updatedEntry;
       if (onPersistAssessment) {
         const saved = await onPersistAssessment(updatedEntry);
         if (saved === null) return false;
         if (saved?.id != null) {
           editingAssessmentIdRef.current = saved.id;
-          setAssessmentHistory(prev => prev.map(a => (String(a.id) === String(editingId) ? { ...updatedEntry, ...saved } : a)));
+          finalUpdated = { ...updatedEntry, ...saved };
         }
       }
+      setAssessmentHistory(prev => prev.map(a => (String(a.id) === String(editingId) ? finalUpdated : a)));
       hydratedPidsRef.current.add(pid);
       setSavedAssessmentFp(currentAssessmentFp);
       return true;
@@ -851,15 +852,16 @@ export default function Orthopedics({
       ],
       ...coreFields,
     };
-    setAssessmentHistory(prev => [...prev, entry]);
+    let finalEntry = entry;
     if (onPersistAssessment) {
       const saved = await onPersistAssessment(entry);
       if (saved === null) return false;
       if (saved?.id != null) {
         editingAssessmentIdRef.current = saved.id;
-        setAssessmentHistory(prev => prev.map(a => (a.id === entry.id ? { ...entry, ...saved } : a)));
+        finalEntry = { ...entry, ...saved };
       }
     }
+    setAssessmentHistory(prev => [...prev, finalEntry]);
     hydratedPidsRef.current.add(pid);
     setSavedAssessmentFp(currentAssessmentFp);
     return true;

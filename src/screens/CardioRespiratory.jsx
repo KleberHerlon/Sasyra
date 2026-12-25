@@ -616,8 +616,8 @@ export default function CardioRespiratory({ user, student, students, allPatients
       <div style={{ maxWidth:680, margin:"0 auto" }}>
         <div style={{ fontSize:13, color:C.textMuted, marginBottom:6 }}>Selecione um paciente para iniciar o atendimento</div>
 
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
-          <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {(students||[]).length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({(students||[]).length})</span>}</span>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:14 }}>
+          <span style={{ fontSize:15, fontWeight:700, color:C.text }}>Pacientes {filteredCardioStudents.length > 0 && <span style={{ color:C.textMuted, fontWeight:400, fontSize:13 }}>({filteredCardioStudents.length})</span>}</span>
           <button onClick={() => { setShowForm(!showForm); setEditingStudent(null); if (!showForm) setF({ nome:"", dataNasc:"", sexo:"", profissao:"", convenio:"", telefone:"", peso:"", altura:"" }); }} style={primaryBtn({ padding:"9px 18px", fontSize:13 })}> {showForm ? "Cancelar" : "+ Novo Paciente"}
           </button>
         </div>
@@ -705,15 +705,15 @@ export default function CardioRespiratory({ user, student, students, allPatients
                 </div>
                 <span style={{ color:C.red, fontSize:16 }}>→</span>
               </button>
-              <div style={{ display:"flex", gap:4 }}>
+              <div style={{ display:"flex", gap:6, flexShrink:0 }}>
                 <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setEditTarget(p); }}
                   disabled={isTrialReadOnly()}
-                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title={isTrialReadOnly() ? "Edição bloqueada no modo somente leitura" : "Editar paciente"}>Editar </button>
+                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, minWidth:54, width:"auto", padding:"0 12px", height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:600, color:C.textSub, fontFamily:F, flexShrink:0, whiteSpace:"nowrap", transition:"all 0.12s" }}
+                  title={isTrialReadOnly() ? "Edição bloqueada no modo somente leitura" : "Editar paciente"}>Editar</button>
                 <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setDeleteTarget(p); setDeleteStep(1); }}
                   disabled={isTrialReadOnly()}
-                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width:40, height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, color:C.textDim, fontFamily:F, flexShrink:0, transition:"all 0.12s" }}
-                  title={isTrialReadOnly() ? "Exclusão bloqueada no modo somente leitura" : "Excluir paciente"}>Excluir </button>
+                  style={{ background:"transparent", border:`1px solid ${C.border}`, borderRadius:12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, minWidth:58, width:"auto", padding:"0 12px", height:48, display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:600, color:C.textDim, fontFamily:F, flexShrink:0, whiteSpace:"nowrap", transition:"all 0.12s" }}
+                  title={isTrialReadOnly() ? "Exclusão bloqueada no modo somente leitura" : "Excluir paciente"}>Excluir</button>
               </div>
             </div>
           ))}

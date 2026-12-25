@@ -100,6 +100,10 @@ export default function SubscriptionSettings({ onNavigate, patients = null, asse
     setNewUser({ nome: "", crefito: "", email: "" });
   };
 
+  const formatMoneyBR = (n) => Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const planPriceMonthly = sub?.plan && sub.plan !== "trial" && sub.plan !== "avulso"
+    ? (sub.plan === "all_access" ? 149.90 : sub.plan === "clinicas" ? 299.90 : sub.plan === "especialidade_2" ? 109.90 : 69.90)
+    : null;
   const isTrialPlan = plan === "trial";
   const billingLabel = isTrialPlan
     ? "Amostra Grátis (sem cobrança)"
@@ -321,7 +325,8 @@ export default function SubscriptionSettings({ onNavigate, patients = null, asse
                 </span>
               )}
             </div>
-            <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}> {billingLabel} • Desde {startDate}
+            <div style={{ fontSize:12, color:C.textMuted, marginTop:2 }}>
+              {billingLabel}{planPriceMonthly ? ` (R$ ${formatMoneyBR(planPriceMonthly)}/mês)` : ""} • Desde {startDate}
             </div>
           </div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
@@ -417,7 +422,7 @@ export default function SubscriptionSettings({ onNavigate, patients = null, asse
             </div>
             <div style={{ display:"flex", justifyContent:"space-between", fontSize:10, color:C.textDim, marginBottom:12 }}>
               <span>0%</span>
-              <span>{pctUsed}% utilizado{(!hasQuota || pctUsed >= 80) ? " Alerta: " : ""}</span>
+              <span>{pctUsed}% utilizado{(!hasQuota || pctUsed >= 80) ? " — Atenção" : ""}</span>
               <span>100%</span>
             </div> {!hasQuota && (
               <div style={{ fontSize:11, color:C.amber, background:C.amberBg, borderRadius:8, padding:"8px 12px" }}> Seu plano não inclui análises de IA. Use o modo avulso (R$ 5,90/análise) ou faça upgrade para Evidência (40 análises/mês inclusas).
@@ -509,7 +514,7 @@ export default function SubscriptionSettings({ onNavigate, patients = null, asse
                         <span style={{ color:C.textMuted }}>{m.month}</span>
                         <div style={{ textAlign:"right" }}>
                           <span style={{ color:C.text, fontWeight:600 }}>{totTok.toLocaleString("pt-BR")} tok</span>
-                          <span style={{ color:C.textDim, marginLeft:8 }}>R$ {cost.toFixed(2)}</span>
+                          <span style={{ color:C.textDim, marginLeft:8 }}>R$ {formatMoneyBR(cost)}</span>
                         </div>
                       </div>
                     );
@@ -531,7 +536,7 @@ export default function SubscriptionSettings({ onNavigate, patients = null, asse
                     <div style={{ fontSize:12, color:C.text }}>{formatDateBR(inv.date)}</div>
                     {inv.desc && <div style={{ fontSize:10, color:C.textDim, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{inv.desc}</div>}
                   </div>
-                  <div style={{ fontSize:12, fontWeight:700, color:C.green, whiteSpace:"nowrap" }}>R$ {Number(inv.amount || 0).toFixed(2)}</div>
+                  <div style={{ fontSize:12, fontWeight:700, color:C.green, whiteSpace:"nowrap" }}>R$ {formatMoneyBR(inv.amount)}</div>
                   <div style={{ fontSize:11, color:C.textMuted, whiteSpace:"nowrap" }}>{inv.status || "Pago"}</div>
                 </div>
               ))}

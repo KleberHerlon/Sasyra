@@ -12,6 +12,19 @@ function createMockSupabase() {
   const upserts = [];
   const updates = [];
   const invoices = [];
+  const queryChain = (rowsFn) => {
+    const filters = [];
+    const chain = {
+      eq: (col, val) => { filters.push([col, val]); return chain; },
+      in: (col, vals) => { filters.push([col, vals]); return chain; },
+      order: () => chain,
+      limit: () => {
+        const rows = rowsFn().filter((r) => filters.every(([c, v]) => Array.isArray(v) ? v.includes(r[c]) : r[c] === v));
+        return Promise.resolve({ data: rows, error: null });
+      },
+    };
+    return chain;
+  };
   return {
     events,
     upserts,
@@ -20,11 +33,13 @@ function createMockSupabase() {
     from: vi.fn((table) => {
       if (table === "billing_events") {
         return {
-          insert: async (payload) => { events.push(payload); return { error: null }; },
+          select: () => queryChain(() => events),
+          insert: async (payload) => { events.push({ ...payload, processed_at: new Date().toISOString() }); return { error: null }; },
         };
       }
       if (table === "subscriptions") {
         return {
+          select: () => queryChain(() => upserts),
           upsert: async (payload) => { upserts.push(payload); return { error: null }; },
           update: (payload) => ({
             eq: (_col, val) => ({
@@ -38,6 +53,7 @@ function createMockSupabase() {
       }
       if (table === "invoices") {
         return {
+          select: () => queryChain(() => invoices),
           insert: async (payload) => { invoices.push(payload); return { error: null }; },
         };
       }
@@ -306,5 +322,99 @@ describe("Billing Gateway Service (Asaas & Stripe)", () => {
       billing: "quarterly",
       billing_status: "active",
     });
+  });
+
+  it("garante idempotência por external_event_id, trata evento fora de ordem e diferencia reembolso/cancelamento", async () => {
+    const supabase = createMockSupabase();
+    const cfg = { provider: "asaas", asaasWebhookToken: "tok-1" };
+
+    // 1) Evento inicial PAYMENT_CONFIRMED (mais recente)
+    const first = await processBillingWebhook({
+      provider: "asaas",
+      headers: { "asaas-access-token": "tok-1" },
+      body: {
+        id: "evt_dup_1",
+        event: "PAYMENT_CONFIRMED",
+        dateCreated: "2026-12-25T12:00:00Z",
+        payment: {
+          id: "pay_dup_1",
+          value: 149.9,
+          subscription: "sub_dup_1",
+          externalReference: JSON.stringify({ userId: "user-dup", planKey: "all_access", billing: "monthly" }),
+        },
+      },
+      supabaseClient: supabase,
+      config: cfg,
+    });
+    expect(first.ok).toBe(true);
+    expect(first.status).toBe(200);
+    expect(first.action).toBe("activate");
+    expect(supabase.upserts).toHaveLength(1);
+    expect(supabase.invoices).toHaveLength(1);
+
+    // 2) Repetição exata do mesmo evento -> ignorada sem duplicar assinatura ou fatura
+    const repeated = await processBillingWebhook({
+      provider: "asaas",
+      headers: { "asaas-access-token": "tok-1" },
+      body: {
+        id: "evt_dup_1",
+        event: "PAYMENT_CONFIRMED",
+        dateCreated: "2026-12-25T12:00:00Z",
+        payment: {
+          id: "pay_dup_1",
+          value: 149.9,
+          subscription: "sub_dup_1",
+          externalReference: JSON.stringify({ userId: "user-dup", planKey: "all_access", billing: "monthly" }),
+        },
+      },
+      supabaseClient: supabase,
+      config: cfg,
+    });
+    expect(repeated.ok).toBe(true);
+    expect(repeated.duplicate).toBe(true);
+    expect(repeated.action).toBe("duplicate_ignored");
+    expect(supabase.upserts).toHaveLength(1);
+    expect(supabase.invoices).toHaveLength(1);
+
+    // 3) Evento PAYMENT_OVERDUE mais antigo chegando atrasado (fora de ordem) -> não rebaixa assinatura ativa
+    const staleOverdue = await processBillingWebhook({
+      provider: "asaas",
+      headers: { "asaas-access-token": "tok-1" },
+      body: {
+        id: "evt_old_overdue",
+        event: "PAYMENT_OVERDUE",
+        dateCreated: "2026-12-24T10:00:00Z",
+        payment: {
+          id: "pay_old_1",
+          subscription: "sub_dup_1",
+          externalReference: JSON.stringify({ userId: "user-dup", planKey: "all_access", billing: "monthly" }),
+        },
+      },
+      supabaseClient: supabase,
+      config: cfg,
+    });
+    expect(staleOverdue.ok).toBe(true);
+    expect(staleOverdue.action).toBe("ignored_out_of_order");
+    expect(supabase.updates).toHaveLength(0);
+
+    // 4) Estorno posterior válido -> atualiza billing_status para refunded e zera next_billing
+    const refund = await processBillingWebhook({
+      provider: "asaas",
+      headers: { "asaas-access-token": "tok-1" },
+      body: {
+        id: "evt_refund_1",
+        event: "PAYMENT_REFUNDED",
+        dateCreated: "2026-12-25T15:00:00Z",
+        payment: {
+          id: "pay_dup_1",
+          subscription: "sub_dup_1",
+          externalReference: JSON.stringify({ userId: "user-dup", planKey: "all_access", billing: "monthly" }),
+        },
+      },
+      supabaseClient: supabase,
+      config: cfg,
+    });
+    expect(refund.ok).toBe(true);
+    expect(supabase.updates[0].payload).toMatchObject({ billing_status: "refunded", next_billing: null });
   });
 });
