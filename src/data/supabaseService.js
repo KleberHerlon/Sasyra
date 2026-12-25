@@ -15,8 +15,18 @@ const MAX_PAGE_SIZE = 200;
 const MISSING_COLUMN_RE = /does not exist|schema cache|42703|PGRST204|Could not find the/i;
 function isMissingColumnError(error) {
   if (!error) return false;
-  const msg = `${error.code || ""} ${error.message || ""} ${error.details || ""}`;
+  const msg = `${error.code || ""} ${error.message || ""} ${error.details || ""} ${error.hint || ""}`;
   return MISSING_COLUMN_RE.test(msg);
+}
+
+function extractMissingColumnName(error) {
+  if (!error) return null;
+  const msg = `${error.message || ""} ${error.details || ""} ${error.hint || ""}`;
+  const pgrstMatch = msg.match(/Could not find the ['"]([a-zA-Z0-9_]+)['"] column/i);
+  if (pgrstMatch?.[1]) return pgrstMatch[1];
+  const pgMatch = msg.match(/column\s+["']?([a-zA-Z0-9_]+)["']?\s+(?:of relation\s+["']?[a-zA-Z0-9_]+["']?\s+)?does not exist/i);
+  if (pgMatch?.[1]) return pgMatch[1];
+  return null;
 }
 
 function isTempRecordId(id, record) {
@@ -525,15 +535,29 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
     } catch { /* content_hash pode não existir em schema antigo — segue para INSERT */ void 0; }
   }
 
-  let { data, error } = await client.from("assessments").insert(extPayload).select().single();
+  let payloadToInsert = { ...extPayload };
+  let { data, error } = await client.from("assessments").insert(payloadToInsert).select().single();
   if (error && isMissingColumnError(error)) {
-    ({ data, error } = await client.from("assessments").insert(basePayload).select().single());
+    payloadToInsert = { ...basePayload };
+    ({ data, error } = await client.from("assessments").insert(payloadToInsert).select().single());
+    for (let attempt = 0; attempt < 6 && error && isMissingColumnError(error); attempt += 1) {
+      const missingCol = extractMissingColumnName(error);
+      if (!missingCol || !(missingCol in payloadToInsert)) break;
+      const nextPayload = { ...payloadToInsert };
+      delete nextPayload[missingCol];
+      payloadToInsert = nextPayload;
+      ({ data, error } = await client.from("assessments").insert(payloadToInsert).select().single());
+    }
   }
   if (error) {
     console.error("[saveAssessment] Falha no insert:", {
       code: error?.code || null,
+      status: error?.status || null,
       message: error?.message || null,
+      details: error?.details || null,
+      hint: error?.hint || null,
       patientId: assessment.patientId,
+      isTempPid: isTempRecordId(assessment.patientId),
       hasHash: Boolean(contentHash),
     });
     // Verificação idempotente: se o INSERT persistiu mas .select().single() falhou/409/timeout,

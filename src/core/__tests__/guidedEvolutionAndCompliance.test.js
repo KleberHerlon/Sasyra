@@ -518,5 +518,47 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     ]);
     expect(brunoDedup).toHaveLength(2);
     expect(brunoDedup.map((l) => l.id)).toEqual([801, 802]);
+
+    // 8) v42: saveAssessment faz fallback seguro removendo coluna ausente no schema cache (PGRST204/42703)
+    const { saveAssessment } = await import("../../data/supabaseService");
+    const insertedPayloads = [];
+    const mockClient = {
+      from: (table) => {
+        if (table === "assessments") {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }) }) }),
+            insert: (payload) => {
+              insertedPayloads.push(payload);
+              return {
+                select: () => ({
+                  single: async () => {
+                    if ("supersedes_id" in payload) {
+                      return { data: null, error: { code: "PGRST204", message: "Could not find the 'supersedes_id' column of 'assessments' in the schema cache" } };
+                    }
+                    if ("recommended_scales" in payload) {
+                      return { data: null, error: { code: "PGRST204", message: "Could not find the 'recommended_scales' column of 'assessments' in the schema cache" } };
+                    }
+                    return {
+                      data: { id: 901, patient_id: payload.patient_id, data: payload.data, queixa: payload.queixa, created_at: "2026-12-25T15:00:00Z" },
+                      error: null,
+                    };
+                  },
+                }),
+              };
+            },
+          };
+        }
+        return {};
+      },
+    };
+    const saved = await saveAssessment("11111111-1111-1111-1111-111111111111", {
+      patientId: 42,
+      data: "2026-12-25",
+      queixa: "Dor lombar teste V42",
+    }, { client: mockClient });
+    expect(saved.id).toBe(901);
+    expect(saved.queixa).toBe("Dor lombar teste V42");
+    expect(insertedPayloads.length).toBe(3);
+    expect("recommended_scales" in insertedPayloads[2]).toBe(false);
   });
 });

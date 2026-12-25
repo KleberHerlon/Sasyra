@@ -1420,7 +1420,9 @@ export function useSaveFeedback() {
         notifyTrialReadOnlyBlocked();
         return false;
       }
-      setToast({ ok: false, text: "Não foi possível salvar. Verifique sua conexão e tente novamente." });
+      const errCode = err?.code || err?.status;
+      const safeDetail = errCode ? ` (${errCode})` : "";
+      setToast({ ok: false, text: `Não foi possível salvar${safeDetail}. Verifique sua conexão e tente novamente.` });
       return false;
     } finally {
       setSaving(false);
