@@ -508,5 +508,15 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     expect(critRow?.[1]).toBe("Critérios de alta: EVA <= 2");
     expect(rfRow?.[1]).toBe("Red Flag: dor noturna progressiva");
     expect(rfRow?.[1]).not.toContain("_Red Flag_");
+
+    // 7) v41: deduplicação Z vs +00:00 e pares idênticos (Bruno 4 -> 2 sessões)
+    const brunoDedup = deduplicateLogsForDisplay([
+      { id: 1766500001000, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T15:00:00.123Z", eva: 6, evolucao: "Sessão 1", procedimentos: ["Cinesioterapia"] },
+      { id: 801, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T15:00:00.123+00:00", eva: 6, evolucao: "Sessão 1", procedimentos: ["Cinesioterapia"] },
+      { id: 1766500002000, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T16:00:00.000Z", eva: 4, evolucao: "Sessão 2", procedimentos: ["Terapia Manual"] },
+      { id: 802, patientId: 42, moduleId: "ortopedica", data: "2026-12-24", recordedAt: "2026-12-24T16:05:00.000+00:00", eva: 4, evolucao: "Sessão 2", procedimentos: ["Terapia Manual"] },
+    ]);
+    expect(brunoDedup).toHaveLength(2);
+    expect(brunoDedup.map((l) => l.id)).toEqual([801, 802]);
   });
 });

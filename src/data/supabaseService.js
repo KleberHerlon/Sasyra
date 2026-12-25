@@ -31,19 +31,47 @@ function isTempRecordId(id, record) {
 // o paciente recém-criado terminar de ser inserido na nuvem (id ainda Date.now()).
 const patientSyncRegistry = new Map();
 
-async function resolvePatientIdForWrite(patientId) {
-  if (patientId == null) return null;
+async function resolvePatientIdForWrite(patientId, { userId = null, patientHint = null, client = supabase } = {}) {
+  if (patientId == null && !patientHint) return null;
   const n = Number(patientId);
   if (Number.isFinite(n) && n > 0 && n <= 1_000_000_000_000) return n;
-  const entry = patientSyncRegistry.get(String(patientId));
-  if (!entry) return null;
-  try {
-    const resolved = await entry;
-    const id = (resolved && typeof resolved === "object") ? resolved.id : resolved;
-    const real = Number(id);
-    if (Number.isFinite(real) && real > 0 && real <= 1_000_000_000_000) return real;
-  } catch {
-    /* resolução indisponível — cai no erro "paciente não sincronizado" */
+  const entry = patientId != null ? patientSyncRegistry.get(String(patientId)) : null;
+  if (entry) {
+    try {
+      const resolved = await entry;
+      const id = (resolved && typeof resolved === "object") ? resolved.id : resolved;
+      const real = Number(id);
+      if (Number.isFinite(real) && real > 0 && real <= 1_000_000_000_000) return real;
+    } catch {
+      /* segue para recuperação por nome/hint */
+    }
+  }
+  // Fallback seguro: se o paciente ainda tinha tempId (ex.: criado offline/corrida), tenta recuperar ou sincronizar agora
+  if (userId && IS_CONFIGURED()) {
+    const localList = lsGet("sasyra_patients") || [];
+    const localMatch = localList.find((p) => String(p?.id) === String(patientId)) || patientHint;
+    const nome = String(localMatch?.nome || "").trim();
+    if (nome) {
+      try {
+        const { data: existingRows } = await client
+          .from("patients")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("nome", nome)
+          .order("id", { ascending: false })
+          .limit(1);
+        const foundId = Array.isArray(existingRows) && existingRows[0]?.id ? Number(existingRows[0].id) : null;
+        if (foundId && Number.isFinite(foundId) && foundId <= 1_000_000_000_000) {
+          return foundId;
+        }
+        const savedP = await savePatient(userId, localMatch, { client });
+        if (savedP?.id && Number(savedP.id) <= 1_000_000_000_000) {
+          return Number(savedP.id);
+        }
+      } catch (err) {
+        console.error("[resolvePatientIdForWrite] Falha ao sincronizar paciente pendente:", err?.code || "", err?.message || err);
+      }
+    }
   }
   return null;
 }
@@ -392,6 +420,11 @@ function buildAssessmentDBPayloads(userId, assessment) {
     aiRes: assessment.aiRes || "",
   });
 
+  const toNullableNum = (v) => {
+    if (v === "" || v === null || v === undefined) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
   const basePayload = {
     user_id: userId,
     patient_id: Number(assessment.patientId),
@@ -409,8 +442,8 @@ function buildAssessmentDBPayloads(userId, assessment) {
     meds: assessment.meds || null,
     yellow_flags: assessment.yellowFlagsState || [],
     selected_red_flags: assessment.selectedRedFlags || [],
-    eva_mov: assessment.evaMov ?? null,
-    eva_rep: assessment.evaRep ?? null,
+    eva_mov: toNullableNum(assessment.evaMov),
+    eva_rep: toNullableNum(assessment.evaRep),
     avds: assessment.avds || [],
     obj_trat: assessment.objTrat || [],
     nivel_ati: assessment.nivelAti || null,
@@ -430,7 +463,7 @@ function buildAssessmentDBPayloads(userId, assessment) {
     impressao_clinica: assessment.impressaoClinica || null,
     auto_cif: assessment.autoCIF || [],
     recommended_scales: assessment.recommendedScales || [],
-    honorario: assessment.honorario ?? null,
+    honorario: toNullableNum(assessment.honorario),
     is_express: Boolean(assessment.isExpress),
     status: assessment.status || "complete",
   };
@@ -454,7 +487,11 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
   assertTrialWritable();
   const useLocal = !IS_CONFIGURED() && client === supabase;
   if (!useLocal) {
-    const resolvedPid = await resolvePatientIdForWrite(assessment.patientId);
+    const resolvedPid = await resolvePatientIdForWrite(assessment.patientId, {
+      userId,
+      patientHint: assessment.patientHint || null,
+      client,
+    });
     if (resolvedPid == null) {
       throw new Error("Paciente ainda não sincronizado com o banco de dados.");
     }
@@ -493,6 +530,12 @@ export async function saveAssessment(userId, assessment, { client = supabase } =
     ({ data, error } = await client.from("assessments").insert(basePayload).select().single());
   }
   if (error) {
+    console.error("[saveAssessment] Falha no insert:", {
+      code: error?.code || null,
+      message: error?.message || null,
+      patientId: assessment.patientId,
+      hasHash: Boolean(contentHash),
+    });
     // Verificação idempotente: se o INSERT persistiu mas .select().single() falhou/409/timeout,
     // confirma pelo content_hash ou por registro recente equivalente antes de lançar erro falso na UI.
     if (contentHash) {
