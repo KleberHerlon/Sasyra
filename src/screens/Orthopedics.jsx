@@ -767,9 +767,9 @@ export default function Orthopedics({
       if (!opts?.silent) notifyTrialReadOnlyBlocked();
       return false;
     }
-    if (saveGuardRef.current) return;
+    if (saveGuardRef.current) return false;
     saveGuardRef.current = true;
-    setTimeout(() => { saveGuardRef.current = false; }, 1200);
+    try {
     const nowIso = new Date().toISOString();
     const prevEntries = assessmentHistory.filter(a => matchesPatient(a.patientId));
     const firstAssessmentForPatient = prevEntries.length === 0;
@@ -809,7 +809,7 @@ export default function Orthopedics({
       };
       let finalUpdated = updatedEntry;
       if (onPersistAssessment) {
-        const saved = await onPersistAssessment(updatedEntry);
+        const saved = await onPersistAssessment({ ...updatedEntry, patientHint: pt });
         if (saved === null) return false;
         if (saved?.id != null) {
           editingAssessmentIdRef.current = saved.id;
@@ -854,7 +854,7 @@ export default function Orthopedics({
     };
     let finalEntry = entry;
     if (onPersistAssessment) {
-      const saved = await onPersistAssessment(entry);
+      const saved = await onPersistAssessment({ ...entry, patientHint: pt });
       if (saved === null) return false;
       if (saved?.id != null) {
         editingAssessmentIdRef.current = saved.id;
@@ -865,6 +865,9 @@ export default function Orthopedics({
     hydratedPidsRef.current.add(pid);
     setSavedAssessmentFp(currentAssessmentFp);
     return true;
+    } finally {
+      saveGuardRef.current = false;
+    }
   };
 
   const runAI = async (payPerUse = false) => {

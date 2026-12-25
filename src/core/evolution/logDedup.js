@@ -1,9 +1,16 @@
 /**
  * Deduplicação apenas de exibição para evoluções clínicas (append-only COFFITO nº 414/2012).
- * Quando uma sessão é editada dentro da janela de 1h, uma nova versão é gravada mantendo
- * o mesmo `recordedAt` (e novo `id`/`contentHash`). Este helper colapsa versões da mesma
- * sessão mantendo a edição mais recente, sem apagar nenhum registro do banco.
+ * Quando uma sessão é editada dentro da janela de 1h, ou quando o mesmo registro existe
+ * com formatos distintos de timestamp (ex.: "...Z" local vs "...+00:00" do Postgres) ou
+ * duplicata legada de conteúdo idêntico, este helper colapsa para a versão mais recente
+ * sem apagar nenhum registro do banco.
  */
+function normalizeTimestampKey(ts) {
+  if (!ts) return "";
+  const ms = new Date(ts).getTime();
+  return Number.isFinite(ms) ? String(ms) : String(ts).trim();
+}
+
 export function deduplicateLogsForDisplay(logs = []) {
   if (!Array.isArray(logs) || logs.length === 0) return [];
   const scoreLog = (l) => {
@@ -11,7 +18,8 @@ export function deduplicateLogsForDisplay(logs = []) {
     const ms = ts ? new Date(ts).getTime() : 0;
     const idNum = Number(l?.id) || 0;
     const hasEdit = l?.editedAt || (Array.isArray(l?.auditTrail) && l.auditTrail.length > 0) ? 1 : 0;
-    return [hasEdit, Number.isFinite(ms) ? ms : 0, idNum];
+    const isDbId = idNum > 0 && idNum < 1_000_000_000_000 ? 1 : 0;
+    return [hasEdit, isDbId, Number.isFinite(ms) ? ms : 0, idNum];
   };
   const isBetter = (candidate, current) => {
     const a = scoreLog(candidate);
@@ -22,16 +30,15 @@ export function deduplicateLogsForDisplay(logs = []) {
     return false;
   };
 
+  // Passo 1: colapsa edições append-only que compartilham o mesmo recordedAt (normalizado em ms)
   const bySession = new Map();
-  const byId = new Map();
-
   for (const l of logs) {
     if (!l || typeof l !== "object") continue;
     const pid = l.patientId ?? l.patient_id ?? "";
     const mod = String(l.moduleId || l.module_id || "ortopedica").toLowerCase();
-    const recAt = l.recordedAt || l.recorded_at || "";
-    const sessionKey = recAt
-      ? `rec:${pid}|${mod}|${recAt}`
+    const recKey = normalizeTimestampKey(l.recordedAt || l.recorded_at || "");
+    const sessionKey = recKey
+      ? `rec:${pid}|${mod}|${recKey}`
       : (l.contentHash ? `hash:${pid}|${mod}|${l.contentHash}` : (l.id != null ? `id:${l.id}` : `fallback:${pid}|${mod}|${l.data || l.date || ""}|${l.eva ?? ""}|${l.evolucao || ""}`));
 
     const existing = bySession.get(sessionKey);
@@ -40,7 +47,8 @@ export function deduplicateLogsForDisplay(logs = []) {
     }
   }
 
-  // Segundo passo por id real caso dois registros sem recordedAt compartilhem o mesmo id
+  // Passo 2: colapsa registros com mesmo id real
+  const byId = new Map();
   for (const l of bySession.values()) {
     const idKey = l.id != null ? `id:${l.id}` : `obj:${byId.size}`;
     const existing = byId.get(idKey);
@@ -49,5 +57,22 @@ export function deduplicateLogsForDisplay(logs = []) {
     }
   }
 
-  return Array.from(byId.values());
+  // Passo 3: colapsa pares idênticos no mesmo dia/conteúdo (ex.: cópia local + nuvem com recordedAt distinto)
+  const byContent = new Map();
+  for (const l of byId.values()) {
+    const pid = l.patientId ?? l.patient_id ?? "";
+    const mod = String(l.moduleId || l.module_id || "ortopedica").toLowerCase();
+    const day = String(l.data || l.date || "").slice(0, 10);
+    const procs = Array.isArray(l.procedimentos) ? l.procedimentos.join(",") : "";
+    const sd = l.structuredDetails && typeof l.structuredDetails === "object"
+      ? `${l.structuredDetails.exercicio || ""}|${l.structuredDetails.series || ""}|${l.structuredDetails.repeticoes || ""}|${l.structuredDetails.carga || ""}|${l.structuredDetails.dorDurante ?? ""}`
+      : "";
+    const contentKey = `cnt:${pid}|${mod}|${day}|${l.eva ?? ""}|${l.resposta || ""}|${String(l.evolucao || "").trim()}|${procs}|${sd}`;
+    const existing = byContent.get(contentKey);
+    if (!existing || isBetter(l, existing)) {
+      byContent.set(contentKey, l);
+    }
+  }
+
+  return Array.from(byContent.values());
 }
