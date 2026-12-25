@@ -177,34 +177,38 @@ export function useSupabaseAssessments(userId) {
     try { assertTrialWritable(); } catch { notifyTrialReadOnlyBlocked(); return Promise.resolve(null); }
     const clientTempId = a.id || Date.now();
     const optimistic = { ...a, id: clientTempId, _tempId: true };
-    setAssessments(prev => [optimistic, ...prev]);
 
-    // Sempre grava no localStorage (fonte durável local, idempotente).
-    const clean = { ...optimistic };
-    delete clean._tempId;
-    const list = lsGet(LOCAL_ASSESSMENTS);
-    const i = list.findIndex(x => String(x.id) === String(clientTempId));
-    if (i >= 0) list[i] = clean;
-    else list.unshift(clean);
-    lsSet(LOCAL_ASSESSMENTS, list);
+    if (!userId || !import.meta.env.VITE_SUPABASE_URL) {
+      const clean = { ...optimistic };
+      delete clean._tempId;
+      setAssessments(prev => [clean, ...prev]);
+      const list = lsGet(LOCAL_ASSESSMENTS);
+      const i = list.findIndex(x => String(x.id) === String(clientTempId));
+      if (i >= 0) list[i] = clean;
+      else list.unshift(clean);
+      lsSet(LOCAL_ASSESSMENTS, list);
+      return Promise.resolve(clean);
+    }
 
-    if (!userId || !import.meta.env.VITE_SUPABASE_URL) return Promise.resolve(clean);
     return saveAssessment(userId, optimistic)
       .then((saved) => {
-        if (saved) {
-          setAssessments((prev) => {
-            const next = prev.map((item) => (item.id === clientTempId ? { ...saved, _tempId: false } : item));
-            return next;
-          });
-          const lst = lsGet(LOCAL_ASSESSMENTS);
-          const j = lst.findIndex(x => String(x.id) === String(clientTempId));
-          if (j >= 0) lst[j] = saved;
-          lsSet(LOCAL_ASSESSMENTS, lst);
-        }
-        return saved;
+        const finalEntry = saved ? { ...saved, _tempId: false } : { ...optimistic, _tempId: false };
+        setAssessments((prev) => {
+          const exists = prev.some((item) => String(item.id) === String(clientTempId) || (finalEntry.id != null && String(item.id) === String(finalEntry.id)));
+          if (exists) {
+            return prev.map((item) => (String(item.id) === String(clientTempId) || String(item.id) === String(finalEntry.id) ? finalEntry : item));
+          }
+          return [finalEntry, ...prev];
+        });
+        const lst = lsGet(LOCAL_ASSESSMENTS);
+        const j = lst.findIndex(x => String(x.id) === String(clientTempId) || (finalEntry.id != null && String(x.id) === String(finalEntry.id)));
+        if (j >= 0) lst[j] = finalEntry;
+        else lst.unshift(finalEntry);
+        lsSet(LOCAL_ASSESSMENTS, lst);
+        return finalEntry;
       })
       .catch((err) => {
-        console.error("[useSupabaseAssessments.addAssessment] Falha ao sincronizar (rascunho mantido local):", err?.message || err);
+        console.error("[useSupabaseAssessments.addAssessment] Falha ao sincronizar (rascunho mantido na tela):", err?.message || err);
         throw err;
       });
   }, [userId]);

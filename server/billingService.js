@@ -120,11 +120,12 @@ export async function activateSubscriptionInSupabase({
       const prevRes = await subTable
         .select("plan, billing_status")
         .eq("user_id", userId)
-        .single();
+        .limit(1);
+      const prevRow = Array.isArray(prevRes?.data) ? prevRes.data[0] : prevRes?.data;
       isSamePlanRenewal = Boolean(
         !prevRes?.error &&
-        prevRes?.data?.billing_status === "active" &&
-        prevRes?.data?.plan === planKey
+        prevRow?.billing_status === "active" &&
+        prevRow?.plan === planKey
       );
     }
   } catch {
@@ -155,14 +156,28 @@ export async function activateSubscriptionInSupabase({
   }
 
   if (amount > 0) {
-    await supabaseClient.from("invoices").insert({
-      user_id: userId,
-      amount,
-      status: "Pago",
-      description: `${BILLING_PLANS[planKey].name} (${cycle})`,
-      external_id: externalEventId,
-      provider,
-    });
+    let invoiceExists = false;
+    if (externalEventId) {
+      try {
+        const invCheck = await supabaseClient
+          .from("invoices")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("external_id", externalEventId)
+          .limit(1);
+        invoiceExists = Array.isArray(invCheck?.data) && invCheck.data.length > 0;
+      } catch { invoiceExists = false; }
+    }
+    if (!invoiceExists) {
+      await supabaseClient.from("invoices").insert({
+        user_id: userId,
+        amount,
+        status: "Pago",
+        description: `${BILLING_PLANS[planKey].name} (${cycle})`,
+        external_id: externalEventId,
+        provider,
+      });
+    }
   }
 }
 
@@ -651,6 +666,7 @@ export async function processBillingWebhook({
 
   let eventType = "";
   let externalEventId = "";
+  let eventTimestamp = null;
   let userId = null;
   let planKey = null;
   let billing = "monthly";
@@ -658,27 +674,40 @@ export async function processBillingWebhook({
   let customerId = null;
   let subscriptionId = null;
   let action = "ignored";
+  let cancelStatus = "past_due_or_canceled";
 
   if (detectedProvider === "asaas") {
     eventType = body.event || "UNKNOWN";
     const payment = body.payment || {};
-    externalEventId = body.id || payment.id || null;
-    const ref = parseExternalReference(payment.externalReference || body.externalReference);
+    const subObj = body.subscription || {};
+    externalEventId = body.id || (payment.id ? `${eventType}:${payment.id}` : null) || (subObj.id ? `${eventType}:${subObj.id}` : null);
+    eventTimestamp = body.dateCreated || payment.confirmedDate || payment.paymentDate || payment.dateCreated || null;
+    const ref = parseExternalReference(payment.externalReference || subObj.externalReference || body.externalReference);
     userId = ref.userId || body.userId || null;
     planKey = ref.planKey || body.planKey || "all_access";
     billing = normalizeBillingCycle(ref.billing || body.billing || "monthly");
-    amount = Number(payment.value || BILLING_PLANS[planKey]?.[billing] || 0);
-    customerId = payment.customer || null;
-    subscriptionId = payment.subscription || null;
+    amount = Number(payment.value || subObj.value || BILLING_PLANS[planKey]?.[billing] || 0);
+    customerId = payment.customer || subObj.customer || null;
+    subscriptionId = payment.subscription || subObj.id || null;
 
-    if (["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"].includes(eventType)) {
+    if (["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_RESTORED"].includes(eventType)) {
       action = "activate";
-    } else if (["PAYMENT_OVERDUE", "SUBSCRIPTION_DELETED", "PAYMENT_REFUNDED"].includes(eventType)) {
+    } else if (["PAYMENT_OVERDUE"].includes(eventType)) {
       action = "cancel";
+      cancelStatus = "past_due";
+    } else if (["PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED"].includes(eventType)) {
+      action = "cancel";
+      cancelStatus = "refunded";
+    } else if (["SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED"].includes(eventType)) {
+      action = "cancel";
+      cancelStatus = "canceled";
+    } else {
+      action = "recorded";
     }
   } else {
     eventType = body.type || "unknown";
     externalEventId = body.id || null;
+    eventTimestamp = body.created ? new Date(Number(body.created) * 1000).toISOString() : null;
     const obj = body.data?.object || {};
     userId = obj.client_reference_id || obj.metadata?.userId || null;
     planKey = obj.metadata?.planKey || "all_access";
@@ -689,65 +718,142 @@ export async function processBillingWebhook({
 
     if (["checkout.session.completed", "invoice.paid", "invoice.payment_succeeded"].includes(eventType)) {
       action = "activate";
-    } else if (["customer.subscription.deleted", "invoice.payment_failed"].includes(eventType)) {
+    } else if (["charge.refunded"].includes(eventType)) {
       action = "cancel";
+      cancelStatus = "refunded";
+    } else if (["customer.subscription.deleted"].includes(eventType)) {
+      action = "cancel";
+      cancelStatus = "canceled";
+    } else if (["invoice.payment_failed"].includes(eventType)) {
+      action = "cancel";
+      cancelStatus = "past_due";
+    } else {
+      action = "recorded";
     }
   }
 
+  let duplicate = false;
+  let processingWarning = null;
+
   if (supabaseClient) {
-    if (!userId && subscriptionId) {
-      const { data: subRow } = await supabaseClient
-        .from("subscriptions")
-        .select("user_id, plan, billing")
-        .eq("billing_subscription_id", subscriptionId)
-        .single();
-      if (subRow?.user_id) {
-        userId = subRow.user_id;
-        if (!refHasPlan(body) && subRow.plan) planKey = subRow.plan;
-        if (!refHasBilling(body) && subRow.billing) billing = normalizeBillingCycle(subRow.billing);
-      }
+    // 1) Idempotência por (provider, external_event_id) antes de qualquer mutação
+    if (externalEventId) {
+      try {
+        const dupRes = await supabaseClient
+          .from("billing_events")
+          .select("id")
+          .eq("provider", detectedProvider)
+          .eq("external_event_id", externalEventId)
+          .limit(1);
+        if (Array.isArray(dupRes?.data) && dupRes.data.length > 0) {
+          duplicate = true;
+          return {
+            ok: true,
+            status: 200,
+            duplicate: true,
+            provider: detectedProvider,
+            eventType,
+            externalEventId,
+            action: "duplicate_ignored",
+            userId,
+            planKey,
+            billing,
+            amount,
+          };
+        }
+      } catch { /* segue se índice ainda não existir */ }
     }
 
-    await supabaseClient.from("billing_events").insert({
-      provider: detectedProvider,
-      event_type: eventType,
-      external_event_id: externalEventId,
-      user_id: userId,
-      payload: body,
-    });
+    if (!userId && subscriptionId) {
+      try {
+        const subRes = await supabaseClient
+          .from("subscriptions")
+          .select("user_id, plan, billing")
+          .eq("billing_subscription_id", subscriptionId)
+          .limit(1);
+        const subRow = Array.isArray(subRes?.data) ? subRes.data[0] : subRes?.data;
+        if (subRow?.user_id) {
+          userId = subRow.user_id;
+          if (!refHasPlan(body) && subRow.plan) planKey = subRow.plan;
+          if (!refHasBilling(body) && subRow.billing) billing = normalizeBillingCycle(subRow.billing);
+        }
+      } catch { /* segue com userId null se não encontrado */ }
+    }
 
-    if (userId && action === "activate" && BILLING_PLANS[planKey]) {
-      await activateSubscriptionInSupabase({
-        supabaseClient,
-        userId,
-        planKey,
-        billing,
+    // 2) Proteção contra eventos fora de ordem (ex.: PAYMENT_OVERDUE antigo após PAYMENT_CONFIRMED mais novo)
+    let outOfOrder = false;
+    if (userId && eventTimestamp && action === "cancel") {
+      try {
+        const latestActiveRes = await supabaseClient
+          .from("billing_events")
+          .select("event_type, processed_at, payload")
+          .eq("user_id", userId)
+          .in("event_type", ["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_RESTORED", "invoice.paid", "checkout.session.completed"])
+          .order("processed_at", { ascending: false })
+          .limit(1);
+        const latestActive = Array.isArray(latestActiveRes?.data) ? latestActiveRes.data[0] : null;
+        const latestTs = latestActive?.payload?.dateCreated || latestActive?.payload?.payment?.confirmedDate || latestActive?.processed_at;
+        if (latestTs && new Date(eventTimestamp).getTime() < new Date(latestTs).getTime()) {
+          outOfOrder = true;
+          action = "ignored_out_of_order";
+        }
+      } catch { /* segue normalmente */ }
+    }
+
+    // 3) Persiste evento antes de processar efeitos colaterais (garante auditoria e não perde fila)
+    try {
+      await supabaseClient.from("billing_events").insert({
         provider: detectedProvider,
-        customerId,
-        subscriptionId,
-        amount,
-        externalEventId,
+        event_type: eventType,
+        external_event_id: externalEventId,
+        user_id: userId,
+        payload: body,
       });
-    } else if (userId && action === "cancel") {
-      await supabaseClient
-        .from("subscriptions")
-        .update({
-          billing_status: "past_due_or_canceled",
-        })
-        .eq("user_id", userId);
+    } catch (insertErr) {
+      processingWarning = insertErr?.message || "Falha ao registrar billing_events";
+    }
+
+    // 4) Atualiza assinatura conforme ação (com proteção para retornar 2xx após persistir)
+    try {
+      if (!outOfOrder && userId && action === "activate" && BILLING_PLANS[planKey]) {
+        await activateSubscriptionInSupabase({
+          supabaseClient,
+          userId,
+          planKey,
+          billing,
+          provider: detectedProvider,
+          customerId,
+          subscriptionId,
+          amount,
+          externalEventId,
+        });
+      } else if (!outOfOrder && userId && action === "cancel") {
+        await supabaseClient
+          .from("subscriptions")
+          .update({
+            billing_status: cancelStatus,
+            ...(cancelStatus === "canceled" || cancelStatus === "refunded" ? { next_billing: null } : {}),
+          })
+          .eq("user_id", userId);
+      }
+    } catch (applyErr) {
+      processingWarning = applyErr?.message || "Erro ao aplicar atualização de assinatura";
     }
   }
 
   return {
     ok: true,
     status: 200,
+    duplicate,
     provider: detectedProvider,
     eventType,
+    externalEventId,
     action,
     userId,
     planKey,
     billing,
     amount,
+    ...(processingWarning ? { warning: processingWarning } : {}),
   };
 }
 

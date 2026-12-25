@@ -349,7 +349,7 @@ export default function Assessment({
               </div>
             );
           })()}
-          <HonorariosCard convenio={pt.convenio} regiao={regiao} sessoesAuth={pt.sessoesAuth} />
+          <HonorariosCard convenio={pt.convenio} regiao={regiao} sessoesAuth={pt.sessoesAuth} patientId={pt?.id || pt?.nome} />
         </div>
 
         <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 18, paddingTop: 18 }}>
