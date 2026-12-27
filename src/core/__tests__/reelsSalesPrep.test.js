@@ -161,7 +161,7 @@ describe("Preparação Reels & Vendas (v44)", () => {
         metas: "Progressão de carga",
         structuredDetails: {
           proximosPassos: "Manter exercícios 3x/semana",
-          criteriosAvancoAltaEncaminhamento: "EVA <= 2 e ADM completa",
+          criteriosAvancoAltaEncaminhamento: "EVA $\\le$ 2 e ADM completa",
         },
       },
       {
@@ -201,6 +201,8 @@ describe("Preparação Reels & Vendas (v44)", () => {
     expect(posS2).toBeGreaterThan(posS1);
     expect(html).not.toMatch(/\b(Inteligência Artificial|sugestão da IA|plano da IA|selo IA|roteiro)\b/i);
     expect(html).not.toContain("**consolidada**");
+    expect(html).not.toContain("$\\le$");
+    expect(html).toContain("EVA ≤ 2");
     expect(html).not.toContain("undefined");
     expect(html).not.toContain("null");
   });

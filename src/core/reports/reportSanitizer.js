@@ -771,7 +771,7 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   const rows = [];
   const d = resolveStructuredDetailsFromLog(log);
   const sd = (v) =>
-    stripInternalAiMarkersFromClinicalOutput(v)
+    replaceLatexSymbols(stripInternalAiMarkersFromClinicalOutput(v))
       .replace(/\*\*([^*\n]+)\*\*/g, "$1")
       .replace(/__([^_\n]+)__/g, "$1")
       .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,;:!?]|$)/g, "$1$2")
