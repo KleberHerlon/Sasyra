@@ -539,31 +539,48 @@ export function TestCard({ test, result, onResult, specialty = "ortopedica" }) {
   );
 }
 
+const formatBRLMoney = (n) =>
+  (Number(n) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function MoneyCell({ label, suggested, value, onChange, btnStyle }) {
   const current = value != null ? Number(value) : suggested;
   const adjust = (delta) => {
-    const next = Math.round((current + delta) * 10) / 10;
+    const next = Math.round((current + delta) * 100) / 100;
     if (next < 0) return;
     onChange(String(next));
   };
-  const bs = btnStyle || { background:"transparent", border:`1px solid ${C.purple}44`, borderRadius:6, padding:"6px 0", flex:"0 0 auto", width:36, fontSize:13, fontWeight:700, color:C.purple, cursor:"pointer", fontFamily:F };
+  const bs = btnStyle || { background:"transparent", border:`1px solid ${C.purple}44`, borderRadius:6, padding:"6px 6px", flex:"0 0 auto", minWidth:32, fontSize:12, fontWeight:700, color:C.purple, cursor:"pointer", fontFamily:F, boxSizing:"border-box" };
+  const displayVal = value == null ? "" : String(value).replace(".", ",");
   return (
-    <div style={{ background:C.card, borderRadius:8, padding:"8px 10px", border:`1px solid ${C.border}` }}>
-      <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>{label}</div>
-      <div style={{ display:"flex", alignItems:"center", gap:4 }}>
-        <button style={bs} onClick={() => adjust(-50)} title="-50">−50</button>
-        <button style={bs} onClick={() => adjust(-10)} title="-10">−10</button>
-        <input type="text" inputMode="numeric" value={value == null ? "" : value}
-          onChange={(e) => { const v = e.target.value;
-            if (v === "" || /^0$|^[1-9]\d*$|^[1-9]\d*\.\d*$|^0\.\d*$/.test(v)) onChange(v === "" ? null : v);
-          }}
-          onFocus={(e) => e.target.select()}
-          style={{ flex:1, minWidth:0, boxSizing:"border-box", background:"transparent", border:`1px solid ${C.purple}55`, borderRadius:8, padding:"8px 6px", color:C.purple, fontWeight:900, fontSize:14, outline:"none", textAlign:"center" }}
-          placeholder={`R$ ${suggested.toFixed(2)}`}
-        />
-        <button style={bs} onClick={() => adjust(10)} title="+10">+10</button>
-        <button style={bs} onClick={() => adjust(50)} title="+50">+50</button>
-      </div> {value == null && <div style={{ fontSize:10, marginTop:4, color:C.textMuted }}>Sugerido: <strong>R$ {suggested.toFixed(2)}</strong></div>}
+    <div style={{ background:C.card, borderRadius:8, padding:"10px 10px", border:`1px solid ${C.border}`, minWidth:0, overflow:"hidden", boxSizing:"border-box" }}>
+      <div style={{ fontSize:9, color:C.textMuted, fontWeight:700, textTransform:"uppercase", marginBottom:6, overflowWrap:"anywhere" }}>{label}</div>
+      <div style={{ display:"flex", flexWrap:"wrap", alignItems:"center", gap:4, minWidth:0 }}>
+        <button type="button" style={bs} onClick={() => adjust(-50)} title="-50">−50</button>
+        <button type="button" style={bs} onClick={() => adjust(-10)} title="-10">−10</button>
+        <div style={{ display:"flex", alignItems:"center", flex:"1 1 92px", minWidth:84, boxSizing:"border-box", background:"transparent", border:`1px solid ${C.purple}55`, borderRadius:8, padding:"0 6px" }}>
+          <span style={{ fontSize:12, fontWeight:700, color:C.purple, flexShrink:0, marginRight:3 }}>R$</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label={label}
+            value={displayVal}
+            onChange={(e) => {
+              const raw = e.target.value.replace(/\s/g, "");
+              if (raw === "") { onChange(null); return; }
+              const normalized = raw.replace(",", ".");
+              if (/^0$|^[1-9]\d*$|^0\.\d{0,2}$|^[1-9]\d*\.\d{0,2}$/.test(normalized)) {
+                onChange(normalized);
+              }
+            }}
+            onFocus={(e) => e.target.select()}
+            style={{ width:"100%", minWidth:0, boxSizing:"border-box", background:"transparent", border:"none", padding:"7px 2px", color:C.purple, fontWeight:900, fontSize:14, outline:"none", textAlign:"center" }}
+            placeholder={formatBRLMoney(suggested)}
+          />
+        </div>
+        <button type="button" style={bs} onClick={() => adjust(10)} title="+10">+10</button>
+        <button type="button" style={bs} onClick={() => adjust(50)} title="+50">+50</button>
+      </div>
+      {value == null && <div style={{ fontSize:10, marginTop:4, color:C.textMuted }}>Sugerido: <strong>R$ {formatBRLMoney(suggested)}</strong></div>}
     </div>
   );
 }
@@ -630,16 +647,31 @@ export const CREFITO_REGIOES = {
 };
 
 export function HonorariosCard({ convenio, regiao, sessoesAuth, patientId = null }) {
-  const [custom, setCustom] = useState(() => {
-    let savedSessao = null;
-    if (patientId != null && typeof localStorage !== "undefined") {
-      try {
-        const map = JSON.parse(localStorage.getItem("sasyra_valores_paciente") || "{}");
-        if (map[patientId] != null) savedSessao = Number(map[patientId]);
-      } catch { /* ignore */ }
-    }
-    return { avaliacao: null, sessao: savedSessao, consulta: null, relatorio: null };
-  });
+  const isMobile = useMediaQuery("(max-width:767px)");
+  const readSavedSessionPrice = (pid) => {
+    if (pid == null || typeof localStorage === "undefined") return null;
+    try {
+      const map = JSON.parse(localStorage.getItem("sasyra_valores_paciente") || "{}");
+      return map[pid] != null ? Number(map[pid]) : null;
+    } catch { return null; }
+  };
+  const [custom, setCustom] = useState(() => ({
+    avaliacao: null,
+    sessao: readSavedSessionPrice(patientId),
+    consulta: null,
+    relatorio: null,
+  }));
+  useEffect(() => {
+    const sync = () => setCustom((c) => ({ ...c, sessao: readSavedSessionPrice(patientId) }));
+    sync();
+    if (typeof window === "undefined") return undefined;
+    window.addEventListener("sasyra-valores-paciente-changed", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("sasyra-valores-paciente-changed", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [patientId]);
   const updateSessionPrice = (v) => {
     setCustom((c) => ({ ...c, sessao: v }));
     if (patientId != null && typeof localStorage !== "undefined") {
@@ -648,6 +680,7 @@ export function HonorariosCard({ convenio, regiao, sessoesAuth, patientId = null
         if (v == null || v === "") delete map[patientId];
         else map[patientId] = Number(v);
         localStorage.setItem("sasyra_valores_paciente", JSON.stringify(map));
+        if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("sasyra-valores-paciente-changed"));
       } catch { /* ignore */ }
     }
   };
@@ -662,18 +695,18 @@ export function HonorariosCard({ convenio, regiao, sessoesAuth, patientId = null
   };
   const totalSessoes = eff.sessao * sessoes;
   const totalEstimado = eff.avaliacao + totalSessoes + eff.relatorio + eff.consulta;
-  const btnStyle = { background:"transparent", border:`1px solid ${C.purple}44`, borderRadius:6, padding:"6px 0", flex:"0 0 auto", width:36, fontSize:13, fontWeight:700, color:C.purple, cursor:"pointer", fontFamily:F };
+  const btnStyle = { background:"transparent", border:`1px solid ${C.purple}44`, borderRadius:6, padding:"6px 6px", flex:"0 0 auto", minWidth:32, fontSize:12, fontWeight:700, color:C.purple, cursor:"pointer", fontFamily:F, boxSizing:"border-box" };
   return (
-    <div style={{ background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:12, padding:"16px 18px", marginTop:12 }}>
+    <div style={{ background:C.purpleBg, border:`1px solid ${C.purple}40`, borderRadius:12, padding: isMobile ? "12px 12px" : "16px 18px", marginTop:12, minWidth:0, overflow:"hidden", boxSizing:"border-box" }}>
       <div style={{ fontSize:10, fontWeight:700, color:C.purple, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12, display:"flex", alignItems:"center", gap:6 }}><Wallet size={13} strokeWidth={1.75} /> HONORÁRIOS CREFITO — REFERÊNCIA PARA ATENDIMENTO PARTICULAR</div>
       <div style={{ fontSize:10, color:C.textMuted, marginBottom:10 }}>Baseado na Tabela de Honorários do COFFITO (Res. 424/2013) e reajustes regionais. O valor por sessão fica sincronizado com Financeiro &gt; Pacientes.</div>
       <div style={{ background:C.card, borderRadius:8, padding:"10px 14px", border:`1px solid ${C.purple}30`, marginBottom:10 }}>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap" }}>
           <span style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase" }}>Valor por sessão</span>
-          <span style={{ fontSize:18, fontWeight:900, color:C.purple }}>R$ {eff.sessao.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <span style={{ fontSize:18, fontWeight:900, color:C.purple }}>R$ {formatBRLMoney(eff.sessao)}</span>
         </div>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:8, marginBottom:10 }}>
+      <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(230px, 1fr))", gap:8, marginBottom:10, minWidth:0 }}>
         <MoneyCell label="Avaliação / Triagem" suggested={tabela.avaliacao} value={custom.avaliacao} onChange={(v)=>setCustom(c=>({...c, avaliacao:v}))} btnStyle={btnStyle}/>
         <MoneyCell label="Sessão de Fisioterapia" suggested={tabela.sessao} value={custom.sessao} onChange={updateSessionPrice} btnStyle={btnStyle}/>
         <MoneyCell label="Consulta de Retorno" suggested={tabela.consulta} value={custom.consulta} onChange={(v)=>setCustom(c=>({...c, consulta:v}))} btnStyle={btnStyle}/>
@@ -681,14 +714,14 @@ export function HonorariosCard({ convenio, regiao, sessoesAuth, patientId = null
       </div>
       <div style={{ background:C.card, borderRadius:8, padding:"10px 14px", border:`1px solid ${C.purple}30` }}>
         <div style={{ fontSize:10, color:C.textMuted, lineHeight:1.6, marginBottom:8 }}>
-          <div>Avaliação / Triagem: R$ {eff.avaliacao.toFixed(2)}</div>
-          <div>{sessoes} sessões × R$ {eff.sessao.toFixed(2)}: R$ {totalSessoes.toFixed(2)}</div>
-          <div>Consulta de Retorno: R$ {eff.consulta.toFixed(2)}</div>
-          <div>Relatório / Laudo: R$ {eff.relatorio.toFixed(2)}</div>
+          <div>Avaliação / Triagem: R$ {formatBRLMoney(eff.avaliacao)}</div>
+          <div>{sessoes} sessões × R$ {formatBRLMoney(eff.sessao)}: R$ {formatBRLMoney(totalSessoes)}</div>
+          <div>Consulta de Retorno: R$ {formatBRLMoney(eff.consulta)}</div>
+          <div>Relatório / Laudo: R$ {formatBRLMoney(eff.relatorio)}</div>
         </div>
         <div style={{ height:1, background:`${C.purple}20`, marginBottom:8 }} />
         <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>Valor total</div>
-        <div style={{ fontSize:22, fontWeight:900, color:C.purple }}>R$ {totalEstimado.toFixed(2)}</div>
+        <div style={{ fontSize:22, fontWeight:900, color:C.purple }}>R$ {formatBRLMoney(totalEstimado)}</div>
       </div>
       <div style={{ fontSize:10, color:C.textMuted, marginTop:8, lineHeight:1.5, display:"flex", alignItems:"flex-start", gap:6 }}>
         <AlertTriangle size={13} strokeWidth={1.75} style={{ color:C.amber, flexShrink:0, marginTop:2 }} />
@@ -914,9 +947,10 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
     return rev;
   }, [pediatric]);
 
+  const safeValue = Array.isArray(value) ? value : [];
   const selectedData = useMemo(() => {
     const groups = {};
-    (value||[]).forEach(id => {
+    safeValue.forEach(id => {
       const m = activeSlug[id];
       if (!m) return;
       const slug = m[kv];
@@ -931,10 +965,10 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
     });
     return Object.entries(groups).map(([slug, g]) => ({
       slug,
-      color: C_BODY.green,
+      color: colors?.mark || C_BODY.green,
       ...(g.sides.size === 1 ? { side: [...g.sides][0] } : {}),
     }));
-  }, [value, kv, pediatric]);
+  }, [safeValue, kv, pediatric, colors?.mark]);
 
   const handlePartPress = (_part, side) => {
     const slug = _part?.slug;
@@ -949,8 +983,8 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
       id = activeSlugRev[key];
     }
     if (id) {
-      const sel = value?.includes(id);
-      onChange?.(sel ? value.filter(x => x !== id) : [...(value || []), id]);
+      const sel = safeValue.includes(id);
+      onChange?.(sel ? safeValue.filter(x => x !== id) : Array.from(new Set([...safeValue, id])));
     }
   };
 

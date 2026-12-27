@@ -1,4 +1,4 @@
-const CACHE_NAME = "sasyra-v43";
+const CACHE_NAME = "sasyra-v50";
 const SHELL_ASSETS = [
   "/manifest.json",
 ];
@@ -26,6 +26,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.url.includes("chrome-extension")) return;
 
   const url = new URL(event.request.url);
+  if (url.pathname.startsWith("/api/")) return;
   if (url.origin !== self.location.origin) return;
 
   const isNavigation =

@@ -9,10 +9,11 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildExecutiveSummaryAndNextSteps, buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import GuidedEvolutionPanel from "./GuidedEvolutionPanel";
 import EvolutionStructuredFields from "./EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "./BeforeAfterPhotosSection";
+import EvolutionCharts from "./EvolutionCharts";
 import { readOrExtractStructuredPlan } from "../core/ai/aiService";
 import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import {
@@ -326,6 +327,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories, highl
 }
 
 export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = null, onDirtyChange = null, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
+  const { i18n } = useTranslation();
   const [showForm, setShowForm] = useState(defaultExpanded || false);
   const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
   const clinicianMeta = readStoredClinician() || {};
@@ -748,7 +750,9 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
       {logs.length > 0 && (
         <div style={{ marginTop: 16 }}>
           <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}> Histórico — {logs.length} {logs.length === 1 ? sessionLabel.toLowerCase() : sessionLabel.toLowerCase().replace(/ão$/, "ões")}
-          </span> {logs.map((log) => (
+          </span>
+          <EvolutionCharts logs={logs} language={i18n.language || "pt-BR"} />
+          {logs.map((log) => (
             <div key={log.id} style={{
               background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10,
               padding: "12px 14px", marginBottom: 8,
@@ -1203,6 +1207,27 @@ export function ReportSection({
             {resolvedProfessional.crefito && <div>{en ? "License" : "CREFITO"}: {resolvedProfessional.crefito}</div>}
           </div>
         </div>
+        {(() => {
+          const { summaryItems } = buildExecutiveSummaryAndNextSteps({
+            queixa: cd.queixa || "",
+            objTrat: cd.objTrat || [],
+            logs: safeLogs,
+            evaMov: safePain.evaMov,
+            language,
+            gcsScore: resolvedGcs,
+          });
+          if (summaryItems.length === 0) return null;
+          return (
+            <div className="report-block" style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "10px 14px", marginBottom: 12 }}>
+              <div style={{ fontWeight: 800, color: "#0f6e56", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>{en ? "Executive Summary" : "Resumo Executivo"}</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "4px 14px", fontSize: 11.5 }}>
+                {summaryItems.map(([k, v]) => (
+                  <div key={k}><strong style={{ color: "#0f6e56" }}>{k}:</strong> {v}</div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         {(pt.dataNasc || pt.sexo || pt.profissao || pt.convenio || pt.peso || pt.altura) && (
           <div className="report-block" style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 11, color: "#334155" }}>
@@ -1359,22 +1384,41 @@ export function ReportSection({
         )}
 
         {safeFlags.length > 0 && <div className="report-block" style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flags:</strong> {safeFlags.join(" • ")}</div>}
-        {safeLogs.length > 0 && (
-          <div className="report-block" style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}> {sessaoLabel(safeLogs.length, language)}</strong> {[...safeLogs].reverse().map((l, idx) => {
-              const sessaoNum = safeLogs.length - idx;
-              const rows = buildSessionFieldRows(l, language, resolvedGcs);
-              return (
-                <div key={l.id || `${l.data || l.date}-${idx}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
-                  <div style={{ fontSize: 11, color: "#7c8fa6", fontWeight: 700 }}>{en ? "Session" : "Sessão"} {sessaoNum} · {formatDateBR(l.data || l.date, language)} — {en ? "VAS/NPRS" : "EVA"} {formatEva(l.eva)}</div>
-                  {rows.map(([k, v]) => (
-                    <div key={k} style={{ fontSize: 12, margin: "2px 0" }}><strong style={{ color: "#0f6e56" }}>{k}:</strong> {safeText(v)}</div>
+        {safeLogs.length > 0 && (() => {
+          const orderedLogs = sortLogsChronological(safeLogs);
+          const { nextStepsItems } = buildExecutiveSummaryAndNextSteps({ logs: orderedLogs, language, gcsScore: resolvedGcs });
+          return (
+            <>
+              <div className="report-block" style={{ marginTop: 10 }}>
+                <strong style={{ color: "#0f6e56" }}>{en ? "Session Progress" : "Evolução por Sessão"} — {sessaoLabel(orderedLogs.length, language)}</strong>
+                {orderedLogs.map((l, idx) => {
+                  const sessaoNum = idx + 1;
+                  const prevLog = idx > 0 ? orderedLogs[idx - 1] : null;
+                  const rows = buildSessionFieldRows(l, language, resolvedGcs, null, null, prevLog);
+                  return (
+                    <div key={l.id || `${l.data || l.date}-${idx}`} style={{ borderLeft: `3px solid ${evaColor(l.eva)}`, paddingLeft: 10, marginTop: 6 }}>
+                      <div style={{ fontSize: 11, color: "#7c8fa6", fontWeight: 700 }}>{en ? "Session" : "Sessão"} {sessaoNum} · {formatDateBR(l.data || l.date, language)} — {en ? "VAS/NPRS" : "EVA"} {formatEva(l.eva)}</div>
+                      {rows.map(([k, v]) => (
+                        <div key={k} style={{ fontSize: 12, margin: "2px 0" }}><strong style={{ color: "#0f6e56" }}>{k}:</strong> {safeText(v)}</div>
+                      ))}
+                    </div>
+                  );
+                })}
+                <div style={{ marginTop: 10 }}>
+                  <EvolutionCharts logs={orderedLogs} language={language} />
+                </div>
+              </div>
+              {nextStepsItems.length > 0 && (
+                <div className="report-block" style={{ marginTop: 10 }}>
+                  <div style={{ fontWeight: 700, color: "#0f6e56", marginBottom: 4 }}>{en ? "Next Steps & Criteria" : "Próximos Passos e Critérios"}</div>
+                  {nextStepsItems.map(([k, v]) => (
+                    <div key={k} style={{ fontSize: 12, margin: "2px 0" }}><strong>{k}:</strong> {v}</div>
                   ))}
                 </div>
-              );
-            })}
-          </div>
-        )}
+              )}
+            </>
+          );
+        })()}
         <div className="report-block" style={{ borderTop: "1px solid #e2e8f0", marginTop: 16, paddingTop: 10, fontSize: 11, color: "#64748b", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
           <span><strong>{en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável"}:</strong> {safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}{resolvedProfessional.crefito ? ` · ${resolvedProfessional.crefito}` : ""}</span>
           <span>SASYRA · {new Date().toLocaleDateString(locale)}</span>
@@ -1395,6 +1439,19 @@ export function ReportSection({
           lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}`);
           lines.push(`${en ? "Date" : "Data"}: ${new Date().toLocaleDateString(locale)}`);
           lines.push("=".repeat(60));
+          const { orderedLogs, summaryItems, nextStepsItems } = buildExecutiveSummaryAndNextSteps({
+            queixa: cd.queixa || "",
+            objTrat: cd.objTrat || [],
+            logs: safeLogs,
+            evaMov: safePain.evaMov,
+            language,
+            gcsScore: resolvedGcs,
+          });
+          if (summaryItems.length > 0) {
+            lines.push(en ? "EXECUTIVE SUMMARY" : "RESUMO EXECUTIVO");
+            summaryItems.forEach(([k, v]) => lines.push(`  ${k}: ${v}`));
+            lines.push("");
+          }
           if (cd.queixa) lines.push(`${en ? "Chief Complaint" : "Queixa Principal"}: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}`);
           if (cd.hda) lines.push(`${en ? "HPI" : "HDA"}: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}`);
           if (cd.diagnosticoCinesio) lines.push(`${en ? "Physical Therapy Diagnosis" : "Diagnóstico Cinesiofuncional"}: ${sanitizeGlasgowInText(cd.diagnosticoCinesio, resolvedGcs)}`);
@@ -1406,15 +1463,21 @@ export function ReportSection({
               lines.push(`  - ${safeText(s.name || s.scaleName || s.shortName)}: ${formatScaleScore(s)} — ${safeText(resolveScaleInterpretation(s, language))}`);
             });
           }
-          if (safeLogs.length > 0) {
-            lines.push(`${en ? "Progress" : "Evoluções"} (${sessaoLabel(safeLogs.length, language)}):`);
-            [...safeLogs].reverse().forEach((l, idx) => {
-              const num = safeLogs.length - idx;
+          if (orderedLogs.length > 0) {
+            lines.push(`${en ? "Progress" : "Evoluções"} (${sessaoLabel(orderedLogs.length, language)}):`);
+            orderedLogs.forEach((l, idx) => {
+              const num = idx + 1;
+              const prevLog = idx > 0 ? orderedLogs[idx - 1] : null;
               lines.push(`  ${en ? "Session" : "Sessão"} ${num} — ${formatDateBR(l.data || l.date, language)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(l.eva)}`);
-              buildSessionFieldRows(l, language, resolvedGcs).forEach(([k, v]) => {
+              buildSessionFieldRows(l, language, resolvedGcs, null, null, prevLog).forEach(([k, v]) => {
                 lines.push(`    ${k}: ${v}`);
               });
             });
+          }
+          if (nextStepsItems.length > 0) {
+            lines.push("");
+            lines.push(en ? "NEXT STEPS AND CRITERIA" : "PRÓXIMOS PASSOS E CRITÉRIOS");
+            nextStepsItems.forEach(([k, v]) => lines.push(`  ${k}: ${v}`));
           }
           lines.push("");
           lines.push(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");

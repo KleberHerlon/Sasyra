@@ -349,7 +349,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    if (method === "GET" && path === "/api/health") {
+    if (method === "GET" && (path === "/api/health" || path === "/api/health/")) {
       const providers = getAvailableProviders(env);
       const primary = providers[0] || { provider: "none" };
       const billingCfg = getBillingConfig(env);
@@ -384,7 +384,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           billingMode: billingCfg.mode,
         },
         200,
-        corsHeaders
+        { ...corsHeaders, "Cache-Control": "no-store" }
       );
     }
 
@@ -979,6 +979,19 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
 
   if (env?.ASSETS && typeof env.ASSETS.fetch === "function") {
     const assetRes = await env.ASSETS.fetch(request);
+    if (
+      assetRes.status === 404 &&
+      method === "GET" &&
+      !path.startsWith("/assets/") &&
+      !/\.[a-zA-Z0-9]{1,8}$/.test(path)
+    ) {
+      const indexReq = new Request(new URL("/index.html", request.url), {
+        method: "GET",
+        headers: request.headers,
+      });
+      const fallbackRes = await env.ASSETS.fetch(indexReq);
+      return applyAssetHeaders(request, fallbackRes);
+    }
     return applyAssetHeaders(request, assetRes);
   }
 

@@ -179,7 +179,7 @@ export default function PatientIdentification({ student, onUpdate, regiao, setRe
             })()}
             {(pt.convenio === "Particular" || pt.convenio) && (
               <div style={{ marginTop: 10 }}>
-                <HonorariosCard convenio={pt.convenio} regiao={regiao} sessoesAuth={pt.sessoesAuth} />
+                <HonorariosCard convenio={pt.convenio} regiao={regiao} sessoesAuth={pt.sessoesAuth} patientId={pt?.id || pt?.nome} />
               </div>
             )}
           </div>
