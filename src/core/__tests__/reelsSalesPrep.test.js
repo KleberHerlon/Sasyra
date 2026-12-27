@@ -224,5 +224,14 @@ describe("Preparação Reels & Vendas (v44)", () => {
 
     const workerSrc = fs.readFileSync(path.resolve(process.cwd(), "worker/index.js"), "utf8");
     expect(workerSrc).toContain('path === "/api/health" || path === "/api/health/"');
+
+    // v47: nenhum ReferenceError de lang/language em Orthopedics ou ModuleEnhancer + assets staging explicito
+    expect(orthoSrc).toContain('language={i18n.language || "pt-BR"}');
+    expect(orthoSrc).not.toMatch(/logs=\{currentLogs\}[^>]*language=\{lang\}/);
+    const enhancerSrc = fs.readFileSync(path.resolve(process.cwd(), "src/components/ModuleEnhancer.jsx"), "utf8");
+    expect(enhancerSrc).not.toContain("<EvolutionCharts logs={logs} language={language} />");
+    expect(enhancerSrc).toContain('<EvolutionCharts logs={logs} language={i18n.language || "pt-BR"} />');
+    const wranglerSrc = fs.readFileSync(path.resolve(process.cwd(), "wrangler.toml"), "utf8");
+    expect(wranglerSrc).toContain("[env.staging.assets]");
   });
 });

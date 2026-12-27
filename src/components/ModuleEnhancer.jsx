@@ -327,6 +327,7 @@ function ProcedimentosCategorizados({ value, onChange, colors, categories, highl
 }
 
 export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = null, onDirtyChange = null, colors, sessionLabel = "Sessão", proceduresCategories, specialty, extensions, defaultExpanded, pain, setPain, patientName = "", patientPhone = "", moduleLabel = "", canExportFullReport = null, onPaywallExport = null, patientId = null, assessmentId = null, aiRes = "", baselineAssessment = null }) {
+  const { i18n } = useTranslation();
   const [showForm, setShowForm] = useState(defaultExpanded || false);
   const [waSessionModal, setWaSessionModal] = useState({ open: false, text: "", title: "" });
   const clinicianMeta = readStoredClinician() || {};
@@ -750,7 +751,7 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
         <div style={{ marginTop: 16 }}>
           <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}> Histórico — {logs.length} {logs.length === 1 ? sessionLabel.toLowerCase() : sessionLabel.toLowerCase().replace(/ão$/, "ões")}
           </span>
-          <EvolutionCharts logs={logs} language={language} />
+          <EvolutionCharts logs={logs} language={i18n.language || "pt-BR"} />
           {logs.map((log) => (
             <div key={log.id} style={{
               background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10,

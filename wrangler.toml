@@ -37,3 +37,9 @@ name = "sasyra-staging"
 workers_dev = true
 routes = []
 vars = { BILLING_PROVIDER = "asaas", BILLING_MODE = "test" }
+
+[env.staging.assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true

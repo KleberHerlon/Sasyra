@@ -2002,7 +2002,7 @@ export default function Orthopedics({
               <EvolutionCharts
                 logs={currentLogs}
                 assessments={currentPatientAssessments}
-                language={lang}
+                language={i18n.language || "pt-BR"}
               />
               {currentLogs.map((log, idx) => {
                 const sessaoNum = idx + 1;

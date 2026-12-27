@@ -1,4 +1,3 @@
-import React from "react";
 import { buildEvolutionChartsModel, computeClinicalDelta } from "../core/evolution/evolutionChartData";
 
 const C_CHART = {
@@ -164,7 +163,7 @@ function BarSvgChart({ title, points, unit = "", direction = "higher_better", ba
 
 export default function EvolutionCharts({ logs = [], assessments = [], language = "pt-BR", title = null }) {
   const isEn = String(language || "").toLowerCase().startsWith("en");
-  let model = null;
+  let model;
   try {
     model = buildEvolutionChartsModel({
       logs: Array.isArray(logs) ? logs : [],
