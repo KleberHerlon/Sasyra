@@ -12,7 +12,7 @@ routes = [
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = true
+run_worker_first = ["/api/*"]
 
 [observability]
 enabled = true
@@ -42,4 +42,4 @@ vars = { BILLING_PROVIDER = "asaas", BILLING_MODE = "test" }
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = true
+run_worker_first = ["/api/*"]
