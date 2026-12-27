@@ -48,7 +48,7 @@ import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } fr
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildExecutiveSummaryAndNextSteps, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
 import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
@@ -1234,6 +1234,18 @@ export default function Orthopedics({
     lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(user?.nome)}${user?.crefito ? ` (${user?.crefito})` : ""}`);
     lines.push(`${en ? "Date" : "Data"}: ${new Date().toLocaleDateString(locale)}`);
     lines.push("=".repeat(60));
+    const { orderedLogs, summaryItems, nextStepsItems } = buildExecutiveSummaryAndNextSteps({
+      queixa,
+      objTrat,
+      logs: currentLogs,
+      evaMov,
+      language: lang,
+    });
+    if (summaryItems.length) {
+      lines.push(en ? "EXECUTIVE SUMMARY" : "RESUMO EXECUTIVO");
+      summaryItems.forEach(([k, v]) => lines.push(`  ${k}: ${v}`));
+      lines.push("");
+    }
     if (queixa) lines.push(`${en ? "Chief Complaint" : "Queixa principal"}: ${queixa}`);
     if (hda) lines.push(`${en ? "HPI" : "HDA"}: ${hda}`);
     if (diagnosticoCinesio) lines.push(`${en ? "Physical Therapy Diagnosis" : "Diagnóstico cinesioterapêutico"}: ${diagnosticoCinesio}`);
@@ -1248,8 +1260,10 @@ export default function Orthopedics({
     if (sensib) lines.push(`${en ? "Sensibility" : "Sensibilidade"}: ${sensib}`);
     if (reflexos) lines.push(`${en ? "Reflexes" : "Reflexos"}: ${reflexos}`);
     if (obs) lines.push(`${en ? "Notes" : "Observações"}: ${obs}`);
-    if (Array.isArray(forca) && forca.length) lines.push(`${en ? "Strength (MRC)" : "Força (MRC)"}: ${forca.map(f => `${f.muscle}: ${f.value}`).join(" · ")}`);
-    if (Array.isArray(gonio) && gonio.length) lines.push(`${en ? "Goniometry" : "Goniometria"}: ${gonio.map(g => `${g.joint} ${g.movement}: ${g.value}°`).join(" · ")}`);
+    const validForca = Array.isArray(forca) ? forca.filter(f => f?.muscle && f?.value !== "" && f?.value != null) : [];
+    if (validForca.length) lines.push(`${en ? "Strength (MRC)" : "Força (MRC)"}: ${validForca.map(f => `${f.muscle}: ${f.value}/5`).join(" · ")}`);
+    const validGonio = Array.isArray(gonio) ? gonio.filter(g => g?.joint && g?.movement && g?.value !== "" && g?.value != null) : [];
+    if (validGonio.length) lines.push(`${en ? "Goniometry" : "Goniometria"}: ${validGonio.map(g => `${g.joint} ${g.movement}: ${g.value}°`).join(" · ")}`);
     const testRows = extractSpecialTestsRows(tests || {}, lang);
     if (testRows.length) lines.push(`${en ? "Special Tests" : "Testes especiais"}: ${testRows.map(t => `${t.name}: ${t.result}`).join("; ")}`);
     if (Array.isArray(assessmentScales) && assessmentScales.length) {
@@ -1261,15 +1275,21 @@ export default function Orthopedics({
         lines.push(`  - ${name}: ${score}${cls ? ` (${cls})` : ""}`);
       });
     }
-    if (Array.isArray(currentLogs) && currentLogs.length) {
-      lines.push(`${en ? "Progress" : "Evoluções"} (${sessaoLabel(currentLogs.length, lang)}):`);
-      [...currentLogs].reverse().forEach((l, i) => {
-        const num = currentLogs.length - i;
+    if (orderedLogs.length) {
+      lines.push(`${en ? "Progress" : "Evoluções"} (${sessaoLabel(orderedLogs.length, lang)}):`);
+      orderedLogs.forEach((l, i) => {
+        const num = i + 1;
+        const prevLog = i > 0 ? orderedLogs[i - 1] : null;
         lines.push(`  ${en ? "Session" : "Sessão"} ${num} — ${formatDateBR(l.data || l.date, lang)} — ${en ? "VAS/NPRS" : "EVA"} ${formatEva(l.eva)}`);
-        buildSessionFieldRows(l, lang).forEach(([k, v]) => {
+        buildSessionFieldRows(l, lang, null, "ortopedica", { evaMov, scales: assessmentScales }, prevLog).forEach(([k, v]) => {
           lines.push(`    ${k}: ${v}`);
         });
       });
+    }
+    if (nextStepsItems.length) {
+      lines.push("");
+      lines.push(en ? "NEXT STEPS AND CRITERIA" : "PRÓXIMOS PASSOS E CRITÉRIOS");
+      nextStepsItems.forEach(([k, v]) => lines.push(`  ${k}: ${v}`));
     }
     lines.push("");
     lines.push(en ? "Clinical record subject to technical review, clinical validation, and signature by the licensed physical therapist." : "Documento clínico sujeito à revisão técnica, validação clínica e assinatura do fisioterapeuta habilitado (CREFITO).");
@@ -2140,6 +2160,13 @@ export default function Orthopedics({
           const profRole = en
             ? (user?.prof === "fisio" ? "Physical Therapist" : translateClinicalTerm(user?.prof || "Physical Therapist", lang))
             : (PROF_LABELS[user?.prof] || user?.prof || "Fisioterapeuta");
+          const { orderedLogs: chronoLogs, summaryItems, nextStepsItems } = buildExecutiveSummaryAndNextSteps({
+            queixa,
+            objTrat,
+            logs: currentLogs,
+            evaMov,
+            language: lang,
+          });
           return (
           <Section title={en ? "Orthopedic Clinical Report" : "Relatório Clínico Ortopédico"} icon={<BarChart3 size={15} strokeWidth={1.75} />}>
             {!user?.crefito && (
@@ -2162,6 +2189,16 @@ export default function Orthopedics({
                   </div>
                 </div>
               </div>
+              {summaryItems.length > 0 && (
+                <div className="report-block" style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 10, padding: "12px 16px", marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 11.5, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>{en ? "Executive Summary" : "Resumo Executivo"}</div>
+                  <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "6px 16px", fontSize: 12.5 }}>
+                    {summaryItems.map(([k, v]) => (
+                      <div key={k}><strong style={{ color: "#0F6E56" }}>{k}:</strong> {v}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="report-block" style={{ marginBottom: 20 }}>
                 <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Patient Identification" : "Identificação do Paciente"}</div>
@@ -2320,17 +2357,12 @@ export default function Orthopedics({
                 </div>
               )}
 
-              {currentLogs.length > 0 && (
+              {chronoLogs.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(currentLogs.length, lang)}</div>
-                  <EvolutionCharts
-                    logs={currentLogs}
-                    assessments={patientAssessments}
-                    language={lang}
-                  />
-                  {[...currentLogs].reverse().slice(0, 10).map((l, revIdx, arr) => {
-                    const sessaoNum = currentLogs.length - revIdx;
-                    const prevLog = arr[revIdx + 1] || null;
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(chronoLogs.length, lang)}</div>
+                  {chronoLogs.map((l, idx) => {
+                    const sessaoNum = idx + 1;
+                    const prevLog = idx > 0 ? chronoLogs[idx - 1] : null;
                     const structuredRows = buildSessionFieldRows(
                       l,
                       lang,
@@ -2361,6 +2393,21 @@ export default function Orthopedics({
                     </div>
                     );
                   })}
+                  <div style={{ marginTop: 12 }}>
+                    <EvolutionCharts
+                      logs={chronoLogs}
+                      assessments={patientAssessments}
+                      language={lang}
+                    />
+                  </div>
+                </div>
+              )}
+              {nextStepsItems.length > 0 && (
+                <div className="report-block" style={{ marginBottom: 18 }}>
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Next Steps & Criteria" : "Próximos Passos e Critérios"}</div>
+                  {nextStepsItems.map(([k, v]) => (
+                    <div key={k} style={{ fontSize: 12, color: "#374151", marginBottom: 4 }}><strong>{k}:</strong> {v}</div>
+                  ))}
                 </div>
               )}
 

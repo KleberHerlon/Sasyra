@@ -6,6 +6,7 @@ import EvolutionCharts from "../../components/EvolutionCharts";
 import { buildEvolutionChartsModel, computeClinicalDelta } from "../evolution/evolutionChartData";
 import { isDemoPatientName } from "../../data/moduleAssignment";
 import { unarchivePatient } from "../../data/supabaseService";
+import { buildExecutiveSummaryAndNextSteps, buildModuleReportHTML } from "../reports/reportSanitizer";
 
 describe("Preparação Reels & Vendas (v44)", () => {
   beforeEach(() => {
@@ -144,5 +145,61 @@ describe("Preparação Reels & Vendas (v44)", () => {
     expect(res.ok).toBe(true);
     expect(res.archivedAt).toBeNull();
     expect(updates).toEqual([{ table: "patients", payload: { archived_at: null } }]);
+  });
+
+  it("5) Relatório final (Orto/Neuro/Cardio): Resumo Executivo, ordem cronológica (Sessão 1 antes de Sessão 2), Próximos Passos e zero menção a IA/markdown cru", () => {
+    const logs = [
+      {
+        id: 202,
+        data: "2026-12-24",
+        recordedAt: "2026-12-24T15:00:00Z",
+        eva: 3,
+        resposta: "Boa melhora",
+        evolucao: "Evolução **consolidada**",
+        metas: "Progressão de carga",
+        structuredDetails: {
+          proximosPassos: "Manter exercícios 3x/semana",
+          criteriosAvancoAltaEncaminhamento: "EVA <= 2 e ADM completa",
+        },
+      },
+      {
+        id: 201,
+        data: "2026-12-20",
+        recordedAt: "2026-12-20T15:00:00Z",
+        eva: 7,
+        resposta: "Melhora parcial",
+        evolucao: "Sessão inicial",
+      },
+    ];
+    const { orderedLogs, summaryItems, nextStepsItems } = buildExecutiveSummaryAndNextSteps({
+      queixa: "Dor no ombro direito ao elevar o braço",
+      objTrat: ["Analgesia", "Ganho de ADM"],
+      logs,
+      evaMov: 8,
+    });
+    expect(orderedLogs.map((l) => l.id)).toEqual([201, 202]);
+    expect(summaryItems.some(([k]) => k === "Queixa principal")).toBe(true);
+    expect(summaryItems.some(([k, v]) => k === "Sessões registradas" && v === "2 sessões")).toBe(true);
+    expect(nextStepsItems.some(([k, v]) => k === "Próximos passos" && v.includes("Manter exercícios"))).toBe(true);
+
+    const html = buildModuleReportHTML({
+      moduleLabel: "Neurofuncional",
+      patientName: "Carlos M.",
+      professional: { nome: "Dr. Teste", crefito: "CREFITO-11 12345-F" },
+      clinicalData: { queixa: "Hemiparesia à direita", objTrat: ["Treino de marcha"] },
+      pain: { evaMov: 6, evaRep: 2, localDor: ["Ombro D"] },
+      logs,
+      aiRes: "Sugestão de Conduta e Plano de Tratamento\n\nEste conteúdo gerado com apoio de Inteligência Artificial.",
+    });
+    expect(html).toContain("Resumo Executivo");
+    expect(html).toContain("Próximos Passos e Critérios");
+    const posS1 = html.indexOf("Sessão 1");
+    const posS2 = html.indexOf("Sessão 2");
+    expect(posS1).toBeGreaterThan(-1);
+    expect(posS2).toBeGreaterThan(posS1);
+    expect(html).not.toMatch(/\b(Inteligência Artificial|sugestão da IA|plano da IA|selo IA|roteiro)\b/i);
+    expect(html).not.toContain("**consolidada**");
+    expect(html).not.toContain("undefined");
+    expect(html).not.toContain("null");
   });
 });
