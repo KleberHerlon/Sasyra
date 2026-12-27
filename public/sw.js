@@ -1,4 +1,4 @@
-const CACHE_NAME = "sasyra-v48";
+const CACHE_NAME = "sasyra-v49";
 const SHELL_ASSETS = [
   "/manifest.json",
 ];
