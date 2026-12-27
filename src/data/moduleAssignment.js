@@ -70,6 +70,14 @@ function deduplicatePatientsForDisplay(patients) {
   return result;
 }
 
+function isDemoPatientName(nome) {
+  const norm = String(nome || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return /\b(demonstracao|reteste|smoke|teste)\b/.test(norm);
+}
+
 export {
   MODULE_LABELS,
   ALL_MODULE_IDS,
@@ -78,4 +86,5 @@ export {
   filterPatientsByModule,
   getModuleLabel,
   deduplicatePatientsForDisplay,
+  isDemoPatientName,
 };

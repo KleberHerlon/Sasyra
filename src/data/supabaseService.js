@@ -275,6 +275,28 @@ export async function deletePatient(userId, patientId, opts = {}) {
   return archivePatient(userId, patientId, opts);
 }
 
+export async function unarchivePatient(userId, patientId, { client = supabase } = {}) {
+  assertTrialWritable();
+  const useLocal = !IS_CONFIGURED() && client === supabase;
+  if (useLocal) {
+    const list = lsGet("sasyra_patients") || [];
+    lsSet("sasyra_patients", list.map(p => ((p.id || p.nome) === patientId ? { ...p, archivedAt: null } : p)));
+    return { ok: true, archivedAt: null };
+  }
+  const numericPid = Number(patientId);
+  if (!Number.isFinite(numericPid)) return { ok: false };
+  const { error } = await client
+    .from("patients")
+    .update({ archived_at: null })
+    .eq("id", numericPid)
+    .eq("user_id", userId);
+  if (error && isMissingColumnError(error)) {
+    return { ok: true, archivedAt: null, pendingMigration: true };
+  }
+  if (error) throw error;
+  return { ok: true, archivedAt: null };
+}
+
 function mapPatientFromDB(row) {
   return {
     id: row.id,

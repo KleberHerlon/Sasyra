@@ -43,7 +43,7 @@ import { deduplicateLogsForDisplay } from "./core/evolution/logDedup";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
 import { TRIAL_READ_ONLY_EVENT, isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
 import { supabase } from "./lib/supabase";
-import { filterPatientsByModule, MODULE_LABELS, deduplicatePatientsForDisplay } from "./data/moduleAssignment";
+import { filterPatientsByModule, MODULE_LABELS, deduplicatePatientsForDisplay, isDemoPatientName } from "./data/moduleAssignment";
 import AssignModulesModal from "./components/AssignModulesModal";
 import SupportModal from "./components/SupportModal";
 import { SITE_COMPANY } from "./config/site";
@@ -213,6 +213,23 @@ function PatientList({
     setAiTarget(p);
   };
 
+  const [hideDemoPatients, setHideDemoPatients] = useState(() => {
+    try { return localStorage.getItem("sasyra_hide_demo_patients") === "1"; } catch { return false; }
+  });
+  const toggleHideDemoPatients = () => {
+    const next = !hideDemoPatients;
+    setHideDemoPatients(next);
+    try { localStorage.setItem("sasyra_hide_demo_patients", next ? "1" : "0"); } catch { /* ignore */ }
+  };
+
+  const demoPatientCount = useMemo(() => {
+    return deduplicatePatientsForDisplay(patients).filter((p) => {
+      const am = p.assignedModules;
+      if (am && am.length > 0 && !am.includes("ortopedica")) return false;
+      return isDemoPatientName(p.nome);
+    }).length;
+  }, [patients]);
+
   const filteredPatients = useMemo(() => {
       const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const q = norm(search).trim();
@@ -221,6 +238,7 @@ function PatientList({
       return deduped.filter(p => {
         const am = p.assignedModules;
         if (am && am.length > 0 && !am.includes("ortopedica")) return false;
+        if (hideDemoPatients && isDemoPatientName(p.nome)) return false;
         if (!q) return true;
         const nome = norm(p.nome);
         const tel = String(p.telefone || "").replace(/\D/g, "");
@@ -229,7 +247,7 @@ function PatientList({
         return nomeMatch || telMatch;
       });
     },
-    [patients, search]
+    [patients, search, hideDemoPatients]
   );
 
   const modulePatientCount = useMemo(() => {
@@ -320,6 +338,16 @@ function PatientList({
           <span style={{ fontSize: 15, fontWeight: 700, color: C.text }}> Pacientes {filteredPatients.length > 0 && <span style={{ color: C.textMuted, fontWeight: 500, fontSize: 13 }}>({filteredPatients.length})</span>}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {demoPatientCount > 0 && (
+              <button
+                type="button"
+                onClick={toggleHideDemoPatients}
+                title={hideDemoPatients ? "Exibir novamente pacientes de demonstração/teste" : "Ocultar pacientes de demonstração/teste sem apagar dados"}
+                style={ghostBtn({ fontSize: 12, padding: "8px 12px" })}
+              >
+                {hideDemoPatients ? `Mostrar ocultos (${demoPatientCount})` : "Ocultar demonstrações"}
+              </button>
+            )}
             <HelpTips moduleId="default" />
             <button
               onClick={() => {

@@ -53,6 +53,7 @@ import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../c
 import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
 import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "../components/BeforeAfterPhotosSection";
+import EvolutionCharts from "../components/EvolutionCharts";
 import { readOrExtractStructuredPlan } from "../core/ai/aiService";
 import { deduplicateLogsForDisplay } from "../core/evolution/logDedup";
 import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
@@ -1972,7 +1973,13 @@ export default function Orthopedics({
               saveLabel={editLogId ? "Salvar edição" : "Salvar sessão"}
             />
           </Section> {currentLogs.length > 0 && (
-            <Section title={`Histórico — ${sessaoLabel(currentLogs.length)}`} icon={<ClipboardList size={15} strokeWidth={1.75} />}> {currentLogs.map((log, idx) => {
+            <Section title={`Histórico — ${sessaoLabel(currentLogs.length)}`} icon={<ClipboardList size={15} strokeWidth={1.75} />}>
+              <EvolutionCharts
+                logs={currentLogs}
+                assessments={patientAssessments}
+                language={lang}
+              />
+              {currentLogs.map((log, idx) => {
                 const sessaoNum = idx + 1;
                 const ec = (log.eva ?? 0) <= 3 ? C.green : (log.eva ?? 0) <= 6 ? C.amber : C.red;
                 const ageMin = logAgeMinutes(log);
@@ -2315,7 +2322,13 @@ export default function Orthopedics({
 
               {currentLogs.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
-                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(currentLogs.length, lang)}</div> {[...currentLogs].reverse().slice(0, 10).map((l, revIdx, arr) => {
+                  <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Progress" : "Evolução"} — {sessaoLabel(currentLogs.length, lang)}</div>
+                  <EvolutionCharts
+                    logs={currentLogs}
+                    assessments={patientAssessments}
+                    language={lang}
+                  />
+                  {[...currentLogs].reverse().slice(0, 10).map((l, revIdx, arr) => {
                     const sessaoNum = currentLogs.length - revIdx;
                     const prevLog = arr[revIdx + 1] || null;
                     const structuredRows = buildSessionFieldRows(

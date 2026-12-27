@@ -438,9 +438,16 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                       <button onClick={() => {
-                        const v = prompt(`Valor por sessão para ${p.nome}:`, String(valorSessao));
-                        if (v && !isNaN(Number(v))) setValoresPaciente({ ...valoresPaciente, [p.patientId]: Number(v) });
-                      }} style={{ ...ghostBtn({ fontSize: 9, padding: "3px 8px" }), color: C.purple }}> R$ {valorSessao}
+                        const v = prompt(`Valor por sessão para ${p.nome}:`, brl(valorSessao));
+                        if (v != null && v.trim() !== "") {
+                          const raw = v.trim();
+                          const num = Number(raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw);
+                          if (!isNaN(num) && num >= 0) {
+                            setValoresPaciente({ ...valoresPaciente, [p.patientId]: num });
+                            if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("sasyra-valores-paciente-changed"));
+                          }
+                        }
+                      }} style={{ ...ghostBtn({ fontSize: 9, padding: "3px 8px" }), color: C.purple }}> R$ {brl(valorSessao)}
                       </button>
                       <button onClick={() => setShowModal(p)} style={ghostBtn({ fontSize: 9, padding: "3px 8px" })}> Detalhes
                       </button>

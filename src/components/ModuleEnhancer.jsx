@@ -13,6 +13,7 @@ import { buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecia
 import GuidedEvolutionPanel from "./GuidedEvolutionPanel";
 import EvolutionStructuredFields from "./EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "./BeforeAfterPhotosSection";
+import EvolutionCharts from "./EvolutionCharts";
 import { readOrExtractStructuredPlan } from "../core/ai/aiService";
 import { buildSessionChecklistFromPlan } from "../core/evolution/structuredPlan";
 import {
@@ -748,7 +749,9 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
       {logs.length > 0 && (
         <div style={{ marginTop: 16 }}>
           <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: colors.textSub, marginBottom: 8, display: "block" }}> Histórico — {logs.length} {logs.length === 1 ? sessionLabel.toLowerCase() : sessionLabel.toLowerCase().replace(/ão$/, "ões")}
-          </span> {logs.map((log) => (
+          </span>
+          <EvolutionCharts logs={logs} language={language} />
+          {logs.map((log) => (
             <div key={log.id} style={{
               background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 10,
               padding: "12px 14px", marginBottom: 8,
@@ -1361,7 +1364,11 @@ export function ReportSection({
         {safeFlags.length > 0 && <div className="report-block" style={{ marginTop: 6 }}><strong style={{ color: "#dc2626" }}>Red Flags:</strong> {safeFlags.join(" • ")}</div>}
         {safeLogs.length > 0 && (
           <div className="report-block" style={{ marginTop: 10 }}>
-            <strong style={{ color: "#0f6e56" }}> {sessaoLabel(safeLogs.length, language)}</strong> {[...safeLogs].reverse().map((l, idx) => {
+            <strong style={{ color: "#0f6e56" }}> {sessaoLabel(safeLogs.length, language)}</strong>
+            <div style={{ marginTop: 8 }}>
+              <EvolutionCharts logs={safeLogs} language={language} />
+            </div>
+            {[...safeLogs].reverse().map((l, idx) => {
               const sessaoNum = safeLogs.length - idx;
               const rows = buildSessionFieldRows(l, language, resolvedGcs);
               return (
