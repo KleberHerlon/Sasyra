@@ -349,7 +349,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    if (method === "GET" && path === "/api/health") {
+    if (method === "GET" && (path === "/api/health" || path === "/api/health/")) {
       const providers = getAvailableProviders(env);
       const primary = providers[0] || { provider: "none" };
       const billingCfg = getBillingConfig(env);
@@ -384,7 +384,7 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
           billingMode: billingCfg.mode,
         },
         200,
-        corsHeaders
+        { ...corsHeaders, "Cache-Control": "no-store" }
       );
     }
 

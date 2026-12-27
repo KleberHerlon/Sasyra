@@ -7,6 +7,8 @@ import { buildEvolutionChartsModel, computeClinicalDelta } from "../evolution/ev
 import { isDemoPatientName } from "../../data/moduleAssignment";
 import { unarchivePatient } from "../../data/supabaseService";
 import { buildExecutiveSummaryAndNextSteps, buildModuleReportHTML } from "../reports/reportSanitizer";
+import fs from "node:fs";
+import path from "node:path";
 
 describe("Preparação Reels & Vendas (v44)", () => {
   beforeEach(() => {
@@ -201,5 +203,26 @@ describe("Preparação Reels & Vendas (v44)", () => {
     expect(html).not.toContain("**consolidada**");
     expect(html).not.toContain("undefined");
     expect(html).not.toContain("null");
+  });
+
+  it("6) v46: Orthopedics passa currentPatientAssessments (nunca variável indefinida) ao EvolutionCharts, charts toleram legado e SW/worker preservam /api/health", () => {
+    const orthoSrc = fs.readFileSync(path.resolve(process.cwd(), "src/screens/Orthopedics.jsx"), "utf8");
+    expect(orthoSrc).toContain("const currentPatientAssessments = useMemo(");
+    expect(orthoSrc).not.toContain("assessments={patientAssessments}");
+    expect((orthoSrc.match(/assessments=\{currentPatientAssessments\}/g) || []).length).toBeGreaterThanOrEqual(2);
+
+    const legacyHtml = renderToStaticMarkup(
+      React.createElement(EvolutionCharts, {
+        logs: [null, { id: 1, data: "invalid", eva: "6", escalaData: "legacy-str", adms: null, mrcs: undefined }, { id: 2, data: "2026-12-25", eva: 4 }],
+        assessments: [null, { gonio: "legacy", forca: 123, scales: null }],
+      })
+    );
+    expect(legacyHtml).toContain("Evolução da Dor (EVA 0–10)");
+
+    const swSrc = fs.readFileSync(path.resolve(process.cwd(), "public/sw.js"), "utf8");
+    expect(swSrc).toContain('url.pathname.startsWith("/api/")');
+
+    const workerSrc = fs.readFileSync(path.resolve(process.cwd(), "worker/index.js"), "utf8");
+    expect(workerSrc).toContain('path === "/api/health" || path === "/api/health/"');
   });
 });

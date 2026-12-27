@@ -676,6 +676,11 @@ export default function Orthopedics({
     });
   }, [queixa, localDor]);
 
+  const currentPatientAssessments = useMemo(
+    () => (Array.isArray(assessmentHistory) ? assessmentHistory.filter(a => a && matchesPatient(a.patientId)) : []),
+    [assessmentHistory, pt?.id, pt?.nome]
+  );
+
   const currentLogs = useMemo(() => {
     const list = logs.filter(l => matchesPatient(l.patientId));
     // Deduplicação apenas de exibição (legado e versões editadas append-only): nunca apaga o registro original.
@@ -1996,7 +2001,7 @@ export default function Orthopedics({
             <Section title={`Histórico — ${sessaoLabel(currentLogs.length)}`} icon={<ClipboardList size={15} strokeWidth={1.75} />}>
               <EvolutionCharts
                 logs={currentLogs}
-                assessments={patientAssessments}
+                assessments={currentPatientAssessments}
                 language={lang}
               />
               {currentLogs.map((log, idx) => {
@@ -2396,7 +2401,7 @@ export default function Orthopedics({
                   <div style={{ marginTop: 12 }}>
                     <EvolutionCharts
                       logs={chronoLogs}
-                      assessments={patientAssessments}
+                      assessments={currentPatientAssessments}
                       language={lang}
                     />
                   </div>

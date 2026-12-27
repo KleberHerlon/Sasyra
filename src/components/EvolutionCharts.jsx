@@ -164,9 +164,18 @@ function BarSvgChart({ title, points, unit = "", direction = "higher_better", ba
 
 export default function EvolutionCharts({ logs = [], assessments = [], language = "pt-BR", title = null }) {
   const isEn = String(language || "").toLowerCase().startsWith("en");
-  const model = buildEvolutionChartsModel({ logs, assessments, language });
+  let model = null;
+  try {
+    model = buildEvolutionChartsModel({
+      logs: Array.isArray(logs) ? logs : [],
+      assessments: Array.isArray(assessments) ? assessments : [],
+      language,
+    });
+  } catch {
+    return null;
+  }
 
-  if (model.sessionCount === 0 || (!model.hasAnyChart && !model.hasSingleEvaSummary)) {
+  if (!model || model.sessionCount === 0 || (!model.hasAnyChart && !model.hasSingleEvaSummary)) {
     return null;
   }
 
