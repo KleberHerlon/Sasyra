@@ -758,7 +758,7 @@ export const PART_SLUG = {
   "Peitoral E":  { F:"chest",       side:"left" },
   "Abdômen":     { F:"abs" },
   "Lombar":      { B:"lower-back" },
-  "Sacroilíaca": { F:"obliques" },
+  "Sacroilíaca": { B:"sacral-overlay" },
   "Glúteos":     { B:"gluteal" },
   "Glúteo D":    { B:"gluteal",     side:"right" },
   "Glúteo E":    { B:"gluteal",     side:"left" },
@@ -792,8 +792,12 @@ export const PART_SLUG = {
 
 export const BODYMAP_OVERLAY_ZONES = {
   front: [
+    { id: "Trapézio D", left: 43, top: 21 },
+    { id: "Trapézio E", left: 57, top: 21 },
     { id: "Cotovelo D", left: 25, top: 38 },
     { id: "Cotovelo E", left: 75, top: 38 },
+    { id: "Antebraço D", left: 20, top: 43 },
+    { id: "Antebraço E", left: 80, top: 43 },
     { id: "Punho D", left: 15, top: 47 },
     { id: "Punho E", left: 85, top: 47 },
     { id: "Quadril D", left: 35, top: 47 },
@@ -804,12 +808,15 @@ export const BODYMAP_OVERLAY_ZONES = {
     { id: "Pé E", left: 61, top: 93 },
   ],
   back: [
+    { id: "Trapézio D", left: 57, top: 21 },
+    { id: "Trapézio E", left: 43, top: 21 },
     { id: "Cotovelo D", left: 75, top: 38 },
     { id: "Cotovelo E", left: 25, top: 38 },
     { id: "Antebraço D", left: 80, top: 43 },
     { id: "Antebraço E", left: 20, top: 43 },
     { id: "Punho D", left: 85, top: 47 },
     { id: "Punho E", left: 15, top: 47 },
+    { id: "Sacroilíaca", left: 50, top: 45 },
     { id: "Quadril D", left: 65, top: 47 },
     { id: "Quadril E", left: 35, top: 47 },
     { id: "Glúteo D", left: 56, top: 50 },
@@ -853,7 +860,7 @@ const LABEL_POS = {
   "Peitoral":    { F:[362,355] },
   "Abdômen":     { F:[362,510] },
   "Lombar":      { B:[1086,550] },
-  "Sacroilíaca": { F:[362,460] },
+  "Sacroilíaca": { B:[1086,635] },
   "Glúteos":     { B:[1086,720] },
   // Front view (F) x-coordinates are mirrored from visual to anatomical:
   // visual left = anatomical right, visual right = anatomical left.

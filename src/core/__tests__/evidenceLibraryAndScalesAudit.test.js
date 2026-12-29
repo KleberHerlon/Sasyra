@@ -34,8 +34,8 @@ import {
   saveApprovedRecordsToCuratedCache,
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
-import { sanitizeAiForReport, resolveScaleInterpretation } from "../reports/reportSanitizer.js";
-import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, EvaSlider } from "../../components.jsx";
+import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel } from "../reports/reportSanitizer.js";
+import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, PART_SLUG, EvaSlider } from "../../components.jsx";
 import SCALES from "../../scales.js";
 import { buildScalesCatalog } from "../../data/scalesCatalog.js";
 
@@ -619,13 +619,16 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(resolveBodyMapPartPress("ankles", "left", "front")).toBe("Tornozelo D");
     expect(resolveBodyMapPartPress("ankles", "left", "back")).toBe("Tornozelo E");
     expect(resolveBodyMapPartPress("abs", undefined, "front")).toBe("Abdômen");
-    expect(resolveBodyMapPartPress("obliques", undefined, "front")).toBe("Sacroilíaca");
+    expect(resolveBodyMapPartPress("obliques", undefined, "front")).toBeNull();
 
     expect(BODYMAP_OVERLAY_ZONES.front.map((z) => z.id)).toEqual(
-      expect.arrayContaining(["Cotovelo D", "Cotovelo E", "Punho D", "Punho E", "Quadril D", "Quadril E"])
+      expect.arrayContaining(["Trapézio D", "Trapézio E", "Cotovelo D", "Cotovelo E", "Antebraço D", "Antebraço E", "Punho D", "Punho E", "Quadril D", "Quadril E"])
     );
     expect(BODYMAP_OVERLAY_ZONES.back.map((z) => z.id)).toEqual(
-      expect.arrayContaining(["Cotovelo D", "Cotovelo E", "Punho D", "Punho E", "Quadril D", "Quadril E", "Joelho D", "Joelho E", "Glúteo D", "Glúteo E"])
+      expect.arrayContaining(["Trapézio D", "Trapézio E", "Cotovelo D", "Cotovelo E", "Punho D", "Punho E", "Sacroilíaca", "Quadril D", "Quadril E", "Joelho D", "Joelho E", "Glúteo D", "Glúteo E"])
     );
+    expect(PART_SLUG["Sacroilíaca"].F).toBeUndefined();
+    expect(PART_SLUG["Sacroilíaca"].B).toBe("sacral-overlay");
+    expect(formatEvaWithLabel(7, "pt-BR")).toBe("7/10 — Dor intensa");
   });
 });
