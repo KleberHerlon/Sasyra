@@ -4,6 +4,7 @@ import { buildClinicalFallbackAnalysis } from "./clinicalFallbackEngine";
 import { anonymizeClinicalText } from "./lgpdAnonymizer";
 import { resolveScaleInterpretation } from "../reports/reportSanitizer";
 import { extractStructuredPlanFromAiText, saveStructuredPlan, readStructuredPlan } from "../evolution/structuredPlan";
+import { searchApprovedEvidence, validateCitationsInAnalysis } from "../evidence/evidenceLibrary";
 
 /**
  * Serviço de IA totalmente isolado do Motor do Prontuário (EHR).
@@ -284,6 +285,8 @@ export async function analyzeClinicalSnapshot({
   forceOverage = false,
   allowFallback = true,
   onRecovering = null,
+  onProgress = null,
+  strictCitationEnforcement = false,
   recoveryPollTimeoutMs,
   recoveryPollIntervalMs,
   signal,
@@ -345,7 +348,63 @@ export async function analyzeClinicalSnapshot({
         : `\n\nESCALAS JÁ APLICADAS (escalas_aplicadas — NÃO sugerir aplicar novamente; use os escores para metas SMART e alertas de segurança):\n${JSON.stringify(escalasAplicadas)}`)
     : "";
 
+  const emitProgress = (stage, label, bases = []) => {
+    try {
+      if (typeof onProgress === "function") onProgress({ stage, label, bases });
+    } catch {}
+  };
+
+  emitProgress(
+    "reading_assessment",
+    isEnglish ? "Reading clinical assessment..." : "Lendo avaliação clínica..."
+  );
+  emitProgress(
+    "querying_library",
+    isEnglish ? "Querying approved evidence library..." : "Consultando biblioteca científica aprovada...",
+    ["PEDro (>8)", "Cochrane", "PubMed (RS/ECR/CPG)"]
+  );
+
+  const retrieval = searchApprovedEvidence({
+    moduleId,
+    conditionText: `${cleanComplaint} ${contextText}`.trim(),
+    limit: 5,
+  });
+
+  emitProgress(
+    "filtering_quality",
+    isEnglish ? "Filtering by quality criteria..." : "Filtrando por critérios de qualidade...",
+    retrieval.basesUsed
+  );
+
+  const evidencePromptBlock = retrieval.approvedRecords.length > 0
+    ? (isEnglish
+        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE CHUNKS (Library v${retrieval.libraryVersion} — cite ONLY [EV-xxx] IDs from this list; separate Clinical Facts, Clinical Inference, and External Evidence [EV-xxx]; NEVER invent DOIs/PMIDs):\n` +
+          retrieval.approvedRecords.map((r) => `- [${r.id}] ${r.base} (${r.studyType}, ${r.year}) | ${r.title} | DOI:${r.doi || "N/A"} | PMID:${r.pmid || "N/A"} | ${r.pedroScore != null ? `PEDro ${r.pedroScore}/10` : (r.grade || "Verified")} | ${r.summarySnippet}`).join("\n")
+        : `\n\nEVIDÊNCIAS CIENTÍFICAS APROVADAS (Biblioteca v${retrieval.libraryVersion} — cite EXCLUSIVAMENTE os IDs [EV-xxx] desta lista; separe Fatos da Avaliação, Inferência Clínica e Evidência Externa [EV-xxx]; PROIBIDO inventar estudos, DOIs ou PMIDs):\n` +
+          retrieval.approvedRecords.map((r) => `- [${r.id}] ${r.base} (${r.studyType}, ${r.year}) | ${r.title} | DOI:${r.doi || "N/A"} | PMID:${r.pmid || "N/A"} | ${r.pedroScore != null ? `PEDro ${r.pedroScore}/10` : (r.grade || "Verificada")} | ${r.summarySnippet}`).join("\n"))
+    : (isEnglish
+        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE CHUNKS (Library v${retrieval.libraryVersion}): NONE FOUND for this condition. You MUST explicitly state "Insufficient approved evidence in the library for this condition/intervention" in # Scientific evidence, and MUST NOT invent studies, DOIs, PMIDs, or unverified recommendations.`
+        : `\n\nEVIDÊNCIAS CIENTÍFICAS APROVADAS (Biblioteca v${retrieval.libraryVersion}): NENHUMA evidência aprovada recuperada para esta condição. Declare explicitamente "Evidência aprovada insuficiente na biblioteca para esta condição/intervenção." em # Evidência científica e NÃO invente estudos, DOIs, PMIDs nem recomendações não fundamentadas.`);
+
+  emitProgress(
+    "generating",
+    isEnglish ? "Generating clinical reasoning..." : "Gerando raciocínio clínico...",
+    retrieval.basesUsed
+  );
+
+  const startedAtMs = Date.now();
   let result;
+  let citationCheck = {
+    valid: true,
+    citedIds: [],
+    validCitedIds: [],
+    invalidIds: [],
+    invalidExternalIds: [],
+    insufficientDeclared: false,
+    cleanedText: "",
+  };
+  let citationRejected = false;
+
   try {
     result = await runAIAnalysis({
       model: "gemini-3.5-flash-lite",
@@ -364,12 +423,51 @@ export async function analyzeClinicalSnapshot({
       messages: [{
         role: "user",
         content: isEnglish
-          ? `Based on the anonymized read-only clinical EHR data below, generate a complete evidence-based clinical analysis:\n\nCLINICAL DATA:\n${contextWithFlags}${scalesPromptSection}`
-          : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário), gere uma análise completa baseada em evidências científicas:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextWithFlags}${scalesPromptSection}`,
+          ? `Based on the anonymized read-only clinical EHR data below and strictly conditioned to the retrieved approved evidence, generate a complete clinical analysis:\n\nCLINICAL DATA:\n${contextWithFlags}${scalesPromptSection}${evidencePromptBlock}`
+          : `Com base nos dados clínicos anonimizados abaixo (somente leitura do prontuário) e estritamente condicionado às evidências aprovadas recuperadas, gere uma análise clínica completa:\n\nDADOS CLÍNICOS DO PACIENTE:\n${contextWithFlags}${scalesPromptSection}${evidencePromptBlock}`,
       }],
     }, signal, onRecovering, { pollTimeoutMs: recoveryPollTimeoutMs, pollIntervalMs: recoveryPollIntervalMs });
+
+    emitProgress(
+      "validating_citations",
+      isEnglish ? "Validating scientific citations..." : "Validando citações científicas...",
+      retrieval.basesUsed
+    );
+    citationCheck = validateCitationsInAnalysis({
+      text: result?.text || "",
+      retrievedRecords: retrieval.approvedRecords,
+    });
+    const hasFabricatedCitation = citationCheck.invalidIds.length > 0 || citationCheck.invalidExternalIds.length > 0;
+    const failedStrict = Boolean(strictCitationEnforcement && !citationCheck.valid);
+
+    if (hasFabricatedCitation || failedStrict) {
+      citationRejected = true;
+      if (!allowFallback) {
+        const citeErr = new Error(
+          isEnglish
+            ? "Generated analysis contained unverified or fabricated scientific citations and was blocked."
+            : "A análise gerada continha citações científicas não verificadas e foi bloqueada sem desconto de crédito."
+        );
+        citeErr.code = "CITATION_VALIDATION_FAILED";
+        throw citeErr;
+      }
+      result = buildClinicalFallbackAnalysis({
+        moduleId,
+        specialty,
+        language: activeLanguage,
+        patientName: isEnglish ? "Anonymized Patient" : "Paciente Anonimizado",
+        queixa: cleanComplaint,
+        summaryText: contextText,
+        snapshot,
+        appliedScales: escalasAplicadas,
+        redFlags: registeredFlags,
+        reason: isEnglish
+          ? "Response blocked by citation validator (unverified reference). No credit was deducted."
+          : "Resposta bloqueada pelo validador de citações (referência não verificada). Nenhum crédito foi descontado.",
+      });
+    }
   } catch (err) {
-    if (err?.name === "AbortError" || err?.status === 401 || err?.status === 403) {
+    if (err?.name === "AbortError" || err?.status === 401 || err?.status === 403 || err?.code === "CITATION_VALIDATION_FAILED") {
       throw err;
     }
     if (err?.status === 429 || err?.code === "AI_RATE_LIMIT") {
@@ -399,6 +497,35 @@ export async function analyzeClinicalSnapshot({
         : "Instabilidade temporária no servidor de análise clínica. Tente novamente em alguns segundos — nenhum crédito foi descontado.",
     });
   }
+
+  const elapsedMs = Date.now() - startedAtMs;
+  if (result && typeof result === "object") {
+    result.evidenceAudit = {
+      libraryVersion: retrieval.libraryVersion,
+      updatedAt: retrieval.updatedAt,
+      query: String(retrieval.query || "").slice(0, 240),
+      moduleId,
+      retrievedIds: retrieval.approvedRecords.map((r) => r.id),
+      basesUsed: retrieval.basesUsed,
+      excludedCounts: retrieval.excludedCounts,
+      citedIds: citationCheck.citedIds,
+      validCitedIds: citationCheck.validCitedIds,
+      invalidIds: citationCheck.invalidIds,
+      invalidExternalIds: citationCheck.invalidExternalIds,
+      insufficientDeclared: citationCheck.insufficientDeclared,
+      citationValid: citationCheck.valid,
+      citationRejected,
+      provider: result?.provider || (result?.fallback ? "local-contingency" : "unknown"),
+      model: result?.model || "gemini-3.5-flash-lite",
+      elapsedMs,
+      error: citationRejected ? "CITATION_VALIDATION_FAILED" : null,
+    };
+  }
+  emitProgress(
+    "done",
+    isEnglish ? "Completed" : "Concluído",
+    retrieval.basesUsed
+  );
 
   // Nunca descontar cota/créditos quando a requisição falhar ou entrar em contingência local
   if (result?.quota && !result?.fallback) {

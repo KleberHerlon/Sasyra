@@ -34,6 +34,7 @@ export function useClinicalAI({
   const [aiRes, setAiResState] = useState(() => readSavedAIAnalysis(moduleId, patientId, legacyStorageKey));
   const [loading, setLoading] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  const [progressStage, setProgressStage] = useState(null);
   const [error, setError] = useState(null);
   const [fallback, setFallback] = useState(false);
   const abortRef = useRef(null);
@@ -49,6 +50,7 @@ export function useClinicalAI({
     setError(null);
     setLoading(false);
     setRecovering(false);
+    setProgressStage(null);
     setFallback(false);
   }, [moduleId, patientId, legacyStorageKey]);
 
@@ -128,6 +130,13 @@ export function useClinicalAI({
     setLoading(true);
     setError(null);
     setFallback(false);
+    setProgressStage({
+      stage: "reading_assessment",
+      label: String(activeLanguage || "").toLowerCase().startsWith("en")
+        ? "Reading clinical assessment..."
+        : "Lendo avaliação clínica...",
+      bases: [],
+    });
     setAiResState("Carregando...");
 
     try {
@@ -145,6 +154,11 @@ export function useClinicalAI({
         quotaHandler,
         forceOverage,
         onRecovering: (v) => setRecovering(v),
+        onProgress: (info) => {
+          if (!controller.signal.aborted && info) {
+            setProgressStage(info);
+          }
+        },
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
@@ -175,6 +189,7 @@ export function useClinicalAI({
     setAiRes,
     loading,
     recovering,
+    progressStage,
     error,
     fallback,
     runAI,

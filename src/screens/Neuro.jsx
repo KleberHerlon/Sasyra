@@ -1866,8 +1866,12 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                     </>
                   ) : (
                     <>
-                      <div style={{fontSize:12.5,fontWeight:700,color:C.text}}>Gerando análise clínica…</div>
-                      <div style={{fontSize:11,color:C.textMuted,marginTop:2}}>Isso pode levar alguns minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                      <div style={{fontSize:12.5,fontWeight:700,color:C.text}}>{enhancer.aiProgress?.label || (en ? "Reading assessment & querying approved library…" : "Lendo avaliação e consultando biblioteca aprovada…")}</div>
+                      <div style={{fontSize:11,color:C.textMuted,marginTop:2}}>
+                        {enhancer.aiProgress?.bases?.length > 0
+                          ? (en ? `Verified bases: ${enhancer.aiProgress.bases.join(" · ")}` : `Bases verificadas: ${enhancer.aiProgress.bases.join(" · ")}`)
+                          : (en ? "Audited pipeline: clinical read, approved library search & citation validation." : "Pipeline auditado: leitura clínica, busca em evidências aprovadas e validação de citações.")}
+                      </div>
                     </>
                   )}
                 </div>

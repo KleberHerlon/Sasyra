@@ -120,7 +120,7 @@ export default function Assessment({
   gonio, addG, updG, remG,
   tests, setTests,
   obs, setObs,
-  aiLoad, aiRecovering, runAI, aiRes, aiError, aiFallback,
+  aiLoad, aiRecovering, aiProgress = null, runAI, aiRes, aiError, aiFallback,
   kb, kbList, queixaKeys, cifSuggestions, autoCIF, imc, selectedCif, toggleCif,
   mergedRedFlags, mergedEscalas, appliedScales, onRecommendScale,
   progSteps, detectKB,
@@ -986,8 +986,12 @@ export default function Assessment({
                   </>
                 ) : (
                   <>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>Gerando análise clínica…</div>
-                    <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Isso pode levar alguns minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text }}>{aiProgress?.label || "Lendo avaliação e consultando biblioteca aprovada…"}</div>
+                    <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>
+                      {aiProgress?.bases?.length > 0
+                        ? `Bases verificadas na etapa: ${aiProgress.bases.join(" · ")}. A análise aparece aqui ao concluir.`
+                        : "Pipeline auditado: leitura clínica, busca em evidências aprovadas e validação de citações."}
+                    </div>
                   </>
                 )}
               </div>

@@ -209,6 +209,7 @@ export function useEnhancer(moduleName, studentId, storageKey) {
     },
     aiLoading: ai.loading,
     aiRecovering: ai.recovering,
+    aiProgress: ai.progressStage,
     aiError: ai.error,
     aiFallback: ai.fallback,
   };
@@ -878,7 +879,7 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
   );
 }
 
-export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false, error: errorProp = null, fallback = false }) {
+export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, moduleLabel, colors, recovering = false, progressStage = null, error: errorProp = null, fallback = false }) {
   const { i18n } = useTranslation();
   const language = i18n?.language || "pt-BR";
   const en = isEnglishLang(language);
@@ -1057,8 +1058,12 @@ export function AIAnalysisSection({ aiRes, runAI, summaryText, patientName, modu
               </>
             ) : (
               <>
-                <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>Gerando análise clínica…</div>
-                <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>Isso pode levar alguns minutos. Não feche esta tela — a análise aparece aqui assim que concluída.</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: colors.text }}>{progressStage?.label || "Lendo avaliação e consultando biblioteca aprovada…"}</div>
+                <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2, lineHeight: 1.5 }}>
+                  {progressStage?.bases?.length > 0
+                    ? `Bases verificadas nesta etapa: ${progressStage.bases.join(" · ")}.`
+                    : "Pipeline auditado: leitura clínica, busca em evidências aprovadas e validação de citações."}
+                </div>
               </>
             )}
           </div>
