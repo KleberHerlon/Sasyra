@@ -11,19 +11,29 @@
  * - Evidências retratadas, substituídas ou sem fonte verificável ficam fora da recuperação ativa.
  */
 
-export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v1";
-export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.01-legacy-cif-only";
-export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T00:00:00Z";
+import { readCuratedEvidenceCache, TRACKED_FREQUENT_CONDITIONS } from "./liveEvidenceSearch.js";
+
+export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v2";
+export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.29-v1";
+export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T09:00:00Z";
 export const EVIDENCE_STALE_DAYS = 90;
 
 export const EVIDENCE_LIBRARY_CHANGELOG = Object.freeze([
+  {
+    version: "2026.12.29-v2",
+    date: "2026-12-29",
+    added: 4,
+    removed: 0,
+    changed: 2,
+    notes: "Integração de busca ao vivo (PubMed E-utilities + Europe PMC) com filtro padrão-ouro, cache curado dinâmico deduplicado por DOI/PMID, cobertura de 12 condições frequentes e critério PEDro >= 8.",
+  },
   {
     version: "2026.12.29-v1",
     date: "2026-12-29",
     added: 16,
     removed: 0,
     changed: 1,
-    notes: "Renovação inicial: inclusão de evidências verificadas por DOI/PMID com filtro estrito (PEDro >= 9, Cochrane, RS/ECR/CPG PubMed) e isolamento de controles excluídos/retratados.",
+    notes: "Renovação inicial: inclusão de evidências verificadas por DOI/PMID com filtro estrito e isolamento de controles excluídos/retratados.",
   },
   {
     version: "2026.12.01-legacy-cif-only",
@@ -38,9 +48,15 @@ export const EVIDENCE_LIBRARY_CHANGELOG = Object.freeze([
 export const EVIDENCE_SOURCE_POLICIES = Object.freeze({
   PEDro: {
     name: "PEDro (Physiotherapy Evidence Database)",
-    criterion: "Somente escore > 8 (9 ou 10/10). Escore 8 ou menor é excluído.",
+    criterion: "Priorizar escore >= 8/10 quando disponível; escore < 8 fica excluído como padrão-ouro.",
     autoUpdateSupported: false,
-    reason: "PEDro não oferece API pública gratuita de busca em massa e proíbe scraping nos termos de uso; atualização por curadoria manual documentada.",
+    reason: "PEDro não oferece API pública gratuita de busca em massa e proíbe scraping nos termos de uso; atualização por curadoria/importação manual auditável.",
+  },
+  EuropePMC: {
+    name: "Europe PMC (EMBL-EBI)",
+    criterion: "Busca ao vivo complementar (RS, Meta-análise, ECR, CPG) com DOI/PMID e texto aberto quando permitido.",
+    autoUpdateSupported: true,
+    reason: "API REST pública oficial (ebi.ac.uk/europepmc/webservices/rest) em tempo real via Worker.",
   },
   Cochrane: {
     name: "Cochrane Library",
@@ -441,30 +457,143 @@ export const EVIDENCE_RECORDS = Object.freeze([
     status: "approved",
     summarySnippet: "Revisão Cochrane (2024, GRADE moderado a alto) confirma redução de internações por insuficiência cardíaca e melhora importante no MLHFQ com exercício supervisionado.",
   },
+  // ── COBERTURA ADICIONAL DE CONDIÇÕES FREQUENTES ──────────────────────────
+  {
+    id: "EV-ORTHO-009",
+    base: "PubMed",
+    title: "Achilles and patellar tendinopathy loading programmes: a systematic review comparing clinical outcomes and identifying potential mechanisms for effectiveness",
+    authors: "Malliaras P, Barton CJ, Reeves ND, Langberg H",
+    year: 2013,
+    journal: "Sports Medicine",
+    doi: "10.1007/s40279-013-0019-z",
+    pmid: "23494258",
+    baseId: "PMID-23494258",
+    url: "https://pubmed.ncbi.nlm.nih.gov/23494258/",
+    studyType: "Systematic Review",
+    population: "Adultos com tendinopatia patelar ou de Aquiles",
+    condition: "Tendinopatias (Patelar / Aquiles)",
+    intervention: "Programas de carga excêntrica e Heavy Slow Resistance (HSR)",
+    comparator: "Carga mínima ou repouso",
+    outcomes: "VISA-P, VISA-A, dor em carga",
+    sasyraModules: ["ortopedica"],
+    keywords: ["tendinopatia", "patelar", "aquiles", "tendinite", "excentrico", "hsr"],
+    pedroScore: null,
+    grade: "Revisão Sistemática de Alta Qualidade",
+    riskOfBias: "Baixo a moderado",
+    limitations: "Progressão de carga deve respeitar tolerância de dor em 24h.",
+    includedAt: "2026-12-29",
+    lastVerifiedAt: "2026-12-29",
+    status: "approved",
+    summarySnippet: "Revisão sistemática demonstra eficácia equivalente e superioridade clínica de programas de carga progressiva (excêntrico e HSR) na tendinopatia patelar e de Aquiles.",
+  },
+  {
+    id: "EV-ORTHO-010",
+    base: "Guideline",
+    title: "Diagnosis, treatment and prevention of ankle sprains: update of an evidence-based clinical guideline",
+    authors: "Vuurberg G, Hoorntje A, Wink LM, van der Doelen BFW, van den Bekerom MP, et al.",
+    year: 2018,
+    journal: "British Journal of Sports Medicine",
+    doi: "10.1136/bjsports-2017-098106",
+    pmid: "29514819",
+    baseId: "PMID-29514819",
+    url: "https://pubmed.ncbi.nlm.nih.gov/29514819/",
+    studyType: "Clinical Practice Guideline",
+    population: "Pacientes com entorse lateral aguda ou instabilidade crônica de tornozelo",
+    condition: "Tornozelo / Entorse",
+    intervention: "Terapia por exercício neuromuscular, propriocepção e suporte funcional precoce",
+    comparator: "Imobilização prolongada sem exercício",
+    outcomes: "Recorrência de entorse, instabilidade crônica, FAAM/CAIT",
+    sasyraModules: ["ortopedica"],
+    keywords: ["tornozelo", "entorse", "instabilidade", "propriocepcao", "ankle"],
+    pedroScore: null,
+    grade: "Diretriz Clínica Baseada em Evidências",
+    riskOfBias: "Baixo risco de viés",
+    limitations: "Descartar fratura pelas Regras de Ottawa antes da carga.",
+    includedAt: "2026-12-29",
+    lastVerifiedAt: "2026-12-29",
+    status: "approved",
+    summarySnippet: "Diretriz BJSM recomenda suporte funcional precoce (evitar imobilização prolongada) associado a treino neuromuscular e proprioceptivo para reduzir recorrência de entorse de tornozelo.",
+  },
+  {
+    id: "EV-ORTHO-011",
+    base: "Guideline",
+    title: "How should clinicians rehabilitate patients after ACL reconstruction? A systematic review of clinical practice guidelines",
+    authors: "Andrade R, Pereira R, van Cingel R, Staal JB, Espregueira-Mendes J",
+    year: 2020,
+    journal: "British Journal of Sports Medicine",
+    doi: "10.1136/bjsports-2019-100740",
+    pmid: "31672716",
+    baseId: "PMID-31672716",
+    url: "https://pubmed.ncbi.nlm.nih.gov/31672716/",
+    studyType: "Clinical Practice Guideline",
+    population: "Pacientes em pós-operatório de reconstrução de LCA",
+    condition: "Pós-operatório ortopédico (LCA / Joelho)",
+    intervention: "Reabilitação por critérios funcionais (extensão precoce, força de quadríceps, neuromotricidade e RTS)",
+    comparator: "Progressão baseada apenas em tempo",
+    outcomes: "LSI, força de quadríceps, IKDC, retorno ao esporte seguro",
+    sasyraModules: ["ortopedica"],
+    keywords: ["pos-op", "lca", "ligamento cruzado", "joelho", "artroplastia", "acl"],
+    pedroScore: null,
+    grade: "Revisão Sistemática de Diretrizes (CPGs)",
+    riskOfBias: "Baixo risco de viés",
+    limitations: "Respeitar restrições cirúrgicas individuais (sutura meniscal associada).",
+    includedAt: "2026-12-29",
+    lastVerifiedAt: "2026-12-29",
+    status: "approved",
+    summarySnippet: "Síntese de CPGs (BJSM) recomenda reabilitação orientada por critérios objetivos (ganho precoce de extensão, simetria de força e testes funcionais) após reconstrução do LCA.",
+  },
+  {
+    id: "EV-CARDIO-003",
+    base: "Cochrane",
+    title: "Breathing exercises for adults with asthma",
+    authors: "Santino TA, Chaves GS, Freitas DA, Fregonezi GA, Mendonça KM",
+    year: 2020,
+    journal: "Cochrane Database of Systematic Reviews",
+    doi: "10.1002/14651858.CD001277.pub4",
+    pmid: "32212422",
+    baseId: "CD001277.pub4",
+    url: "https://pubmed.ncbi.nlm.nih.gov/32212422/",
+    studyType: "Cochrane Systematic Review",
+    population: "Adultos com asma leve a moderada",
+    condition: "Asma / Exercícios respiratórios",
+    intervention: "Exercícios respiratórios estruturados (retreinamento ventilatório) adjuntos ao tratamento padrão",
+    comparator: "Cuidados usuais sem exercícios respiratórios",
+    outcomes: "Qualidade de vida, sintomas de hiperventilação, função pulmonar",
+    sasyraModules: ["cardioRespiratoria"],
+    keywords: ["asma", "asthma", "respiratorio", "dispneia", "gina"],
+    pedroScore: null,
+    grade: "Moderado",
+    riskOfBias: "Baixo a moderado",
+    limitations: "Não substitui medicação de controle/resgate prescrita (GINA).",
+    includedAt: "2026-12-29",
+    lastVerifiedAt: "2026-12-29",
+    status: "approved",
+    summarySnippet: "Revisão Cochrane confirma melhora na qualidade de vida e redução de sintomas de hiperventilação com exercícios respiratórios estruturados como adjuvante na asma.",
+  },
   // ── CONTROLES EXPLÍCITOS DE EXCLUSÃO / RETRATAÇÃO (NÃO RECUPERÁVEIS) ───────
   {
-    id: "EV-EXCL-PEDRO8",
+    id: "EV-EXCL-PEDRO7",
     base: "PEDro",
-    title: "Control record: Trial with PEDro score 8/10 (excluded by strict >8 policy)",
-    authors: "Exemplo Controle PEDro-8",
+    title: "Control record: Trial with PEDro score 7/10 (excluded by >= 8 policy)",
+    authors: "Exemplo Controle PEDro-7",
     year: 2022,
     journal: "Journal of Physiotherapy",
-    doi: "10.0000/pedro8-control",
+    doi: "10.0000/pedro7-control",
     pmid: "00000001",
-    baseId: "PEDRO-CTRL-8",
+    baseId: "PEDRO-CTRL-7",
     url: "",
     studyType: "Randomized Controlled Trial",
     population: "Ombro / Lombalgia",
-    condition: "Controle de exclusão PEDro 8",
+    condition: "Controle de exclusão PEDro < 8",
     intervention: "Exercício controle",
     comparator: "Placebo",
     outcomes: "Dor",
     sasyraModules: ["ortopedica"],
-    keywords: ["ombro", "lombar", "joelho", "pedro8"],
-    pedroScore: 8,
-    grade: "Excluído pela regra PEDro > 8",
+    keywords: ["ombro", "lombar", "joelho", "pedro7"],
+    pedroScore: 7,
+    grade: "Excluído pela regra PEDro >= 8",
     riskOfBias: "Excluído",
-    limitations: "Escore 8 fica fora da regra estrita (somente 9 ou 10).",
+    limitations: "Escore < 8 fica fora do critério padrão-ouro.",
     includedAt: "2026-12-29",
     lastVerifiedAt: "2026-12-29",
     status: "excluded_quality",
@@ -534,7 +663,7 @@ export function isApprovedEvidence(record) {
   if (!record.doi && !record.pmid && !record.baseId) return false;
   if (record.base === "PEDro") {
     const score = Number(record.pedroScore);
-    if (!Number.isFinite(score) || score <= 8) return false;
+    if (!Number.isFinite(score) || score < 8) return false;
   }
   if (record.base === "PubMed") {
     if (!STRONG_STUDY_TYPES.has(record.studyType)) return false;
@@ -561,9 +690,10 @@ export function searchApprovedEvidence({
     .split(/[^a-z0-9]+/)
     .filter((t) => t.length >= 3);
 
-  const all = Array.isArray(records) ? records : [];
+  const dynamicCache = records === EVIDENCE_RECORDS ? readCuratedEvidenceCache() : [];
+  const all = [...(Array.isArray(records) ? records : []), ...dynamicCache];
   const excludedCounts = {
-    pedroScoreLe8: 0,
+    pedroScoreLt8: 0,
     weakDesign: 0,
     retractedOrSuperseded: 0,
     notValidated: 0,
@@ -579,8 +709,8 @@ export function searchApprovedEvidence({
       excludedCounts.notValidated++;
       continue;
     }
-    if (r?.base === "PEDro" && (!Number.isFinite(Number(r?.pedroScore)) || Number(r?.pedroScore) <= 8)) {
-      excludedCounts.pedroScoreLe8++;
+    if (r?.base === "PEDro" && (!Number.isFinite(Number(r?.pedroScore)) || Number(r?.pedroScore) < 8)) {
+      excludedCounts.pedroScoreLt8++;
       continue;
     }
     if (!isApprovedEvidence(r)) {
@@ -676,11 +806,13 @@ export function validateCitationsInAnalysis({ text = "", retrievedRecords = [] }
 export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_RECORDS } = {}) {
   const updatedMs = Date.parse(EVIDENCE_LIBRARY_UPDATED_AT);
   const ageDays = Number.isFinite(updatedMs) ? Math.floor((now.getTime() - updatedMs) / 86400000) : 999;
+  const dynamicCache = records === EVIDENCE_RECORDS ? readCuratedEvidenceCache() : [];
+  const combined = [...(records || []), ...dynamicCache];
   const byBase = {};
   let approved = 0;
   let excluded = 0;
 
-  for (const r of records || []) {
+  for (const r of combined) {
     const b = r.base || "Outra";
     if (!byBase[b]) byBase[b] = { total: 0, approved: 0, excluded: 0 };
     byBase[b].total++;
@@ -693,6 +825,24 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
     }
   }
 
+  const approvedList = combined.filter((r) => isApprovedEvidence(r));
+  const conditionCoverage = TRACKED_FREQUENT_CONDITIONS.map((cond) => {
+    const hits = approvedList.filter((r) => {
+      if (Array.isArray(r.conditionKeys) && r.conditionKeys.includes(cond.key)) return true;
+      const hay = normText(`${r.condition} ${r.title} ${(r.keywords || []).join(" ")}`);
+      const tokens = normText(cond.label).split(/[^a-z0-9]+/).filter((t) => t.length >= 4);
+      return tokens.some((t) => hay.includes(t));
+    });
+    return {
+      key: cond.key,
+      label: cond.label,
+      module: cond.module,
+      count: hits.length,
+      targetMin: 10,
+      insufficient: hits.length < 10,
+    };
+  });
+
   return {
     version: EVIDENCE_LIBRARY_VERSION,
     previousVersion: EVIDENCE_LIBRARY_PREVIOUS_VERSION,
@@ -700,10 +850,15 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
     ageDays,
     isStale: ageDays > EVIDENCE_STALE_DAYS,
     staleThresholdDays: EVIDENCE_STALE_DAYS,
-    totalRecords: (records || []).length,
+    totalRecords: combined.length,
+    dynamicCacheCount: dynamicCache.length,
     approvedCount: approved,
     excludedCount: excluded,
     byBase,
+    conditionCoverage,
+    hasInsufficientCoverage: conditionCoverage.some((c) => c.insufficient),
+    liveSources: ["PubMed (NCBI E-utilities)", "Europe PMC"],
+    manualSources: ["PEDro (critério >= 8, sem scraping)", "Cochrane (complemento curado quando não recuperado por PMID/DOI)"],
     changelog: EVIDENCE_LIBRARY_CHANGELOG,
     sourcePolicies: EVIDENCE_SOURCE_POLICIES,
   };

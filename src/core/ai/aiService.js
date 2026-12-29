@@ -5,6 +5,58 @@ import { anonymizeClinicalText } from "./lgpdAnonymizer";
 import { resolveScaleInterpretation } from "../reports/reportSanitizer";
 import { extractStructuredPlanFromAiText, saveStructuredPlan, readStructuredPlan } from "../evolution/structuredPlan";
 import { searchApprovedEvidence, validateCitationsInAnalysis } from "../evidence/evidenceLibrary";
+import {
+  buildStructuredClinicalQuery,
+  mergeAndDeduplicateEvidence,
+  saveApprovedRecordsToCuratedCache,
+} from "../evidence/liveEvidenceSearch";
+
+async function fetchLiveApprovedEvidence({ moduleId, queixa, contextText, appliedScales, redFlags, signal, timeoutMs = 4500 }) {
+  if (typeof fetch !== "function") {
+    return { liveAttempted: false, liveSucceeded: false, records: [], excludedCount: 0, basesQueried: [], errors: ["fetch_unavailable"] };
+  }
+  const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
+  const onAbort = () => ac?.abort();
+  if (signal && ac) signal.addEventListener("abort", onAbort, { once: true });
+
+  try {
+    const res = await fetch("/api/evidence/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moduleId, queixa, contextText, appliedScales, redFlags }),
+      signal: ac ? ac.signal : signal,
+    });
+    if (!res?.ok) {
+      return { liveAttempted: true, liveSucceeded: false, records: [], excludedCount: 0, basesQueried: [], errors: [`HTTP ${res?.status || 500}`] };
+    }
+    const data = await res.json();
+    const records = Array.isArray(data?.approvedRecords) ? data.approvedRecords : [];
+    const excludedCount = Array.isArray(data?.excludedRecords) ? data.excludedRecords.length : 0;
+    const basesQueried = Array.isArray(data?.basesQueried) ? data.basesQueried : [];
+    const errors = Array.isArray(data?.errors) ? data.errors : [];
+    return {
+      liveAttempted: true,
+      liveSucceeded: basesQueried.length > 0 && errors.length < 2,
+      records,
+      excludedCount,
+      basesQueried,
+      errors,
+    };
+  } catch (err) {
+    return {
+      liveAttempted: true,
+      liveSucceeded: false,
+      records: [],
+      excludedCount: 0,
+      basesQueried: [],
+      errors: [String(err?.message || "live_fetch_error")],
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (signal && ac) signal.removeEventListener("abort", onAbort);
+  }
+}
 
 /**
  * Serviço de IA totalmente isolado do Motor do Prontuário (EHR).
@@ -358,23 +410,70 @@ export async function analyzeClinicalSnapshot({
     "reading_assessment",
     isEnglish ? "Reading clinical assessment..." : "Lendo avaliação clínica..."
   );
+
+  const structuredQuery = buildStructuredClinicalQuery({
+    moduleId,
+    queixa: cleanComplaint,
+    contextText,
+    snapshot,
+    appliedScales: escalasAplicadas,
+    redFlags: registeredFlags,
+  });
+
   emitProgress(
-    "querying_library",
-    isEnglish ? "Querying approved evidence library..." : "Consultando biblioteca científica aprovada...",
-    ["PEDro (>8)", "Cochrane", "PubMed (RS/ECR/CPG)"]
+    "building_query",
+    isEnglish ? "Building structured scientific query..." : "Montando query científica estruturada...",
+    structuredQuery.meshTerms
   );
 
-  const retrieval = searchApprovedEvidence({
+  emitProgress(
+    "querying_library",
+    isEnglish ? "Querying curated cache + live PubMed & Europe PMC..." : "Consultando cache curado + PubMed e Europe PMC ao vivo...",
+    ["Cache Curado", "PubMed (E-utilities)", "Europe PMC", "PEDro (curadoria >=8)"]
+  );
+
+  const cacheRetrieval = searchApprovedEvidence({
     moduleId,
     conditionText: `${cleanComplaint} ${contextText}`.trim(),
     limit: 5,
   });
 
+  const liveRetrieval = await fetchLiveApprovedEvidence({
+    moduleId,
+    queixa: cleanComplaint,
+    contextText,
+    appliedScales: escalasAplicadas,
+    redFlags: registeredFlags,
+    signal,
+  });
+
   emitProgress(
     "filtering_quality",
-    isEnglish ? "Filtering by quality criteria..." : "Filtrando por critérios de qualidade...",
-    retrieval.basesUsed
+    isEnglish ? "Filtering gold-standard & compatibility..." : "Filtrando padrão-ouro e compatibilidade...",
+    Array.from(new Set([...(cacheRetrieval.basesUsed || []), ...(liveRetrieval.basesQueried || [])]))
   );
+
+  if (liveRetrieval.records.length > 0) {
+    saveApprovedRecordsToCuratedCache({
+      queryInfo: structuredQuery,
+      approvedRecords: liveRetrieval.records,
+      excludedRecords: [],
+    });
+  }
+
+  const mergedApprovedRecords = mergeAndDeduplicateEvidence({
+    liveRecords: liveRetrieval.records,
+    cachedRecords: cacheRetrieval.approvedRecords,
+    conditionText: `${cleanComplaint} ${contextText}`.trim(),
+    conditionKey: structuredQuery.conditionKey,
+    limit: 6,
+  });
+
+  const retrieval = {
+    ...cacheRetrieval,
+    approvedRecords: mergedApprovedRecords,
+    basesUsed: Array.from(new Set(mergedApprovedRecords.map((r) => r.base))),
+  };
 
   const evidencePromptBlock = retrieval.approvedRecords.length > 0
     ? (isEnglish
@@ -504,6 +603,19 @@ export async function analyzeClinicalSnapshot({
       libraryVersion: retrieval.libraryVersion,
       updatedAt: retrieval.updatedAt,
       query: String(retrieval.query || "").slice(0, 240),
+      structuredQuery: {
+        conditionKey: structuredQuery.conditionKey,
+        conditionLabel: structuredQuery.conditionLabel,
+        meshTerms: structuredQuery.meshTerms,
+        pubmedQuery: structuredQuery.pubmedQuery,
+        europePmcQuery: structuredQuery.europePmcQuery,
+      },
+      liveSearchAttempted: liveRetrieval.liveAttempted,
+      liveSearchSucceeded: liveRetrieval.liveSucceeded,
+      liveBasesQueried: liveRetrieval.basesQueried,
+      liveRetrievedCount: liveRetrieval.records.length,
+      cacheRetrievedCount: cacheRetrieval.approvedRecords.length,
+      liveErrors: liveRetrieval.errors,
       moduleId,
       retrievedIds: retrieval.approvedRecords.map((r) => r.id),
       basesUsed: retrieval.basesUsed,
