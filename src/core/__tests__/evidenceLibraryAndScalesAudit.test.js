@@ -34,7 +34,8 @@ import {
   saveApprovedRecordsToCuratedCache,
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
-import { sanitizeAiForReport } from "../reports/reportSanitizer.js";
+import { sanitizeAiForReport, resolveScaleInterpretation } from "../reports/reportSanitizer.js";
+import { resolveBodyMapPartPress } from "../../components.jsx";
 import SCALES from "../../scales.js";
 import { buildScalesCatalog } from "../../data/scalesCatalog.js";
 
@@ -553,5 +554,42 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(summary.isOutdated).toBe(true);
     const speechFallback = speakPatientSummary(summary.spokenScript);
     expect(speechFallback.supported).toBe(false);
+  });
+
+  it("10. BodyMap: lateralidade frente/costas e anatomia sem deslocamento (coxa!=quadril, panturrilha=perna, EVA 7 legado=Dor intensa)", () => {
+    // Frente: observer left -> paciente Direito (D); observer right -> paciente Esquerdo (E)
+    expect(resolveBodyMapPartPress("deltoids", "left", "front")).toBe("Ombro D");
+    expect(resolveBodyMapPartPress("deltoids", "right", "front")).toBe("Ombro E");
+    expect(resolveBodyMapPartPress("quadriceps", "left", "front")).toBe("Coxa D");
+    expect(resolveBodyMapPartPress("quadriceps", "right", "front")).toBe("Coxa E");
+    expect(resolveBodyMapPartPress("knees", "left", "front")).toBe("Joelho D");
+    expect(resolveBodyMapPartPress("knees", "right", "front")).toBe("Joelho E");
+    expect(resolveBodyMapPartPress("tibialis", "left", "front")).toBe("Perna D");
+    expect(resolveBodyMapPartPress("tibialis", "right", "front")).toBe("Perna E");
+    expect(resolveBodyMapPartPress("calves", "left", "front")).toBe("Perna D");
+    expect(resolveBodyMapPartPress("feet", "left", "front")).toBe("Pé D");
+
+    // Costas: right -> paciente Direito (D); left -> paciente Esquerdo (E)
+    expect(resolveBodyMapPartPress("deltoids", "right", "back")).toBe("Ombro D");
+    expect(resolveBodyMapPartPress("deltoids", "left", "back")).toBe("Ombro E");
+    expect(resolveBodyMapPartPress("hamstring", "right", "back")).toBe("Coxa D");
+    expect(resolveBodyMapPartPress("hamstring", "left", "back")).toBe("Coxa E");
+    expect(resolveBodyMapPartPress("calves", "right", "back")).toBe("Perna D");
+    expect(resolveBodyMapPartPress("calves", "left", "back")).toBe("Perna E");
+    expect(resolveBodyMapPartPress("lower-back", undefined, "back")).toBe("Lombar");
+    expect(resolveBodyMapPartPress("upper-back", undefined, "back")).toBe("Torácica");
+
+    // Caso complexo: Lombar + Perna D + Joelho D
+    const complex = [
+      resolveBodyMapPartPress("lower-back", undefined, "back"),
+      resolveBodyMapPartPress("calves", "right", "back"),
+      resolveBodyMapPartPress("knees", "left", "front"),
+    ];
+    expect(complex).toEqual(["Lombar", "Perna D", "Joelho D"]);
+
+    // EVA 7 salvo legado como "Dor moderada" deve exibir "Dor intensa" ao reabrir
+    expect(
+      resolveScaleInterpretation({ scale: "nprs", shortName: "NPRS", raw: 7, max: 10, classification: "Dor moderada" }, "pt-BR")
+    ).toBe("Dor intensa");
   });
 });

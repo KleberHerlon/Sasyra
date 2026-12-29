@@ -6,6 +6,7 @@ import SCALES from "../../scales.js";
 import { sanitizeChecklistForClinicalDocument } from "../evolution/structuredPlan.js";
 import { buildModuleReassessmentSummary } from "../evolution/reassessmentDelta.js";
 import { deduplicateLogsForDisplay } from "../evolution/logDedup.js";
+import { classifyEvaPain } from "../scales/evaStandard.js";
 
 export function isEnglishLang(language = "pt-BR") {
   return String(language || "pt-BR").toLowerCase().startsWith("en");
@@ -377,6 +378,12 @@ export function resolveScaleInterpretation(s, language = "pt-BR") {
   if (isAsesV2 && def?.interpret) {
     const level = def.interpret(pctVal, hasRaw ? Number(rawVal) : pctVal)?.level || "";
     return level ? translateClinicalTerm(level, language) : "";
+  }
+
+  const isEvaOrNprs = def?.id === "nprs" || /^(nprs|eva|vas)$/i.test(String(s.shortName || s.scale || "").trim()) || /\b(nprs|eva|escala visual anal[oó]gica)\b/i.test(String(s.name || s.scaleName || ""));
+  if (isEvaOrNprs && hasRaw) {
+    const std = classifyEvaPain(Number(rawVal), language);
+    if (std?.level) return std.level;
   }
 
   const saved = s.classification || s.interpretation || s.level || "";

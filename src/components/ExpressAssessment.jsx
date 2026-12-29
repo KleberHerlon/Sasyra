@@ -223,7 +223,7 @@ export default function ExpressAssessment({
         <div style={{ fontSize: 11, fontWeight: 800, color: C.green, letterSpacing: "0.1em", marginBottom: 8 }}> LOCAL DA DOR (BodyMap)</div>
         <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 8 }}>Clique nas regiões anatômicas no mapa abaixo ou nos atalhos rápidos</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-          {["Lombar", "Cervical", "Torácica", "Ombro D", "Ombro E", "Quadril D", "Quadril E", "Joelho D", "Joelho E", "Tornozelo D", "Tornozelo E"].map((reg) => {
+          {["Lombar", "Cervical", "Torácica", "Ombro D", "Ombro E", "Quadril D", "Quadril E", "Coxa D", "Coxa E", "Joelho D", "Joelho E", "Perna D", "Perna E", "Tornozelo D", "Tornozelo E"].map((reg) => {
             const active = safeLocalDor.includes(reg);
             return (
               <button

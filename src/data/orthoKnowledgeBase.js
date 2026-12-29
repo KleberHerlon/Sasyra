@@ -20,6 +20,7 @@ export const REGION_TO_JOINT = {
   "Antebraço D":"Cotovelo D","Antebraço E":"Cotovelo E",
   "Mão D":"Punho D","Mão E":"Punho E",
   "Quadril D":"Quadril D","Quadril E":"Quadril E",
+  "Coxa D":"Joelho D","Coxa E":"Joelho E",
   "Joelho D":"Joelho D","Joelho E":"Joelho E",
   "Perna D":"Joelho D","Perna E":"Joelho E",
   "Tornozelo D":"Tornozelo D","Tornozelo E":"Tornozelo E",

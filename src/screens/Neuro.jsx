@@ -1275,8 +1275,9 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             </div>
           )} {[...filteredStudents].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
-              <button onClick={()=>{onSelectStudent(p); setStudentListView(false)}}
-                style={{flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer", textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, transition:"all 0.12s"}}>
+              <div style={{flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:10, transition:"all 0.12s"}}>
+              <button type="button" onClick={()=>{onSelectStudent(p); setStudentListView(false)}}
+                style={{flex:1, background:"transparent", border:"none", padding:0, cursor:"pointer", textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, minWidth:0}}>
                 <div style={{width:40,height:40,background:C.purpleBg,border:`1px solid ${C.purple}40`,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:800,color:C.purple,flexShrink:0}}>{p.nome[0]?.toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontWeight:700,fontSize:14,color:C.text,marginBottom:2,display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
@@ -1287,11 +1288,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                   </div>
                   {p.telefone && <div style={{fontSize:11,color:C.textMuted,display:"flex",gap:8,flexWrap:"wrap"}}><span>{p.telefone}</span></div>}
                 </div>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     const pid = p.id || p.nome;
                     let savedData = {};
                     try { savedData = JSON.parse(localStorage.getItem(`neuro_data_${pid}`) || "{}") || {}; } catch {}
@@ -1303,15 +1303,14 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                     });
                     setSummaryModal({ open: true, summary: sum, autoPlay: true });
                   }}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                   title="Ouvir e ver resumo clínico rápido"
                   aria-label={`Ouvir resumo clínico de ${p.nome}`}
-                  style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", width:28, height:28, borderRadius:999, background:C.purpleBg, border:`1px solid ${C.purple}45`, color:C.purple, fontSize:11, fontWeight:700, cursor:"pointer", flexShrink:0 }}
+                  style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", width:30, height:30, borderRadius:999, background:C.purpleBg, border:`1px solid ${C.purple}45`, color:C.purple, fontSize:11, fontWeight:700, cursor:"pointer", flexShrink:0 }}
                 >
                   ▶
-                </span>
-                <span style={{color:C.purple,fontSize:16}}>→</span>
-              </button>
+                </button>
+                <button type="button" onClick={()=>{onSelectStudent(p); setStudentListView(false)}} aria-label={`Abrir ficha de ${p.nome}`} style={{background:"transparent", border:"none", padding:4, cursor:"pointer", color:C.purple, fontSize:16, flexShrink:0}}>→</button>
+              </div>
               <div style={{display:"flex",gap:4}}>
                 <button onClick={()=>{if(isTrialReadOnly()){notifyTrialReadOnlyBlocked();return;}setEditTarget(p)}} disabled={isTrialReadOnly()} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:isTrialReadOnly()?"not-allowed":"pointer",opacity:isTrialReadOnly()?0.45:1,minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title={isTrialReadOnly()?"Edição bloqueada no modo somente leitura":"Editar"}>Editar</button>
                 <button onClick={()=>{if(isTrialReadOnly()){notifyTrialReadOnlyBlocked();return;}setDeleteTarget(p);setDeleteStep(1)}} disabled={isTrialReadOnly()} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:12,cursor:isTrialReadOnly()?"not-allowed":"pointer",opacity:isTrialReadOnly()?0.45:1,minWidth:44,width:"auto",padding:"0 12px",height:48,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:C.textSub,fontFamily:F,flexShrink:0,whiteSpace:"nowrap"}} title={isTrialReadOnly()?"Exclusão bloqueada no modo somente leitura":"Excluir"}>Excluir</button>
