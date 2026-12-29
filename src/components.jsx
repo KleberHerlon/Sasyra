@@ -987,6 +987,15 @@ const PEDIATRIC_LABEL_POS = {
   "Pé E":        { F:[450,1310], B:[970,1310] },
 };
 
+export const BODYMAP_ACCESSIBLE_REGIONS = [
+  "Cabeça", "Cervical", "Torácica", "Lombar", "Sacroilíaca",
+  "Ombro D", "Ombro E", "Cotovelo D", "Cotovelo E", "Punho D", "Punho E", "Mão D", "Mão E",
+  "Peitoral D", "Peitoral E", "Abdômen",
+  "Quadril D", "Quadril E", "Glúteo D", "Glúteo E",
+  "Coxa D", "Coxa E", "Joelho D", "Joelho E", "Perna D", "Perna E",
+  "Tornozelo D", "Tornozelo E", "Pé D", "Pé E",
+];
+
 function initialBodyMapView(value, slugMap = PART_SLUG) {
   const list = Array.isArray(value) ? value : [];
   let backOnly = 0;
@@ -1012,6 +1021,7 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
   }, [value]);
   const kv = view === "front" ? "F" : "B";
   const isMobile = useMediaQuery("(max-width:767px)");
+  const [showAccessibleRegions, setShowAccessibleRegions] = useState(false);
   const isTiny = useMediaQuery("(max-width:400px)");
   const bodyScale = pediatric
     ? (isTiny ? 0.75 : isMobile ? 0.95 : 1.5)
@@ -1211,6 +1221,72 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
           })}
         </div>
       )}
+      <div style={{ marginTop: 8 }}>
+        <button
+          type="button"
+          onClick={() => setShowAccessibleRegions((prev) => !prev)}
+          aria-expanded={showAccessibleRegions}
+          aria-controls="bodymap-accessible-regions"
+          style={{
+            background: "transparent",
+            border: "1px solid var(--borderLight)",
+            borderRadius: 6,
+            padding: "4px 8px",
+            fontSize: 10.5,
+            fontWeight: 600,
+            color: "var(--textSub)",
+            cursor: "pointer",
+          }}
+        >
+          {showAccessibleRegions ? "Ocultar seleção por botão" : "Selecionar por botão (teclado)"}
+        </button>
+        {showAccessibleRegions && (
+          <div
+            id="bodymap-accessible-regions"
+            role="group"
+            aria-label="Regiões do mapa corporal"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 4,
+              marginTop: 6,
+              padding: 8,
+              background: "var(--bg)",
+              borderRadius: 8,
+              border: "1px solid var(--borderLight)",
+            }}
+          >
+            {(pediatric ? PEDIATRIC_PARTS : BODYMAP_ACCESSIBLE_REGIONS).map((regionId) => {
+              const isSelected = safeValue.includes(regionId);
+              return (
+                <button
+                  key={`a11y-region-${regionId}`}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    const next = isSelected
+                      ? safeValue.filter((x) => x !== regionId)
+                      : [...safeValue, regionId];
+                    onChange?.(next);
+                  }}
+                  style={{
+                    padding: "3px 8px",
+                    borderRadius: 999,
+                    fontSize: 10.5,
+                    fontWeight: isSelected ? 700 : 500,
+                    cursor: "pointer",
+                    border: `1px solid ${isSelected ? "var(--green)" : "var(--borderLight)"}`,
+                    background: isSelected ? "var(--greenBg)" : "var(--surface)",
+                    color: isSelected ? "var(--green)" : "var(--textSub)",
+                  }}
+                >
+                  {regionId}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
       <div style={{ fontSize: isTiny ? 9 : 10, color: C_BODY.textMuted, marginTop: isTiny ? 4 : 6, lineHeight:1.4 }}> {pediatric ? "Toque nas áreas para marcar onde a criança sente dor" : "Clique nas áreas do corpo para adicionar/remover"}
       </div>
     </div>
@@ -1336,24 +1412,38 @@ export function PlanCard({ plan, billingCycle, isAnnual, onSelect, isCurrent, hi
   const locked = allFeatures.filter(([, f]) => !f[plan.key]);
   return (
     <div style={{
-      flex:1, minWidth:270,
+      flex:1, minWidth:"min(270px, 100%)",
       background: plan.highlight ? C3.card : C3.surface,
       border: plan.highlight ? `2px solid ${C3.green}99` : `1px solid ${C3.border}`,
-      borderRadius:16, padding:"28px 22px", display:"flex", flexDirection:"column",
+      borderRadius:16, padding:"24px 20px", display:"flex", flexDirection:"column",
       position:"relative", overflow:"hidden",
       boxShadow: plan.highlight ? `0 0 30px ${C3.green}15` : "none",
-    }}> {plan.badge && !hideBadge && (
-        <div style={{
-          position:"absolute", top:12, right:-28, background:"var(--primary)", color:"var(--primaryText)",
-          fontSize:10, fontWeight:700, padding:"4px 32px", transform:"rotate(45deg)",
-          letterSpacing:"0.05em", fontFamily:"'Inter','Segoe UI',sans-serif",
-        }}> {plan.badge}
-        </div>
-      )}
+    }}>
       {plan.highlight ? (
         <div style={{ position:"absolute", top:0, left:0, right:0, height:2, background:`linear-gradient(90deg,transparent,${C3.green},transparent)` }} />
       ) : null}
-      <div style={{ fontSize:11, fontWeight:700, color:C3.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.name}</div>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:4, flexWrap:"wrap" }}>
+        <div style={{ fontSize:11, fontWeight:700, color:C3.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.name}</div>
+        {plan.badge && !hideBadge && (
+          <span
+            data-testid={`plan-badge-${plan.key}`}
+            style={{
+              background:"var(--primary)",
+              color:"var(--primaryText)",
+              fontSize:10,
+              fontWeight:700,
+              padding:"3px 10px",
+              borderRadius:999,
+              letterSpacing:"0.04em",
+              fontFamily:"'Inter','Segoe UI',sans-serif",
+              whiteSpace:"nowrap",
+              flexShrink:0,
+            }}
+          >
+            {plan.badge}
+          </span>
+        )}
+      </div>
       <div style={{ fontSize:13, color:C3.textMuted, marginBottom:12, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.tagline}</div> {plan.featuredNote && (
         <div style={{ fontSize:11, color:C3.text, lineHeight:1.5, marginBottom:16, padding:"8px 10px", background:accentBg, borderRadius:8, fontFamily:"'Inter','Segoe UI',sans-serif" }}> {plan.featuredNote}
         </div>

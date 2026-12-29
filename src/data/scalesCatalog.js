@@ -291,16 +291,112 @@ const VERIFIED_SCALE_METADATA = {
 
 function inferModuleFromKey(key = "", scale = {}) {
   const txt = `${key} ${scale?.shortName || ""} ${scale?.id || ""}`.toLowerCase();
-  if (/nyha|borg|mmrc|tc6m|minnesota|mlhfq|bode|cat\b|sgrq|lcadl|dasi|gasometria|tobin|ventil/i.test(txt)) return "Cardiorrespiratória";
-  if (/berg|barthel|ashworth|mas\b|glasgow|gcs|fugl|mif|fim|tug|fes-i|tinetti|parkinson|tis\b|nihss|asia|edss|rankin/i.test(txt)) return "Neurofuncional";
-  if (/meem|gds|sarc-f|katz|lawton|sppb|fragilidade/i.test(txt)) return "Geriatria";
-  if (/gmfcs|aims|m-chat|pedi\b/i.test(txt)) return "Pediatria";
-  if (/ecog|kps|eortc|esas|bpi/i.test(txt)) return "Oncologia";
-  if (/das28|basdai|haq|basfi|sdai|cdai/i.test(txt)) return "Reumatologia";
-  if (/oxford|pisq|udi-6|perfect|iciq/i.test(txt)) return "Uroginecologia";
-  if (/dlqi|vancouver/i.test(txt)) return "Dermatofuncional";
-  if (/y-balance|lsi|rts/i.test(txt)) return "Esportiva";
+  if (/\b(gmfcs|gmfm|aims|m-chat|pedi|macs|mabc-2|denver)\b|pedi[áa]tric/i.test(txt)) return "Pediatria";
+  if (/oxford\s+grading|assoalho\s+p[ée]lvico|\b(pisq|udi-6|perfect|iciq|pfiq-7|oab-q)\b/i.test(txt)) return "Uroginecologia";
+  if (/\b(y-balance|sebt|lsi|rts)\b|limb symmetry|return to sport/i.test(txt)) return "Esportiva";
+  if (/\b(das28|basdai|haq|basfi|sdai|cdai|sledai|fiq-r)\b|fibromyalgia/i.test(txt)) return "Reumatologia";
+  if (/\b(dlqi|vancouver|posas)\b/i.test(txt)) return "Dermatofuncional";
+  if (/\b(ecog|kps|eortc|esas|bpi|fact-f|pallia-10)\b|distress thermometer/i.test(txt)) return "Oncologia";
+  if (/\b(meem|gds|sarc-f|katz|lawton|sppb|mna|cfs)\b|fragilidade|frailty/i.test(txt)) return "Geriatria";
+  if (/\b(nyha|borg|mmrc|tc6m|6mwt|minnesota|mlhfq|bode|cat|sgrq|lcadl|dasi)\b|6 minute walk|gasometria|tobin|ventil/i.test(txt)) return "Cardiorrespiratória";
+  if (/\b(berg|barthel|ashworth|mas|glasgow|gcs|fugl|mif|fim|tug|fes-i|tinetti|parkinson|tis|nihss|asia|edss|rankin|scim|dn4|fac|vignos)\b/i.test(txt)) return "Neurofuncional";
   return "Ortopedia";
+}
+
+function inferConditionFromKey(key = "", scale = {}) {
+  const txt = `${key} ${scale?.shortName || ""} ${scale?.id || ""}`.toLowerCase();
+  if (/\bkoos\b/i.test(txt)) return "Osteoartrite e lesões do joelho";
+  if (/oxford\s+knee|\boks\b/i.test(txt)) return "Dor e função do joelho";
+  if (/\bakps\b|anterior knee pain/i.test(txt)) return "Dor anterior do joelho (patelofemoral)";
+  if (/lysholm/i.test(txt)) return "Função e estabilidade do joelho";
+  if (/\bikdc\b/i.test(txt)) return "Sintomas e função do joelho";
+  if (/acl-rsi/i.test(txt)) return "Retorno ao esporte pós-lesão de joelho/LCA";
+  if (/visa-p/i.test(txt)) return "Tendinopatia patelar (joelho)";
+  if (/womac/i.test(txt)) return "Osteoartrite de joelho e quadril";
+  if (/oxford\s+shoulder|\boss\b/i.test(txt)) return "Dor e função do ombro";
+  if (/\bworc\b/i.test(txt)) return "Qualidade de vida no manguito rotador (ombro)";
+  if (/\bspadi\b/i.test(txt)) return "Dor e incapacidade do ombro";
+  if (/\bwosi\b/i.test(txt)) return "Instabilidade do ombro";
+  if (/oxford\s+hip|\bohs\b/i.test(txt)) return "Dor e função do quadril";
+  if (/ihot-12|\bhos\b/i.test(txt)) return "Dor e função do quadril";
+  if (/\bhoos\b/i.test(txt)) return "Osteoartrite e incapacidade do quadril";
+  if (/visa-g/i.test(txt)) return "Tendinopatia glútea (quadril)";
+  if (/hagos/i.test(txt)) return "Dor no quadril e região inguinal";
+  if (/prtee/i.test(txt)) return "Epicondilite lateral (cotovelo)";
+  if (/bctq/i.test(txt)) return "Síndrome do túnel do carpo (punho/mão)";
+  if (/prwe/i.test(txt)) return "Dor e função do punho";
+  if (/auscan/i.test(txt)) return "Osteoartrite das mãos";
+  if (/\bfaam\b/i.test(txt)) return "Função do tornozelo e pé";
+  if (/\bffi\b|foot function/i.test(txt)) return "Dor e função do pé";
+  if (/visa-a/i.test(txt)) return "Tendinopatia do tendão calcâneo (Aquiles)";
+  if (/\baos\b|ankle osteoarthritis/i.test(txt)) return "Osteoartrite do tornozelo";
+  if (/\bcait\b/i.test(txt)) return "Instabilidade crônica do tornozelo";
+  if (/\blefs\b/i.test(txt)) return "Função de membros inferiores";
+  if (/swiss spinal/i.test(txt)) return "Estenose espinhal lombar";
+  if (/northwick/i.test(txt)) return "Dor cervical";
+  if (/srs-22/i.test(txt)) return "Escoliose e deformidades da coluna";
+  if (/fonseca|rdc\/tmd/i.test(txt)) return "Disfunção temporomandibular (ATM)";
+  if (/\bgrc\b|\bpgic\b/i.test(txt)) return "Percepção global de mudança clínica";
+  if (/start msk/i.test(txt)) return "Triagem prognóstica musculoesquelética";
+  if (/\bfabq\b/i.test(txt)) return "Crenças de medo e evitação na dor";
+  if (/tsk-17|kinesiophobia/i.test(txt)) return "Cinesiofobia (medo do movimento)";
+  if (/\bpsfs\b/i.test(txt)) return "Função específica selecionada pelo paciente";
+  if (/tegner/i.test(txt)) return "Nível de atividade física e esportiva";
+  if (/fiq-r/i.test(txt)) return "Impacto da fibromialgia";
+  if (/\bwpi\b/i.test(txt)) return "Índice de dor generalizada";
+  if (/\bsss\b/i.test(txt)) return "Gravidade dos sintomas (fibromialgia)";
+  if (/limb symmetry|\blsi\b/i.test(txt)) return "Simetria de membros (retorno ao esporte)";
+  if (/y-balance|sebt/i.test(txt)) return "Equilíbrio dinâmico e simetria de MMII";
+  if (/return to sport|\brts\b/i.test(txt)) return "Critérios de retorno ao esporte";
+  if (/\bhaq\b/i.test(txt)) return "Capacidade funcional em doenças reumáticas";
+  if (/das28|sdai|cdai/i.test(txt)) return "Atividade da artrite reumatoide";
+  if (/sledai/i.test(txt)) return "Atividade do lúpus eritematoso sistêmico";
+  if (/basdai/i.test(txt)) return "Atividade da espondiloartrite";
+  if (/basfi/i.test(txt)) return "Capacidade funcional na espondiloartrite";
+  if (/\bmif\b/i.test(txt)) return "Independência funcional em reabilitação";
+  if (/fugl/i.test(txt)) return "Função motora pós-AVC";
+  if (/nihss/i.test(txt)) return "Gravidade do AVC agudo";
+  if (/\btis\b/i.test(txt)) return "Controle de tronco pós-AVC";
+  if (/scim/i.test(txt)) return "Independência funcional na lesão medular";
+  if (/edss/i.test(txt)) return "Incapacidade na esclerose múltipla";
+  if (/\bdn4\b/i.test(txt)) return "Rastreio de dor neuropática";
+  if (/\bfac\b/i.test(txt)) return "Capacidade de deambulação e marcha";
+  if (/vignos/i.test(txt)) return "Função motora em distrofias musculares";
+  if (/gmfcs/i.test(txt)) return "Função motora grossa (paralisia cerebral)";
+  if (/gmfm/i.test(txt)) return "Medida da função motora grossa (pediatria)";
+  if (/aims/i.test(txt)) return "Desenvolvimento motor infantil";
+  if (/m-chat/i.test(txt)) return "Rastreio precoce de sinais de autismo";
+  if (/\bpedi\b/i.test(txt)) return "Desempenho funcional pediátrico";
+  if (/macs/i.test(txt)) return "Habilidade manual (paralisia cerebral)";
+  if (/mabc-2/i.test(txt)) return "Coordenação motora infantil";
+  if (/tug pedi/i.test(txt)) return "Mobilidade funcional pediátrica";
+  if (/denver/i.test(txt)) return "Triagem do desenvolvimento infantil";
+  if (/lcadl/i.test(txt)) return "Dispneia nas atividades de vida diária";
+  if (/dasi/i.test(txt)) return "Capacidade funcional cardiorrespiratória";
+  if (/oxford\s+grading|assoalho/i.test(txt)) return "Força muscular do assoalho pélvico";
+  if (/iciq-sf|pfiq-7/i.test(txt)) return "Incontinência urinária e impacto pélvico";
+  if (/iciq-oab|oab-q/i.test(txt)) return "Sintomas de bexiga hiperativa";
+  if (/pisq-12/i.test(txt)) return "Função sexual (prolapso/incontinência)";
+  if (/udi-6/i.test(txt)) return "Sintomas do trato urinário inferior";
+  if (/gds-15/i.test(txt)) return "Sintomas depressivos no idoso";
+  if (/katz/i.test(txt)) return "Atividades básicas de vida diária (ABVD)";
+  if (/lawton/i.test(txt)) return "Atividades instrumentais de vida diária (AIVD)";
+  if (/tinetti/i.test(txt)) return "Equilíbrio e marcha no idoso";
+  if (/fes-i/i.test(txt)) return "Preocupação com quedas";
+  if (/\bmna\b/i.test(txt)) return "Estado nutricional no idoso";
+  if (/sppb/i.test(txt)) return "Desempenho físico de membros inferiores";
+  if (/\bcfs\b|frailty/i.test(txt)) return "Fragilidade clínica no idoso";
+  if (/vancouver|\bvss\b/i.test(txt)) return "Avaliação clínica de cicatrizes";
+  if (/posas/i.test(txt)) return "Avaliação de cicatriz (paciente e observador)";
+  if (/dlqi/i.test(txt)) return "Qualidade de vida em dermatologia";
+  if (/ecog/i.test(txt)) return "Desempenho funcional em oncologia";
+  if (/karnofsky|\bkps\b/i.test(txt)) return "Capacidade funcional (oncologia/paliativos)";
+  if (/esas/i.test(txt)) return "Sintomas em cuidados paliativos/oncologia";
+  if (/fact-f/i.test(txt)) return "Fadiga relacionada ao câncer";
+  if (/pallia-10/i.test(txt)) return "Necessidade de cuidados paliativos";
+  if (/brief pain|\bbpi\b/i.test(txt)) return "Intensidade e interferência da dor";
+  if (/distress thermometer/i.test(txt)) return "Sofrimento emocional em oncologia";
+  return "Avaliação clínica funcional";
 }
 
 export function buildScalesCatalog() {
@@ -332,7 +428,7 @@ export function buildScalesCatalog() {
       shortName: s?.shortName || name,
       aliases: Array.isArray(s?.aliases) ? s.aliases : [],
       module: verified?.module || inferModuleFromKey(name, s),
-      condition: verified?.condition || "Avaliação clínica funcional",
+      condition: verified?.condition || inferConditionFromKey(name, s),
       formatType,
       isAbbreviated,
       questionCount: qLen,
