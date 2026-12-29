@@ -14,9 +14,9 @@
 import { readCuratedEvidenceCache, readCuratedCacheMetadata, TRACKED_FREQUENT_CONDITIONS } from "./liveEvidenceSearch.js";
 import { CURATED_EXPANDED_RECORDS } from "./curatedEvidenceExpanded.js";
 
-export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v3";
-export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.29-v2";
-export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T09:40:00Z";
+export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v4";
+export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.29-v3";
+export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T10:00:00Z";
 export const EVIDENCE_STALE_DAYS = 90;
 
 export const EVIDENCE_LIBRARY_CHANGELOG = Object.freeze([
@@ -59,31 +59,41 @@ export const EVIDENCE_SOURCE_POLICIES = Object.freeze({
     name: "PEDro (Physiotherapy Evidence Database)",
     criterion: "Priorizar escore >= 8/10 quando disponível; escore < 8 fica excluído como padrão-ouro.",
     autoUpdateSupported: false,
+    liveApiSupported: false,
+    badgeLabel: "Curadoria Manual",
     reason: "PEDro não oferece API pública gratuita de busca em massa e proíbe scraping nos termos de uso; atualização por curadoria/importação manual auditável.",
   },
   EuropePMC: {
     name: "Europe PMC (EMBL-EBI)",
     criterion: "Busca ao vivo complementar (RS, Meta-análise, ECR, CPG) com DOI/PMID e texto aberto quando permitido.",
     autoUpdateSupported: true,
+    liveApiSupported: true,
+    badgeLabel: "Ao Vivo (API)",
     reason: "API REST pública oficial (ebi.ac.uk/europepmc/webservices/rest) em tempo real via Worker.",
   },
   Cochrane: {
     name: "Cochrane Library",
     criterion: "Revisões sistemáticas atuais; registrar GRADE (preferencial moderado/alto; limitações se baixo).",
-    autoUpdateSupported: true,
-    reason: "Metadados/DOIs verificáveis via PubMed E-utilities e Crossref API; texto integral protegido por licença.",
+    autoUpdateSupported: false,
+    liveApiSupported: false,
+    badgeLabel: "Curadoria + PubMed/EPMC",
+    reason: "Sem API aberta Cochrane ao vivo; revisões rastreadas por DOI/PMID via PubMed/Europe PMC e curadoria manual (texto integral protegido por licença).",
   },
   PubMed: {
     name: "PubMed / MEDLINE (NCBI)",
     criterion: "Somente RS/Meta-análise, ECR com baixo risco de viés ou Diretriz Clínica (CPG). Observacional fraco, relato de caso, opinião e preprint excluídos.",
     autoUpdateSupported: true,
-    reason: "Atualização reproduzível via API oficial NCBI E-utilities (esearch/esummary) respeitando limite de 3 req/s.",
+    liveApiSupported: true,
+    badgeLabel: "Ao Vivo (API)",
+    reason: "Atualização e consulta em tempo real via API oficial NCBI E-utilities (esearch/esummary) respeitando limite de 3 req/s.",
   },
   Guideline: {
-    name: "Diretrizes Clínicas Indexadas (APTA, NICE, AHA/ASA, ERS/ATS, ASSOBRAFIR, SBC)",
+    name: "Diretrizes Clínicas Indexadas (APTA, NICE, AHA/ASA, GOLD, GINA, ERS/ATS, ASSOBRAFIR, SBC)",
     criterion: "Somente diretrizes oficiais publicadas em periódico indexado ou entidade oficial com DOI/PMID/URL verificável.",
-    autoUpdateSupported: true,
-    reason: "Verificação de DOI/atualizações via Crossref e PubMed quando indexadas.",
+    autoUpdateSupported: false,
+    liveApiSupported: false,
+    badgeLabel: "Curadoria Oficial",
+    reason: "Curadoria oficial auditável; atualização complementar via DOI/PubMed quando indexadas em periódicos.",
   },
 });
 
@@ -852,18 +862,35 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
   const approvedList = combined.filter((r) => isApprovedEvidence(r));
   const conditionCoverage = TRACKED_FREQUENT_CONDITIONS.map((cond) => {
     const hits = approvedList.filter((r) => {
-      if (Array.isArray(r.conditionKeys) && r.conditionKeys.includes(cond.key)) return true;
-      const hay = normText(`${r.condition} ${r.title} ${(r.keywords || []).join(" ")}`);
-      const tokens = normText(cond.label).split(/[^a-z0-9]+/).filter((t) => t.length >= 4);
-      return tokens.some((t) => hay.includes(t));
+      if (Array.isArray(r.conditionKeys) && r.conditionKeys.length > 0) {
+        return r.conditionKeys.includes(cond.key);
+      }
+      const condNorm = normText(r.condition || "");
+      const labelNorm = normText(cond.label || "");
+      return condNorm === labelNorm || (cond.key === "ombro_rotador" && /ombro|manguito/i.test(condNorm)) ||
+        (cond.key === "lombalgia" && /lombal/i.test(condNorm)) ||
+        (cond.key === "cervicalgia" && /cervical/i.test(condNorm)) ||
+        (cond.key === "joelho_oa" && /osteoartrite.*joelho/i.test(condNorm)) ||
+        (cond.key === "tendinopatia" && /tendinop/i.test(condNorm)) ||
+        (cond.key === "tornozelo_entorse" && /tornozelo|entorse/i.test(condNorm)) ||
+        (cond.key === "pos_op_orto" && /pos-op|lca/i.test(condNorm)) ||
+        (cond.key === "avc" && /\bavc\b/i.test(condNorm)) ||
+        (cond.key === "parkinson" && /parkinson/i.test(condNorm)) ||
+        (cond.key === "dpoc" && /dpoc/i.test(condNorm)) ||
+        (cond.key === "asma" && /\basma\b/i.test(condNorm)) ||
+        (cond.key === "insuficiencia_cardiaca" && /insuficiencia cardiaca/i.test(condNorm));
     });
+    const count = hits.length;
     return {
       key: cond.key,
       label: cond.label,
       module: cond.module,
-      count: hits.length,
+      count,
       targetMin: 10,
-      insufficient: hits.length < 10,
+      targetMax: 20,
+      insufficient: count < 10,
+      excess: count > 20,
+      status: count < 10 ? "insufficient" : (count > 20 ? "excess" : "on_target"),
     };
   });
 

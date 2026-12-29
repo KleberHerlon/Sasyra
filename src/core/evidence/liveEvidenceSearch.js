@@ -210,8 +210,21 @@ function hasStorage() {
   return typeof localStorage !== "undefined";
 }
 
-function norm(v = "") {
+function stripHtmlTags(v = "") {
   return String(v || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function norm(v = "") {
+  return stripHtmlTags(v)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
@@ -295,16 +308,17 @@ function classifyStudyType(pubTypes = [], title = "", journal = "") {
   return null;
 }
 
-export function evaluateAndNormalizeLiveRecord(raw, { moduleId = "ortopedica", conditionKey = null } = {}) {
+export function evaluateAndNormalizeLiveRecord(raw, { moduleId = "ortopedica", conditionKey = null, currentYear = new Date().getFullYear() } = {}) {
   if (!raw || typeof raw !== "object") return { accepted: false, reason: "invalid_object" };
 
-  const title = String(raw.title || "").trim();
-  const journal = String(raw.journal || "").trim();
+  const title = stripHtmlTags(raw.title || "");
+  const journal = stripHtmlTags(raw.journal || "");
   const pmid = raw.pmid ? String(raw.pmid).trim() : null;
   const doi = raw.doi ? String(raw.doi).trim().toLowerCase() : null;
+  const pedroId = raw.pedroId ? String(raw.pedroId).trim() : null;
   const pubTypes = Array.isArray(raw.pubTypes) ? raw.pubTypes : (raw.studyType ? [raw.studyType] : []);
 
-  if (!pmid && !doi) {
+  if (!pmid && !doi && !pedroId) {
     return { accepted: false, reason: "missing_verifiable_id" };
   }
   if (!title || EXCLUDED_TERM_REGEX.test(`${title} ${pubTypes.join(" ")}`)) {
@@ -320,39 +334,46 @@ export function evaluateAndNormalizeLiveRecord(raw, { moduleId = "ortopedica", c
     return { accepted: false, reason: "pedro_score_below_8" };
   }
 
-  const yearNum = Number(raw.year) || 2020;
-  const idToken = pmid ? `PMID-${pmid}` : `DOI-${doi.replace(/[^a-z0-9]/gi, "").slice(0, 12)}`;
+  const yearNum = Number(raw.year) || 0;
+  const isClassicException = studyType === "Clinical Practice Guideline" || studyType === "Cochrane Systematic Review";
+  if (yearNum > 0 && yearNum < currentYear - 10 && !isClassicException && !raw.recencyExceptionReason) {
+    return { accepted: false, reason: "outdated_gt_10_years" };
+  }
+
+  const idToken = pmid ? `PMID-${pmid}` : (pedroId ? `PEDRO-${pedroId}` : `DOI-${doi.replace(/[^a-z0-9]/gi, "").slice(0, 12)}`);
   const normalized = {
     id: raw.id || `EV-LIVE-${idToken}`,
     base: studyType === "Cochrane Systematic Review" ? "Cochrane" : (raw.source === "EuropePMC" ? "EuropePMC" : "PubMed"),
+    sourceChannel: raw.source || (studyType === "Cochrane Systematic Review" ? "PubMed/EuropePMC" : "PubMed"),
     title,
-    authors: String(raw.authors || "Autores indexados").trim(),
-    year: yearNum,
+    authors: stripHtmlTags(raw.authors || "Autores indexados"),
+    year: yearNum || currentYear,
     journal: journal || "Periódico indexado",
     doi,
     pmid,
-    baseId: pmid || doi,
+    pedroId,
+    baseId: pmid || doi || pedroId,
     url: pmid
       ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`
       : `https://doi.org/${doi}`,
     studyType,
-    population: raw.population || "População clínica compatível",
-    condition: raw.condition || conditionKey || "Condição fisioterapêutica",
-    intervention: raw.intervention || "Intervenção fisioterapêutica baseada em evidência",
-    comparator: raw.comparator || "Comparador clínico / controle",
-    outcomes: raw.outcomes || "Dor, função e desfechos clínicos",
+    population: stripHtmlTags(raw.population || "População clínica compatível"),
+    condition: stripHtmlTags(raw.condition || conditionKey || "Condição fisioterapêutica"),
+    intervention: stripHtmlTags(raw.intervention || "Intervenção fisioterapêutica baseada em evidência"),
+    comparator: stripHtmlTags(raw.comparator || "Comparador clínico / controle"),
+    outcomes: stripHtmlTags(raw.outcomes || "Dor, função e desfechos clínicos"),
     sasyraModules: [moduleId],
     conditionKeys: conditionKey ? [conditionKey] : [],
     keywords: [],
     pedroScore: raw.pedroScore ?? null,
     grade: studyType === "Clinical Practice Guideline" ? "Diretriz/Consenso" : (studyType === "Randomized Controlled Trial" && raw.pedroScore == null ? "ECR (score PEDro não disponível na API)" : "Alta qualidade metodológica"),
     riskOfBias: studyType === "Randomized Controlled Trial" && raw.pedroScore == null ? "Verificar RoB integral (metadado PubMed/EuropePMC)" : "Baixo risco / revisão estruturada",
-    limitations: raw.limitations || (raw.isOpenAccess ? "Metadados ao vivo (Open Access)" : "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico."),
+    limitations: stripHtmlTags(raw.limitations || (raw.isOpenAccess ? "Metadados ao vivo (Open Access)" : "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.")),
     includedAt: new Date().toISOString().slice(0, 10),
     lastVerifiedAt: new Date().toISOString().slice(0, 10),
     status: "approved",
     isLive: true,
-    summarySnippet: raw.summarySnippet || `${studyType} (${yearNum}) indexado em ${journal || "PubMed/Europe PMC"}.`,
+    summarySnippet: stripHtmlTags(raw.summarySnippet || `${studyType} (${yearNum || currentYear}) indexado em ${journal || "PubMed/Europe PMC"}.`),
   };
 
   return { accepted: true, record: normalized, reason: "approved_gold_standard" };
@@ -441,13 +462,13 @@ export async function fetchEuropePmcLive(query, { maxResults = 6, timeoutMs = 40
       source: "EuropePMC",
       pmid: r.pmid ? String(r.pmid) : null,
       doi: r.doi ? String(r.doi) : null,
-      title: r.title || "",
-      authors: r.authorString || "",
-      journal: r.journalTitle || "",
+      title: stripHtmlTags(r.title || ""),
+      authors: stripHtmlTags(r.authorString || ""),
+      journal: stripHtmlTags(r.journalTitle || ""),
       year: Number(r.pubYear) || null,
       pubTypes: Array.isArray(r.pubTypeList?.pubType) ? r.pubTypeList.pubType : (r.pubType ? [r.pubType] : []),
       isOpenAccess: r.isOpenAccess === "Y",
-      summarySnippet: r.abstractText ? String(r.abstractText).slice(0, 260) : undefined,
+      summarySnippet: r.abstractText ? stripHtmlTags(r.abstractText).slice(0, 260) : undefined,
     }));
   } finally {
     if (timer) clearTimeout(timer);
@@ -602,9 +623,10 @@ export function saveApprovedRecordsToCuratedCache({
   queryInfo,
   approvedRecords = [],
   excludedRecords = [],
-  libraryVersion = "2026.12.29-v3",
+  existingBaseRecords = [],
+  libraryVersion = "2026.12.29-v4",
 } = {}) {
-  if (!hasStorage()) return { added: 0, total: 0 };
+  if (!hasStorage()) return { added: 0, skippedExistingInBase: 0, total: 0 };
   try {
     const rawExisting = localStorage.getItem(CURATED_CACHE_KEY);
     const parsedExisting = rawExisting ? JSON.parse(rawExisting) : {};
@@ -613,30 +635,57 @@ export function saveApprovedRecordsToCuratedCache({
 
     const byKey = new Map();
     const seenTitles = new Set();
-    for (const item of existing) {
-      const k = item?.pmid ? `pmid:${item.pmid}` : (item?.doi ? `doi:${String(item.doi).toLowerCase()}` : item?.id);
-      if (k) byKey.set(k, item);
-      const nt = normalizeTitleKey(item?.title);
+    const registerItem = (item) => {
+      if (!item) return;
+      if (item.pmid) byKey.set(`pmid:${item.pmid}`, item);
+      if (item.doi) byKey.set(`doi:${String(item.doi).toLowerCase()}`, item);
+      if (item.pedroId) byKey.set(`pedro:${item.pedroId}`, item);
+      const nt = normalizeTitleKey(item.title);
       if (nt) seenTitles.add(nt);
+    };
+
+    const baseKeys = new Set();
+    const baseTitles = new Set();
+    for (const b of existingBaseRecords || []) {
+      if (!b) continue;
+      if (b.pmid) baseKeys.add(`pmid:${b.pmid}`);
+      if (b.doi) baseKeys.add(`doi:${String(b.doi).toLowerCase()}`);
+      if (b.pedroId) baseKeys.add(`pedro:${b.pedroId}`);
+      const nt = normalizeTitleKey(b.title);
+      if (nt) baseTitles.add(nt);
     }
 
+    for (const item of existing) registerItem(item);
+
     let added = 0;
+    let skippedExistingInBase = 0;
     for (const rec of approvedRecords) {
-      // Validação de contexto antes de aprovar para reuso no cache
-      if (!rec || rec.status !== "approved" || (!rec.pmid && !rec.doi)) continue;
+      if (!rec || rec.status !== "approved" || (!rec.pmid && !rec.doi && !rec.pedroId)) continue;
       if (queryInfo?.moduleId && Array.isArray(rec.sasyraModules) && !rec.sasyraModules.includes(queryInfo.moduleId)) {
         continue;
       }
-      const k = rec.pmid ? `pmid:${rec.pmid}` : `doi:${String(rec.doi).toLowerCase()}`;
+      const pKey = rec.pmid ? `pmid:${rec.pmid}` : null;
+      const dKey = rec.doi ? `doi:${String(rec.doi).toLowerCase()}` : null;
+      const peKey = rec.pedroId ? `pedro:${rec.pedroId}` : null;
       const nt = normalizeTitleKey(rec.title);
-      if (byKey.has(k) || (nt && seenTitles.has(nt))) continue;
 
-      byKey.set(k, {
+      if ((pKey && baseKeys.has(pKey)) || (dKey && baseKeys.has(dKey)) || (peKey && baseKeys.has(peKey)) || (nt && baseTitles.has(nt))) {
+        skippedExistingInBase++;
+        continue;
+      }
+      if ((pKey && byKey.has(pKey)) || (dKey && byKey.has(dKey)) || (peKey && byKey.has(peKey)) || (nt && seenTitles.has(nt))) {
+        continue;
+      }
+
+      const key = pKey || dKey || peKey;
+      byKey.set(key, {
         ...rec,
-        origin: rec.base || "Live",
+        title: stripHtmlTags(rec.title),
+        summarySnippet: stripHtmlTags(rec.summarySnippet || ""),
+        origin: rec.sourceChannel || rec.base || "Live",
         cachedFromQuery: queryInfo?.conditionLabel || queryInfo?.pubmedQuery || "",
         conditionKey: queryInfo?.conditionKey || rec.conditionKeys?.[0] || null,
-        criteria: "gold_standard_filter (SR/MA/CPG/RCT + DOI/PMID)",
+        criteria: "gold_standard_filter (SR/MA/CPG/RCT + DOI/PMID + recency)",
         libraryVersion,
         normalizedTitle: nt,
         cachedAt: new Date().toISOString(),
@@ -645,13 +694,22 @@ export function saveApprovedRecordsToCuratedCache({
       added++;
     }
 
+    const uniqueOut = [];
+    const seenOut = new Set();
+    for (const val of byKey.values()) {
+      const uid = val.pmid ? `pmid:${val.pmid}` : (val.doi ? `doi:${String(val.doi).toLowerCase()}` : val.id);
+      if (seenOut.has(uid)) continue;
+      seenOut.add(uid);
+      uniqueOut.push(val);
+    }
+
     const nextSnapshot = {
       libraryVersion: parsedExisting?.libraryVersion || libraryVersion,
       records: existing,
       excludedLog: Array.isArray(parsedExisting?.excludedLog) ? parsedExisting.excludedLog : [],
     };
     const nextHistory = added > 0 ? [...history.slice(-4), nextSnapshot] : history;
-    const merged = Array.from(byKey.values()).slice(-CURATED_CACHE_MAX_ITEMS);
+    const merged = uniqueOut.slice(-CURATED_CACHE_MAX_ITEMS);
     const prevExcluded = Array.isArray(parsedExisting?.excludedLog) ? parsedExisting.excludedLog : [];
     const nextExcluded = [
       ...prevExcluded,
@@ -673,9 +731,9 @@ export function saveApprovedRecordsToCuratedCache({
         records: merged,
       })
     );
-    return { added, total: merged.length };
+    return { added, skippedExistingInBase, total: merged.length };
   } catch {
-    return { added: 0, total: 0 };
+    return { added: 0, skippedExistingInBase: 0, total: 0 };
   }
 }
 
@@ -685,10 +743,16 @@ export function mergeAndDeduplicateEvidence({ liveRecords = [], cachedRecords = 
   const merged = [];
   for (const r of [...(liveRecords || []), ...(cachedRecords || [])]) {
     if (!r) continue;
-    const key = r.pmid ? `pmid:${r.pmid}` : (r.doi ? `doi:${String(r.doi).toLowerCase()}` : `id:${r.id}`);
+    const pKey = r.pmid ? `pmid:${r.pmid}` : null;
+    const dKey = r.doi ? `doi:${String(r.doi).toLowerCase()}` : null;
+    const peKey = r.pedroId ? `pedro:${r.pedroId}` : null;
     const nt = normalizeTitleKey(r.title);
-    if (seenIds.has(key) || (nt && seenTitles.has(nt))) continue;
-    seenIds.add(key);
+    if ((pKey && seenIds.has(pKey)) || (dKey && seenIds.has(dKey)) || (peKey && seenIds.has(peKey)) || (nt && seenTitles.has(nt))) {
+      continue;
+    }
+    if (pKey) seenIds.add(pKey);
+    if (dKey) seenIds.add(dKey);
+    if (peKey) seenIds.add(peKey);
     if (nt) seenTitles.add(nt);
     merged.push(r);
   }

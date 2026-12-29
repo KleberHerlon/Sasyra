@@ -4,7 +4,7 @@ import { buildClinicalFallbackAnalysis } from "./clinicalFallbackEngine";
 import { anonymizeClinicalText } from "./lgpdAnonymizer";
 import { resolveScaleInterpretation } from "../reports/reportSanitizer";
 import { extractStructuredPlanFromAiText, saveStructuredPlan, readStructuredPlan } from "../evolution/structuredPlan";
-import { searchApprovedEvidence, validateCitationsInAnalysis } from "../evidence/evidenceLibrary";
+import { EVIDENCE_RECORDS, searchApprovedEvidence, validateCitationsInAnalysis } from "../evidence/evidenceLibrary";
 import {
   buildStructuredClinicalQuery,
   mergeAndDeduplicateEvidence,
@@ -458,6 +458,7 @@ export async function analyzeClinicalSnapshot({
       queryInfo: structuredQuery,
       approvedRecords: liveRetrieval.records,
       excludedRecords: [],
+      existingBaseRecords: EVIDENCE_RECORDS,
     });
   }
 
