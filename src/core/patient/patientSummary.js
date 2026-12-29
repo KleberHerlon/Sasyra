@@ -1,0 +1,187 @@
+import { classifyEvaPain } from "../scales/evaStandard";
+
+/**
+ * Resumo clínico interno (escrito + roteiro falado de 25–40s) do paciente.
+ * Ferramenta interna de preparo rápido pré-atendimento para o fisioterapeuta:
+ * - Zero menção a IA, sugestão de IA ou origem interna.
+ * - Não é exportado para relatório final, PDF, WhatsApp ou TXT sem ação explícita.
+ */
+
+const MODULE_NAME_PT = {
+  ortopedica: "Ortopedia",
+  neurologica: "Neurofuncional",
+  cardioRespiratoria: "Cardiorrespiratória",
+};
+
+function shortDate(iso) {
+  if (!iso) return "";
+  const s = String(iso);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    const [y, m, d] = s.slice(0, 10).split("-");
+    return `${d}/${m}/${y}`;
+  }
+  return s;
+}
+
+export function buildPatientClinicalSummary({
+  patient = {},
+  moduleId = "ortopedica",
+  assessment = null,
+  logs = [],
+  summaryGeneratedAt = null,
+} = {}) {
+  const nome = patient?.nome || "Paciente";
+  const modLabel = MODULE_NAME_PT[moduleId] || moduleId || "Fisioterapia";
+  const queixa = assessment?.queixa || assessment?.complaint || patient?.queixa || "";
+  const tempoDor = assessment?.tempoDor || assessment?.duracao || "";
+  const evaMov = assessment?.evaMov ?? assessment?.eva ?? null;
+  const evaInfo = evaMov != null ? classifyEvaPain(evaMov, "pt-BR") : null;
+
+  const limitacoes = assessment?.avds || assessment?.funcao || assessment?.limitacoes || "";
+  const objTrat = assessment?.objTrat || assessment?.objetivo || "";
+  const comorbidades = Array.isArray(assessment?.comorbid) ? assessment.comorbid.filter(Boolean) : [];
+  const redFlags = Array.isArray(assessment?.redFlags)
+    ? assessment.redFlags.filter(Boolean)
+    : (Array.isArray(patient?.redFlags) ? patient.redFlags.filter(Boolean) : []);
+
+  const scales = Array.isArray(assessment?.scales)
+    ? assessment.scales
+    : (Array.isArray(assessment?.assessmentScales) ? assessment.assessmentScales : []);
+  const scalesSummary = scales
+    .slice(0, 3)
+    .map((s) => {
+      const name = s.shortName || s.scale || s.name || "";
+      const score = s.raw != null && s.max != null ? `${s.raw}/${s.max}` : (s.pct != null ? `${s.pct}%` : "");
+      return name ? (score ? `${name}: ${score}` : name) : "";
+    })
+    .filter(Boolean)
+    .join(" · ");
+
+  const sortedLogs = [...(Array.isArray(logs) ? logs : [])].sort((a, b) =>
+    String(a?.recordedAt || a?.data || "").localeCompare(String(b?.recordedAt || b?.data || ""))
+  );
+  const lastLog = sortedLogs.length > 0 ? sortedLogs[sortedLogs.length - 1] : null;
+  const firstLog = sortedLogs.length > 1 ? sortedLogs[0] : null;
+
+  let deltaText = "";
+  const baseEva = assessment?.evaMov ?? firstLog?.eva ?? null;
+  const currentEva = lastLog?.eva ?? evaMov;
+  if (baseEva != null && currentEva != null && Number.isFinite(Number(baseEva)) && Number.isFinite(Number(currentEva))) {
+    const diff = Number(currentEva) - Number(baseEva);
+    if (diff < 0) deltaText = `Redução de ${Math.abs(diff)} pontos na EVA (${baseEva} → ${currentEva})`;
+    else if (diff > 0) deltaText = `Aumento de ${diff} pontos na EVA (${baseEva} → ${currentEva})`;
+    else deltaText = `EVA estável em ${currentEva}/10`;
+  }
+
+  const nextStep = lastLog?.metas || lastLog?.proximosPassos || assessment?.objTrat || "";
+  const lastClinicalUpdate = lastLog?.recordedAt || lastLog?.updatedAt || assessment?.updatedAt || assessment?.createdAt || null;
+  const updatedAt = new Date().toISOString();
+  const isOutdated = Boolean(
+    summaryGeneratedAt &&
+    lastClinicalUpdate &&
+    new Date(lastClinicalUpdate).getTime() > new Date(summaryGeneratedAt).getTime()
+  );
+
+  const lines = [
+    `${nome} (${modLabel})`,
+    queixa ? `Queixa principal: ${queixa}${tempoDor ? ` (${tempoDor})` : ""}.` : "Queixa principal ainda não registrada.",
+    evaInfo ? `Dor atual (EVA): ${evaInfo.value}/10 — ${evaInfo.level}.` : null,
+    limitacoes ? `Limitações funcionais: ${limitacoes}.` : null,
+    scalesSummary ? `Escalas: ${scalesSummary}.` : null,
+    comorbidades.length > 0 ? `Comorbidades: ${comorbidades.join(", ")}.` : null,
+    redFlags.length > 0 ? `Alertas clínicos: ${redFlags.join(", ")}.` : null,
+    lastLog
+      ? `Última sessão (${shortDate(lastLog.data || lastLog.recordedAt)}): ${lastLog.evolucao || lastLog.resposta || "registrada"}.`
+      : "Nenhuma sessão de evolução registrada ainda.",
+    deltaText ? `Evolução: ${deltaText}.` : null,
+    objTrat ? `Objetivo atual: ${objTrat}.` : null,
+    nextStep ? `Próximo passo planejado: ${nextStep}.` : null,
+  ].filter(Boolean);
+
+  // Roteiro falado curto (~25–40s em português claro, ~65–105 palavras)
+  const spokenParts = [
+    `Resumo pré-atendimento de ${nome}, módulo ${modLabel}.`,
+    queixa ? `Queixa principal: ${queixa}${tempoDor ? `, há ${tempoDor}` : ""}.` : "Avaliação inicial em andamento.",
+    evaInfo ? `Dor atual pela EVA em ${evaInfo.value} de 10, classificada como ${evaInfo.level.toLowerCase()}.` : null,
+    scalesSummary ? `Escalas registradas: ${scalesSummary}.` : null,
+    redFlags.length > 0 ? `Atenção para alertas clínicos: ${redFlags.slice(0, 2).join(" e ")}.` : null,
+    lastLog ? `Última sessão em ${shortDate(lastLog.data || lastLog.recordedAt)}${deltaText ? `, com ${deltaText.toLowerCase()}` : ""}.` : null,
+    nextStep ? `Próximo passo planejado: ${nextStep}.` : (objTrat ? `Objetivo atual: ${objTrat}.` : null),
+  ].filter(Boolean);
+
+  const spokenScript = spokenParts.join(" ").replace(/\s+/g, " ").trim();
+  const wordCount = spokenScript.split(/\s+/).filter(Boolean).length;
+  const estimatedSeconds = Math.max(15, Math.min(45, Math.round((wordCount / 2.4))));
+
+  return {
+    patientId: patient?.id || null,
+    patientName: nome,
+    moduleId,
+    moduleLabel: modLabel,
+    queixa,
+    tempoDor,
+    evaInfo,
+    limitacoes,
+    scalesSummary,
+    comorbidades,
+    redFlags,
+    lastSessionDate: lastLog ? shortDate(lastLog.data || lastLog.recordedAt) : null,
+    deltaText,
+    objTrat,
+    nextStep,
+    writtenText: lines.join("\n"),
+    spokenScript,
+    estimatedSeconds,
+    updatedAt,
+    lastClinicalUpdate,
+    isOutdated,
+  };
+}
+
+export function isSpeechSynthesisAvailable() {
+  return typeof window !== "undefined" && "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
+}
+
+export function speakPatientSummary(text, { onStart, onEnd, onError } = {}) {
+  if (!isSpeechSynthesisAvailable()) {
+    const err = { supported: false, reason: "Síntese de voz não disponível neste navegador/dispositivo." };
+    onError?.(err);
+    return err;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new window.SpeechSynthesisUtterance(String(text || ""));
+    utter.lang = "pt-BR";
+    utter.rate = 1.0;
+    const voices = window.speechSynthesis.getVoices?.() || [];
+    const ptVoice = voices.find((v) => /pt[-_]?BR/i.test(v.lang)) || voices.find((v) => /^pt/i.test(v.lang));
+    if (ptVoice) utter.voice = ptVoice;
+    utter.onstart = () => onStart?.();
+    utter.onend = () => onEnd?.();
+    utter.onerror = (e) => onError?.({ supported: true, reason: e?.error || "Falha na leitura de áudio." });
+    window.speechSynthesis.speak(utter);
+    return { supported: true };
+  } catch (e) {
+    const err = { supported: false, reason: String(e?.message || "Falha ao iniciar áudio.") };
+    onError?.(err);
+    return err;
+  }
+}
+
+export function pauseOrResumePatientSpeech() {
+  if (!isSpeechSynthesisAvailable()) return null;
+  if (window.speechSynthesis.paused) {
+    window.speechSynthesis.resume();
+    return "playing";
+  }
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.pause();
+    return "paused";
+  }
+  return "idle";
+}
+
+export function stopPatientSpeech() {
+  if (!isSpeechSynthesisAvailable()) return;
+  try { window.speechSynthesis.cancel(); } catch {}
+}

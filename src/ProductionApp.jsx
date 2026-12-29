@@ -39,6 +39,8 @@ import { useSubscription } from "./hooks/useSubscription";
 import { useSupabasePatients, useSupabaseAssessments, useSupabaseLogs } from "./hooks/useSupabaseData";
 import { clearCache, fetchAiPresenceMap } from "./data/supabaseService";
 import { hasAnySavedAIAnalysis } from "./core/ai/aiService";
+import { buildPatientClinicalSummary } from "./core/patient/patientSummary";
+import PatientSummaryModal from "./components/PatientSummaryModal";
 import { deduplicateLogsForDisplay } from "./core/evolution/logDedup";
 import { clearEHRCache } from "./core/ehr/clinicalRecordStore";
 import { TRIAL_READ_ONLY_EVENT, isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
@@ -272,6 +274,8 @@ function PatientList({
     return map;
   }, [assessmentHistory]);
 
+  const [summaryModal, setSummaryModal] = useState({ open: false, summary: null, autoPlay: false });
+
   const handleAdd = () => {
     if (!f.nome.trim()) return;
     const newPatient = {
@@ -476,6 +480,28 @@ function PatientList({
                       ))}
                     </div>
                   </div>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const assess = (assessmentHistory || []).find((a) => String(a?.patientId) === String(pid)) || null;
+                      const pLogs = (logs || []).filter((l) => String(l?.patientId) === String(pid));
+                      const sum = buildPatientClinicalSummary({ patient: p, moduleId: "ortopedica", assessment: assess, logs: pLogs });
+                      setSummaryModal({ open: true, summary: sum, autoPlay: true });
+                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
+                    title="Ouvir e ver resumo clínico rápido"
+                    aria-label={`Ouvir resumo clínico de ${p.nome}`}
+                    style={{
+                      display: "inline-flex", alignItems: "center", justifyContent: "center",
+                      width: 30, height: 30, borderRadius: 999,
+                      background: C.greenBg, border: `1px solid ${C.green}45`,
+                      color: C.green, fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0,
+                    }}
+                  >
+                    ▶
+                  </span>
                   <ArrowRight size={17} strokeWidth={1.75} style={{ color: C.green, flexShrink: 0 }} />
                 </button>
                 <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setAssignTarget(p); }}
@@ -572,6 +598,12 @@ function PatientList({
           </div>
         </div>
       )}
+      <PatientSummaryModal
+        isOpen={summaryModal.open}
+        onClose={() => setSummaryModal({ open: false, summary: null, autoPlay: false })}
+        summary={summaryModal.summary}
+        autoPlay={summaryModal.autoPlay}
+      />
     </div>
   );
 }

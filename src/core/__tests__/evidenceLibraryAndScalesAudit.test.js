@@ -19,10 +19,16 @@ import {
   validateCitationsInAnalysis,
   getEvidenceLibraryStatus,
 } from "../evidence/evidenceLibrary.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ClinicalAiFormattedText from "../../components/ClinicalAiFormattedText.jsx";
+import { classifyEvaPain } from "../scales/evaStandard.js";
+import { buildPatientClinicalSummary, speakPatientSummary } from "../patient/patientSummary.js";
 import {
   buildStructuredClinicalQuery,
   evaluateAndNormalizeLiveRecord,
   executeLiveEvidenceSearch,
+  mergeAndDeduplicateEvidence,
   readCuratedEvidenceCache,
   rollbackCuratedCache,
   saveApprovedRecordsToCuratedCache,
@@ -484,5 +490,68 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     const unvalidated = items.filter((s) => s.validationStatus === "não validado");
     expect(unvalidated.length).toBe(reconciliation.notValidatedCount);
     expect(unvalidated.length).toBeGreaterThan(0);
+  });
+
+  it("9. Rastreabilidade visível na análise interna, fusão ao vivo x curadoria, KOOS/TSK, EVA 7 padronizada e resumo falado/escrito", () => {
+    // a) Análise interna mostra título curto, ano, tipo, fonte e link DOI/PMID; documento final omite [EV-xxx]
+    const internalHtml = renderToStaticMarkup(
+      createElement(ClinicalAiFormattedText, {
+        text: "# Evidência científica\n- Exercício terapêutico [EV-ORTHO-001].",
+        forFinalDocument: false,
+      })
+    );
+    expect(internalHtml).toContain("Manual therapy and exercise for rotator cuff disease");
+    expect(internalHtml).toContain("2016");
+    expect(internalHtml).toContain("PMID 27283590");
+
+    const finalHtml = renderToStaticMarkup(
+      createElement(ClinicalAiFormattedText, {
+        text: "# Conduta e plano de tratamento\n- Exercício terapêutico [EV-ORTHO-001].",
+        forFinalDocument: true,
+        showDisclaimer: false,
+      })
+    );
+    expect(finalHtml).not.toContain("EV-ORTHO-001");
+
+    // b) Fusão ao vivo x curadoria mantém registro curado sem duplicar
+    const curated = EVIDENCE_RECORDS.find((r) => r.id === "EV-ORTHO-001");
+    const liveDup = { ...curated, id: "EV-LIVE-PMID-27285589", isLive: true, sourceChannel: "PubMed" };
+    const merged = mergeAndDeduplicateEvidence({ liveRecords: [liveDup], cachedRecords: [curated], limit: 5 });
+    expect(merged.length).toBe(1);
+    expect(merged[0].id).toBe("EV-ORTHO-001");
+    expect(merged[0].mergedWithLive).toBe(true);
+
+    // c) EVA 7 padronizada como Dor intensa
+    expect(classifyEvaPain(7, "pt-BR").level).toBe("Dor intensa");
+    expect(classifyEvaPain(6, "pt-BR").level).toBe("Dor moderada");
+
+    // d) KOOS calcula subescalas 0-100 e TSK-17 traz nota honesta
+    const koos = SCALES["KOOS (Knee injury and Osteoarthritis Outcome Score)"];
+    const koosRes = koos.calculate({ koos_pain_freq: 2, koos_swell: 1, koos_desc_stairs: 2, koos_sport_squat: 3, koos_qol_aware: 2 });
+    expect(koosRes.subscales.Dor).toBe(50);
+    expect(koosRes.subscales.Sintomas).toBe(75);
+    expect(koosRes.summaryNote).toContain("subescalas");
+    expect(SCALES["Tampa Scale for Kinesiophobia (TSK-17)"].scaleNote).toContain("0–68");
+
+    // e) Resumo falado e escrito sem menção a IA e com fallback sem voz
+    const summary = buildPatientClinicalSummary({
+      patient: { id: "p-complexo", nome: "DEMONSTRAÇÃO COMPLEXA LOMBAR-JOELHO 68A" },
+      moduleId: "ortopedica",
+      assessment: {
+        queixa: "Dor lombar irradiada para perna direita e joelho direito",
+        tempoDor: "6 meses",
+        evaMov: 7,
+        objTrat: "Reduzir dor e retomar caminhada",
+        updatedAt: "2026-12-29T10:00:00Z",
+      },
+      logs: [{ data: "29/12/2026", eva: 5, evolucao: "Boa tolerância", metas: "Progressão de carga", recordedAt: "2026-12-29T11:00:00Z" }],
+      summaryGeneratedAt: "2026-12-29T09:00:00Z",
+    });
+    expect(summary.writtenText).toContain("EVA): 7/10 — Dor intensa");
+    expect(summary.writtenText).not.toMatch(/\bIA\b|Inteligência Artificial|sugestão da IA/i);
+    expect(summary.spokenScript.split(/\s+/).length).toBeGreaterThanOrEqual(25);
+    expect(summary.isOutdated).toBe(true);
+    const speechFallback = speakPatientSummary(summary.spokenScript);
+    expect(speechFallback.supported).toBe(false);
   });
 });

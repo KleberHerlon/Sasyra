@@ -742,23 +742,44 @@ export function saveApprovedRecordsToCuratedCache({
 }
 
 export function mergeAndDeduplicateEvidence({ liveRecords = [], cachedRecords = [], conditionText = "", conditionKey = null, limit = 6 } = {}) {
-  const seenIds = new Set();
-  const seenTitles = new Set();
+  const byKey = new Map();
+  const byTitle = new Map();
   const merged = [];
-  for (const r of [...(liveRecords || []), ...(cachedRecords || [])]) {
-    if (!r) continue;
+
+  const registerRecord = (r, isLiveItem) => {
+    if (!r) return;
     const pKey = r.pmid ? `pmid:${r.pmid}` : null;
     const dKey = r.doi ? `doi:${String(r.doi).toLowerCase()}` : null;
     const peKey = r.pedroId ? `pedro:${r.pedroId}` : null;
     const nt = normalizeTitleKey(r.title);
-    if ((pKey && seenIds.has(pKey)) || (dKey && seenIds.has(dKey)) || (peKey && seenIds.has(peKey)) || (nt && seenTitles.has(nt))) {
-      continue;
+
+    const existing =
+      (pKey && byKey.get(pKey)) ||
+      (dKey && byKey.get(dKey)) ||
+      (peKey && byKey.get(peKey)) ||
+      (nt && byTitle.get(nt)) ||
+      null;
+
+    if (existing) {
+      // Funde item ao vivo no registro curado sem criar duplicata nem dupla contagem
+      if (isLiveItem && !existing.isLive) {
+        existing.mergedWithLive = true;
+        existing.liveSourceChannel = r.sourceChannel || r.base || "Live";
+      }
+      return;
     }
-    if (pKey) seenIds.add(pKey);
-    if (dKey) seenIds.add(dKey);
-    if (peKey) seenIds.add(peKey);
-    if (nt) seenTitles.add(nt);
-    merged.push(r);
-  }
+
+    const copy = { ...r };
+    if (pKey) byKey.set(pKey, copy);
+    if (dKey) byKey.set(dKey, copy);
+    if (peKey) byKey.set(peKey, copy);
+    if (nt) byTitle.set(nt, copy);
+    merged.push(copy);
+  };
+
+  // Prioriza registros curados primeiro para que o item ao vivo com mesmo PMID/DOI se funda a ele
+  for (const r of cachedRecords || []) registerRecord(r, false);
+  for (const r of liveRecords || []) registerRecord(r, true);
+
   return rankEvidenceRecords(merged, { conditionText, conditionKey }).slice(0, limit);
 }

@@ -48,6 +48,7 @@ import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } fr
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
+import { classifyEvaPain } from "../core/scales/evaStandard";
 import { buildExecutiveSummaryAndNextSteps, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
@@ -659,14 +660,11 @@ export default function Orthopedics({
   }, [pid, assessmentHistory]);
 
   useEffect(() => {
-    const sourceRegions = localDor.length > 0 ? localDor : (queixa ? detectLocalDor(queixa) : []);
-    if (sourceRegions.length === 0) return;
-    const suggested = [...new Set(sourceRegions.map(r => REGION_TO_JOINT[r]).filter(Boolean))];
-    if (suggested.length === 0) return;
+    // Propaga para goniometria SOMENTE regiões confirmadas manualmente no mapa (localDor),
+    // evitando vazamento automático de regiões inferidas por texto (ex.: Torácica / Quadril E).
+    const confirmedRegions = Array.isArray(localDor) ? localDor : [];
+    const suggested = [...new Set(confirmedRegions.map(r => REGION_TO_JOINT[r]).filter(Boolean))];
     setGonio(g => {
-      // Substitui as linhas auto-sugeridas pela condição atual e preserva as
-      // preenchidas manualmente — evita segmento obsoleto (ex.: joelho/tornozelo
-      // de uma queixa anterior) contaminando a CIF de lombalgia.
       const manual = g.filter(r => (r.movement && r.movement !== "") || (r.value && r.value !== ""));
       const next = [...manual];
       suggested.forEach(j => {
@@ -675,7 +673,7 @@ export default function Orthopedics({
       if (next.length === 0) next.push({ id: _gId++, joint: "", movement: "", value: "" });
       return next;
     });
-  }, [queixa, localDor]);
+  }, [localDor]);
 
   const currentPatientAssessments = useMemo(
     () => (Array.isArray(assessmentHistory) ? assessmentHistory.filter(a => a && matchesPatient(a.patientId)) : []),
@@ -913,7 +911,7 @@ export default function Orthopedics({
           name: "Escala Visual Analógica (EVA — Movimento)",
           score: Number(evaMov),
           max: 10,
-          classification: Number(evaMov) >= 7 ? "Dor intensa" : Number(evaMov) >= 4 ? "Dor moderada" : "Dor leve",
+          classification: classifyEvaPain(evaMov, i18n.language || "pt-BR")?.level || "Sem dor",
         });
       }
       const pushScale = (s) => {

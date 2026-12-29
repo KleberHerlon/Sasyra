@@ -1057,14 +1057,48 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
         })}
       </div> {(value||[]).length > 0 && (
         <div style={{ marginTop: isTiny ? 6 : 10, textAlign:"left", background:"var(--card)", border:"1px solid var(--border)", borderRadius:10, padding: isTiny ? "6px 8px" : "10px 12px" }}>
-          <div style={{ fontSize: isTiny ? 8 : 9, fontWeight:800, color:"var(--textMuted)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}> {pediatric ? "Áreas selecionadas" : "Áreas selecionadas — articulação e músculos"}
-          </div> {(value||[]).map(id => {
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+            <div style={{ fontSize: isTiny ? 8 : 9, fontWeight:800, color:"var(--textMuted)", textTransform:"uppercase", letterSpacing:"0.1em" }}> {pediatric ? "Áreas selecionadas" : "Áreas selecionadas — articulação e músculos"}
+            </div>
+            <button
+              type="button"
+              onClick={() => onChange?.([])}
+              style={{ background:"transparent", border:"1px solid var(--border)", borderRadius:6, padding:"2px 7px", fontSize:10, color:"var(--textMuted)", cursor:"pointer" }}
+            >
+              Limpar
+            </button>
+          </div>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:5, marginBottom:8 }}>
+            {(value||[]).map(id => (
+              <button
+                key={`chip-${id}`}
+                type="button"
+                onClick={() => onChange?.((value||[]).filter(x => x !== id))}
+                title={`Remover ${id}`}
+                style={{ display:"inline-flex", alignItems:"center", gap:4, background:"var(--greenBg)", border:"1px solid var(--green)", borderRadius:999, padding:"2px 8px", fontSize:10.5, fontWeight:700, color:"var(--green)", cursor:"pointer" }}
+              >
+                <span>{id}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            ))}
+          </div>
+          {(value||[]).map(id => {
             const d = activeDetails[id];
             if (!d) return null;
             return (
-              <div key={id} style={{ marginBottom:6, padding:"6px 8px", background:"var(--surface)", borderRadius:6, border:"1px solid var(--borderLight)" }}>
-                <div style={{ fontSize:11, fontWeight:700, color:"var(--green)" }}>{id}</div> {d.joint && <div style={{ fontSize:10, color:"var(--textSub)", marginTop:2 }}>{d.joint}</div>}
-                {d.muscles && <div style={{ fontSize:10, color:"var(--textMuted)", marginTop:1 }}>{d.muscles}</div>}
+              <div key={id} style={{ marginBottom:6, padding:"6px 8px", background:"var(--surface)", borderRadius:6, border:"1px solid var(--borderLight)", display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:6 }}>
+                <div>
+                  <div style={{ fontSize:11, fontWeight:700, color:"var(--green)" }}>{id}</div> {d.joint && <div style={{ fontSize:10, color:"var(--textSub)", marginTop:2 }}>{d.joint}</div>}
+                  {d.muscles && <div style={{ fontSize:10, color:"var(--textMuted)", marginTop:1 }}>{d.muscles}</div>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onChange?.((value||[]).filter(x => x !== id))}
+                  aria-label={`Remover ${id}`}
+                  style={{ background:"transparent", border:"none", color:"var(--textMuted)", fontSize:13, fontWeight:700, cursor:"pointer", padding:"0 4px" }}
+                >
+                  ×
+                </button>
               </div>
             );
           })}

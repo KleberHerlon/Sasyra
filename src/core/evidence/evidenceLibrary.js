@@ -845,6 +845,30 @@ export function validateCitationsInAnalysis({ text = "", retrievedRecords = [] }
   };
 }
 
+export function resolveEvidenceById(evId = "") {
+  const cleanId = String(evId || "").replace(/^\[|\]$/g, "").trim().toUpperCase();
+  if (!cleanId) return null;
+  const dynamic = readCuratedEvidenceCache();
+  const found =
+    EVIDENCE_RECORDS.find((r) => String(r?.id || "").toUpperCase() === cleanId) ||
+    dynamic.find((r) => String(r?.id || "").toUpperCase() === cleanId) ||
+    null;
+  if (!found) return null;
+  const titleStr = String(found.title || "").trim();
+  const shortTitle = titleStr.length > 72 ? `${titleStr.slice(0, 69)}...` : titleStr;
+  return {
+    id: found.id,
+    shortTitle,
+    title: titleStr,
+    year: found.year || null,
+    studyType: found.studyType || "",
+    base: found.sourceChannel || found.base || "",
+    doi: found.doi || null,
+    pmid: found.pmid || null,
+    url: found.url || (found.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${found.pmid}/` : (found.doi ? `https://doi.org/${found.doi}` : null)),
+  };
+}
+
 export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_RECORDS } = {}) {
   const updatedMs = Date.parse(EVIDENCE_LIBRARY_UPDATED_AT);
   const ageDays = Number.isFinite(updatedMs) ? Math.floor((now.getTime() - updatedMs) / 86400000) : 999;

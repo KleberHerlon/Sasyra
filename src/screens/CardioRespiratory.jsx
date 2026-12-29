@@ -5,6 +5,8 @@ import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "../core/licensing/t
 import { deduplicatePatientsForDisplay } from "../data/moduleAssignment";
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { hasAnySavedAIAnalysis, readSavedAIAnalysis } from "../core/ai/aiService";
+import { buildPatientClinicalSummary } from "../core/patient/patientSummary";
+import PatientSummaryModal from "../components/PatientSummaryModal";
 import { fetchModuleJsonData, saveModuleJsonData } from "../data/supabaseService";
 import BorgSelect from "../components/BorgSelect";
 import { useEnhancer, PainSection, RedFlagsSection, SessionLogSection, AIAnalysisSection, ReportSection } from "../components/ModuleEnhancer";
@@ -219,6 +221,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
   const [studentSearch, setStudentSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteStep, setDeleteStep] = useState(1);
+  const [summaryModal, setSummaryModal] = useState({ open: false, summary: null, autoPlay: false });
   const [editingStudent, setEditingStudent] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -703,6 +706,29 @@ export default function CardioRespiratory({ user, student, students, allPatients
                     </div>
                   )}
                 </div>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const pid = p.id || p.nome;
+                    let savedData = {};
+                    try { savedData = JSON.parse(localStorage.getItem(`cardio_data_${pid}`) || "{}") || {}; } catch {}
+                    const sum = buildPatientClinicalSummary({
+                      patient: p,
+                      moduleId: "cardioRespiratoria",
+                      assessment: { queixa: savedData.hda || savedData.queixa || "", evaMov: savedData?.pain?.evaMov ?? null, objTrat: savedData.objTrat || "" },
+                      logs: Array.isArray(savedData.logs) ? savedData.logs : [],
+                    });
+                    setSummaryModal({ open: true, summary: sum, autoPlay: true });
+                  }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
+                  title="Ouvir e ver resumo clínico rápido"
+                  aria-label={`Ouvir resumo clínico de ${p.nome}`}
+                  style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", width:28, height:28, borderRadius:999, background:C.redBg, border:`1px solid ${C.red}45`, color:C.red, fontSize:11, fontWeight:700, cursor:"pointer", flexShrink:0 }}
+                >
+                  ▶
+                </span>
                 <span style={{ color:C.red, fontSize:16 }}>→</span>
               </button>
               <div style={{ display:"flex", gap:6, flexShrink:0 }}>
@@ -718,7 +744,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
             </div>
           ))}
         </div>
-      </div> {deleteTarget && deleteStep === 1 && (
+      </div>
+      <PatientSummaryModal
+        isOpen={summaryModal.open}
+        onClose={() => setSummaryModal({ open: false, summary: null, autoPlay: false })}
+        summary={summaryModal.summary}
+        autoPlay={summaryModal.autoPlay}
+      />
+      {deleteTarget && deleteStep === 1 && (
         <div style={{ position:"fixed", top:0, left:0, right:0, bottom:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}
           onClick={() => { setDeleteTarget(null); setDeleteStep(1); }}>
           <div onClick={e => e.stopPropagation()} style={{ background:C.surface, border:`1px solid ${C.red}`, borderRadius:16, padding:"24px 28px", maxWidth:420, width:"90%", textAlign:"center", fontFamily:F }}>
