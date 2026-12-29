@@ -1,7 +1,13 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useMediaQuery } from "../components";
 import { SCIENTIFIC_PORTALS } from "../core/ai/promptRegistry";
+import {
+  EVIDENCE_RECORDS,
+  isApprovedEvidence,
+  getEvidenceLibraryStatus,
+} from "../core/evidence/evidenceLibrary";
+import { saveApprovedRecordsToCuratedCache, rollbackCuratedCache } from "../core/evidence/liveEvidenceSearch";
 
 const C = {
   bg:"var(--bg)",surface:"var(--surface)",card:"var(--card)",cardAlt:"var(--cardAlt)",
@@ -91,11 +97,245 @@ export default function EvidencePanel({ evidence, kb }) {
   const isMobile = useMediaQuery("(max-width:767px)");
   const [expanded, setExpanded] = useState("");
   const [activeTab, setActiveTab] = useState({});
+  const [moduleFilter, setModuleFilter] = useState("all");
+  const [showAdminStatus, setShowAdminStatus] = useState(false);
+  const [liveQuery, setLiveQuery] = useState("");
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveResult, setLiveResult] = useState(null);
+
+  const libStatus = useMemo(() => getEvidenceLibraryStatus(), [liveResult]);
+  const approvedStudies = useMemo(() => {
+    return EVIDENCE_RECORDS.filter((r) => {
+      if (!isApprovedEvidence(r)) return false;
+      if (moduleFilter === "all") return true;
+      return Array.isArray(r.sasyraModules) && r.sasyraModules.includes(moduleFilter);
+    });
+  }, [moduleFilter]);
+  const excludedControls = useMemo(() => EVIDENCE_RECORDS.filter((r) => !isApprovedEvidence(r)), []);
+
+  const runLiveSearch = async () => {
+    const q = liveQuery.trim();
+    if (!q || liveLoading) return;
+    setLiveLoading(true);
+    try {
+      const res = await fetch("/api/evidence/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          moduleId: moduleFilter === "all" ? "ortopedica" : moduleFilter,
+          queixa: q,
+        }),
+      });
+      const data = await res.json();
+      if (Array.isArray(data?.approvedRecords) && data.approvedRecords.length > 0) {
+        const cacheRes = saveApprovedRecordsToCuratedCache({
+          queryInfo: data.queryInfo,
+          approvedRecords: data.approvedRecords,
+          excludedRecords: data.excludedRecords || [],
+          existingBaseRecords: EVIDENCE_RECORDS,
+        });
+        data._cacheSaveInfo = cacheRes;
+      }
+      setLiveResult(data);
+    } catch {
+      setLiveResult({ approvedRecords: [], excludedRecords: [], basesQueried: [], errors: ["Falha de rede na consulta ao vivo."] });
+    } finally {
+      setLiveLoading(false);
+    }
+  };
 
   const toggle = (key) => setExpanded(p => p === key ? "" : key);
 
   return (
     <div style={{ maxWidth:800, margin:"0 auto" }}>
+      {/* Status & Governança da Biblioteca Científica (Admin / Auditoria) */}
+      <div style={{ marginBottom:14, padding:"14px 16px", background:C.card, border:`1px solid ${libStatus.isStale ? C.amber : C.green}40`, borderRadius:12 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <div>
+            <div style={{ fontSize:11, fontWeight:800, color:libStatus.isStale ? C.amber : C.green, textTransform:"uppercase", letterSpacing:"0.08em" }}>
+              {isEnglish ? `Versioned Evidence Library · v${libStatus.version}` : `Biblioteca Científica Versionada · v${libStatus.version}`}
+            </div>
+            <div style={{ fontSize:11.5, color:C.textSub, marginTop:3 }}>
+              {isEnglish
+                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · Curated: ${libStatus.curatedBaseCount} · Dynamic cache: ${libStatus.dynamicCacheCount} · Unique total: ${libStatus.totalUniqueApproved} (dedup: ${libStatus.dedupRemovedCount || 0} · outside 18 frequent: ${libStatus.outsideFrequentConditionsCount || 0}) · Excluded: ${libStatus.excludedCount}`
+                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · Curadas: ${libStatus.curatedBaseCount} · Cache dinâmico: ${libStatus.dynamicCacheCount} · Total único: ${libStatus.totalUniqueApproved} (duplicatas removidas: ${libStatus.dedupRemovedCount || 0} · fora das 18 frequentes: ${libStatus.outsideFrequentConditionsCount || 0}) · Excluídas: ${libStatus.excludedCount}`}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAdminStatus((s) => !s)}
+            style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 12px", fontSize:11, fontWeight:700, color:C.text, cursor:"pointer", fontFamily:F }}
+          >
+            {showAdminStatus ? (isEnglish ? "Hide governance" : "Ocultar governança") : (isEnglish ? "Library status & criteria" : "Status e critérios")}
+          </button>
+        </div>
+
+        {libStatus.isStale && (
+          <div style={{ marginTop:8, padding:"6px 10px", borderRadius:8, background:C.amberBg, color:C.amber, fontSize:11, fontWeight:700 }}>
+            {isEnglish
+              ? `Staleness alert: ${libStatus.ageDays} days since last verification (limit ${libStatus.staleThresholdDays}d). Run scripts/updateEvidenceLibrary.mjs.`
+              : `Alerta de desatualização: ${libStatus.ageDays} dias desde a última verificação (limite ${libStatus.staleThresholdDays}d). Execute scripts/updateEvidenceLibrary.mjs.`}
+          </div>
+        )}
+
+        {showAdminStatus && (
+          <div style={{ marginTop:12, paddingTop:12, borderTop:`1px solid ${C.borderLight}`, fontSize:11.5, color:C.textSub, lineHeight:1.6 }}>
+            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap:8, marginBottom:10 }}>
+              {Object.entries(libStatus.sourcePolicies || {}).map(([key, pol]) => (
+                <div key={key} style={{ background:C.surface, border:`1px solid ${C.borderLight}`, borderRadius:8, padding:"8px 10px" }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:6, marginBottom:3 }}>
+                    <strong style={{ fontSize:11, color:C.text }}>{pol.name}</strong>
+                    <Badge label={pol.badgeLabel || (pol.liveApiSupported ? "Ao Vivo (API)" : "Curadoria Manual")} color={pol.liveApiSupported ? C.green : C.amber} />
+                  </div>
+                  <div style={{ fontSize:10.5, color:C.textSub }}>{pol.criterion}</div>
+                  <div style={{ fontSize:10, color:C.textMuted, marginTop:3 }}>{pol.reason}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize:10.5, color:C.textMuted, marginBottom:10 }}>
+              <strong>{isEnglish ? "Live sources:" : "Fontes consultadas ao vivo:"}</strong> {(libStatus.liveSources || []).join(", ")} ·{" "}
+              <strong>{isEnglish ? "Manual curation:" : "Curadoria manual:"}</strong> {(libStatus.manualSources || []).join(", ")}
+            </div>
+            {Array.isArray(libStatus.conditionCoverage) && (
+              <div style={{ marginBottom:10 }}>
+                <div style={{ fontSize:10.5, fontWeight:700, color:C.text, marginBottom:6 }}>
+                  {isEnglish ? "Coverage by frequent condition (target: 10–20 strong refs):" : "Cobertura por condição frequente (meta: 10–20 refs fortes):"}
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap:6 }}>
+                  {libStatus.conditionCoverage.map((cc) => {
+                    const statusColor = cc.status === "insufficient" ? C.amber : (cc.status === "excess" ? C.blue : C.green);
+                    const statusText = cc.status === "insufficient" ? "Lacuna" : (cc.status === "excess" ? "Excesso" : "Meta");
+                    return (
+                      <div key={cc.key} style={{ background:C.surface, border:`1px solid ${statusColor}50`, borderRadius:6, padding:"5px 8px", fontSize:10.5 }}>
+                        <span style={{ fontWeight:700, color:C.text }}>{cc.label}:</span>{" "}
+                        <span style={{ color: statusColor, fontWeight:700 }}>{cc.count}/10–20 ({statusText})</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div style={{ fontSize:10.5, color:C.textMuted, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
+              <span>
+                <strong>{isEnglish ? "Rollback version:" : "Versão de rollback:"}</strong> {libStatus.previousVersion} ·{" "}
+                <strong>{isEnglish ? "Excluded controls:" : "Controles excluídos:"}</strong>{" "}
+                {excludedControls.map((c) => `${c.id} (${c.status})`).join(", ")}
+              </span>
+              {libStatus.canRollbackCache && (
+                <button
+                  type="button"
+                  onClick={() => { rollbackCuratedCache(); setLiveResult((prev) => ({ ...(prev || {}), rolledBackAt: Date.now() })); }}
+                  style={{ background:C.amberBg, border:`1px solid ${C.amber}50`, color:C.amber, borderRadius:6, padding:"3px 8px", fontSize:10.5, fontWeight:700, cursor:"pointer", fontFamily:F }}
+                >
+                  {isEnglish ? "Rollback dynamic cache" : "Rollback cache dinâmico"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Busca ao vivo complementar (PubMed + Europe PMC) */}
+        <div style={{ marginTop:12, paddingTop:10, borderTop:`1px solid ${C.borderLight}`, display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
+          <input
+            type="text"
+            value={liveQuery}
+            onChange={(e) => setLiveQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") runLiveSearch(); }}
+            placeholder={isEnglish ? "Live search PubMed + Europe PMC (e.g. patellar tendinopathy, COPD, stroke)..." : "Buscar ao vivo em PubMed + Europe PMC (ex.: tendinopatia patelar, DPOC, AVC)..."}
+            style={{ flex:1, minWidth:220, background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 10px", fontSize:12, color:C.text, fontFamily:F }}
+          />
+          <button
+            type="button"
+            onClick={runLiveSearch}
+            disabled={liveLoading || !liveQuery.trim()}
+            style={{ background:C.green, color:"#fff", border:"none", borderRadius:8, padding:"7px 14px", fontSize:11.5, fontWeight:700, cursor:"pointer", fontFamily:F, opacity: liveLoading || !liveQuery.trim() ? 0.6 : 1 }}
+          >
+            {liveLoading ? (isEnglish ? "Querying..." : "Consultando...") : (isEnglish ? "Search live" : "Consultar ao vivo")}
+          </button>
+        </div>
+
+        {liveResult && (
+          <div style={{ marginTop:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px" }}>
+            <div style={{ fontSize:11, fontWeight:700, color:C.text, marginBottom:6 }}>
+              {isEnglish
+                ? `Live results: ${liveResult.approvedRecords?.length || 0} approved · ${liveResult.excludedRecords?.length || 0} filtered out`
+                : `Resultado ao vivo: ${liveResult.approvedRecords?.length || 0} aprovadas · ${liveResult.excludedRecords?.length || 0} filtradas fora`}
+              {liveResult._cacheSaveInfo
+                ? ` (+${liveResult._cacheSaveInfo.added} novas no cache · ${liveResult._cacheSaveInfo.skippedExistingInBase} já na curadoria · ${liveResult._cacheSaveInfo.skippedAlreadyInDynamicCache || 0} já no cache)`
+                : ""}
+              {liveResult.edgeCached ? " (cache de borda)" : ""}
+            </div>
+            {(liveResult.approvedRecords || []).map((st) => (
+              <div key={st.id} style={{ padding:"6px 0", borderTop:`1px solid ${C.borderLight}`, fontSize:11.5 }}>
+                <div style={{ fontWeight:700, color:C.text }}>{st.title}</div>
+                <div style={{ fontSize:10.5, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap", marginTop:2, alignItems:"center" }}>
+                  <Badge label={st.sourceChannel || st.base || "PubMed"} color={C.blue} />
+                  <span>{st.studyType}</span>
+                  <span>· {st.journal} ({st.year})</span>
+                  {st.pmid && <ExtLink href={`https://pubmed.ncbi.nlm.nih.gov/${st.pmid}/`} label={`PMID ${st.pmid}`} />}
+                  {st.doi && <ExtLink href={`https://doi.org/${st.doi}`} label={`DOI ${st.doi}`} />}
+                </div>
+              </div>
+            ))}
+            {Array.isArray(liveResult.excludedRecords) && liveResult.excludedRecords.length > 0 && (
+              <div style={{ marginTop:8, paddingTop:6, borderTop:`1px dashed ${C.borderLight}`, fontSize:10.5, color:C.textMuted }}>
+                <strong>{isEnglish ? "Filtered out:" : "Filtradas fora:"}</strong>{" "}
+                {liveResult.excludedRecords.slice(0, 5).map((ex, idx) => `${ex.source || "Live"} (${ex.reason})`).join(" · ")}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Estudos Aprovados e Verificados (DOI/PMID) */}
+      <div style={{ marginBottom:14, padding:"14px 16px", background:C.card, border:`1px solid ${C.border}`, borderRadius:12 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
+          <div style={{ fontSize:11, fontWeight:800, color:C.text, textTransform:"uppercase", letterSpacing:"0.08em" }}>
+            {isEnglish ? `Approved Evidence Library (${approvedStudies.length})` : `Estudos Aprovados na Biblioteca (${approvedStudies.length})`}
+          </div>
+          <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
+            {[
+              { id: "all", label: isEnglish ? "All" : "Todos" },
+              { id: "ortopedica", label: "Ortopedia" },
+              { id: "neurologica", label: "Neurofuncional" },
+              { id: "cardioRespiratoria", label: "Cardio" },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setModuleFilter(m.id)}
+                style={{
+                  background: moduleFilter === m.id ? `${C.green}18` : C.surface,
+                  border: `1px solid ${moduleFilter === m.id ? C.green : C.border}`,
+                  color: moduleFilter === m.id ? C.green : C.textMuted,
+                  borderRadius: 99, padding: "4px 10px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: F,
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {approvedStudies.map((st) => (
+          <div key={st.id} style={{ background:C.surface, border:`1px solid ${C.borderLight}`, borderRadius:8, padding:"10px 12px", marginBottom:8 }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8, flexWrap:"wrap", marginBottom:4 }}>
+              <div style={{ fontSize:12, fontWeight:700, color:C.text, flex:1 }}>{st.title}</div>
+              <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
+                <Badge label={st.id} color={C.blue} />
+                <Badge label={st.pedroScore != null ? `PEDro ${st.pedroScore}/10` : (st.grade || st.base)} color={C.green} />
+              </div>
+            </div>
+            <div style={{ fontSize:11, color:C.textSub, lineHeight:1.5, marginBottom:5 }}>{st.summarySnippet}</div>
+            <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center", fontSize:10, color:C.textMuted }}>
+              <span>{st.journal} ({st.year})</span>
+              <span>· {st.studyType}</span>
+              {st.pmid && <ExtLink href={`https://pubmed.ncbi.nlm.nih.gov/${st.pmid}/`} label={`PMID ${st.pmid}`} />}
+              {st.doi && <ExtLink href={`https://doi.org/${st.doi}`} label={`DOI ${st.doi}`} />}
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div style={{ marginBottom:14, padding:"14px 16px", background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:12, fontSize:12, color:C.textSub, lineHeight:1.65 }}>
         <div style={{ fontWeight:800, fontSize:11, color:C.blue, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>
           {isEnglish
