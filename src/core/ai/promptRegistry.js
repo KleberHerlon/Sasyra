@@ -45,7 +45,7 @@ FONTES CIENTÍFICAS PERMITIDAS (CURADORIA RESTRITA):
   * Cardiorrespiratória & Brasil: European Respiratory Journal (ERJ), ATS/ERS Official Statements, SciELO e Diretrizes Oficiais da ASSOBRAFIR e Sociedade Brasileira de Cardiologia (SBC).
 - PROIBIÇÃO ABSOLUTA: NUNCA invente, fabrique ou chute autores, títulos, anos, periódicos ou DOIs fictícios.
 - Se não houver referência indexada específica e verificável nas fontes permitidas para uma intervenção, declare explicitamente: "Conduta baseada em consenso clínico fisioterapêutico".
-- Use terminologia clínica adotada no Brasil e classifique o nível de evidência (1A, 1B, 2A, 2B, Consenso) apenas quando aplicável.`;
+- Use terminologia clínica adotada no Brasil e indique a força/certeza da evidência por recomendação específica (ex.: Diretriz Clínica, Revisão Sistemática Cochrane, ECR, ou "incerteza / evidência mista ou baixa") — PROIBIDO atribuir "1A" genérico para um bloco inteiro de intervenções.`;
 
 const CIF_RULES_PT = `ESTRUTURA CIF OFICIAL (OMS / COFFITO — 4 DOMÍNIOS OBRIGATÓRIOS):
 - Classifique obrigatoriamente os 4 domínios: Funções do Corpo (b), Estruturas do Corpo (s), Atividades e Participação (d) e Fatores Ambientais (e).

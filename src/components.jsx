@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useLayoutEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { isTrialReadOnly, notifyTrialReadOnlyBlocked } from "./core/licensing/trialWriteGuard";
+import { classifyEvaPain } from "./core/scales/evaStandard";
 import {
   AlertTriangle,
   ArrowRight,
@@ -175,10 +176,10 @@ export function EvaSlider({ label: lbl2, value, onChange }) {
   const isDefined = value !== null && value !== "" && value !== undefined;
   const currentVal = isDefined ? Number(value) : null;
   const safeVal = isDefined && !Number.isNaN(currentVal) ? currentVal : 0;
-  const pct = (safeVal / 10) * 100;
-  const color = !isDefined ? C.textDim : safeVal <= 2 ? C.green : safeVal <= 4 ? "#a3b18a" : safeVal <= 7 ? C.amber : C.red;
-  const desc = !isDefined ? "Não avaliado" : safeVal === 0 ? "Sem dor" : safeVal <= 2 ? "Leve" : safeVal <= 4 ? "Leve a moderada" : safeVal <= 7 ? "Moderada" : safeVal <= 8 ? "Intensa" : "Máxima";
-  const segmentColor = (n) => (n <= 2 ? C.green : n <= 7 ? C.amber : C.red);
+  const evaStd = isDefined ? classifyEvaPain(safeVal, "pt-BR") : null;
+  const color = !isDefined ? C.textDim : (evaStd?.color || C.amber);
+  const desc = !isDefined ? "Não avaliado" : (evaStd?.level || "Sem dor");
+  const segmentColor = (n) => (classifyEvaPain(n)?.color || C.amber);
   const trackBg = isDefined
     ? `linear-gradient(90deg, ${C.green} 0%, ${C.green} 20%, ${C.amber} 50%, ${C.red} 80%, ${C.red} 100%)`
     : (C.borderLight || "#e2e8f0");
@@ -745,37 +746,110 @@ const C_BODY = {
 const SVG_W = 724;
 const SVG_H = 1448;
 
-const PART_SLUG = {
+export const PART_SLUG = {
   "Cabeça":      { F:"head",        B:"head" },
   "Cervical":    { F:"neck",        B:"neck" },
   "Trapézio":    { F:"trapezius",   B:"trapezius" },
+  "Trapézio D":  { F:"trapezius",   B:"trapezius",   side:"right" },
+  "Trapézio E":  { F:"trapezius",   B:"trapezius",   side:"left" },
   "Torácica":    { B:"upper-back" },
   "Peitoral":    { F:"chest" },
+  "Peitoral D":  { F:"chest",       side:"right" },
+  "Peitoral E":  { F:"chest",       side:"left" },
   "Abdômen":     { F:"abs" },
   "Lombar":      { B:"lower-back" },
-  "Sacroilíaca": { F:"obliques" },
+  "Sacroilíaca": { B:"sacral-overlay" },
   "Glúteos":     { B:"gluteal" },
+  "Glúteo D":    { B:"gluteal",     side:"right" },
+  "Glúteo E":    { B:"gluteal",     side:"left" },
   "Ombro D":     { F:"deltoids",    B:"deltoids",    side:"right" },
   "Ombro E":     { F:"deltoids",    B:"deltoids",    side:"left" },
   "Braço D":     { F:"biceps",      B:"triceps",     side:"right" },
   "Braço E":     { F:"biceps",      B:"triceps",     side:"left" },
+  "Cotovelo D":  { F:"elbow-overlay", B:"elbow-overlay", side:"right" },
+  "Cotovelo E":  { F:"elbow-overlay", B:"elbow-overlay", side:"left" },
   "Antebraço D": { F:"forearm",     B:"forearm",     side:"right" },
   "Antebraço E": { F:"forearm",     B:"forearm",     side:"left" },
+  "Punho D":     { F:"wrist-overlay", B:"wrist-overlay", side:"right" },
+  "Punho E":     { F:"wrist-overlay", B:"wrist-overlay", side:"left" },
   "Mão D":       { F:"hands",       B:"hands",       side:"right" },
   "Mão E":       { F:"hands",       B:"hands",       side:"left" },
-  "Quadril D":   { F:"quadriceps",  B:"hamstring",   side:"right" },
-  "Quadril E":   { F:"quadriceps",  B:"hamstring",   side:"left" },
+  "Quadril D":   { F:"hip-overlay", B:"hip-overlay", side:"right" },
+  "Quadril E":   { F:"hip-overlay", B:"hip-overlay", side:"left" },
+  "Coxa D":      { F:"quadriceps",  B:"hamstring",   side:"right" },
+  "Coxa E":      { F:"quadriceps",  B:"hamstring",   side:"left" },
   "Adutores D":  { F:"adductors",   B:"adductors",   side:"right" },
   "Adutores E":  { F:"adductors",   B:"adductors",   side:"left" },
-  "Joelho D":    { F:"knees",       B:"calves",      side:"right" },
-  "Joelho E":    { F:"knees",       B:"calves",      side:"left" },
-  "Perna D":     { F:"tibialis",                    side:"right" },
-  "Perna E":     { F:"tibialis",                    side:"left" },
+  "Joelho D":    { F:"knees",       B:"knee-back-overlay", side:"right" },
+  "Joelho E":    { F:"knees",       B:"knee-back-overlay", side:"left" },
+  "Perna D":     { F:"tibialis",    B:"calves",      side:"right" },
+  "Perna E":     { F:"tibialis",    B:"calves",      side:"left" },
   "Tornozelo D": { F:"ankles",      B:"ankles",      side:"right" },
   "Tornozelo E": { F:"ankles",      B:"ankles",      side:"left" },
   "Pé D":        { F:"feet",        B:"feet",        side:"right" },
   "Pé E":        { F:"feet",        B:"feet",        side:"left" },
 };
+
+export const BODYMAP_OVERLAY_ZONES = {
+  front: [
+    { id: "Trapézio D", left: 43, top: 21 },
+    { id: "Trapézio E", left: 57, top: 21 },
+    { id: "Cotovelo D", left: 25, top: 38 },
+    { id: "Cotovelo E", left: 75, top: 38 },
+    { id: "Antebraço D", left: 20, top: 43 },
+    { id: "Antebraço E", left: 80, top: 43 },
+    { id: "Punho D", left: 15, top: 47 },
+    { id: "Punho E", left: 85, top: 47 },
+    { id: "Quadril D", left: 35, top: 47 },
+    { id: "Quadril E", left: 65, top: 47 },
+    { id: "Tornozelo D", left: 41, top: 86 },
+    { id: "Tornozelo E", left: 59, top: 86 },
+    { id: "Pé D", left: 39, top: 93 },
+    { id: "Pé E", left: 61, top: 93 },
+  ],
+  back: [
+    { id: "Trapézio D", left: 57, top: 21 },
+    { id: "Trapézio E", left: 43, top: 21 },
+    { id: "Cotovelo D", left: 75, top: 38 },
+    { id: "Cotovelo E", left: 25, top: 38 },
+    { id: "Antebraço D", left: 80, top: 43 },
+    { id: "Antebraço E", left: 20, top: 43 },
+    { id: "Punho D", left: 85, top: 47 },
+    { id: "Punho E", left: 15, top: 47 },
+    { id: "Sacroilíaca", left: 50, top: 45 },
+    { id: "Quadril D", left: 65, top: 47 },
+    { id: "Quadril E", left: 35, top: 47 },
+    { id: "Glúteo D", left: 56, top: 50 },
+    { id: "Glúteo E", left: 44, top: 50 },
+    { id: "Joelho D", left: 60, top: 70 },
+    { id: "Joelho E", left: 40, top: 70 },
+    { id: "Tornozelo D", left: 59, top: 86 },
+    { id: "Tornozelo E", left: 41, top: 86 },
+    { id: "Pé D", left: 61, top: 93 },
+    { id: "Pé E", left: 39, top: 93 },
+  ],
+};
+
+export function resolveBodyMapPartPress(slug, side, view = "front", activeSlug = PART_SLUG) {
+  if (!slug) return null;
+  const kv = view === "front" ? "F" : "B";
+  const adjustedSide = kv === "F"
+    ? (side === "left" ? "right" : side === "right" ? "left" : side)
+    : side;
+  const rev = {};
+  Object.entries(activeSlug).forEach(([id, m]) => {
+    ["F", "B"].forEach((v2) => {
+      if (!m[v2]) return;
+      rev[`${m[v2]}|${m.side || ""}|${v2}`] = id;
+    });
+  });
+  if (slug === "hair") return "Cabeça";
+  // Panturrilha vista frontal (calves em F) também resolve para Perna D/E
+  if (slug === "calves" && kv === "F") {
+    return adjustedSide === "right" ? "Perna D" : adjustedSide === "left" ? "Perna E" : null;
+  }
+  return rev[`${slug}|${adjustedSide || ""}|${kv}`] || rev[`${slug}||${kv}`] || null;
+}
 
 // Coordenadas SVG aproximadas (centro da região) para cada parte
 const LABEL_POS = {
@@ -786,7 +860,7 @@ const LABEL_POS = {
   "Peitoral":    { F:[362,355] },
   "Abdômen":     { F:[362,510] },
   "Lombar":      { B:[1086,550] },
-  "Sacroilíaca": { F:[362,460] },
+  "Sacroilíaca": { B:[1086,635] },
   "Glúteos":     { B:[1086,720] },
   // Front view (F) x-coordinates are mirrored from visual to anatomical:
   // visual left = anatomical right, visual right = anatomical left.
@@ -799,14 +873,16 @@ const LABEL_POS = {
   "Antebraço E": { F:[595,680], B:[878,650] },
   "Mão D":       { F:[55,720],  B:[1400,690] },
   "Mão E":       { F:[670,720],  B:[790,690]  },
-  "Quadril D":   { F:[300,840], B:[1160,850] },
-  "Quadril E":   { F:[425,840], B:[1000,850] },
+  "Coxa D":      { F:[300,840], B:[1160,850] },
+  "Coxa E":      { F:[425,840], B:[1000,850] },
+  "Quadril D":   { F:[300,760], B:[1160,760] },
+  "Quadril E":   { F:[425,760], B:[1000,760] },
   "Adutores D":  { F:[300,920], B:[1160,950] },
   "Adutores E":  { F:[425,920], B:[1000,950] },
-  "Joelho D":    { F:[290,1008], B:[1170,1100] },
-  "Joelho E":    { F:[435,1008], B:[990,1100] },
-  "Perna D":     { F:[290,1130] },
-  "Perna E":     { F:[435,1130] },
+  "Joelho D":    { F:[290,1008] },
+  "Joelho E":    { F:[435,1008] },
+  "Perna D":     { F:[290,1130], B:[1170,1100] },
+  "Perna E":     { F:[435,1130], B:[990,1100] },
   "Tornozelo D": { F:[295,1250], B:[1150,1260] },
   "Tornozelo E": { F:[430,1250], B:[998,1260] },
   "Pé D":        { F:[275,1340], B:[1155,1340] },
@@ -825,20 +901,32 @@ const BODY_DETAILS = {
   "Cabeça":      { joint:"Crânio, Articulação Temporomandibular (ATM)", muscles:"Músculos da mastigação (Masseter, Temporal, Pterigóideos), Músculos da face, Músculos do crânio" },
   "Cervical":    { joint:"Coluna Cervical (C1-C7)", muscles:"Esternocleidomastóideo, Trapézio descendente, Escalenos, Esplênios, Paravertebrais cervicais" },
   "Trapézio":    { joint:"Cintura escapular (escápula e clavícula)", muscles:"Trapézio (descendente, transverso e ascendente)" },
+  "Trapézio D":  { joint:"Cintura escapular direita", muscles:"Trapézio superior/médio direito" },
+  "Trapézio E":  { joint:"Cintura escapular esquerda", muscles:"Trapézio superior/médio esquerdo" },
   "Torácica":    { joint:"Coluna Torácica (T1-T12)", muscles:"Paravertebrais torácicos, Romboides, Latíssimo do dorso, Intercostais" },
   "Peitoral":    { joint:"Articulação Esternocostal, Costovertebral", muscles:"Peitoral maior, Peitoral menor, Serrátil anterior" },
+  "Peitoral D":  { joint:"Cintura escapular / esternocostal direita", muscles:"Peitoral maior e menor direito" },
+  "Peitoral E":  { joint:"Cintura escapular / esternocostal esquerda", muscles:"Peitoral maior e menor esquerdo" },
   "Abdômen":     { joint:"Parede abdominal", muscles:"Reto abdominal, Oblíquo externo, Oblíquo interno, Transverso abdominal" },
   "Lombar":      { joint:"Coluna Lombar (L1-L5)", muscles:"Paravertebrais lombares, Quadrado lombar, Multífidos, Iliopsoas" },
   "Sacroilíaca": { joint:"Articulação Sacroilíaca", muscles:"Glúteo máximo, Piriforme, Iliopsoas, Obturadores, Gêmeos" },
   "Glúteos":     { joint:"Articulação Coxofemoral (posterior)", muscles:"Glúteo máximo, Glúteo médio, Glúteo mínimo, Piriforme" },
+  "Glúteo D":    { joint:"Articulação Coxofemoral direita (posterior)", muscles:"Glúteo máximo, médio e mínimo direito" },
+  "Glúteo E":    { joint:"Articulação Coxofemoral esquerda (posterior)", muscles:"Glúteo máximo, médio e mínimo esquerdo" },
   "Ombro D":     { joint:"Glenoumeral, Acromioclavicular, Esternoclavicular", muscles:"Supraespinhal, Infraespinhal, Subescapular, Redondo menor (Manguito Rotador), Deltoide, Bíceps braquial" },
   "Ombro E":     { joint:"Glenoumeral, Acromioclavicular, Esternoclavicular", muscles:"Supraespinhal, Infraespinhal, Subescapular, Redondo menor (Manguito Rotador), Deltoide, Bíceps braquial" },
   "Braço D":     { joint:"Articulação Úmero-Ulnar, Úmero-Radial (Cotovelo)", muscles:"Bíceps braquial, Tríceps braquial, Braquial, Braquiorradial" },
   "Braço E":     { joint:"Articulação Úmero-Ulnar, Úmero-Radial (Cotovelo)", muscles:"Bíceps braquial, Tríceps braquial, Braquial, Braquiorradial" },
+  "Cotovelo D":  { joint:"Cotovelo direito (Úmero-ulnar / Úmero-radial)", muscles:"Bíceps, Tríceps, Braquiorradial, Epicôndilos" },
+  "Cotovelo E":  { joint:"Cotovelo esquerdo (Úmero-ulnar / Úmero-radial)", muscles:"Bíceps, Tríceps, Braquiorradial, Epicôndilos" },
   "Antebraço D": { joint:"Articulação Radiocárpica, Médio-cárpica (Punho)", muscles:"Flexores radial/ulnar do carpo, Extensores radial/ulnar do carpo, Palmar longo, Pronadores, Supinadores" },
   "Antebraço E": { joint:"Articulação Radiocárpica, Médio-cárpica (Punho)", muscles:"Flexores radial/ulnar do carpo, Extensores radial/ulnar do carpo, Palmar longo, Pronadores, Supinadores" },
+  "Punho D":     { joint:"Punho direito (Radiocárpica / Radioulnar distal)", muscles:"Flexores e extensores do carpo direitos" },
+  "Punho E":     { joint:"Punho esquerdo (Radiocárpica / Radioulnar distal)", muscles:"Flexores e extensores do carpo esquerdos" },
   "Mão D":       { joint:"Articulações Carpometacárpicas, Metacarpo-falângicas, Interfalângicas", muscles:"Tenares, Hipotenares, Interósseos, Lombricais, Flexores/extensores dos dedos" },
   "Mão E":       { joint:"Articulações Carpometacárpicas, Metacarpo-falângicas, Interfalângicas", muscles:"Tenares, Hipotenares, Interósseos, Lombricais, Flexores/extensores dos dedos" },
+  "Coxa D":      { joint:"Articulação Coxofemoral / Tibiofemoral (Segmento Femoral)", muscles:"Quadríceps femoral, Isquiotibiais, Tensor da fáscia lata" },
+  "Coxa E":      { joint:"Articulação Coxofemoral / Tibiofemoral (Segmento Femoral)", muscles:"Quadríceps femoral, Isquiotibiais, Tensor da fáscia lata" },
   "Quadril D":   { joint:"Articulação Coxofemoral", muscles:"Iliopsoas, Glúteo máximo, Glúteo médio, Glúteo mínimo, Piriforme, Obturadores, Quadrado femoral, Tensor da fáscia lata" },
   "Quadril E":   { joint:"Articulação Coxofemoral", muscles:"Iliopsoas, Glúteo máximo, Glúteo médio, Glúteo mínimo, Piriforme, Obturadores, Quadrado femoral, Tensor da fáscia lata" },
   "Adutores D":  { joint:"Articulação Coxofemoral (compartimento medial)", muscles:"Adutor longo, Adutor curto, Adutor magno, Pectíneo, Grácil" },
@@ -971,17 +1059,7 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
   }, [safeValue, kv, pediatric, colors?.mark]);
 
   const handlePartPress = (_part, side) => {
-    const slug = _part?.slug;
-    if (!slug) return;
-    const adjustedSide = kv === "F"
-      ? (side === "left" ? "right" : side === "right" ? "left" : side)
-      : side;
-    let key = `${slug}|${adjustedSide||""}|${kv}`;
-    let id = activeSlugRev[key];
-    if (!id) {
-      key = `${slug}||${kv}`;
-      id = activeSlugRev[key];
-    }
+    const id = resolveBodyMapPartPress(_part?.slug, side, view, activeSlug);
     if (id) {
       const sel = safeValue.includes(id);
       onChange?.(sel ? safeValue.filter(x => x !== id) : Array.from(new Set([...safeValue, id])));
@@ -1042,7 +1120,36 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
           defaultFill="var(--bodyFill)" defaultStroke="var(--bodyStroke)" defaultStrokeWidth={0.5}
           scale={bodyScale}
           border="#3D5675"
-        /> {(value||[]).map(id => {
+        />
+        {!pediatric && (BODYMAP_OVERLAY_ZONES[view] || []).map((z) => {
+          const active = safeValue.includes(z.id);
+          return (
+            <button
+              key={`hz-${view}-${z.id}`}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange?.(active ? safeValue.filter((x) => x !== z.id) : Array.from(new Set([...safeValue, z.id])));
+              }}
+              aria-label={`Selecionar ${z.id}`}
+              title={z.id}
+              style={{
+                position: "absolute",
+                left: `${z.left}%`,
+                top: `${z.top}%`,
+                transform: "translate(-50%, -50%)",
+                width: isTiny ? 22 : 26,
+                height: isTiny ? 22 : 26,
+                borderRadius: 999,
+                background: active ? "rgba(var(--green-rgb), 0.28)" : "transparent",
+                border: active ? "2px solid var(--green)" : "1px solid transparent",
+                cursor: "pointer",
+                padding: 0,
+                zIndex: 8,
+              }}
+            />
+          );
+        })} {(value||[]).map(id => {
           const pos = activeLabelPos[id];
           if (!pos) return null;
           const xy = pos[kv];
@@ -1057,14 +1164,48 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
         })}
       </div> {(value||[]).length > 0 && (
         <div style={{ marginTop: isTiny ? 6 : 10, textAlign:"left", background:"var(--card)", border:"1px solid var(--border)", borderRadius:10, padding: isTiny ? "6px 8px" : "10px 12px" }}>
-          <div style={{ fontSize: isTiny ? 8 : 9, fontWeight:800, color:"var(--textMuted)", textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:8 }}> {pediatric ? "Áreas selecionadas" : "Áreas selecionadas — articulação e músculos"}
-          </div> {(value||[]).map(id => {
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+            <div style={{ fontSize: isTiny ? 8 : 9, fontWeight:800, color:"var(--textMuted)", textTransform:"uppercase", letterSpacing:"0.1em" }}> {pediatric ? "Áreas selecionadas" : "Áreas selecionadas — articulação e músculos"}
+            </div>
+            <button
+              type="button"
+              onClick={() => onChange?.([])}
+              style={{ background:"transparent", border:"1px solid var(--border)", borderRadius:6, padding:"2px 7px", fontSize:10, color:"var(--textMuted)", cursor:"pointer" }}
+            >
+              Limpar
+            </button>
+          </div>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:5, marginBottom:8 }}>
+            {(value||[]).map(id => (
+              <button
+                key={`chip-${id}`}
+                type="button"
+                onClick={() => onChange?.((value||[]).filter(x => x !== id))}
+                title={`Remover ${id}`}
+                style={{ display:"inline-flex", alignItems:"center", gap:4, background:"var(--greenBg)", border:"1px solid var(--green)", borderRadius:999, padding:"2px 8px", fontSize:10.5, fontWeight:700, color:"var(--green)", cursor:"pointer" }}
+              >
+                <span>{id}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            ))}
+          </div>
+          {(value||[]).map(id => {
             const d = activeDetails[id];
             if (!d) return null;
             return (
-              <div key={id} style={{ marginBottom:6, padding:"6px 8px", background:"var(--surface)", borderRadius:6, border:"1px solid var(--borderLight)" }}>
-                <div style={{ fontSize:11, fontWeight:700, color:"var(--green)" }}>{id}</div> {d.joint && <div style={{ fontSize:10, color:"var(--textSub)", marginTop:2 }}>{d.joint}</div>}
-                {d.muscles && <div style={{ fontSize:10, color:"var(--textMuted)", marginTop:1 }}>{d.muscles}</div>}
+              <div key={id} style={{ marginBottom:6, padding:"6px 8px", background:"var(--surface)", borderRadius:6, border:"1px solid var(--borderLight)", display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:6 }}>
+                <div>
+                  <div style={{ fontSize:11, fontWeight:700, color:"var(--green)" }}>{id}</div> {d.joint && <div style={{ fontSize:10, color:"var(--textSub)", marginTop:2 }}>{d.joint}</div>}
+                  {d.muscles && <div style={{ fontSize:10, color:"var(--textMuted)", marginTop:1 }}>{d.muscles}</div>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onChange?.((value||[]).filter(x => x !== id))}
+                  aria-label={`Remover ${id}`}
+                  style={{ background:"transparent", border:"none", color:"var(--textMuted)", fontSize:13, fontWeight:700, cursor:"pointer", padding:"0 4px" }}
+                >
+                  ×
+                </button>
               </div>
             );
           })}

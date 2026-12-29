@@ -228,7 +228,35 @@ const SCALES = {
       ...[["Com que frequência pensa no joelho?","qol_aware"],["Modificou estilo de vida?","qol_modify"],["Confiança no joelho?","qol_trust"],["Joelho é um problema difícil?","qol_tough"]]
         .map(([t,i])=>({id:`koos_${i}`,label:`Qualidade de Vida: ${t}`,o:["Nunca","Raramente","Às vezes","Frequentemente","Sempre"]})),
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "Numeric Pain Rating Scale (NPRS)": simpleScale("nprs","NPRS",["NPRS","VAS / NPRS","VAS"], [0,10], "highIsBad", s=>{
@@ -298,10 +326,11 @@ const SCALES = {
   "Tampa Scale for Kinesiophobia (TSK-17)": {
     id:"tsk", shortName:"TSK-17", aliases:["TSK-17","Tampa Scale for Kinesiophobia"], sections:17, maxPerSection:4, mcid:6, mdc:4,
     goodDirection:"highIsBad",
+    scaleNote: "Versão adaptada de 5 pontos (0–68 pontos; percentual 0–100%).",
     interpret(pct){
-      if(pct<=27) return {level:"Baixa cinesiofobia", desc:"Pouco medo de movimento.", color:"#16A34A"};
-      if(pct<=50) return {level:"Moderada", desc:"Cinesiofobia moderada. Educação em dor.", color:"#D97706"};
-      return {level:"Alta cinesiofobia", desc:"Medo intenso. PNE e TCC indicados.", color:"#DC2626"};
+      if(pct<=27) return {level:"Baixa cinesiofobia", desc:"Pouco medo de movimento (versão adaptada 0–68 / %).", color:"#16A34A"};
+      if(pct<=50) return {level:"Cinesiofobia moderada", desc:"Cinesiofobia moderada. Educação em dor (versão adaptada 0–68 / %).", color:"#D97706"};
+      return {level:"Alta cinesiofobia", desc:"Medo intenso de movimento. PNE e exposição gradual indicados (versão adaptada 0–68 / %).", color:"#DC2626"};
     },
     questions:[
       {id:"tsk_medo",label:"Tenho medo de me machucar se fizer exercício",o:OPTS_5_CONC},
@@ -410,7 +439,35 @@ const SCALES = {
       ...[["Limitação na vida social","social"],["Dependência de outras pessoas","dependence"],["Impacto no estilo de vida","lifestyle"]]
         .map(([t,i])=>({id:`worc_${i}`,label:`Estilo de vida: ${t}`,o:["Nenhum","Leve","Moderado","Grande","Extremo"]})),
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "ASES (American Shoulder and Elbow Surgeons)": {
@@ -530,7 +587,35 @@ const SCALES = {
       {id:"visaa_pular",label:"Consegue pular/saltar?",o:["Sim, totalmente","Sim, com leve dor","Sim, com moderada dor","Com muita dor","Não consigo"]},
       {id:"visaa_treino",label:"Consegue treinar normalmente?",o:["Sim, totalmente","Sim, com adaptação","Com limitação moderada","Com grande limitação","Não consigo"]},
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "VISA-P (Victorian Institute of Sport Assessment – Patellar)": {
@@ -552,7 +637,35 @@ const SCALES = {
       {id:"visap_pular",label:"Consegue pular/saltar?",o:["Sim, totalmente","Sim, com leve dor","Sim, com moderada dor","Com muita dor","Não consigo"]},
       {id:"visap_treino",label:"Consegue treinar normalmente?",o:["Sim, totalmente","Sim, com adaptação","Com limitação moderada","Com grande limitação","Não consigo"]},
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "AKPS (Anterior Knee Pain Scale)": {
@@ -639,7 +752,35 @@ const SCALES = {
       {id:"ihot_humor",label:"Impacto no humor / confiança",o:["Nenhum","Leve","Moderado","Grande","Muito grande"]},
       {id:"ihot_geral",label:"Satisfação geral com o quadril",o:["Muito satisfeito","Satisfeito","Neutro","Insatisfeito","Muito insatisfeito"]},
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "HOS (Hip Outcome Score)": {
@@ -657,7 +798,35 @@ const SCALES = {
       ...[["Subir escadas correndo","sport_stairs"],["Descer escadas correndo","sport_desc"],["Correr","sport_run"],["Pular","sport_jump"],["Mudar de direção rapidamente","sport_cut"]]
         .map(([t,i])=>({id:`hos_${i}`,label:`Esporte: ${t}`,o:OPTS_5_DIF})),
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "HOOS (Hip disability and Osteoarthritis Outcome Score)": {
@@ -681,7 +850,35 @@ const SCALES = {
       ...[["Pensa no quadril com frequência?","qol_aware"],["Modificou estilo de vida?","qol_modify"],["Confiança no quadril?","qol_trust"],["Problema difícil de lidar?","qol_tough"]]
         .map(([t,i])=>({id:`hoos_${i}`,label:`QV: ${t}`,o:["Nunca","Raramente","Às vezes","Frequentemente","Sempre"]})),
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "Swiss Spinal Stenosis Questionnaire": {
@@ -837,7 +1034,35 @@ const SCALES = {
       {id:"srs_futuro",label:"Preocupação com o futuro da coluna",o:["Nenhuma","Leve","Moderada","Grande","Muito grande"]},
       {id:"srs_tratamento",label:"Satisfação com o tratamento",o:["Muito satisfeito","Satisfeito","Neutro","Insatisfeito","Muito insatisfeito"]},
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "Limb Symmetry Index": simpleScale("lsi","LSI",["Limb Symmetry Index"], [0,100], "highIsGood", s=>{
@@ -866,7 +1091,35 @@ const SCALES = {
       ...[["Com que frequência pensa no quadril?","qol_aware"],["Modificou estilo de vida?","qol_modify"],["Confiança no quadril?","qol_trust"],["Problema difícil de lidar?","qol_tough"]]
         .map(([t,i])=>({id:`hagos_${i}`,label:`QV: ${t}`,o:["Nunca","Raramente","Às vezes","Frequentemente","Sempre"]})),
     ],
-    calculate: invertedSumCalculate(4),
+    calculate(answers = {}) {
+      const base = invertedSumCalculate(4).call(this, answers);
+      const subGroups = [
+        { key: "Dor", match: (id) => /^koos_pain_/i.test(id) },
+        { key: "Sintomas", match: (id) => /^koos_(swell|crepitus|locking|stiff_|stretch_)/i.test(id) },
+        { key: "AVD", match: (id) => /^koos_(desc_|asc_|sit_to_stand|stand$|bend|walk_|car|shop|socks|bed|turn|kneel|squat|sit$|toilet|heavy|light)/i.test(id) },
+        { key: "Esporte/Lazer", match: (id) => /^koos_sport_/i.test(id) },
+        { key: "Qualidade de Vida", match: (id) => /^koos_qol_/i.test(id) },
+      ];
+      const subscales = {};
+      for (const grp of subGroups) {
+        let sSum = 0;
+        let sMax = 0;
+        (this.questions || []).forEach((q) => {
+          if (!grp.match(q.id)) return;
+          const v = answers[q.id];
+          if (v !== undefined && v !== null) {
+            sSum += (4 - Math.max(0, Math.min(4, Number(v) || 0)));
+            sMax += 4;
+          }
+        });
+        if (sMax > 0) subscales[grp.key] = Math.round((sSum / sMax) * 100);
+      }
+      return {
+        ...base,
+        subscales,
+        summaryNote: "KOOS: subescalas normalizadas 0–100 (100 = melhor) e escore global simplificado.",
+      };
+    },
   },
 
   "Fibromyalgia Impact Questionnaire Revised (FIQ-R)": {

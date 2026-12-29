@@ -48,7 +48,8 @@ import { analyzeClinicalSnapshot, readSavedAIAnalysis, saveAIAnalysisResult } fr
 import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
-import { buildExecutiveSummaryAndNextSteps, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { classifyEvaPain } from "../core/scales/evaStandard";
+import { buildExecutiveSummaryAndNextSteps, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatEvaWithLabel, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
 import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
@@ -659,14 +660,11 @@ export default function Orthopedics({
   }, [pid, assessmentHistory]);
 
   useEffect(() => {
-    const sourceRegions = localDor.length > 0 ? localDor : (queixa ? detectLocalDor(queixa) : []);
-    if (sourceRegions.length === 0) return;
-    const suggested = [...new Set(sourceRegions.map(r => REGION_TO_JOINT[r]).filter(Boolean))];
-    if (suggested.length === 0) return;
+    // Propaga para goniometria SOMENTE regiões confirmadas manualmente no mapa (localDor),
+    // evitando vazamento automático de regiões inferidas por texto (ex.: Torácica / Quadril E).
+    const confirmedRegions = Array.isArray(localDor) ? localDor : [];
+    const suggested = [...new Set(confirmedRegions.map(r => REGION_TO_JOINT[r]).filter(Boolean))];
     setGonio(g => {
-      // Substitui as linhas auto-sugeridas pela condição atual e preserva as
-      // preenchidas manualmente — evita segmento obsoleto (ex.: joelho/tornozelo
-      // de uma queixa anterior) contaminando a CIF de lombalgia.
       const manual = g.filter(r => (r.movement && r.movement !== "") || (r.value && r.value !== ""));
       const next = [...manual];
       suggested.forEach(j => {
@@ -675,7 +673,7 @@ export default function Orthopedics({
       if (next.length === 0) next.push({ id: _gId++, joint: "", movement: "", value: "" });
       return next;
     });
-  }, [queixa, localDor]);
+  }, [localDor]);
 
   const currentPatientAssessments = useMemo(
     () => (Array.isArray(assessmentHistory) ? assessmentHistory.filter(a => a && matchesPatient(a.patientId)) : []),
@@ -913,7 +911,7 @@ export default function Orthopedics({
           name: "Escala Visual Analógica (EVA — Movimento)",
           score: Number(evaMov),
           max: 10,
-          classification: Number(evaMov) >= 7 ? "Dor intensa" : Number(evaMov) >= 4 ? "Dor moderada" : "Dor leve",
+          classification: classifyEvaPain(evaMov, i18n.language || "pt-BR")?.level || "Sem dor",
         });
       }
       const pushScale = (s) => {
@@ -1257,7 +1255,11 @@ export default function Orthopedics({
     if (queixa) lines.push(`${en ? "Chief Complaint" : "Queixa principal"}: ${queixa}`);
     if (hda) lines.push(`${en ? "HPI" : "HDA"}: ${hda}`);
     if (diagnosticoCinesio) lines.push(`${en ? "Physical Therapy Diagnosis" : "Diagnóstico cinesioterapêutico"}: ${diagnosticoCinesio}`);
-    lines.push(`${en ? "Pain (VAS/NPRS)" : "Dor (EVA)"}: ${en ? "Movement" : "Movimento"} ${formatEva(evaMov)} | ${en ? "Rest" : "Repouso"} ${formatEva(evaRep)}`);
+    if (evaMov != null || evaRep != null) {
+      const movTxt = evaMov != null ? `${en ? "Movement" : "Movimento"} ${formatEvaWithLabel(evaMov, lang)}` : null;
+      const repTxt = evaRep != null ? `${en ? "Rest" : "Repouso"} ${formatEvaWithLabel(evaRep, lang)}` : null;
+      lines.push(`${en ? "Pain (VAS/NPRS)" : "Dor (EVA)"}: ${[movTxt, repTxt].filter(Boolean).join(" · ")}`);
+    }
     if ((localDor || []).length) lines.push(`${en ? "Location" : "Localização"}: ${safeList((localDor || []).map(l => translateClinicalTerm(l, lang)))}`);
     if ((caraterDor || []).length) lines.push(`${en ? "Pain Quality" : "Caráter"}: ${safeList(caraterDor)}`);
     if (tempoDor) lines.push(`${en ? "Pain Duration" : "Tempo de dor"}: ${tempoDor}`);
@@ -2240,7 +2242,10 @@ export default function Orthopedics({
               {(evaMov != null || evaRep != null || (localDor || []).length > 0) && (
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Pain Assessment" : "Avaliação da Dor"}</div>
-                  <div><strong>{en ? "Movement Pain (VAS/NPRS)" : "EVA Movimento"}:</strong> {formatEva(evaMov)} &nbsp;|&nbsp; <strong>{en ? "Rest Pain (VAS/NPRS)" : "EVA Repouso"}:</strong> {formatEva(evaRep)}</div>
+                  <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+                    {evaMov != null && <div><strong>{en ? "Movement Pain (VAS/NPRS)" : "EVA Movimento"}:</strong> {formatEvaWithLabel(evaMov, lang)}</div>}
+                    {evaRep != null && <div><strong>{en ? "Rest Pain (VAS/NPRS)" : "EVA Repouso"}:</strong> {formatEvaWithLabel(evaRep, lang)}</div>}
+                  </div>
                   {(localDor || []).length > 0 && (
                     <div style={{ marginTop: 8 }}><strong>{en ? "Location (body map)" : "Localização (mapa de dor)"}:</strong> {safeList((localDor || []).map(l => translateClinicalTerm(l, lang)))}</div>
                   )}
