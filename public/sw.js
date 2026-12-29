@@ -1,4 +1,4 @@
-const CACHE_NAME = "sasyra-v59";
+const CACHE_NAME = "sasyra-v60";
 const SHELL_ASSETS = [
   "/manifest.json",
 ];
@@ -57,9 +57,14 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          const ct = (response.headers && response.headers.get("content-type")) || "";
+          if (response && response.status === 200 && !ct.includes("text/html")) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            return response;
+          }
+          if (ct.includes("text/html")) {
+            return caches.match(event.request).then((cached) => cached || new Response("Chunk outdated", { status: 503 }));
           }
           return response;
         })

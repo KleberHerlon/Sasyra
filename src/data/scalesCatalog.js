@@ -291,15 +291,15 @@ const VERIFIED_SCALE_METADATA = {
 
 function inferModuleFromKey(key = "", scale = {}) {
   const txt = `${key} ${scale?.shortName || ""} ${scale?.id || ""}`.toLowerCase();
-  if (/nyha|borg|mmrc|tc6m|minnesota|mlhfq|bode|cat\b|sgrq|lcadl|dasi|gasometria|tobin|ventil/i.test(txt)) return "Cardiorrespiratória";
-  if (/berg|barthel|ashworth|mas\b|glasgow|gcs|fugl|mif|fim|tug|fes-i|tinetti|parkinson|tis\b|nihss|asia|edss|rankin/i.test(txt)) return "Neurofuncional";
-  if (/meem|gds|sarc-f|katz|lawton|sppb|fragilidade/i.test(txt)) return "Geriatria";
-  if (/gmfcs|aims|m-chat|pedi\b/i.test(txt)) return "Pediatria";
-  if (/ecog|kps|eortc|esas|bpi/i.test(txt)) return "Oncologia";
-  if (/das28|basdai|haq|basfi|sdai|cdai/i.test(txt)) return "Reumatologia";
-  if (/oxford|pisq|udi-6|perfect|iciq/i.test(txt)) return "Uroginecologia";
-  if (/dlqi|vancouver/i.test(txt)) return "Dermatofuncional";
-  if (/y-balance|lsi|rts/i.test(txt)) return "Esportiva";
+  if (/\b(gmfcs|gmfm|aims|m-chat|pedi|macs|mabc-2|denver)\b|pedi[áa]tric/i.test(txt)) return "Pediatria";
+  if (/oxford\s+grading|assoalho\s+p[ée]lvico|\b(pisq|udi-6|perfect|iciq|pfiq-7|oab-q)\b/i.test(txt)) return "Uroginecologia";
+  if (/\b(y-balance|sebt|lsi|rts)\b|limb symmetry|return to sport/i.test(txt)) return "Esportiva";
+  if (/\b(das28|basdai|haq|basfi|sdai|cdai|sledai|fiq-r)\b|fibromyalgia/i.test(txt)) return "Reumatologia";
+  if (/\b(dlqi|vancouver|posas)\b/i.test(txt)) return "Dermatofuncional";
+  if (/\b(ecog|kps|eortc|esas|bpi|fact-f|pallia-10)\b|distress thermometer/i.test(txt)) return "Oncologia";
+  if (/\b(meem|gds|sarc-f|katz|lawton|sppb|mna|cfs)\b|fragilidade|frailty/i.test(txt)) return "Geriatria";
+  if (/\b(nyha|borg|mmrc|tc6m|6mwt|minnesota|mlhfq|bode|cat|sgrq|lcadl|dasi)\b|6 minute walk|gasometria|tobin|ventil/i.test(txt)) return "Cardiorrespiratória";
+  if (/\b(berg|barthel|ashworth|mas|glasgow|gcs|fugl|mif|fim|tug|fes-i|tinetti|parkinson|tis|nihss|asia|edss|rankin|scim|dn4|fac|vignos)\b/i.test(txt)) return "Neurofuncional";
   return "Ortopedia";
 }
 
