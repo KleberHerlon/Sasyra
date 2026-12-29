@@ -384,10 +384,15 @@ export async function analyzeClinicalSnapshot({
     : (snapshot ? JSON.stringify(snapshot, null, 2) : (isEnglish ? "No additional data provided." : "Sem dados adicionais fornecidos."));
   const contextText = anonymizeClinicalText(rawContext, knownPii);
   const registeredFlags = Array.isArray(redFlags) ? redFlags.filter(Boolean).map(String).filter((s) => s.trim()) : [];
-  const redFlagsSection = registeredFlags.length > 0
+  const safetyPriorityTriggered =
+    registeredFlags.length > 0 ||
+    /\b(dor tor[aá]cica|dispneia importante|febre|suspeita de fratura|infec[cç][aã]o|tumor|perda de for[cç]a progressiva|altera[cç][aã]o esfincteriana|cauda equina|piora neurol[oó]gica)\b/i.test(
+      `${queixa || ""} ${contextText}`
+    );
+  const redFlagsSection = safetyPriorityTriggered
     ? (isEnglish
-        ? `\n\nRECORDED RED FLAGS: ${registeredFlags.join(", ")}. Acknowledge these explicitly in the safety alerts section; do NOT state that no red flags were reported.`
-        : `\n\nRED FLAGS REGISTRADAS: ${registeredFlags.join(", ")}. Considere-as explicitamente na seção de alertas de segurança; NÃO afirme ausência de red flags.`)
+        ? `\n\nPATIENT SAFETY PRIORITY (RED FLAGS DETECTED${registeredFlags.length ? `: ${registeredFlags.join(", ")}` : ""}): Prioritize medical evaluation/referral immediately. DO NOT recommend progressive loading, high-risk manipulation, invasive techniques, or maximal exertion.`
+        : `\n\nPRIORIDADE DE SEGURANÇA DO PACIENTE (RED FLAGS DETECTADAS${registeredFlags.length ? `: ${registeredFlags.join(", ")}` : ""}): Priorize encaminhamento e avaliação médica imediata. PROIBIDO recomendar exercício progressivo, carga máxima, manipulação de alto risco ou técnica invasiva.`)
     : "";
   const contextWithFlags = contextText + redFlagsSection;
   const cleanComplaint = anonymizeClinicalText(
@@ -495,16 +500,20 @@ export async function analyzeClinicalSnapshot({
     ].join("\n");
   };
 
+  const clinicalSafetyFooter = isEnglish
+    ? "\n\nCLINICAL ACCURACY & SAFETY RULES: Separate Assessment Facts, Clinical Inference, Retrieved Evidence [EV-xxx], and Uncertainty (state explicitly if evidence is mixed/low certainty). Plan must include functional goal, intervention, supported dose/frequency, progression criteria, regression/pause criteria, stop-and-seek-help alerts, and reassessment (pain, function, ROM, strength, scale). Never recommend contraindicated/high-risk/invasive procedures without screening; final decision belongs to the physical therapist."
+    : "\n\nREGRAS DE ACURÁCIA E SEGURANÇA CLÍNICA: Separe claramente Fato da Avaliação, Inferência Clínica, Evidência Recuperada [EV-xxx] e Incerteza (declare quando a evidência for mista/baixa certeza). O plano deve ser progressivo, dosado e revisável: objetivo funcional, intervenção, dose/frequência sustentada, critérios de progressão, critérios de regressão/pausa, sinais de alerta para parar e reavaliação (dor, função, ADM, força e escala). Nunca recomende técnica invasiva, manipulação de alto risco ou carga máxima sem triagem; a decisão final é do fisioterapeuta responsável.";
+
   const insufficientEvidenceSignal = retrieval.approvedRecords.length === 0;
   const evidencePromptBlock = !insufficientEvidenceSignal
     ? (isEnglish
         ? `\n\nAPPROVED SCIENTIFIC EVIDENCE PACKAGE (Library v${retrieval.libraryVersion} — cite ONLY [EV-xxx] IDs below; PROHIBITED to cite outside this package, invent DOIs/PMIDs, overstate weak evidence, or promise cure):\n` +
-          retrieval.approvedRecords.map(formatLeanEvidenceChunk).join("\n")
+          retrieval.approvedRecords.map(formatLeanEvidenceChunk).join("\n") + clinicalSafetyFooter
         : `\n\nPACOTE ENXUTO DE EVIDÊNCIAS APROVADAS (Biblioteca v${retrieval.libraryVersion} — cite EXCLUSIVAMENTE os IDs [EV-xxx] abaixo; PROIBIDO citar estudo fora deste pacote, inventar referência, transformar evidência fraca em certeza ou prometer melhora):\n` +
-          retrieval.approvedRecords.map(formatLeanEvidenceChunk).join("\n"))
+          retrieval.approvedRecords.map(formatLeanEvidenceChunk).join("\n") + clinicalSafetyFooter)
     : (isEnglish
-        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE PACKAGE (Library v${retrieval.libraryVersion}): INSUFFICIENT APPROVED EVIDENCE for this condition. Declare explicitly "Insufficient approved evidence in the library for this condition/intervention", use conservative clinical reasoning, and DO NOT invent studies, DOIs, or PMIDs.`
-        : `\n\nPACOTE ENXUTO DE EVIDÊNCIAS APROVADAS (Biblioteca v${retrieval.libraryVersion}): NENHUMA evidência aprovada recuperada para esta condição. Declare explicitamente "Evidência aprovada insuficiente na biblioteca para esta condição/intervenção.", use raciocínio clínico conservador e NÃO invente estudos, DOIs ou PMIDs.`);
+        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE PACKAGE (Library v${retrieval.libraryVersion}): INSUFFICIENT APPROVED EVIDENCE for this condition. Declare explicitly "Insufficient approved evidence in the library for this condition/intervention", use conservative clinical reasoning, and DO NOT invent studies, DOIs, or PMIDs.` + clinicalSafetyFooter
+        : `\n\nPACOTE ENXUTO DE EVIDÊNCIAS APROVADAS (Biblioteca v${retrieval.libraryVersion}): NENHUMA evidência aprovada recuperada para esta condição. Declare explicitamente "Evidência aprovada insuficiente na biblioteca para esta condição/intervenção.", use raciocínio clínico conservador e NÃO invente estudos, DOIs ou PMIDs.` + clinicalSafetyFooter);
 
   emitProgress(
     "generating",
@@ -638,6 +647,7 @@ export async function analyzeClinicalSnapshot({
         europePmcQuery: structuredQuery.europePmcQuery,
       },
       insufficientEvidenceSignal,
+      safetyPriorityTriggered,
       liveSearchAttempted: liveRetrieval.liveAttempted,
       liveSearchSucceeded: liveRetrieval.liveSucceeded,
       liveBasesQueried: liveRetrieval.basesQueried,

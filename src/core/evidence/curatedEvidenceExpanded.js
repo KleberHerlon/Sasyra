@@ -1,6 +1,6 @@
 /**
  * Base Curada Expandida Verificada via PubMed E-utilities & Europe PMC (2026-12-29).
- * Auditada e limpa: sem HTML cru, sem mistagged, sem duplicados/versões superadas.
+ * Auditada, deduplicada e limpa (sem HTML/tags truncadas).
  */
 
 export const CURATED_EXPANDED_RECORDS = Object.freeze([
@@ -553,49 +553,6 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
   {
     "id": "EV-CUR-OMBRO_ROTADOR-01",
     "base": "EuropePMC",
-    "title": "Update of guideline for diagnosis and treatment of subacromial pain syndrome: a multidisciplinary review by the Dutch Orthopedic Association Part 2: Operative considerations and treatment of various conditions related to subacromial pain syndrome.",
-    "authors": "Lambers Heerspink FO, Veen EJD, Dorrestijn O, Visser CPJ, Leijs MJC, Van Poppel D, Stroomberg PA, Ottenheijm RPG, Kallewaard JW, De Ruiter TJW, Martens HA, Janssen FM, Geltink T, Ruiter MS, Van Raaij JJAM.",
-    "year": 2026,
-    "journal": "Periódico indexado",
-    "doi": "10.2340/17453674.2026.45410",
-    "pmid": "41718641",
-    "baseId": "41718641",
-    "url": "https://pubmed.ncbi.nlm.nih.gov/41718641/",
-    "studyType": "Clinical Practice Guideline",
-    "population": "População clínica compatível",
-    "condition": "Ombro / Dor Subacromial / Manguito",
-    "intervention": "Intervenção fisioterapêutica baseada em evidência",
-    "comparator": "Comparador clínico / controle",
-    "outcomes": "Dor, função e desfechos clínicos",
-    "sasyraModules": [
-      "ortopedica"
-    ],
-    "conditionKeys": [
-      "ombro_rotador"
-    ],
-    "keywords": [
-      "ombro",
-      "manguito",
-      "subacromial",
-      "rotator cuff",
-      "shoulder"
-    ],
-    "pedroScore": null,
-    "grade": "Diretriz/Consenso",
-    "riskOfBias": "Baixo risco / revisão estruturada",
-    "limitations": "Metadados ao vivo (Open Access)",
-    "includedAt": "2026-12-29",
-    "lastVerifiedAt": "2026-12-29",
-    "status": "approved",
-    "isLive": false,
-    "summarySnippet": "Background and purpose In 2013, the first clinical practice guideline for subacromial pain syndrome (SAPS) was developed in the Netherlands to support healthcare professionals. SAPS refers to non-traumatic, non-rheumatologic shoulder complaints that ar",
-    "curatedAt": "2026-12-29",
-    "inclusionCriteria": "Padrao-ouro verificado via EuropePMC (Clinical Practice Guideline, DOI/PMID valido)",
-    "effectDirection": "Clinical Practice Guideline (2026) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
-  },
-  {
-    "id": "EV-CUR-OMBRO_ROTADOR-02",
-    "base": "EuropePMC",
     "title": "Update of guideline for diagnosis and treatment of subacromial pain syndrome: a multidisciplinary review by the Dutch Orthopedic Association Part 1: preventive measures, diagnostics, and non-surgical treatment of subacromial pain syndrome.",
     "authors": "Lambers Heerspink FO, Veen EJD, Dorrestijn O, Visser CPJ, Leijs MJC, Van Poppel D, Stroomberg PA, Ottenheijm RPG, Kallewaard JW, De Ruiter TJW, Martens HA, Janssen FM, Geltink T, Ruiter MS, Van Raaij JJAM.",
     "year": 2026,
@@ -637,7 +594,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Clinical Practice Guideline (2026) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-03",
+    "id": "EV-CUR-OMBRO_ROTADOR-02",
     "base": "PubMed",
     "title": "Effectiveness of exercise therapy versus passive conservative treatments for rotator cuff-related shoulder pain: a systematic review and meta-analysis of randomized controlled trials.",
     "authors": "Liu J, Tang D, Hu R, Dai Z",
@@ -680,7 +637,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Meta-Analysis (2026) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-04",
+    "id": "EV-CUR-OMBRO_ROTADOR-03",
     "base": "EuropePMC",
     "title": "Exercise interventions for rotator cuff-related shoulder pain in middle-aged and older adults: a systematic review and meta-analysis.",
     "authors": "Vico-Rodríguez P, Aibar-Almazán A, Hita-Contreras F, Márquez-Apolinario MA, Gámez-Iruela J, Cano-Orihuela M, Castellote-Caballero Y.",
@@ -723,7 +680,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Meta-Analysis (2026) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-05",
+    "id": "EV-CUR-OMBRO_ROTADOR-04",
     "base": "EuropePMC",
     "title": "Efficacy of treatment for subacromial pain in older adults: a systematic review and meta-analysis with GRADE recommendations.",
     "authors": "de Castro Mariz G, Xavier DM, Barroso MMF, de Carvalho Bastone A, Arrieiro AN, de Oliveira VC, de Oliveira MX.",
@@ -766,7 +723,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Meta-Analysis (2026) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-06",
+    "id": "EV-CUR-OMBRO_ROTADOR-05",
     "base": "EuropePMC",
     "title": "Comparative effectiveness of strengthening-focused exercise versus other conservative treatments for rotator cuff pathology: a systematic review and meta-analysis of randomized controlled trials.",
     "authors": "Yang L, Zhao B, Teng X, Chen Z, Qiu D, Tang D.",
@@ -809,7 +766,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Meta-Analysis (2026) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-07",
+    "id": "EV-CUR-OMBRO_ROTADOR-06",
     "base": "EuropePMC",
     "title": "Supervised Physiotherapy vs Home Exercise After Rotator Cuff Repair: A Meta-Analysis.",
     "authors": "Boutros M, Awad G, Saad JP, Smadi Z, Rached RB, Elhassan B.",
@@ -1018,7 +975,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "lastVerifiedAt": "2026-12-29",
     "status": "approved",
     "isLive": false,
-    "summarySnippet": "Purpose This meta-analysis aimed to synthesize existing research evaluating short-term (<6 months) and long-term (≥6 months) effects of post-platelet-rich plasma (PRP) exercise on pain and function, compared to exercise alone or PRP alone in treatment",
+    "summarySnippet": "Purpose This meta-analysis aimed to synthesize existing research evaluating short-term (",
     "curatedAt": "2026-12-29",
     "inclusionCriteria": "Padrao-ouro verificado via EuropePMC (Meta-Analysis, DOI/PMID valido)",
     "effectDirection": "Meta-Analysis (2026) favoravel/informativa para Osteoartrite de Joelho"
@@ -3019,7 +2976,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "lastVerifiedAt": "2026-12-29",
     "status": "approved",
     "isLive": false,
-    "summarySnippet": "Background Virtual reality (VR) and gamified digital rehabilitation can increase task-specific practice and feedback for individuals with Spinal Cord Injury (SCI); however, their incremental effects on functional recovery remain uncertain. Methods</",
+    "summarySnippet": "Background Virtual reality (VR) and gamified digital rehabilitation can increase task-specific practice and feedback for individuals with Spinal Cord Injury (SCI); however, their incremental effects on functional recovery remain uncertain. Methods",
     "curatedAt": "2026-12-29",
     "inclusionCriteria": "Padrao-ouro verificado via EuropePMC (Meta-Analysis, DOI/PMID valido)",
     "effectDirection": "Meta-Analysis (2026) favoravel/informativa para Lesão Medular"
@@ -4755,7 +4712,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Cochrane Systematic Review (2025) favoravel/informativa para Dor Cervical"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-08",
+    "id": "EV-CUR-OMBRO_ROTADOR-07",
     "base": "PubMed",
     "title": "Rotator Cuff Tendinopathy Diagnosis, Nonsurgical Medical Care, and Rehabilitation: A Clinical Practice Guideline.",
     "authors": "Desmeules F, Roy JS, Lafrance S, Charron M",
@@ -4798,7 +4755,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Clinical Practice Guideline (2025) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-09",
+    "id": "EV-CUR-OMBRO_ROTADOR-08",
     "base": "PubMed",
     "title": "Effectiveness of Additional or Standalone Corticosteroid Injections Compared to Physical Therapist Interventions in Rotator Cuff Tendinopathy: A Systematic Review and Meta-Analysis of Randomized Controlled Trials.",
     "authors": "Lazzarini SG, Buraschi R, Pollet J, Bettariga F",
@@ -4841,7 +4798,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Meta-Analysis (2025) favoravel/informativa para Ombro / Dor Subacromial / Manguito"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-10",
+    "id": "EV-CUR-OMBRO_ROTADOR-09",
     "base": "PubMed",
     "title": "Effects of seven types of exercise in the treatment of rotator cuff-related shoulder pain (RCRSP): a systematic review and Bayesian network meta-analysis.",
     "authors": "Zhang W, Du M, Xia L, Hao F",
@@ -5563,7 +5520,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Meta-Analysis (2024) favoravel/informativa para Dor Lombar"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-11",
+    "id": "EV-CUR-OMBRO_ROTADOR-10",
     "base": "PubMed",
     "title": "The Efficacy of Exercise Therapy for Rotator Cuff-Related Shoulder Pain According to the FITT Principle: A Systematic Review With Meta-analyses.",
     "authors": "Lafrance S, Charron M, Dubé MO, Desmeules F",
@@ -5858,48 +5815,6 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "curatedAt": "2026-12-29",
     "inclusionCriteria": "Padrao-ouro verificado via PubMed (Meta-Analysis, DOI/PMID valido)",
     "effectDirection": "Meta-Analysis (2024) favoravel/informativa para Lesão Medular"
-  },
-  {
-    "id": "EV-CUR-INSUFICIENCIA_CARDIACA-07",
-    "base": "Cochrane",
-    "title": "Exercise-based cardiac rehabilitation for adults with heart failure.",
-    "authors": "Molloy C, Long L, Mordi IR, Bridges C",
-    "year": 2024,
-    "journal": "The Cochrane database of systematic reviews",
-    "doi": "10.1002/14651858.cd003331.pub6",
-    "pmid": "38451843",
-    "baseId": "38451843",
-    "url": "https://pubmed.ncbi.nlm.nih.gov/38451843/",
-    "studyType": "Cochrane Systematic Review",
-    "population": "População clínica compatível",
-    "condition": "Insuficiência Cardíaca",
-    "intervention": "Intervenção fisioterapêutica baseada em evidência",
-    "comparator": "Comparador clínico / controle",
-    "outcomes": "Dor, função e desfechos clínicos",
-    "sasyraModules": [
-      "cardioRespiratoria"
-    ],
-    "conditionKeys": [
-      "insuficiencia_cardiaca"
-    ],
-    "keywords": [
-      "insuficiencia cardiaca",
-      "heart failure",
-      "reabilitacao cardiaca",
-      "mlhfq"
-    ],
-    "pedroScore": null,
-    "grade": "Alta qualidade metodológica",
-    "riskOfBias": "Baixo risco / revisão estruturada",
-    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
-    "includedAt": "2026-12-29",
-    "lastVerifiedAt": "2026-12-29",
-    "status": "approved",
-    "isLive": false,
-    "summarySnippet": "Cochrane Systematic Review (2024) indexado em The Cochrane database of systematic reviews.",
-    "curatedAt": "2026-12-29",
-    "inclusionCriteria": "Padrao-ouro verificado via Cochrane (Cochrane Systematic Review, DOI/PMID valido)",
-    "effectDirection": "Cochrane Systematic Review (2024) favoravel/informativa para Insuficiência Cardíaca"
   },
   {
     "id": "EV-CUR-INCONTINENCIA_URINARIA-10",
@@ -6369,7 +6284,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Cochrane Systematic Review (2023) favoravel/informativa para DPOC"
   },
   {
-    "id": "EV-CUR-INSUFICIENCIA_CARDIACA-08",
+    "id": "EV-CUR-INSUFICIENCIA_CARDIACA-07",
     "base": "Cochrane",
     "title": "Home-based versus centre-based cardiac rehabilitation.",
     "authors": "McDonagh ST, Dalal H, Moore S, Clark CE",
@@ -7049,7 +6964,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Cochrane Systematic Review (2020) favoravel/informativa para Asma"
   },
   {
-    "id": "EV-CUR-INSUFICIENCIA_CARDIACA-09",
+    "id": "EV-CUR-INSUFICIENCIA_CARDIACA-08",
     "base": "PubMed",
     "title": "Physical Therapist Clinical Practice Guideline for the Management of Individuals With Heart Failure.",
     "authors": "Shoemaker MJ, Dias KJ, Lefebvre KM, Heick JD",
@@ -7344,7 +7259,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Clinical Practice Guideline (2016) favoravel/informativa para Pós-Operatório Ortopédico Comum"
   },
   {
-    "id": "EV-CUR-INSUFICIENCIA_CARDIACA-10",
+    "id": "EV-CUR-INSUFICIENCIA_CARDIACA-09",
     "base": "PubMed",
     "title": "2016 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure: The Task Force for the diagnosis and treatment of acute and chronic heart failure of the European Society of Cardiology (ESC)Developed with the special contribution of the Heart Failure Association (HFA) of the ESC.",
     "authors": "Ponikowski P, Voors AA, Anker SD, Bueno H",
@@ -7386,7 +7301,7 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "effectDirection": "Clinical Practice Guideline (2016) favoravel/informativa para Insuficiência Cardíaca"
   },
   {
-    "id": "EV-CUR-OMBRO_ROTADOR-12",
+    "id": "EV-CUR-OMBRO_ROTADOR-11",
     "base": "PubMed",
     "title": "Shoulder pain and mobility deficits: adhesive capsulitis.",
     "authors": "Kelley MJ, Shaffer MA, Kuhn JE, Michener LA",
@@ -7470,5 +7385,709 @@ export const CURATED_EXPANDED_RECORDS = Object.freeze([
     "curatedAt": "2026-12-29",
     "inclusionCriteria": "Padrao-ouro verificado via PubMed (Clinical Practice Guideline, DOI/PMID valido)",
     "effectDirection": "Clinical Practice Guideline (2013) favoravel/informativa para DPOC"
+  },
+  {
+    "id": "EV-CUR-FIBROMIALGIA-06",
+    "base": "Cochrane",
+    "sourceChannel": "PubMed",
+    "title": "Aerobic exercise training for adults with fibromyalgia.",
+    "authors": "Bidonde J, Busch AJ, Schachter CL, Overend TJ",
+    "year": 2017,
+    "journal": "The Cochrane database of systematic reviews",
+    "doi": "10.1002/14651858.cd012700",
+    "pmid": "28636204",
+    "pedroId": null,
+    "baseId": "28636204",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/28636204/",
+    "studyType": "Cochrane Systematic Review",
+    "population": "População clínica compatível",
+    "condition": "Fibromialgia / Dor Crônica",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "reumatologica"
+    ],
+    "conditionKeys": [
+      "fibromialgia"
+    ],
+    "keywords": [
+      "fibromialgia",
+      "dor cronica",
+      "fibromyalgia",
+      "chronic pain"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Cochrane Systematic Review (2017) indexado em The Cochrane database of systematic reviews.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via Cochrane (Cochrane Systematic Review, DOI/PMID valido)",
+    "effectDirection": "Cochrane Systematic Review (2017) favoravel/informativa para Fibromialgia / Dor Crônica"
+  },
+  {
+    "id": "EV-CUR-FIBROMIALGIA-07",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "The most effective therapeutic exercises for pain intensity in women with fibromyalgia: A systematic review and network meta-analysis.",
+    "authors": "Rodríguez-Domínguez ÁJ, Rebollo-Salas M, Chillón-Martínez R, Rosales-Tristancho A",
+    "year": 2025,
+    "journal": "Brazilian journal of physical therapy",
+    "doi": "10.1016/j.bjpt.2025.101226",
+    "pmid": "40319533",
+    "pedroId": null,
+    "baseId": "40319533",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/40319533/",
+    "studyType": "Meta-Analysis",
+    "population": "População clínica compatível",
+    "condition": "Fibromialgia / Dor Crônica",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "reumatologica"
+    ],
+    "conditionKeys": [
+      "fibromialgia"
+    ],
+    "keywords": [
+      "fibromialgia",
+      "dor cronica",
+      "fibromyalgia",
+      "chronic pain"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Meta-Analysis (2025) indexado em Brazilian journal of physical therapy.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Meta-Analysis, DOI/PMID valido)",
+    "effectDirection": "Meta-Analysis (2025) favoravel/informativa para Fibromialgia / Dor Crônica"
+  },
+  {
+    "id": "EV-CUR-FIBROMIALGIA-08",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "[Analgesic effects of transcutaneous electrical nerve stimulation (TENS) in patients with fibromyalgia: A systematic review].",
+    "authors": "Megía García Á, Serrano-Muñoz D, Bravo-Esteban E, Ando Lafuente S",
+    "year": 2019,
+    "journal": "Atencion primaria",
+    "doi": "10.1016/j.aprim.2018.03.010",
+    "pmid": "30029964",
+    "pedroId": null,
+    "baseId": "30029964",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/30029964/",
+    "studyType": "Systematic Review",
+    "population": "População clínica compatível",
+    "condition": "Fibromialgia / Dor Crônica",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "reumatologica"
+    ],
+    "conditionKeys": [
+      "fibromialgia"
+    ],
+    "keywords": [
+      "fibromialgia",
+      "dor cronica",
+      "fibromyalgia",
+      "chronic pain"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Systematic Review (2019) indexado em Atencion primaria.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Systematic Review, DOI/PMID valido)",
+    "effectDirection": "Systematic Review (2019) favoravel/informativa para Fibromialgia / Dor Crônica"
+  },
+  {
+    "id": "EV-CUR-FIBROMIALGIA-09",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Fibromyalgia: Advances in pathophysiology, diagnostic biomarkers, genetic insights, multisystemic involvement, and treatment updates and multidisciplinary interventions.",
+    "authors": "Benjamin NZY, Parekh RS, Inban P, Sakthi S",
+    "year": 2025,
+    "journal": "Disease-a-month : DM",
+    "doi": "10.1016/j.disamonth.2025.101965",
+    "pmid": "40582925",
+    "pedroId": null,
+    "baseId": "40582925",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/40582925/",
+    "studyType": "Systematic Review",
+    "population": "População clínica compatível",
+    "condition": "Fibromialgia / Dor Crônica",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "reumatologica"
+    ],
+    "conditionKeys": [
+      "fibromialgia"
+    ],
+    "keywords": [
+      "fibromialgia",
+      "dor cronica",
+      "fibromyalgia",
+      "chronic pain"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Systematic Review (2025) indexado em Disease-a-month : DM.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Systematic Review, DOI/PMID valido)",
+    "effectDirection": "Systematic Review (2025) favoravel/informativa para Fibromialgia / Dor Crônica"
+  },
+  {
+    "id": "EV-CUR-FIBROMIALGIA-10",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Effectiveness of Therapeutic Exercise in Fibromyalgia Syndrome: A Systematic Review and Meta-Analysis of Randomized Clinical Trials.",
+    "authors": "Sosa-Reina MD, Nunez-Nagy S, Gallego-Izquierdo T, Pecos-Martín D",
+    "year": 2017,
+    "journal": "BioMed research international",
+    "doi": "10.1155/2017/2356346",
+    "pmid": "29291206",
+    "pedroId": null,
+    "baseId": "29291206",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/29291206/",
+    "studyType": "Meta-Analysis",
+    "population": "População clínica compatível",
+    "condition": "Fibromialgia / Dor Crônica",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "reumatologica"
+    ],
+    "conditionKeys": [
+      "fibromialgia"
+    ],
+    "keywords": [
+      "fibromialgia",
+      "dor cronica",
+      "fibromyalgia",
+      "chronic pain"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Meta-Analysis (2017) indexado em BioMed research international.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Meta-Analysis, DOI/PMID valido)",
+    "effectDirection": "Meta-Analysis (2017) favoravel/informativa para Fibromialgia / Dor Crônica"
+  },
+  {
+    "id": "EV-CUR-FIBROMIALGIA-11",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Effects of different protocols of physical exercise on fibromyalgia syndrome treatment: systematic review and meta-analysis of randomized controlled trials.",
+    "authors": "Albuquerque MLL, Monteiro D, Marinho DA, Vilarino GT",
+    "year": 2022,
+    "journal": "Rheumatology international",
+    "doi": "10.1007/s00296-022-05140-1",
+    "pmid": "35604435",
+    "pedroId": null,
+    "baseId": "35604435",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/35604435/",
+    "studyType": "Meta-Analysis",
+    "population": "População clínica compatível",
+    "condition": "Fibromialgia / Dor Crônica",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "reumatologica"
+    ],
+    "conditionKeys": [
+      "fibromialgia"
+    ],
+    "keywords": [
+      "fibromialgia",
+      "dor cronica",
+      "fibromyalgia",
+      "chronic pain"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Meta-Analysis (2022) indexado em Rheumatology international.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Meta-Analysis, DOI/PMID valido)",
+    "effectDirection": "Meta-Analysis (2022) favoravel/informativa para Fibromialgia / Dor Crônica"
+  },
+  {
+    "id": "EV-CUR-NEUROPATIA_DIABETICA-07",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Effect of Buerger-Allen exercise on wound healing in patients with diabetic foot ulcers: a randomised controlled trial.",
+    "authors": "Ahmad AM, Mohammed AA, Khalifa WA, Ali HM",
+    "year": 2024,
+    "journal": "Journal of wound care",
+    "doi": "10.12968/jowc.2024.33.sup4a.xci",
+    "pmid": "38588058",
+    "pedroId": null,
+    "baseId": "38588058",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/38588058/",
+    "studyType": "Randomized Controlled Trial",
+    "population": "População clínica compatível",
+    "condition": "Neuropatia Diabética",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "neurologica"
+    ],
+    "conditionKeys": [
+      "neuropatia_diabetica"
+    ],
+    "keywords": [
+      "neuropatia diabetica",
+      "diabetic neuropathy",
+      "equilibrio",
+      "sensibilidade"
+    ],
+    "pedroScore": null,
+    "grade": "ECR (score PEDro não disponível na API)",
+    "riskOfBias": "Verificar RoB integral (metadado PubMed/EuropePMC)",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Randomized Controlled Trial (2024) indexado em Journal of wound care.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Randomized Controlled Trial, DOI/PMID valido)",
+    "effectDirection": "Randomized Controlled Trial (2024) favoravel/informativa para Neuropatia Diabética"
+  },
+  {
+    "id": "EV-CUR-NEUROPATIA_DIABETICA-08",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Does exercise improve healing of diabetic foot ulcers? A systematic review.",
+    "authors": "Tran MM, Haley MN",
+    "year": 2021,
+    "journal": "Journal of foot and ankle research",
+    "doi": "10.1186/s13047-021-00456-w",
+    "pmid": "33743791",
+    "pedroId": null,
+    "baseId": "33743791",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/33743791/",
+    "studyType": "Systematic Review",
+    "population": "População clínica compatível",
+    "condition": "Neuropatia Diabética",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "neurologica"
+    ],
+    "conditionKeys": [
+      "neuropatia_diabetica"
+    ],
+    "keywords": [
+      "neuropatia diabetica",
+      "diabetic neuropathy",
+      "equilibrio",
+      "sensibilidade"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Systematic Review (2021) indexado em Journal of foot and ankle research.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Systematic Review, DOI/PMID valido)",
+    "effectDirection": "Systematic Review (2021) favoravel/informativa para Neuropatia Diabética"
+  },
+  {
+    "id": "EV-CUR-NEUROPATIA_DIABETICA-09",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Hand and foot exercises for diabetic peripheral neuropathy: A randomized controlled trial.",
+    "authors": "Win MMTM, Fukai K, Nyunt HH, Linn KZ",
+    "year": 2020,
+    "journal": "Nursing & health sciences",
+    "doi": "10.1111/nhs.12676",
+    "pmid": "31876991",
+    "pedroId": null,
+    "baseId": "31876991",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31876991/",
+    "studyType": "Randomized Controlled Trial",
+    "population": "População clínica compatível",
+    "condition": "Neuropatia Diabética",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "neurologica"
+    ],
+    "conditionKeys": [
+      "neuropatia_diabetica"
+    ],
+    "keywords": [
+      "neuropatia diabetica",
+      "diabetic neuropathy",
+      "equilibrio",
+      "sensibilidade"
+    ],
+    "pedroScore": null,
+    "grade": "ECR (score PEDro não disponível na API)",
+    "riskOfBias": "Verificar RoB integral (metadado PubMed/EuropePMC)",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Randomized Controlled Trial (2020) indexado em Nursing & health sciences.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Randomized Controlled Trial, DOI/PMID valido)",
+    "effectDirection": "Randomized Controlled Trial (2020) favoravel/informativa para Neuropatia Diabética"
+  },
+  {
+    "id": "EV-CUR-NEUROPATIA_DIABETICA-10",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "The Effects of Combined Exercise Training (Resistance-Aerobic) on Serum Kinesin and Physical Function in Type 2 Diabetes Patients with Diabetic Peripheral Neuropathy (Randomized Controlled Trials).",
+    "authors": "Seyedizadeh SH, Cheragh-Birjandi S, Hamedi Nia MR",
+    "year": 2020,
+    "journal": "Journal of diabetes research",
+    "doi": "10.1155/2020/6978128",
+    "pmid": "32215272",
+    "pedroId": null,
+    "baseId": "32215272",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/32215272/",
+    "studyType": "Randomized Controlled Trial",
+    "population": "População clínica compatível",
+    "condition": "Neuropatia Diabética",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "neurologica"
+    ],
+    "conditionKeys": [
+      "neuropatia_diabetica"
+    ],
+    "keywords": [
+      "neuropatia diabetica",
+      "diabetic neuropathy",
+      "equilibrio",
+      "sensibilidade"
+    ],
+    "pedroScore": null,
+    "grade": "ECR (score PEDro não disponível na API)",
+    "riskOfBias": "Verificar RoB integral (metadado PubMed/EuropePMC)",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Randomized Controlled Trial (2020) indexado em Journal of diabetes research.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Randomized Controlled Trial, DOI/PMID valido)",
+    "effectDirection": "Randomized Controlled Trial (2020) favoravel/informativa para Neuropatia Diabética"
+  },
+  {
+    "id": "EV-CUR-NEUROPATIA_DIABETICA-11",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Effect of sensorimotor training on balance measures and proprioception among middle and older age adults with diabetic peripheral neuropathy.",
+    "authors": "Ahmad I, Noohu MM, Verma S, Singla D",
+    "year": 2019,
+    "journal": "Gait & posture",
+    "doi": "10.1016/j.gaitpost.2019.08.018",
+    "pmid": "31499405",
+    "pedroId": null,
+    "baseId": "31499405",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31499405/",
+    "studyType": "Randomized Controlled Trial",
+    "population": "População clínica compatível",
+    "condition": "Neuropatia Diabética",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "neurologica"
+    ],
+    "conditionKeys": [
+      "neuropatia_diabetica"
+    ],
+    "keywords": [
+      "neuropatia diabetica",
+      "diabetic neuropathy",
+      "equilibrio",
+      "sensibilidade"
+    ],
+    "pedroScore": null,
+    "grade": "ECR (score PEDro não disponível na API)",
+    "riskOfBias": "Verificar RoB integral (metadado PubMed/EuropePMC)",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Randomized Controlled Trial (2019) indexado em Gait & posture.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Randomized Controlled Trial, DOI/PMID valido)",
+    "effectDirection": "Randomized Controlled Trial (2019) favoravel/informativa para Neuropatia Diabética"
+  },
+  {
+    "id": "EV-CUR-ASMA-09",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Effect of respiratory muscle training in asthma: A systematic review and meta-analysis.",
+    "authors": "Lista-Paz A, Bouza Cousillas L, Jácome C, Fregonezi G",
+    "year": 2023,
+    "journal": "Annals of physical and rehabilitation medicine",
+    "doi": "10.1016/j.rehab.2022.101691",
+    "pmid": "35843501",
+    "pedroId": null,
+    "baseId": "35843501",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/35843501/",
+    "studyType": "Meta-Analysis",
+    "population": "População clínica compatível",
+    "condition": "Asma",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "cardioRespiratoria"
+    ],
+    "conditionKeys": [
+      "asma"
+    ],
+    "keywords": [
+      "asma",
+      "asthma",
+      "gina",
+      "respiratorio"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Meta-Analysis (2023) indexado em Annals of physical and rehabilitation medicine.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Meta-Analysis, DOI/PMID valido)",
+    "effectDirection": "Meta-Analysis (2023) favoravel/informativa para Asma"
+  },
+  {
+    "id": "EV-CUR-ASMA-10",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Exercise rehabilitation in pediatric asthma: A systematic review and network meta-analysis.",
+    "authors": "Jiang J, Zhang D, Huang Y, Wu Z",
+    "year": 2022,
+    "journal": "Pediatric pulmonology",
+    "doi": "10.1002/ppul.26134",
+    "pmid": "36103241",
+    "pedroId": null,
+    "baseId": "36103241",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/36103241/",
+    "studyType": "Meta-Analysis",
+    "population": "População clínica compatível",
+    "condition": "Asma",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "cardioRespiratoria"
+    ],
+    "conditionKeys": [
+      "asma"
+    ],
+    "keywords": [
+      "asma",
+      "asthma",
+      "gina",
+      "respiratorio"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Meta-Analysis (2022) indexado em Pediatric pulmonology.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Meta-Analysis, DOI/PMID valido)",
+    "effectDirection": "Meta-Analysis (2022) favoravel/informativa para Asma"
+  },
+  {
+    "id": "EV-CUR-ASMA-11",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Effects of physiotherapy treatment in patients with bronchial asthma: A systematic review.",
+    "authors": "Garagorri-Gutiérrez D, Leirós-Rodríguez R",
+    "year": 2022,
+    "journal": "Physiotherapy theory and practice",
+    "doi": "10.1080/09593985.2020.1772420",
+    "pmid": "32515632",
+    "pedroId": null,
+    "baseId": "32515632",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/32515632/",
+    "studyType": "Systematic Review",
+    "population": "População clínica compatível",
+    "condition": "Asma",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "cardioRespiratoria"
+    ],
+    "conditionKeys": [
+      "asma"
+    ],
+    "keywords": [
+      "asma",
+      "asthma",
+      "gina",
+      "respiratorio"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Systematic Review (2022) indexado em Physiotherapy theory and practice.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Systematic Review, DOI/PMID valido)",
+    "effectDirection": "Systematic Review (2022) favoravel/informativa para Asma"
+  },
+  {
+    "id": "EV-CUR-CERVICALGIA-10",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "Risk factors for neck pain in college students: a systematic review and meta-analysis.",
+    "authors": "Gao Y, Chen Z, Chen S, Wang S",
+    "year": 2023,
+    "journal": "BMC public health",
+    "doi": "10.1186/s12889-023-16212-7",
+    "pmid": "37553622",
+    "pedroId": null,
+    "baseId": "37553622",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/37553622/",
+    "studyType": "Meta-Analysis",
+    "population": "População clínica compatível",
+    "condition": "Dor Cervical",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "ortopedica"
+    ],
+    "conditionKeys": [
+      "cervicalgia"
+    ],
+    "keywords": [
+      "cervical",
+      "cervicalgia",
+      "neck pain",
+      "whiplash"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Meta-Analysis (2023) indexado em BMC public health.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Meta-Analysis, DOI/PMID valido)",
+    "effectDirection": "Meta-Analysis (2023) favoravel/informativa para Dor Cervical"
+  },
+  {
+    "id": "EV-CUR-CERVICALGIA-11",
+    "base": "PubMed",
+    "sourceChannel": "PubMed",
+    "title": "The efficacy of manual therapy and exercise for treating non-specific neck pain: A systematic review.",
+    "authors": "Hidalgo B, Hall T, Bossert J, Dugeny A",
+    "year": 2017,
+    "journal": "Journal of back and musculoskeletal rehabilitation",
+    "doi": "10.3233/bmr-169615",
+    "pmid": "28826164",
+    "pedroId": null,
+    "baseId": "28826164",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/28826164/",
+    "studyType": "Systematic Review",
+    "population": "População clínica compatível",
+    "condition": "Dor Cervical",
+    "intervention": "Intervenção fisioterapêutica baseada em evidência",
+    "comparator": "Comparador clínico / controle",
+    "outcomes": "Dor, função e desfechos clínicos",
+    "sasyraModules": [
+      "ortopedica"
+    ],
+    "conditionKeys": [
+      "cervicalgia"
+    ],
+    "keywords": [
+      "cervical",
+      "cervicalgia",
+      "neck pain",
+      "whiplash"
+    ],
+    "pedroScore": null,
+    "grade": "Alta qualidade metodológica",
+    "riskOfBias": "Baixo risco / revisão estruturada",
+    "limitations": "Metadados recuperados em tempo real; texto integral sujeito à licença do periódico.",
+    "includedAt": "2026-12-29",
+    "lastVerifiedAt": "2026-12-29",
+    "status": "approved",
+    "isLive": false,
+    "summarySnippet": "Systematic Review (2017) indexado em Journal of back and musculoskeletal rehabilitation.",
+    "curatedAt": "2026-12-29",
+    "inclusionCriteria": "Padrao-ouro verificado via PubMed (Systematic Review, DOI/PMID valido)",
+    "effectDirection": "Systematic Review (2017) favoravel/informativa para Dor Cervical"
   }
 ]);

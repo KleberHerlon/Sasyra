@@ -157,8 +157,8 @@ export default function EvidencePanel({ evidence, kb }) {
             </div>
             <div style={{ fontSize:11.5, color:C.textSub, marginTop:3 }}>
               {isEnglish
-                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.curatedBaseCount || libStatus.approvedCount} curated + ${libStatus.dynamicCacheCount || 0} dynamic cache / ${libStatus.excludedCount} excluded`
-                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.curatedBaseCount || libStatus.approvedCount} curadas + ${libStatus.dynamicCacheCount || 0} cache dinâmico / ${libStatus.excludedCount} excluídas`}
+                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · Curated: ${libStatus.curatedBaseCount} · Dynamic cache: ${libStatus.dynamicCacheCount} · Unique total: ${libStatus.totalUniqueApproved} (dedup: ${libStatus.dedupRemovedCount || 0} · outside 18 frequent: ${libStatus.outsideFrequentConditionsCount || 0}) · Excluded: ${libStatus.excludedCount}`
+                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · Curadas: ${libStatus.curatedBaseCount} · Cache dinâmico: ${libStatus.dynamicCacheCount} · Total único: ${libStatus.totalUniqueApproved} (duplicatas removidas: ${libStatus.dedupRemovedCount || 0} · fora das 18 frequentes: ${libStatus.outsideFrequentConditionsCount || 0}) · Excluídas: ${libStatus.excludedCount}`}
             </div>
           </div>
           <button
@@ -260,7 +260,9 @@ export default function EvidencePanel({ evidence, kb }) {
               {isEnglish
                 ? `Live results: ${liveResult.approvedRecords?.length || 0} approved · ${liveResult.excludedRecords?.length || 0} filtered out`
                 : `Resultado ao vivo: ${liveResult.approvedRecords?.length || 0} aprovadas · ${liveResult.excludedRecords?.length || 0} filtradas fora`}
-              {liveResult._cacheSaveInfo ? ` (+${liveResult._cacheSaveInfo.added} novas no cache; ${liveResult._cacheSaveInfo.skippedExistingInBase} já na curadoria)` : ""}
+              {liveResult._cacheSaveInfo
+                ? ` (+${liveResult._cacheSaveInfo.added} novas no cache · ${liveResult._cacheSaveInfo.skippedExistingInBase} já na curadoria · ${liveResult._cacheSaveInfo.skippedAlreadyInDynamicCache || 0} já no cache)`
+                : ""}
               {liveResult.edgeCached ? " (cache de borda)" : ""}
             </div>
             {(liveResult.approvedRecords || []).map((st) => (
