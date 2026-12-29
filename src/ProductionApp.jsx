@@ -894,11 +894,13 @@ function FisioSubModulePicker({
             fontSize: 11, fontWeight: 700, textTransform: "uppercase",
             letterSpacing: "0.08em", color: C.textMuted, marginBottom: 12,
           }}>
-            {availableActiveModules.length > 0
-              ? (unlockedActiveModules.length === 0
-                ? `Fisioterapia Clínica — Ative até ${maxModules} especialidades (Trial)`
-                : `Fisioterapia Clínica — ${unlockedActiveModules.length} de ${maxModules} especialidades ativas`)
-              : t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
+            {!hydrated
+              ? t("dashboard.loadingPlan")
+              : availableActiveModules.length > 0
+                ? (unlockedActiveModules.length === 0
+                  ? `Fisioterapia Clínica — Ative até ${maxModules} especialidades (Trial)`
+                  : `Fisioterapia Clínica — ${unlockedActiveModules.length} de ${maxModules} especialidades ativas`)
+                : t("dashboard.activeSectionTitle", { count: unlockedActiveModules.length })}
           </div>
           {!hydrated ? (
             <div style={{
@@ -949,8 +951,8 @@ function FisioSubModulePicker({
               )}
             </div>
           )}
-        </section> {/* Subtle Institutional Expansion Card — só para planos não-All Access */}
-        {!isAllAccess && !expansionCardHidden && (
+        </section> {/* Subtle Institutional Expansion Card — só para planos não-All Access após hidratar */}
+        {hydrated && !isAllAccess && !expansionCardHidden && (
           <section style={{
             position: "relative",
             marginTop: 20,
