@@ -35,7 +35,8 @@ import {
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel } from "../reports/reportSanitizer.js";
-import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, BODYMAP_ACCESSIBLE_REGIONS, PART_SLUG, EvaSlider } from "../../components.jsx";
+import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, BODYMAP_ACCESSIBLE_REGIONS, PART_SLUG, EvaSlider, PlanCard } from "../../components.jsx";
+import { PLANS } from "../../data/plans.js";
 import { isChunkLoadError, attemptChunkRecovery } from "../../utils/chunkRecovery.js";
 import SCALES from "../../scales.js";
 import { buildScalesCatalog } from "../../data/scalesCatalog.js";
@@ -718,5 +719,19 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
 
     const generics = catalog.items.filter((i) => i.condition === "Avaliação clínica funcional");
     expect(generics.map((g) => g.key)).toEqual([]);
+  });
+
+  it("15. Vitrine de planos v62: badges completos sem corte diagonal em Trial e All Access", () => {
+    for (const key of ["trial", "especialidade_1", "combo_2", "all_access"]) {
+      const plan = PLANS[key];
+      expect(plan).toBeDefined();
+      const html = renderToStaticMarkup(createElement(PlanCard, { plan, billingCycle: "monthly", onSelect: () => {} }));
+      expect(html).not.toContain("rotate(45deg)");
+      if (plan.badge) {
+        expect(html).toContain(plan.badge);
+      }
+    }
+    expect(PLANS.trial.badge).toBe("GRÁTIS · 7 DIAS");
+    expect(PLANS.all_access.badge).toBe("Mais Completo");
   });
 });

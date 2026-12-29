@@ -1412,24 +1412,38 @@ export function PlanCard({ plan, billingCycle, isAnnual, onSelect, isCurrent, hi
   const locked = allFeatures.filter(([, f]) => !f[plan.key]);
   return (
     <div style={{
-      flex:1, minWidth:270,
+      flex:1, minWidth:"min(270px, 100%)",
       background: plan.highlight ? C3.card : C3.surface,
       border: plan.highlight ? `2px solid ${C3.green}99` : `1px solid ${C3.border}`,
-      borderRadius:16, padding:"28px 22px", display:"flex", flexDirection:"column",
+      borderRadius:16, padding:"24px 20px", display:"flex", flexDirection:"column",
       position:"relative", overflow:"hidden",
       boxShadow: plan.highlight ? `0 0 30px ${C3.green}15` : "none",
-    }}> {plan.badge && !hideBadge && (
-        <div style={{
-          position:"absolute", top:12, right:-28, background:"var(--primary)", color:"var(--primaryText)",
-          fontSize:10, fontWeight:700, padding:"4px 32px", transform:"rotate(45deg)",
-          letterSpacing:"0.05em", fontFamily:"'Inter','Segoe UI',sans-serif",
-        }}> {plan.badge}
-        </div>
-      )}
+    }}>
       {plan.highlight ? (
         <div style={{ position:"absolute", top:0, left:0, right:0, height:2, background:`linear-gradient(90deg,transparent,${C3.green},transparent)` }} />
       ) : null}
-      <div style={{ fontSize:11, fontWeight:700, color:C3.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.name}</div>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:4, flexWrap:"wrap" }}>
+        <div style={{ fontSize:11, fontWeight:700, color:C3.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.name}</div>
+        {plan.badge && !hideBadge && (
+          <span
+            data-testid={`plan-badge-${plan.key}`}
+            style={{
+              background:"var(--primary)",
+              color:"var(--primaryText)",
+              fontSize:10,
+              fontWeight:700,
+              padding:"3px 10px",
+              borderRadius:999,
+              letterSpacing:"0.04em",
+              fontFamily:"'Inter','Segoe UI',sans-serif",
+              whiteSpace:"nowrap",
+              flexShrink:0,
+            }}
+          >
+            {plan.badge}
+          </span>
+        )}
+      </div>
       <div style={{ fontSize:13, color:C3.textMuted, marginBottom:12, fontFamily:"'Inter','Segoe UI',sans-serif" }}>{plan.tagline}</div> {plan.featuredNote && (
         <div style={{ fontSize:11, color:C3.text, lineHeight:1.5, marginBottom:16, padding:"8px 10px", background:accentBg, borderRadius:8, fontFamily:"'Inter','Segoe UI',sans-serif" }}> {plan.featuredNote}
         </div>
