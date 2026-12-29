@@ -425,13 +425,17 @@ function PatientList({
             const count = redFlagCount[pid] || 0;
             return (
               <div key={p.id} style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
-                <button onClick={() => onSelect(p)} style={{
+                <div style={{
                   flex: 1, background: C.card, border: `1px solid ${count ? C.red : C.border}`,
-                  borderRadius: 12, padding: "15px 18px", cursor: "pointer",
-                  textAlign: "left", fontFamily: F, color: C.text, display: "flex", alignItems: "center", gap: 14, width: "100%",
+                  borderRadius: 12, padding: "15px 18px",
+                  fontFamily: F, color: C.text, display: "flex", alignItems: "center", gap: 10, width: "100%",
                   boxShadow: "var(--shadow-card)",
                   transition: "border-color 0.15s ease",
                   borderLeft: count ? `4px solid ${C.red}` : `1px solid ${C.border}`,
+                }}>
+                <button type="button" onClick={() => onSelect(p)} style={{
+                  flex: 1, background: "transparent", border: "none", padding: 0, cursor: "pointer",
+                  textAlign: "left", fontFamily: F, color: C.text, display: "flex", alignItems: "center", gap: 14, minWidth: 0,
                 }}>
                   <div style={{
                     width: 40, height: 40,
@@ -480,30 +484,35 @@ function PatientList({
                       ))}
                     </div>
                   </div>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       const assess = (assessmentHistory || []).find((a) => String(a?.patientId) === String(pid)) || null;
                       const pLogs = (logs || []).filter((l) => String(l?.patientId) === String(pid));
                       const sum = buildPatientClinicalSummary({ patient: p, moduleId: "ortopedica", assessment: assess, logs: pLogs });
                       setSummaryModal({ open: true, summary: sum, autoPlay: true });
                     }}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                     title="Ouvir e ver resumo clínico rápido"
                     aria-label={`Ouvir resumo clínico de ${p.nome}`}
                     style={{
                       display: "inline-flex", alignItems: "center", justifyContent: "center",
-                      width: 30, height: 30, borderRadius: 999,
+                      width: 32, height: 32, borderRadius: 999,
                       background: C.greenBg, border: `1px solid ${C.green}45`,
                       color: C.green, fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0,
                     }}
                   >
                     ▶
-                  </span>
-                  <ArrowRight size={17} strokeWidth={1.75} style={{ color: C.green, flexShrink: 0 }} />
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(p)}
+                    aria-label={`Abrir ficha de ${p.nome}`}
+                    style={{ background: "transparent", border: "none", padding: 4, cursor: "pointer", display: "inline-flex", alignItems: "center", flexShrink: 0 }}
+                  >
+                    <ArrowRight size={17} strokeWidth={1.75} style={{ color: C.green }} />
+                  </button>
+                </div>
                 <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setAssignTarget(p); }}
                   disabled={isTrialReadOnly()}
                   style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, cursor: isTrialReadOnly() ? "not-allowed" : "pointer", opacity: isTrialReadOnly() ? 0.45 : 1, width: 44, display: "flex", alignItems: "center", justifyContent: "center", color: C.textSub, flexShrink: 0, boxShadow: "var(--shadow-card)" }}

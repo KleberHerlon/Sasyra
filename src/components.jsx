@@ -745,7 +745,7 @@ const C_BODY = {
 const SVG_W = 724;
 const SVG_H = 1448;
 
-const PART_SLUG = {
+export const PART_SLUG = {
   "Cabeça":      { F:"head",        B:"head" },
   "Cervical":    { F:"neck",        B:"neck" },
   "Trapézio":    { F:"trapezius",   B:"trapezius" },
@@ -763,19 +763,39 @@ const PART_SLUG = {
   "Antebraço E": { F:"forearm",     B:"forearm",     side:"left" },
   "Mão D":       { F:"hands",       B:"hands",       side:"right" },
   "Mão E":       { F:"hands",       B:"hands",       side:"left" },
-  "Quadril D":   { F:"quadriceps",  B:"hamstring",   side:"right" },
-  "Quadril E":   { F:"quadriceps",  B:"hamstring",   side:"left" },
+  "Coxa D":      { F:"quadriceps",  B:"hamstring",   side:"right" },
+  "Coxa E":      { F:"quadriceps",  B:"hamstring",   side:"left" },
   "Adutores D":  { F:"adductors",   B:"adductors",   side:"right" },
   "Adutores E":  { F:"adductors",   B:"adductors",   side:"left" },
-  "Joelho D":    { F:"knees",       B:"calves",      side:"right" },
-  "Joelho E":    { F:"knees",       B:"calves",      side:"left" },
-  "Perna D":     { F:"tibialis",                    side:"right" },
-  "Perna E":     { F:"tibialis",                    side:"left" },
+  "Joelho D":    { F:"knees",       side:"right" },
+  "Joelho E":    { F:"knees",       side:"left" },
+  "Perna D":     { F:"tibialis",    B:"calves",      side:"right" },
+  "Perna E":     { F:"tibialis",    B:"calves",      side:"left" },
   "Tornozelo D": { F:"ankles",      B:"ankles",      side:"right" },
   "Tornozelo E": { F:"ankles",      B:"ankles",      side:"left" },
   "Pé D":        { F:"feet",        B:"feet",        side:"right" },
   "Pé E":        { F:"feet",        B:"feet",        side:"left" },
 };
+
+export function resolveBodyMapPartPress(slug, side, view = "front", activeSlug = PART_SLUG) {
+  if (!slug) return null;
+  const kv = view === "front" ? "F" : "B";
+  const adjustedSide = kv === "F"
+    ? (side === "left" ? "right" : side === "right" ? "left" : side)
+    : side;
+  const rev = {};
+  Object.entries(activeSlug).forEach(([id, m]) => {
+    ["F", "B"].forEach((v2) => {
+      if (!m[v2]) return;
+      rev[`${m[v2]}|${m.side || ""}|${v2}`] = id;
+    });
+  });
+  // Panturrilha vista frontal (calves em F) também resolve para Perna D/E
+  if (slug === "calves" && kv === "F") {
+    return adjustedSide === "right" ? "Perna D" : adjustedSide === "left" ? "Perna E" : null;
+  }
+  return rev[`${slug}|${adjustedSide || ""}|${kv}`] || rev[`${slug}||${kv}`] || null;
+}
 
 // Coordenadas SVG aproximadas (centro da região) para cada parte
 const LABEL_POS = {
@@ -799,14 +819,16 @@ const LABEL_POS = {
   "Antebraço E": { F:[595,680], B:[878,650] },
   "Mão D":       { F:[55,720],  B:[1400,690] },
   "Mão E":       { F:[670,720],  B:[790,690]  },
-  "Quadril D":   { F:[300,840], B:[1160,850] },
-  "Quadril E":   { F:[425,840], B:[1000,850] },
+  "Coxa D":      { F:[300,840], B:[1160,850] },
+  "Coxa E":      { F:[425,840], B:[1000,850] },
+  "Quadril D":   { F:[300,760], B:[1160,760] },
+  "Quadril E":   { F:[425,760], B:[1000,760] },
   "Adutores D":  { F:[300,920], B:[1160,950] },
   "Adutores E":  { F:[425,920], B:[1000,950] },
-  "Joelho D":    { F:[290,1008], B:[1170,1100] },
-  "Joelho E":    { F:[435,1008], B:[990,1100] },
-  "Perna D":     { F:[290,1130] },
-  "Perna E":     { F:[435,1130] },
+  "Joelho D":    { F:[290,1008] },
+  "Joelho E":    { F:[435,1008] },
+  "Perna D":     { F:[290,1130], B:[1170,1100] },
+  "Perna E":     { F:[435,1130], B:[990,1100] },
   "Tornozelo D": { F:[295,1250], B:[1150,1260] },
   "Tornozelo E": { F:[430,1250], B:[998,1260] },
   "Pé D":        { F:[275,1340], B:[1155,1340] },
@@ -839,6 +861,8 @@ const BODY_DETAILS = {
   "Antebraço E": { joint:"Articulação Radiocárpica, Médio-cárpica (Punho)", muscles:"Flexores radial/ulnar do carpo, Extensores radial/ulnar do carpo, Palmar longo, Pronadores, Supinadores" },
   "Mão D":       { joint:"Articulações Carpometacárpicas, Metacarpo-falângicas, Interfalângicas", muscles:"Tenares, Hipotenares, Interósseos, Lombricais, Flexores/extensores dos dedos" },
   "Mão E":       { joint:"Articulações Carpometacárpicas, Metacarpo-falângicas, Interfalângicas", muscles:"Tenares, Hipotenares, Interósseos, Lombricais, Flexores/extensores dos dedos" },
+  "Coxa D":      { joint:"Articulação Coxofemoral / Tibiofemoral (Segmento Femoral)", muscles:"Quadríceps femoral, Isquiotibiais, Tensor da fáscia lata" },
+  "Coxa E":      { joint:"Articulação Coxofemoral / Tibiofemoral (Segmento Femoral)", muscles:"Quadríceps femoral, Isquiotibiais, Tensor da fáscia lata" },
   "Quadril D":   { joint:"Articulação Coxofemoral", muscles:"Iliopsoas, Glúteo máximo, Glúteo médio, Glúteo mínimo, Piriforme, Obturadores, Quadrado femoral, Tensor da fáscia lata" },
   "Quadril E":   { joint:"Articulação Coxofemoral", muscles:"Iliopsoas, Glúteo máximo, Glúteo médio, Glúteo mínimo, Piriforme, Obturadores, Quadrado femoral, Tensor da fáscia lata" },
   "Adutores D":  { joint:"Articulação Coxofemoral (compartimento medial)", muscles:"Adutor longo, Adutor curto, Adutor magno, Pectíneo, Grácil" },
@@ -971,17 +995,7 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
   }, [safeValue, kv, pediatric, colors?.mark]);
 
   const handlePartPress = (_part, side) => {
-    const slug = _part?.slug;
-    if (!slug) return;
-    const adjustedSide = kv === "F"
-      ? (side === "left" ? "right" : side === "right" ? "left" : side)
-      : side;
-    let key = `${slug}|${adjustedSide||""}|${kv}`;
-    let id = activeSlugRev[key];
-    if (!id) {
-      key = `${slug}||${kv}`;
-      id = activeSlugRev[key];
-    }
+    const id = resolveBodyMapPartPress(_part?.slug, side, view, activeSlug);
     if (id) {
       const sel = safeValue.includes(id);
       onChange?.(sel ? safeValue.filter(x => x !== id) : Array.from(new Set([...safeValue, id])));

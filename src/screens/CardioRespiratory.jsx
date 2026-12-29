@@ -683,13 +683,17 @@ export default function CardioRespiratory({ user, student, students, allPatients
             </div>
           )} {[...filteredCardioStudents].reverse().map(p => (
             <div key={p.id} style={{ display:"flex", gap:8, alignItems:"stretch" }}>
-              <button onClick={() => {
+              <div style={{
+                flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px",
+                fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:10, width:"100%",
+                transition:"all 0.12s"
+              }}>
+              <button type="button" onClick={() => {
                 onSelectStudent(p);
                 setStudentListView(false);
               }} style={{
-                flex:1, background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"16px 18px", cursor:"pointer",
-                textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, width:"100%",
-                transition:"all 0.12s"
+                flex:1, background:"transparent", border:"none", padding:0, cursor:"pointer",
+                textAlign:"left", fontFamily:F, color:C.text, display:"flex", alignItems:"center", gap:14, minWidth:0
               }}>
                 <div style={{ width:40, height:40, background:C.redBg, border:`1px solid ${C.red}40`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:16, fontWeight:800, color:C.red, flexShrink:0 }}> {p.nome[0]?.toUpperCase()}
                 </div>
@@ -706,11 +710,10 @@ export default function CardioRespiratory({ user, student, students, allPatients
                     </div>
                   )}
                 </div>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     const pid = p.id || p.nome;
                     let savedData = {};
                     try { savedData = JSON.parse(localStorage.getItem(`cardio_data_${pid}`) || "{}") || {}; } catch {}
@@ -722,15 +725,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
                     });
                     setSummaryModal({ open: true, summary: sum, autoPlay: true });
                   }}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                   title="Ouvir e ver resumo clínico rápido"
                   aria-label={`Ouvir resumo clínico de ${p.nome}`}
-                  style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", width:28, height:28, borderRadius:999, background:C.redBg, border:`1px solid ${C.red}45`, color:C.red, fontSize:11, fontWeight:700, cursor:"pointer", flexShrink:0 }}
+                  style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", width:30, height:30, borderRadius:999, background:C.redBg, border:`1px solid ${C.red}45`, color:C.red, fontSize:11, fontWeight:700, cursor:"pointer", flexShrink:0 }}
                 >
                   ▶
-                </span>
-                <span style={{ color:C.red, fontSize:16 }}>→</span>
-              </button>
+                </button>
+                <button type="button" onClick={() => { onSelectStudent(p); setStudentListView(false); }} aria-label={`Abrir ficha de ${p.nome}`} style={{ background:"transparent", border:"none", padding:4, cursor:"pointer", color:C.red, fontSize:16, flexShrink:0 }}>→</button>
+              </div>
               <div style={{ display:"flex", gap:6, flexShrink:0 }}>
                 <button onClick={() => { if (isTrialReadOnly()) { notifyTrialReadOnlyBlocked(); return; } setEditTarget(p); }}
                   disabled={isTrialReadOnly()}
