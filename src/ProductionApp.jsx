@@ -179,7 +179,7 @@ const PROF_LABELS = { fisio: "Fisioterapeuta" };
 
 function PatientList({
   patients, onSelect, onAdd, onLogout, onAgenda, onViewChange, onSupport,
-  user, assessmentHistory, cloudAiPresence, onDelete, onDashboard, plan, theme,
+  user, assessmentHistory, logs = [], cloudAiPresence, onDelete, onDashboard, plan, theme,
   onToggleTheme, noHeader, onUpdatePatientById,
 }) {
   const { t } = useTranslation();
@@ -1794,6 +1794,7 @@ export default function Sasyra() {
           onSupport={() => setSupportOpen(true)}
           user={user}
           assessmentHistory={assessmentHistory}
+          logs={logs}
           cloudAiPresence={cloudAiPresence}
           onDelete={deletePatient}
           onDashboard={goToDashboard}
