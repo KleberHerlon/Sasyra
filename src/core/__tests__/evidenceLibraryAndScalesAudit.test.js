@@ -35,7 +35,7 @@ import {
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { sanitizeAiForReport, resolveScaleInterpretation } from "../reports/reportSanitizer.js";
-import { resolveBodyMapPartPress } from "../../components.jsx";
+import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, EvaSlider } from "../../components.jsx";
 import SCALES from "../../scales.js";
 import { buildScalesCatalog } from "../../data/scalesCatalog.js";
 
@@ -591,5 +591,41 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(
       resolveScaleInterpretation({ scale: "nprs", shortName: "NPRS", raw: 7, max: 10, classification: "Dor moderada" }, "pt-BR")
     ).toBe("Dor intensa");
+
+    // EvaSlider na tela da avaliação exibe "Dor intensa" para EVA 7 (nunca "Moderada")
+    const evaSliderHtml = renderToStaticMarkup(createElement(EvaSlider, { label: "EVA — Movimento", value: 7, onChange: () => {} }));
+    expect(evaSliderHtml).toContain("Dor intensa");
+    expect(evaSliderHtml).not.toContain("Moderada");
+
+    // Tabela completa de lateralidade frente/costas e zonas overlay (quadril, cotovelo, punho, joelho costas, glúteo, peitoral, trapézio, cabeça)
+    expect(resolveBodyMapPartPress("head", undefined, "front")).toBe("Cabeça");
+    expect(resolveBodyMapPartPress("head", undefined, "back")).toBe("Cabeça");
+    expect(resolveBodyMapPartPress("hair", undefined, "back")).toBe("Cabeça");
+    expect(resolveBodyMapPartPress("neck", undefined, "front")).toBe("Cervical");
+    expect(resolveBodyMapPartPress("chest", "left", "front")).toBe("Peitoral D");
+    expect(resolveBodyMapPartPress("chest", "right", "front")).toBe("Peitoral E");
+    expect(resolveBodyMapPartPress("trapezius", "right", "back")).toBe("Trapézio D");
+    expect(resolveBodyMapPartPress("trapezius", "left", "back")).toBe("Trapézio E");
+    expect(resolveBodyMapPartPress("gluteal", "right", "back")).toBe("Glúteo D");
+    expect(resolveBodyMapPartPress("gluteal", "left", "back")).toBe("Glúteo E");
+    expect(resolveBodyMapPartPress("biceps", "left", "front")).toBe("Braço D");
+    expect(resolveBodyMapPartPress("triceps", "left", "back")).toBe("Braço E");
+    expect(resolveBodyMapPartPress("forearm", "left", "front")).toBe("Antebraço D");
+    expect(resolveBodyMapPartPress("forearm", "left", "back")).toBe("Antebraço E");
+    expect(resolveBodyMapPartPress("hands", "left", "front")).toBe("Mão D");
+    expect(resolveBodyMapPartPress("hands", "left", "back")).toBe("Mão E");
+    expect(resolveBodyMapPartPress("adductors", "left", "front")).toBe("Adutores D");
+    expect(resolveBodyMapPartPress("adductors", "left", "back")).toBe("Adutores E");
+    expect(resolveBodyMapPartPress("ankles", "left", "front")).toBe("Tornozelo D");
+    expect(resolveBodyMapPartPress("ankles", "left", "back")).toBe("Tornozelo E");
+    expect(resolveBodyMapPartPress("abs", undefined, "front")).toBe("Abdômen");
+    expect(resolveBodyMapPartPress("obliques", undefined, "front")).toBe("Sacroilíaca");
+
+    expect(BODYMAP_OVERLAY_ZONES.front.map((z) => z.id)).toEqual(
+      expect.arrayContaining(["Cotovelo D", "Cotovelo E", "Punho D", "Punho E", "Quadril D", "Quadril E"])
+    );
+    expect(BODYMAP_OVERLAY_ZONES.back.map((z) => z.id)).toEqual(
+      expect.arrayContaining(["Cotovelo D", "Cotovelo E", "Punho D", "Punho E", "Quadril D", "Quadril E", "Joelho D", "Joelho E", "Glúteo D", "Glúteo E"])
+    );
   });
 });
