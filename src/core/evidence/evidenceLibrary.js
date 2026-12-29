@@ -14,9 +14,9 @@
 import { readCuratedEvidenceCache, readCuratedCacheMetadata, TRACKED_FREQUENT_CONDITIONS } from "./liveEvidenceSearch.js";
 import { CURATED_EXPANDED_RECORDS } from "./curatedEvidenceExpanded.js";
 
-export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v4";
-export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.29-v3";
-export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T10:00:00Z";
+export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v5";
+export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.29-v4";
+export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T10:30:00Z";
 export const EVIDENCE_STALE_DAYS = 90;
 
 export const EVIDENCE_LIBRARY_CHANGELOG = Object.freeze([
@@ -456,9 +456,9 @@ const BASE_EVIDENCE_RECORDS = [
     year: 2024,
     journal: "Cochrane Database of Systematic Reviews",
     doi: "10.1002/14651858.CD003331.pub6",
-    pmid: "38450842",
+    pmid: "38451843",
     baseId: "CD003331.pub6",
-    url: "https://pubmed.ncbi.nlm.nih.gov/38450842/",
+    url: "https://pubmed.ncbi.nlm.nih.gov/38451843/",
     studyType: "Cochrane Systematic Review",
     population: "Adultos com insuficiência cardíaca (NYHA I-III estável)",
     condition: "Insuficiência cardíaca",
@@ -677,14 +677,23 @@ const BASE_EVIDENCE_RECORDS = [
 ];
 
 export const EVIDENCE_RECORDS = Object.freeze((() => {
-  const seen = new Set();
+  const seenPmid = new Set();
+  const seenDoi = new Set();
+  const seenPedro = new Set();
+  const seenTitle = new Set();
   const out = [];
   for (const r of [...BASE_EVIDENCE_RECORDS, ...CURATED_EXPANDED_RECORDS]) {
-    const key = r.pmid && !String(r.pmid).startsWith("0000")
-      ? `pmid:${r.pmid}`
-      : (r.doi && !String(r.doi).startsWith("10.0000/") ? `doi:${String(r.doi).toLowerCase()}` : `id:${r.id}`);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const p = r.pmid && !String(r.pmid).startsWith("0000") ? String(r.pmid).trim() : null;
+    const d = r.doi && !String(r.doi).startsWith("10.0000/") ? String(r.doi).trim().toLowerCase() : null;
+    const pe = r.pedroId ? String(r.pedroId).trim() : null;
+    const nt = String(r.title || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120);
+    if ((p && seenPmid.has(p)) || (d && seenDoi.has(d)) || (pe && seenPedro.has(pe)) || (nt && seenTitle.has(nt))) {
+      continue;
+    }
+    if (p) seenPmid.add(p);
+    if (d) seenDoi.add(d);
+    if (pe) seenPedro.add(pe);
+    if (nt) seenTitle.add(nt);
     out.push(r);
   }
   return out;
@@ -841,12 +850,35 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
   const ageDays = Number.isFinite(updatedMs) ? Math.floor((now.getTime() - updatedMs) / 86400000) : 999;
   const dynamicCache = records === EVIDENCE_RECORDS ? readCuratedEvidenceCache() : [];
   const cacheMeta = records === EVIDENCE_RECORDS ? readCuratedCacheMetadata() : { history: [], excludedLog: [] };
-  const combined = [...(records || []), ...dynamicCache];
+
+  const seenPmid = new Set();
+  const seenDoi = new Set();
+  const seenTitle = new Set();
+  const uniqueCombined = [];
+  let dedupRemovedCount = 0;
+
+  for (const r of [...(records || []), ...dynamicCache]) {
+    if (!r) continue;
+    const p = r.pmid && !String(r.pmid).startsWith("0000") ? String(r.pmid).trim() : null;
+    const d = r.doi && !String(r.doi).startsWith("10.0000/") ? String(r.doi).trim().toLowerCase() : null;
+    const nt = normText(r.title || "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120);
+    if (isApprovedEvidence(r) && ((p && seenPmid.has(p)) || (d && seenDoi.has(d)) || (nt && seenTitle.has(nt)))) {
+      dedupRemovedCount++;
+      continue;
+    }
+    if (isApprovedEvidence(r)) {
+      if (p) seenPmid.add(p);
+      if (d) seenDoi.add(d);
+      if (nt) seenTitle.add(nt);
+    }
+    uniqueCombined.push(r);
+  }
+
   const byBase = {};
   let approved = 0;
   let excluded = 0;
 
-  for (const r of combined) {
+  for (const r of uniqueCombined) {
     const b = r.base || "Outra";
     if (!byBase[b]) byBase[b] = { total: 0, approved: 0, excluded: 0 };
     byBase[b].total++;
@@ -859,32 +891,40 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
     }
   }
 
-  const approvedList = combined.filter((r) => isApprovedEvidence(r));
+  const approvedList = uniqueCombined.filter((r) => isApprovedEvidence(r));
+  const matchesCondition = (r, cond) => {
+    if (Array.isArray(r.conditionKeys) && r.conditionKeys.length > 0) {
+      return r.conditionKeys.includes(cond.key);
+    }
+    const condNorm = normText(r.condition || "");
+    const labelNorm = normText(cond.label || "");
+    return condNorm === labelNorm || (cond.key === "ombro_rotador" && /ombro|manguito/i.test(condNorm)) ||
+      (cond.key === "lombalgia" && /lombal/i.test(condNorm)) ||
+      (cond.key === "cervicalgia" && /cervical/i.test(condNorm)) ||
+      (cond.key === "joelho_oa" && /osteoartrite.*joelho/i.test(condNorm)) ||
+      (cond.key === "tendinopatia" && /tendinop/i.test(condNorm)) ||
+      (cond.key === "tornozelo_entorse" && /tornozelo|entorse/i.test(condNorm)) ||
+      (cond.key === "pos_op_orto" && /pos-op|lca/i.test(condNorm)) ||
+      (cond.key === "avc" && /\bavc\b/i.test(condNorm)) ||
+      (cond.key === "parkinson" && /parkinson/i.test(condNorm)) ||
+      (cond.key === "dpoc" && /dpoc/i.test(condNorm)) ||
+      (cond.key === "asma" && /\basma\b/i.test(condNorm)) ||
+      (cond.key === "insuficiencia_cardiaca" && /insuficiencia cardiaca/i.test(condNorm));
+  };
+
+  const matchedIds = new Set();
   const conditionCoverage = TRACKED_FREQUENT_CONDITIONS.map((cond) => {
-    const hits = approvedList.filter((r) => {
-      if (Array.isArray(r.conditionKeys) && r.conditionKeys.length > 0) {
-        return r.conditionKeys.includes(cond.key);
-      }
-      const condNorm = normText(r.condition || "");
-      const labelNorm = normText(cond.label || "");
-      return condNorm === labelNorm || (cond.key === "ombro_rotador" && /ombro|manguito/i.test(condNorm)) ||
-        (cond.key === "lombalgia" && /lombal/i.test(condNorm)) ||
-        (cond.key === "cervicalgia" && /cervical/i.test(condNorm)) ||
-        (cond.key === "joelho_oa" && /osteoartrite.*joelho/i.test(condNorm)) ||
-        (cond.key === "tendinopatia" && /tendinop/i.test(condNorm)) ||
-        (cond.key === "tornozelo_entorse" && /tornozelo|entorse/i.test(condNorm)) ||
-        (cond.key === "pos_op_orto" && /pos-op|lca/i.test(condNorm)) ||
-        (cond.key === "avc" && /\bavc\b/i.test(condNorm)) ||
-        (cond.key === "parkinson" && /parkinson/i.test(condNorm)) ||
-        (cond.key === "dpoc" && /dpoc/i.test(condNorm)) ||
-        (cond.key === "asma" && /\basma\b/i.test(condNorm)) ||
-        (cond.key === "insuficiencia_cardiaca" && /insuficiencia cardiaca/i.test(condNorm));
-    });
+    const hits = approvedList.filter((r) => matchesCondition(r, cond));
+    hits.forEach((h) => matchedIds.add(h.id));
+    const curatedCount = hits.filter((h) => !h.isLive).length;
+    const dynamicCount = hits.filter((h) => Boolean(h.isLive)).length;
     const count = hits.length;
     return {
       key: cond.key,
       label: cond.label,
       module: cond.module,
+      curatedCount,
+      dynamicCount,
       count,
       targetMin: 10,
       targetMax: 20,
@@ -894,6 +934,8 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
     };
   });
 
+  const outsideFrequentConditionsCount = approvedList.filter((r) => !matchedIds.has(r.id)).length;
+
   return {
     version: EVIDENCE_LIBRARY_VERSION,
     previousVersion: EVIDENCE_LIBRARY_PREVIOUS_VERSION,
@@ -901,9 +943,12 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
     ageDays,
     isStale: ageDays > EVIDENCE_STALE_DAYS,
     staleThresholdDays: EVIDENCE_STALE_DAYS,
-    totalRecords: combined.length,
+    totalRecords: uniqueCombined.length,
     curatedBaseCount: (records || []).filter((r) => isApprovedEvidence(r)).length,
-    dynamicCacheCount: dynamicCache.length,
+    dynamicCacheCount: dynamicCache.filter((r) => isApprovedEvidence(r)).length,
+    totalUniqueApproved: approved,
+    dedupRemovedCount,
+    outsideFrequentConditionsCount,
     dynamicExcludedCount: (cacheMeta.excludedLog || []).length,
     canRollbackCache: (cacheMeta.history || []).length > 0,
     approvedCount: approved,

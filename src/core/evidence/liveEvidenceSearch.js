@@ -213,6 +213,8 @@ function hasStorage() {
 function stripHtmlTags(v = "") {
   return String(v || "")
     .replace(/<[^>]*>/g, " ")
+    .replace(/<[^>]*$/g, "")
+    .replace(/<\/?[a-z0-9_:-]*$/gi, "")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
@@ -659,6 +661,7 @@ export function saveApprovedRecordsToCuratedCache({
 
     let added = 0;
     let skippedExistingInBase = 0;
+    let skippedAlreadyInDynamicCache = 0;
     for (const rec of approvedRecords) {
       if (!rec || rec.status !== "approved" || (!rec.pmid && !rec.doi && !rec.pedroId)) continue;
       if (queryInfo?.moduleId && Array.isArray(rec.sasyraModules) && !rec.sasyraModules.includes(queryInfo.moduleId)) {
@@ -674,6 +677,7 @@ export function saveApprovedRecordsToCuratedCache({
         continue;
       }
       if ((pKey && byKey.has(pKey)) || (dKey && byKey.has(dKey)) || (peKey && byKey.has(peKey)) || (nt && seenTitles.has(nt))) {
+        skippedAlreadyInDynamicCache++;
         continue;
       }
 
@@ -731,9 +735,9 @@ export function saveApprovedRecordsToCuratedCache({
         records: merged,
       })
     );
-    return { added, skippedExistingInBase, total: merged.length };
+    return { added, skippedExistingInBase, skippedAlreadyInDynamicCache, total: merged.length };
   } catch {
-    return { added: 0, skippedExistingInBase: 0, total: 0 };
+    return { added: 0, skippedExistingInBase: 0, skippedAlreadyInDynamicCache: 0, total: 0 };
   }
 }
 

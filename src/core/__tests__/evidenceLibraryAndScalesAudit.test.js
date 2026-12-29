@@ -82,10 +82,11 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(ids.length).toBeGreaterThan(0);
   });
 
-  it("3. Status e governança da biblioteca reportam versão, cobertura honesta (sem cross-tagging), fontes ao vivo vs manuais e staleness", () => {
+  it("3. Status e governança da biblioteca reportam versão, unicidade por DOI/PMID, cobertura 10-20 das 18 condições e zero HTML/tag truncada", () => {
     const fresh = getEvidenceLibraryStatus({ now: new Date("2026-12-30T00:00:00Z") });
     expect(fresh.version).toBe(EVIDENCE_LIBRARY_VERSION);
-    expect(fresh.curatedBaseCount).toBeGreaterThanOrEqual(170);
+    expect(fresh.curatedBaseCount).toBeGreaterThanOrEqual(195);
+    expect(fresh.totalUniqueApproved).toBe(fresh.curatedBaseCount);
     expect(fresh.excludedCount).toBeGreaterThanOrEqual(3);
     expect(fresh.isStale).toBe(false);
     expect(fresh.sourcePolicies.PEDro.liveApiSupported).toBe(false);
@@ -94,30 +95,34 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(fresh.sourcePolicies.PubMed.liveApiSupported).toBe(true);
     expect(fresh.sourcePolicies.EuropePMC.liveApiSupported).toBe(true);
     expect(fresh.conditionCoverage.length).toBe(18);
-    // Condições sem >=10 registros na base limpa devem ser declaradas como lacuna honesta
-    const fibro = fresh.conditionCoverage.find((c) => c.key === "fibromialgia");
-    expect(fibro.insufficient).toBe(true);
-    expect(fresh.hasInsufficientCoverage).toBe(true);
-    // Nenhum registro aprovado pode conter HTML cru
-    expect(EVIDENCE_RECORDS.every((r) => !/<[a-z][\s\S]*>/i.test(`${r.title} ${r.summarySnippet}`))).toBe(true);
+    expect(fresh.conditionCoverage.every((c) => c.count >= 10 && c.count <= 20)).toBe(true);
+    expect(fresh.hasInsufficientCoverage).toBe(false);
+
+    // Unicidade estrita de DOI (incluindo CD003331.pub6 com PMID oficial 38451843)
+    const cd3331 = EVIDENCE_RECORDS.filter((r) => /10\.1002\/14651858\.CD003331\.pub6/i.test(r.doi || ""));
+    expect(cd3331.length).toBe(1);
+    expect(cd3331[0].pmid).toBe("38451843");
+
+    // Nenhum registro aprovado pode conter HTML cru ou tag truncada no fim
+    expect(EVIDENCE_RECORDS.every((r) => !/<[a-z/!][^>]*>?$/i.test(`${r.title} ${r.summarySnippet}`) && !/<[a-z][\s\S]*>/i.test(`${r.title} ${r.summarySnippet}`))).toBe(true);
 
     const stale = getEvidenceLibraryStatus({ now: new Date("2027-06-01T00:00:00Z") });
     expect(stale.isStale).toBe(true);
   });
 
-  it("3b. Limpa HTML de abstracts, rejeita RCT antigo (>10 anos) e impede dupla contagem curadoria vs cache dinâmico", () => {
+  it("3b. Limpa HTML e tag truncada (Methods</), rejeita RCT antigo (>10 anos) e impede dupla contagem curadoria vs cache", () => {
     const htmlCleaned = evaluateAndNormalizeLiveRecord({
       source: "EuropePMC",
       pmid: "88881111",
       doi: "10.1000/html-clean",
       title: "<b>Exercise</b> in &amp; COPD",
-      summarySnippet: "<h4>Background</h4><p>Pulmonary rehab &nbsp; works.</p>",
+      summarySnippet: "<h4>Background</h4><p>Pulmonary rehab &nbsp; works. Methods</",
       year: 2024,
       pubTypes: ["Systematic Review"],
     });
     expect(htmlCleaned.accepted).toBe(true);
     expect(htmlCleaned.record.title).toBe("Exercise in & COPD");
-    expect(htmlCleaned.record.summarySnippet).toBe("Background Pulmonary rehab works.");
+    expect(htmlCleaned.record.summarySnippet).toBe("Background Pulmonary rehab works. Methods");
     expect(htmlCleaned.record.sourceChannel).toBe("EuropePMC");
 
     const oldRct = evaluateAndNormalizeLiveRecord({
@@ -139,6 +144,13 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     });
     expect(cacheRes.skippedExistingInBase).toBe(1);
     expect(cacheRes.added).toBe(1);
+    const cacheRes2 = saveApprovedRecordsToCuratedCache({
+      queryInfo: { moduleId: existingSample.sasyraModules[0], conditionLabel: "Teste" },
+      approvedRecords: [htmlCleaned.record],
+      existingBaseRecords: EVIDENCE_RECORDS,
+    });
+    expect(cacheRes2.skippedAlreadyInDynamicCache).toBe(1);
+    expect(cacheRes2.added).toBe(0);
     rollbackCuratedCache();
   });
 
@@ -402,6 +414,37 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(res.evidenceAudit.liveSearchAttempted).toBe(true);
     expect(res.evidenceAudit.liveSearchSucceeded).toBe(false);
     expect(res.evidenceAudit.cacheRetrievedCount).toBeGreaterThan(0);
+    expect(res.evidenceAudit.citationValid).toBe(true);
+  });
+
+  it("6c. Bandeira vermelha aciona prioridade de segurança do paciente e proíbe carga progressiva/invasiva", async () => {
+    let capturedPrompt = "";
+    vi.stubGlobal("fetch", vi.fn(async (url, opts) => {
+      if (String(url).includes("/api/anthropic")) {
+        capturedPrompt = JSON.parse(opts.body).messages?.[0]?.content || "";
+        return makeProxyResponse(
+          "# Alertas de segurança\n- Encaminhamento médico imediato prioritário.\n\n" +
+          "# Evidência científica\n- Baseado em [EV-ORTHO-003].\n\n" +
+          "# Conduta e plano de tratamento\n- Suspender carga e aguardar avaliação médica [EV-ORTHO-003]."
+        );
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    }));
+
+    const res = await analyzeClinicalSnapshot({
+      moduleId: "ortopedica",
+      specialty: "ortopedica",
+      patientId: "pat-ev-redflag",
+      patientName: "Paciente Alerta",
+      queixa: "Lombalgia aguda com perda de força progressiva e alteração esfincteriana",
+      summaryText: "Queixa: lombalgia aguda com síndrome da cauda equina suspeita.",
+      redFlags: ["Alteração esfincteriana", "Perda de força progressiva"],
+      recoveryPollTimeoutMs: 0,
+      strictCitationEnforcement: true,
+    });
+
+    expect(capturedPrompt).toContain("PRIORIDADE DE SEGURANÇA DO PACIENTE");
+    expect(res.evidenceAudit.safetyPriorityTriggered).toBe(true);
     expect(res.evidenceAudit.citationValid).toBe(true);
   });
 
