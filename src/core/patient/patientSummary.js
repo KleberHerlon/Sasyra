@@ -143,26 +143,46 @@ export function isSpeechSynthesisAvailable() {
 }
 
 export function speakPatientSummary(text, { onStart, onEnd, onError } = {}) {
+  const friendlyMsg = "Não foi possível tocar o áudio neste aparelho. Leia o resumo abaixo.";
   if (!isSpeechSynthesisAvailable()) {
-    const err = { supported: false, reason: "Síntese de voz não disponível neste navegador/dispositivo." };
+    const err = { supported: false, reason: friendlyMsg };
     onError?.(err);
     return err;
   }
   try {
-    window.speechSynthesis.cancel();
-    const utter = new window.SpeechSynthesisUtterance(String(text || ""));
-    utter.lang = "pt-BR";
-    utter.rate = 1.0;
-    const voices = window.speechSynthesis.getVoices?.() || [];
-    const ptVoice = voices.find((v) => /pt[-_]?BR/i.test(v.lang)) || voices.find((v) => /^pt/i.test(v.lang));
-    if (ptVoice) utter.voice = ptVoice;
-    utter.onstart = () => onStart?.();
-    utter.onend = () => onEnd?.();
-    utter.onerror = (e) => onError?.({ supported: true, reason: e?.error || "Falha na leitura de áudio." });
-    window.speechSynthesis.speak(utter);
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const speakNow = () => {
+      try {
+        const utter = new window.SpeechSynthesisUtterance(String(text || ""));
+        utter.lang = "pt-BR";
+        utter.rate = 1.0;
+        const voices = synth.getVoices?.() || [];
+        const ptVoice = voices.find((v) => /pt[-_]?BR/i.test(v.lang)) || voices.find((v) => /^pt/i.test(v.lang));
+        if (ptVoice) utter.voice = ptVoice;
+        utter.onstart = () => onStart?.();
+        utter.onend = () => onEnd?.();
+        utter.onerror = () => onError?.({ supported: true, reason: friendlyMsg });
+        synth.speak(utter);
+      } catch {
+        onError?.({ supported: false, reason: friendlyMsg });
+      }
+    };
+    const voices = synth.getVoices?.() || [];
+    if (voices.length === 0 && typeof synth.addEventListener === "function") {
+      let fired = false;
+      const timer = setTimeout(() => {
+        if (!fired) { fired = true; speakNow(); }
+      }, 250);
+      synth.addEventListener("voiceschanged", () => {
+        if (!fired) { fired = true; clearTimeout(timer); speakNow(); }
+      }, { once: true });
+    } else {
+      speakNow();
+    }
     return { supported: true };
-  } catch (e) {
-    const err = { supported: false, reason: String(e?.message || "Falha ao iniciar áudio.") };
+  } catch {
+    const err = { supported: false, reason: friendlyMsg };
     onError?.(err);
     return err;
   }

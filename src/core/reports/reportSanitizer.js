@@ -262,6 +262,12 @@ export function formatEva(eva) {
   return `${Number(eva)}/10`;
 }
 
+export function formatEvaWithLabel(eva, language = "pt-BR") {
+  if (eva === null || eva === undefined || eva === "" || Number.isNaN(Number(eva))) return "—";
+  const info = classifyEvaPain(Number(eva), language);
+  return info ? `${info.value}/10 — ${info.level}` : `${Number(eva)}/10`;
+}
+
 // Pontuação de escala: exibe unidade do instrumento (m, s, pontos/máx ou %),
 // nunca "null%", "undefined" ou "NaN".
 const PERCENT_SCALE_IDS = new Set([
@@ -960,7 +966,7 @@ export function buildExecutiveSummaryAndNextSteps({
       summaryItems.push([en ? "Current Status" : "Estado atual", statusParts.join(" · ")]);
     }
   } else if (evaMov !== null && evaMov !== undefined && evaMov !== "") {
-    summaryItems.push([en ? "Baseline Pain" : "Dor inicial (EVA mov.)", formatEva(evaMov)]);
+    summaryItems.push([en ? "Baseline Pain" : "Dor inicial (EVA mov.)", formatEvaWithLabel(evaMov, language)]);
   }
 
   const nextStepsItems = [];
@@ -1221,8 +1227,8 @@ ${patientHtml}
 ${anamneseHtml}
 <div class="report-block">
   <h2>${en ? "Pain Assessment (VAS/NPRS)" : "Avaliação da Dor (EVA)"}</h2>
-  <p><strong>${en ? "Movement Pain" : "EVA Movimento"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaMov)}18;color:${evaColorHex(safePain.evaMov)};font-weight:700">${escapeHtml(formatEva(safePain.evaMov))}</span>
-  &nbsp; <strong>${en ? "Rest Pain" : "EVA Repouso"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaRep)}18;color:${evaColorHex(safePain.evaRep)};font-weight:700">${escapeHtml(formatEva(safePain.evaRep))}</span>${safePain.evaNoturna !== null && safePain.evaNoturna !== undefined && safePain.evaNoturna !== "" ? `&nbsp; <strong>${en ? "Nocturnal Pain" : "EVA Noturna"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaNoturna)}18;color:${evaColorHex(safePain.evaNoturna)};font-weight:700">${escapeHtml(formatEva(safePain.evaNoturna))}</span>` : ""}</p>
+  <p><strong>${en ? "Movement Pain" : "EVA Movimento"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaMov)}18;color:${evaColorHex(safePain.evaMov)};font-weight:700">${escapeHtml(formatEvaWithLabel(safePain.evaMov, language))}</span>
+  &nbsp; <strong>${en ? "Rest Pain" : "EVA Repouso"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaRep)}18;color:${evaColorHex(safePain.evaRep)};font-weight:700">${escapeHtml(formatEvaWithLabel(safePain.evaRep, language))}</span>${safePain.evaNoturna !== null && safePain.evaNoturna !== undefined && safePain.evaNoturna !== "" ? `&nbsp; <strong>${en ? "Nocturnal Pain" : "EVA Noturna"}:</strong> <span class="tag" style="background:${evaColorHex(safePain.evaNoturna)}18;color:${evaColorHex(safePain.evaNoturna)};font-weight:700">${escapeHtml(formatEvaWithLabel(safePain.evaNoturna, language))}</span>` : ""}</p>
   ${painLocations.length ? `<p><strong>${en ? "Location (body map)" : "Localização (mapa de dor)"}:</strong> ${escapeHtml(safeList(painLocations))}</p>` : ""}
   ${(safePain.caraterDor || []).length ? `<p><strong>${en ? "Pain Quality" : "Caráter"}:</strong> ${escapeHtml(safeList(safePain.caraterDor))}</p>` : ""}
   ${(safePain.melhora || []).length ? `<p><strong>${en ? "Relieving Factors" : "Melhora com"}:</strong> ${escapeHtml(safeList(safePain.melhora))}</p>` : ""}
@@ -1281,7 +1287,7 @@ export function buildIntegratedMultispecialtyReportHTML(unifiedRecord, professio
         <div style="font-weight:800;color:#0f6e56;font-size:14px">${escapeHtml(safeText(s.title))}</div>
         <div style="font-size:12px;color:#475569;margin-top:4px">
           <strong>Queixa:</strong> ${escapeHtml(safeText(s.assessment?.queixa))} &nbsp;|&nbsp;
-          <strong>EVA Mov:</strong> ${escapeHtml(formatEva(s.evaMov))} &nbsp;|&nbsp;
+          <strong>EVA Mov:</strong> ${escapeHtml(formatEvaWithLabel(s.evaMov, "pt-BR"))} ·
           <strong>Sessões:</strong> ${s.logs?.length || 0}
         </div>
         ${s.redFlags?.length ? `<div style="font-size:12px;color:#be123c;margin-top:4px"><strong>Red Flags:</strong> ${escapeHtml(s.redFlags.join(", "))}</div>` : ""}

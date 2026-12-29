@@ -21,7 +21,7 @@ export default function PatientSummaryModal({ isOpen, onClose, summary, autoPlay
     if (autoPlay && summary?.spokenScript) {
       if (!isSpeechSynthesisAvailable()) {
         setSpeechState("unsupported");
-        setSpeechError("Voz não disponível neste dispositivo. Utilize o resumo escrito equivalente abaixo.");
+        setSpeechError("Não foi possível tocar o áudio neste aparelho. Leia o resumo abaixo.");
         return;
       }
       const res = speakPatientSummary(summary.spokenScript, {
@@ -29,7 +29,7 @@ export default function PatientSummaryModal({ isOpen, onClose, summary, autoPlay
         onEnd: () => setSpeechState("idle"),
         onError: (err) => {
           setSpeechState(err?.supported === false ? "unsupported" : "idle");
-          setSpeechError(err?.reason || "Não foi possível reproduzir o áudio.");
+          setSpeechError(err?.reason || "Não foi possível tocar o áudio neste aparelho. Leia o resumo abaixo.");
         },
       });
       if (res?.supported) setSpeechState("playing");
@@ -53,7 +53,7 @@ export default function PatientSummaryModal({ isOpen, onClose, summary, autoPlay
       onEnd: () => setSpeechState("idle"),
       onError: (err) => {
         setSpeechState(err?.supported === false ? "unsupported" : "idle");
-        setSpeechError(err?.reason || "Voz indisponível neste dispositivo.");
+        setSpeechError(err?.reason || "Não foi possível tocar o áudio neste aparelho. Leia o resumo abaixo.");
       },
     });
     if (res?.supported) setSpeechState("playing");
@@ -134,7 +134,7 @@ export default function PatientSummaryModal({ isOpen, onClose, summary, autoPlay
             }}
           >
             {speechState === "playing" ? <Pause size={14} /> : <Play size={14} />}
-            {speechState === "playing" ? "Pausar" : (speechState === "paused" ? "Retomar" : "Ouvir resumo")}
+            {speechState === "playing" ? "Pausar" : (speechState === "paused" ? "Retomar" : (speechError ? "Tentar novamente" : "Ouvir resumo"))}
           </button>
           {(speechState === "playing" || speechState === "paused") && (
             <button
