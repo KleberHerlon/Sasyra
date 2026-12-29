@@ -128,11 +128,13 @@ export default function EvidencePanel({ evidence, kb }) {
       });
       const data = await res.json();
       if (Array.isArray(data?.approvedRecords) && data.approvedRecords.length > 0) {
-        saveApprovedRecordsToCuratedCache({
+        const cacheRes = saveApprovedRecordsToCuratedCache({
           queryInfo: data.queryInfo,
           approvedRecords: data.approvedRecords,
           excludedRecords: data.excludedRecords || [],
+          existingBaseRecords: EVIDENCE_RECORDS,
         });
+        data._cacheSaveInfo = cacheRes;
       }
       setLiveResult(data);
     } catch {
@@ -183,7 +185,7 @@ export default function EvidencePanel({ evidence, kb }) {
                 <div key={key} style={{ background:C.surface, border:`1px solid ${C.borderLight}`, borderRadius:8, padding:"8px 10px" }}>
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:6, marginBottom:3 }}>
                     <strong style={{ fontSize:11, color:C.text }}>{pol.name}</strong>
-                    <Badge label={pol.autoUpdateSupported ? "API OK" : "Curadoria Manual"} color={pol.autoUpdateSupported ? C.green : C.amber} />
+                    <Badge label={pol.badgeLabel || (pol.liveApiSupported ? "Ao Vivo (API)" : "Curadoria Manual")} color={pol.liveApiSupported ? C.green : C.amber} />
                   </div>
                   <div style={{ fontSize:10.5, color:C.textSub }}>{pol.criterion}</div>
                   <div style={{ fontSize:10, color:C.textMuted, marginTop:3 }}>{pol.reason}</div>
@@ -200,12 +202,16 @@ export default function EvidencePanel({ evidence, kb }) {
                   {isEnglish ? "Coverage by frequent condition (target: 10–20 strong refs):" : "Cobertura por condição frequente (meta: 10–20 refs fortes):"}
                 </div>
                 <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap:6 }}>
-                  {libStatus.conditionCoverage.map((cc) => (
-                    <div key={cc.key} style={{ background:C.surface, border:`1px solid ${cc.insufficient ? C.amber + "50" : C.green + "50"}`, borderRadius:6, padding:"5px 8px", fontSize:10.5 }}>
-                      <span style={{ fontWeight:700, color:C.text }}>{cc.label}:</span>{" "}
-                      <span style={{ color: cc.insufficient ? C.amber : C.green, fontWeight:700 }}>{cc.count}/{cc.targetMin}</span>
-                    </div>
-                  ))}
+                  {libStatus.conditionCoverage.map((cc) => {
+                    const statusColor = cc.status === "insufficient" ? C.amber : (cc.status === "excess" ? C.blue : C.green);
+                    const statusText = cc.status === "insufficient" ? "Lacuna" : (cc.status === "excess" ? "Excesso" : "Meta");
+                    return (
+                      <div key={cc.key} style={{ background:C.surface, border:`1px solid ${statusColor}50`, borderRadius:6, padding:"5px 8px", fontSize:10.5 }}>
+                        <span style={{ fontWeight:700, color:C.text }}>{cc.label}:</span>{" "}
+                        <span style={{ color: statusColor, fontWeight:700 }}>{cc.count}/10–20 ({statusText})</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -254,12 +260,14 @@ export default function EvidencePanel({ evidence, kb }) {
               {isEnglish
                 ? `Live results: ${liveResult.approvedRecords?.length || 0} approved · ${liveResult.excludedRecords?.length || 0} filtered out`
                 : `Resultado ao vivo: ${liveResult.approvedRecords?.length || 0} aprovadas · ${liveResult.excludedRecords?.length || 0} filtradas fora`}
+              {liveResult._cacheSaveInfo ? ` (+${liveResult._cacheSaveInfo.added} novas no cache; ${liveResult._cacheSaveInfo.skippedExistingInBase} já na curadoria)` : ""}
               {liveResult.edgeCached ? " (cache de borda)" : ""}
             </div>
             {(liveResult.approvedRecords || []).map((st) => (
               <div key={st.id} style={{ padding:"6px 0", borderTop:`1px solid ${C.borderLight}`, fontSize:11.5 }}>
                 <div style={{ fontWeight:700, color:C.text }}>{st.title}</div>
-                <div style={{ fontSize:10.5, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap", marginTop:2 }}>
+                <div style={{ fontSize:10.5, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap", marginTop:2, alignItems:"center" }}>
+                  <Badge label={st.sourceChannel || st.base || "PubMed"} color={C.blue} />
                   <span>{st.studyType}</span>
                   <span>· {st.journal} ({st.year})</span>
                   {st.pmid && <ExtLink href={`https://pubmed.ncbi.nlm.nih.gov/${st.pmid}/`} label={`PMID ${st.pmid}`} />}
@@ -267,6 +275,12 @@ export default function EvidencePanel({ evidence, kb }) {
                 </div>
               </div>
             ))}
+            {Array.isArray(liveResult.excludedRecords) && liveResult.excludedRecords.length > 0 && (
+              <div style={{ marginTop:8, paddingTop:6, borderTop:`1px dashed ${C.borderLight}`, fontSize:10.5, color:C.textMuted }}>
+                <strong>{isEnglish ? "Filtered out:" : "Filtradas fora:"}</strong>{" "}
+                {liveResult.excludedRecords.slice(0, 5).map((ex, idx) => `${ex.source || "Live"} (${ex.reason})`).join(" · ")}
+              </div>
+            )}
           </div>
         )}
       </div>

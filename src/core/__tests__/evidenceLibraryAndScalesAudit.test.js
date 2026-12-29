@@ -21,9 +21,11 @@ import {
 } from "../evidence/evidenceLibrary.js";
 import {
   buildStructuredClinicalQuery,
+  evaluateAndNormalizeLiveRecord,
   executeLiveEvidenceSearch,
   readCuratedEvidenceCache,
   rollbackCuratedCache,
+  saveApprovedRecordsToCuratedCache,
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { sanitizeAiForReport } from "../reports/reportSanitizer.js";
@@ -80,21 +82,64 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(ids.length).toBeGreaterThan(0);
   });
 
-  it("3. Status e governança da biblioteca reportam versão, cobertura das 18 condições (>=10), fontes ao vivo vs manuais e staleness", () => {
+  it("3. Status e governança da biblioteca reportam versão, cobertura honesta (sem cross-tagging), fontes ao vivo vs manuais e staleness", () => {
     const fresh = getEvidenceLibraryStatus({ now: new Date("2026-12-30T00:00:00Z") });
     expect(fresh.version).toBe(EVIDENCE_LIBRARY_VERSION);
-    expect(fresh.curatedBaseCount).toBeGreaterThanOrEqual(200);
+    expect(fresh.curatedBaseCount).toBeGreaterThanOrEqual(170);
     expect(fresh.excludedCount).toBeGreaterThanOrEqual(3);
     expect(fresh.isStale).toBe(false);
-    expect(fresh.sourcePolicies.PEDro.autoUpdateSupported).toBe(false);
-    expect(fresh.sourcePolicies.PubMed.autoUpdateSupported).toBe(true);
-    expect(fresh.sourcePolicies.EuropePMC.autoUpdateSupported).toBe(true);
+    expect(fresh.sourcePolicies.PEDro.liveApiSupported).toBe(false);
+    expect(fresh.sourcePolicies.Cochrane.liveApiSupported).toBe(false);
+    expect(fresh.sourcePolicies.Guideline.liveApiSupported).toBe(false);
+    expect(fresh.sourcePolicies.PubMed.liveApiSupported).toBe(true);
+    expect(fresh.sourcePolicies.EuropePMC.liveApiSupported).toBe(true);
     expect(fresh.conditionCoverage.length).toBe(18);
-    expect(fresh.conditionCoverage.every((c) => c.count >= 10)).toBe(true);
-    expect(fresh.hasInsufficientCoverage).toBe(false);
+    // Condições sem >=10 registros na base limpa devem ser declaradas como lacuna honesta
+    const fibro = fresh.conditionCoverage.find((c) => c.key === "fibromialgia");
+    expect(fibro.insufficient).toBe(true);
+    expect(fresh.hasInsufficientCoverage).toBe(true);
+    // Nenhum registro aprovado pode conter HTML cru
+    expect(EVIDENCE_RECORDS.every((r) => !/<[a-z][\s\S]*>/i.test(`${r.title} ${r.summarySnippet}`))).toBe(true);
 
     const stale = getEvidenceLibraryStatus({ now: new Date("2027-06-01T00:00:00Z") });
     expect(stale.isStale).toBe(true);
+  });
+
+  it("3b. Limpa HTML de abstracts, rejeita RCT antigo (>10 anos) e impede dupla contagem curadoria vs cache dinâmico", () => {
+    const htmlCleaned = evaluateAndNormalizeLiveRecord({
+      source: "EuropePMC",
+      pmid: "88881111",
+      doi: "10.1000/html-clean",
+      title: "<b>Exercise</b> in &amp; COPD",
+      summarySnippet: "<h4>Background</h4><p>Pulmonary rehab &nbsp; works.</p>",
+      year: 2024,
+      pubTypes: ["Systematic Review"],
+    });
+    expect(htmlCleaned.accepted).toBe(true);
+    expect(htmlCleaned.record.title).toBe("Exercise in & COPD");
+    expect(htmlCleaned.record.summarySnippet).toBe("Background Pulmonary rehab works.");
+    expect(htmlCleaned.record.sourceChannel).toBe("EuropePMC");
+
+    const oldRct = evaluateAndNormalizeLiveRecord({
+      source: "PubMed",
+      pmid: "77771111",
+      doi: "10.1000/old-rct-2003",
+      title: "Old psychotherapy RCT from 2003",
+      year: 2003,
+      pubTypes: ["Randomized Controlled Trial"],
+    });
+    expect(oldRct.accepted).toBe(false);
+    expect(oldRct.reason).toBe("outdated_gt_10_years");
+
+    const existingSample = EVIDENCE_RECORDS.find((r) => r.status === "approved" && r.pmid);
+    const cacheRes = saveApprovedRecordsToCuratedCache({
+      queryInfo: { moduleId: existingSample.sasyraModules[0], conditionLabel: "Teste" },
+      approvedRecords: [existingSample, htmlCleaned.record],
+      existingBaseRecords: EVIDENCE_RECORDS,
+    });
+    expect(cacheRes.skippedExistingInBase).toBe(1);
+    expect(cacheRes.added).toBe(1);
+    rollbackCuratedCache();
   });
 
   it("4. Pipeline condicionado + busca ao vivo: emite estágios reais, cresce cache curado e audita", async () => {
