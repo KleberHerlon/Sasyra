@@ -2265,7 +2265,8 @@ export default function Orthopedics({
                 <div className="report-block" style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Physical Exam & Special Tests" : "Exame Físico e Testes Especiais"}</div>
                   {orthoExamRows.length > 0 && (
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: orthoSpecialTests.length > 0 ? 12 : 0 }}>
+                    <div style={{ overflowX: "auto", maxWidth: "100%", marginBottom: orthoSpecialTests.length > 0 ? 12 : 0 }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                       <thead>
                         <tr style={{ background: "#F8FAFC", color: "#475569" }}>
                           <th style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #E2E8F0", width: "32%" }}>{en ? "Parameter" : "Parâmetro"}</th>
@@ -2281,8 +2282,10 @@ export default function Orthopedics({
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   )}
                   {orthoSpecialTests.length > 0 && (
+                    <div style={{ overflowX: "auto", maxWidth: "100%" }}>
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                       <thead>
                         <tr style={{ background: "#F8FAFC", color: "#475569" }}>
@@ -2302,6 +2305,7 @@ export default function Orthopedics({
                         })}
                       </tbody>
                     </table>
+                    </div>
                   )}
                 </div>
               )}
@@ -2328,6 +2332,7 @@ export default function Orthopedics({
               {orthoScalesForReport.length > 0 && (
                 <div className="report-block" style={{ marginBottom: 18 }}>
                   <div style={{ fontWeight: 800, color: "#0F6E56", fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, borderBottom: "1px solid #E2E8F0", paddingBottom: 6 }}>{en ? "Applied Clinical Scales" : "Escalas Clínicas Aplicadas"}</div>
+                  <div style={{ overflowX: "auto", maxWidth: "100%" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                     <thead>
                       <tr style={{ background: "#F8FAFC", color: "#475569" }}>
@@ -2349,6 +2354,7 @@ export default function Orthopedics({
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               )}
 

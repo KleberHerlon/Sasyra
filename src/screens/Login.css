@@ -24,7 +24,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   position: relative;
   z-index: 20;
 }
@@ -32,7 +33,11 @@
 .login-top-controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .login-theme-toggle {
@@ -673,7 +678,17 @@
 
 @media (max-width: 640px) {
   .login-topbar {
-    padding: 14px 16px 6px;
+    padding: 12px 14px 6px;
+    gap: 8px;
+  }
+
+  .login-top-controls {
+    gap: 6px;
+  }
+
+  .login-topbar-btn {
+    padding: 5px 8px;
+    font-size: 11px;
   }
 
   .login-landing-main {

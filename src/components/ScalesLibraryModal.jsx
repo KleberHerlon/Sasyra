@@ -76,12 +76,12 @@ export default function ScalesLibraryModal({ open, onClose, onSelectScale = null
           overflow: "hidden",
         }}
       >
-        <div style={{ padding: "16px 20px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <BookOpen size={18} strokeWidth={1.85} style={{ color: C.green }} />
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 800, color: C.text }}>Biblioteca de Escalas e Questionários</div>
-              <div style={{ fontSize: 11, color: C.textMuted }}>
+        <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0, flex: 1 }}>
+            <BookOpen size={18} strokeWidth={1.85} style={{ color: C.green, flexShrink: 0, marginTop: 2 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: C.text, lineHeight: 1.3 }}>Biblioteca de Escalas e Questionários</div>
+              <div style={{ fontSize: 11, color: C.textMuted, lineHeight: 1.4, wordBreak: "break-word" }}>
                 Reconciliação: {rec.totalPublicCount} únicas · {rec.itemByItem} item a item · {rec.directNumeric} escore direto · {rec.abbreviatedVariants} abreviadas · {rec.validatedCount} validadas / {rec.notValidatedCount} não validadas
               </div>
             </div>
@@ -90,13 +90,13 @@ export default function ScalesLibraryModal({ open, onClose, onSelectScale = null
             type="button"
             onClick={onClose}
             aria-label="Fechar biblioteca de escalas"
-            style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, width: 34, height: 34, cursor: "pointer", color: C.textMuted, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, width: 34, height: 34, flexShrink: 0, cursor: "pointer", color: C.textMuted, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
           >
             <X size={16} />
           </button>
         </div>
 
-        <div style={{ padding: "12px 20px", borderBottom: `1px solid ${C.borderLight}`, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.borderLight}`, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <div style={{ position: "relative", flex: "1 1 240px" }}>
             <Search size={15} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: C.textMuted }} />
             <input
@@ -122,7 +122,7 @@ export default function ScalesLibraryModal({ open, onClose, onSelectScale = null
             value={moduleFilter}
             onChange={(e) => setModuleFilter(e.target.value)}
             aria-label="Filtrar por módulo"
-            style={{ padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontSize: 12 }}
+            style={{ padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontSize: 12, flex: "1 1 130px", maxWidth: "100%" }}
           >
             {modules.map((m) => (
               <option key={m} value={m}>{m}</option>
@@ -132,7 +132,7 @@ export default function ScalesLibraryModal({ open, onClose, onSelectScale = null
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             aria-label="Filtrar por status de validação"
-            style={{ padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontSize: 12 }}
+            style={{ padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontSize: 12, flex: "1 1 130px", maxWidth: "100%" }}
           >
             <option value="Todos">Todos os status</option>
             <option value="validado">Somente validadas</option>
@@ -143,7 +143,7 @@ export default function ScalesLibraryModal({ open, onClose, onSelectScale = null
           </span>
         </div>
 
-        <div style={{ padding: "14px 20px", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))", gap: 10 }}>
+        <div style={{ padding: "14px 16px", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(270px, 100%), 1fr))", gap: 10 }}>
           {filtered.map((item) => {
             const isValid = item.validationStatus === "validado";
             return (

@@ -702,4 +702,21 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     );
     expect(BODYMAP_ACCESSIBLE_REGIONS.every((r) => Boolean(PART_SLUG[r]))).toBe(true);
   });
+
+  it("14. Acabamento cosmético v61: todas as 116 escalas com área/condição específica (sem genérico), mantendo 25/91", () => {
+    const catalog = buildScalesCatalog();
+    expect(catalog.reconciliation.totalPublicCount).toBe(116);
+    expect(catalog.reconciliation.validatedCount).toBe(25);
+    expect(catalog.reconciliation.notValidatedCount).toBe(91);
+
+    const byKey = Object.fromEntries(catalog.items.map((i) => [i.key, i]));
+    expect(byKey["KOOS (Knee injury and Osteoarthritis Outcome Score)"].condition).toMatch(/joelho/i);
+    expect(byKey["Oxford Knee Score"].condition).toMatch(/joelho/i);
+    expect(byKey["AKPS (Anterior Knee Pain Scale)"].condition).toMatch(/joelho/i);
+    expect(byKey["Oxford Shoulder Score"].condition).toMatch(/ombro/i);
+    expect(byKey["Oxford Hip Score"].condition).toMatch(/quadril/i);
+
+    const generics = catalog.items.filter((i) => i.condition === "Avaliação clínica funcional");
+    expect(generics.map((g) => g.key)).toEqual([]);
+  });
 });
