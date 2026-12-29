@@ -23,6 +23,7 @@ import {
   buildStructuredClinicalQuery,
   executeLiveEvidenceSearch,
   readCuratedEvidenceCache,
+  rollbackCuratedCache,
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { sanitizeAiForReport } from "../reports/reportSanitizer.js";
@@ -79,17 +80,18 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(ids.length).toBeGreaterThan(0);
   });
 
-  it("3. Status e governança da biblioteca reportam versão, cobertura de 12 condições, fontes ao vivo vs manuais e staleness", () => {
+  it("3. Status e governança da biblioteca reportam versão, cobertura das 18 condições (>=10), fontes ao vivo vs manuais e staleness", () => {
     const fresh = getEvidenceLibraryStatus({ now: new Date("2026-12-30T00:00:00Z") });
     expect(fresh.version).toBe(EVIDENCE_LIBRARY_VERSION);
-    expect(fresh.approvedCount).toBeGreaterThanOrEqual(14);
+    expect(fresh.curatedBaseCount).toBeGreaterThanOrEqual(200);
     expect(fresh.excludedCount).toBeGreaterThanOrEqual(3);
     expect(fresh.isStale).toBe(false);
     expect(fresh.sourcePolicies.PEDro.autoUpdateSupported).toBe(false);
     expect(fresh.sourcePolicies.PubMed.autoUpdateSupported).toBe(true);
     expect(fresh.sourcePolicies.EuropePMC.autoUpdateSupported).toBe(true);
-    expect(fresh.conditionCoverage.length).toBe(12);
-    expect(fresh.hasInsufficientCoverage).toBe(true);
+    expect(fresh.conditionCoverage.length).toBe(18);
+    expect(fresh.conditionCoverage.every((c) => c.count >= 10)).toBe(true);
+    expect(fresh.hasInsufficientCoverage).toBe(false);
 
     const stale = getEvidenceLibraryStatus({ now: new Date("2027-06-01T00:00:00Z") });
     expect(stale.isStale).toBe(true);
@@ -166,6 +168,7 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
       "building_query",
       "querying_library",
       "filtering_quality",
+      "building_package",
       "generating",
       "validating_citations",
       "done",
@@ -181,6 +184,9 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(res.evidenceAudit.citationValid).toBe(true);
     expect(res.evidenceAudit.validCitedIds).toContain("EV-LIVE-PMID-99887766");
     expect(readCuratedEvidenceCache().some((c) => c.pmid === "99887766")).toBe(true);
+    const rb = rollbackCuratedCache();
+    expect(rb.ok).toBe(true);
+    expect(readCuratedEvidenceCache().some((c) => c.pmid === "99887766")).toBe(false);
   });
 
   it("4b. Query estruturada e busca ao vivo (PubMed + Europe PMC) filtram fracos/retratados/sem ID e rankeiam padrão-ouro", async () => {
@@ -316,7 +322,41 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
 
     expect(capturedPrompt).toContain("NENHUMA evidência aprovada recuperada");
     expect(res.evidenceAudit.retrievedIds).toEqual([]);
+    expect(res.evidenceAudit.insufficientEvidenceSignal).toBe(true);
     expect(res.evidenceAudit.insufficientDeclared).toBe(true);
+    expect(res.evidenceAudit.citationValid).toBe(true);
+  });
+
+  it("6b. Falha de rede na busca ao vivo degrada para cache compatível sem quebrar avaliação nem inventar citação", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      if (String(url).includes("/api/evidence/search")) {
+        throw new Error("Network timeout");
+      }
+      if (String(url).includes("/api/anthropic")) {
+        return makeProxyResponse(
+          "# Resumo do caso\n- DPOC em reabilitação pulmonar.\n\n" +
+          "# Evidência científica\n- Baseado em [EV-CARDIO-001].\n\n" +
+          "# Conduta e plano de tratamento\n- Treino aeróbico e respiratório [EV-CARDIO-001]."
+        );
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    }));
+
+    const res = await analyzeClinicalSnapshot({
+      moduleId: "cardioRespiratoria",
+      specialty: "cardioRespiratoria",
+      patientId: "pat-ev-netfail",
+      patientName: "DPOC Rede Offline",
+      queixa: "DPOC com dispneia aos esforços",
+      summaryText: "Queixa: DPOC e reabilitação pulmonar.",
+      recoveryPollTimeoutMs: 0,
+      strictCitationEnforcement: true,
+    });
+
+    expect(res.fallback).toBeFalsy();
+    expect(res.evidenceAudit.liveSearchAttempted).toBe(true);
+    expect(res.evidenceAudit.liveSearchSucceeded).toBe(false);
+    expect(res.evidenceAudit.cacheRetrievedCount).toBeGreaterThan(0);
     expect(res.evidenceAudit.citationValid).toBe(true);
   });
 

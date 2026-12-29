@@ -93,13 +93,22 @@ const CONDITION_MAPPINGS = [
     meshTerms: ["Parkinson Disease", "Physical Therapy Modalities", "Gait Disorders, Neurologic"],
   },
   {
-    key: "neuro_outros",
-    label: "Esclerose Múltipla / Lesão Medular",
+    key: "esclerose_multipla",
+    label: "Esclerose Múltipla",
     module: "neurologica",
-    patterns: [/esclerose multipla|multiple sclerosis|lesao medular|spinal cord injury|raquimedular/i],
-    englishTerms: '("multiple sclerosis"[MeSH Terms] OR "spinal cord injuries"[MeSH Terms])',
-    europeTerms: '("multiple sclerosis rehabilitation" OR "spinal cord injury physiotherapy")',
-    meshTerms: ["Multiple Sclerosis", "Spinal Cord Injuries", "Rehabilitation"],
+    patterns: [/esclerose multipla|multiple sclerosis/i],
+    englishTerms: '("multiple sclerosis"[MeSH Terms] OR "multiple sclerosis"[Title/Abstract])',
+    europeTerms: '("multiple sclerosis") AND ("rehabilitation" OR "physiotherapy" OR "exercise")',
+    meshTerms: ["Multiple Sclerosis", "Rehabilitation", "Exercise Therapy"],
+  },
+  {
+    key: "lesao_medular",
+    label: "Lesão Medular",
+    module: "neurologica",
+    patterns: [/lesao medular|spinal cord injury|raquimedular|parapleg|tetrapleg/i],
+    englishTerms: '("spinal cord injuries"[MeSH Terms] OR "spinal cord injury"[Title/Abstract])',
+    europeTerms: '("spinal cord injury") AND ("rehabilitation" OR "physiotherapy" OR "locomotor")',
+    meshTerms: ["Spinal Cord Injuries", "Rehabilitation", "Physical Therapy Modalities"],
   },
   {
     key: "dpoc",
@@ -128,10 +137,46 @@ const CONDITION_MAPPINGS = [
     europeTerms: '("heart failure" OR "cardiac rehabilitation")',
     meshTerms: ["Heart Failure", "Cardiac Rehabilitation", "Exercise Therapy"],
   },
+  {
+    key: "incontinencia_urinaria",
+    label: "Incontinência Urinária",
+    module: "uroginecologica",
+    patterns: [/incontinencia urinaria|assoalho pelvico|urinary incontinence|pelvic floor|perda urinaria/i],
+    englishTerms: '("urinary incontinence"[MeSH Terms] OR "pelvic floor"[Title/Abstract])',
+    europeTerms: '("urinary incontinence") AND ("pelvic floor muscle training" OR "physiotherapy")',
+    meshTerms: ["Urinary Incontinence", "Pelvic Floor", "Exercise Therapy"],
+  },
+  {
+    key: "cancer_mama_linfedema",
+    label: "Câncer de Mama / Linfedema",
+    module: "oncologica",
+    patterns: [/cancer de mama|linfedema|breast cancer|lymphedema|mastectom/i],
+    englishTerms: '("breast neoplasms"[MeSH Terms] OR "lymphedema"[MeSH Terms])',
+    europeTerms: '("breast cancer" OR "lymphedema") AND ("physiotherapy" OR "rehabilitation")',
+    meshTerms: ["Breast Neoplasms", "Lymphedema", "Physical Therapy Modalities"],
+  },
+  {
+    key: "fibromialgia",
+    label: "Fibromialgia / Dor Crônica",
+    module: "reumatologica",
+    patterns: [/fibromialgia|dor cronica|fibromyalgia|chronic pain|dor generalizada/i],
+    englishTerms: '("fibromyalgia"[MeSH Terms] OR "chronic pain"[MeSH Terms])',
+    europeTerms: '("fibromyalgia" OR "chronic widespread pain") AND ("exercise" OR "physiotherapy")',
+    meshTerms: ["Fibromyalgia", "Chronic Pain", "Exercise Therapy"],
+  },
+  {
+    key: "neuropatia_diabetica",
+    label: "Neuropatia Diabética",
+    module: "neurologica",
+    patterns: [/neuropatia diabetica|diabetic neuropath|pe diabetico/i],
+    englishTerms: '("diabetic neuropathies"[MeSH Terms] OR "diabetic neuropathy"[Title/Abstract])',
+    europeTerms: '("diabetic neuropathy") AND ("exercise" OR "physiotherapy" OR "balance")',
+    meshTerms: ["Diabetic Neuropathies", "Exercise Therapy", "Postural Balance"],
+  },
 ];
 
 export const TRACKED_FREQUENT_CONDITIONS = Object.freeze(
-  CONDITION_MAPPINGS.filter((c) => c.key !== "neuro_outros").map((c) => ({
+  CONDITION_MAPPINGS.map((c) => ({
     key: c.key,
     label: c.label,
     module: c.module,
@@ -194,10 +239,35 @@ export function buildStructuredClinicalQuery({
   const pubmedQuery = `${englishConditionTerms} AND ${modFilter} AND ${PUBMED_QUALITY_FILTER}`;
   const europePmcQuery = `${europeCondition} AND (physiotherapy OR rehabilitation OR "exercise therapy") AND (PUB_TYPE:"Systematic Review" OR PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Randomized Controlled Trial" OR PUB_TYPE:"Practice Guideline") NOT (PUB_TYPE:"Case Reports" OR PUB_TYPE:"Preprint")`;
 
+  const evaMatch = combined.match(/EVA[^0-9]*([0-9]{1,2})/i);
+  const painIntensity = evaMatch ? `${evaMatch[1]}/10` : null;
+  const irritability = painIntensity && Number(evaMatch[1]) >= 7
+    ? "alta"
+    : /repouso|noturna|agud|irritab/i.test(combined)
+      ? "moderada_alta"
+      : "controlada";
+
   return {
     moduleId,
     conditionKey,
     conditionLabel: matched?.label || (queixa ? queixa.slice(0, 60) : "Condição Geral"),
+    bodyRegion: matched?.label || null,
+    symptomDuration: /cr[oô]nic|meses|anos|chronic/i.test(combined)
+      ? "crônico"
+      : /agud|dias|recente|acute/i.test(combined)
+        ? "agudo"
+        : "não informado",
+    painIntensity,
+    irritability,
+    functionalLimitation: snapshot?.functionalLimitation || (/marcha|avd|elevar|subir|sentar|dispneia/i.test(combined) ? "limitação funcional registrada" : null),
+    patientGoal: snapshot?.goal || null,
+    comorbiditiesAndContraindications: Array.isArray(redFlags) && redFlags.length > 0 ? redFlags.join("; ") : null,
+    candidateIntervention: moduleId === "cardioRespiratoria"
+      ? "reabilitação cardiorrespiratória / exercício supervisionado / TMI"
+      : moduleId === "neurologica"
+        ? "treino orientado à tarefa / equilíbrio / marcha"
+        : "cinesioterapia / exercício terapêutico / terapia manual",
+    desiredOutcome: "dor, função, capacidade funcional e qualidade de vida",
     englishConditionTerms,
     meshTerms,
     pubmedQuery,
@@ -470,6 +540,10 @@ export async function executeLiveEvidenceSearch({
   };
 }
 
+function normalizeTitleKey(title = "") {
+  return norm(title).replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120);
+}
+
 export function readCuratedEvidenceCache() {
   if (!hasStorage()) return [];
   try {
@@ -482,32 +556,120 @@ export function readCuratedEvidenceCache() {
   }
 }
 
-export function saveApprovedRecordsToCuratedCache({ queryInfo, approvedRecords = [], excludedRecords = [] } = {}) {
-  if (!hasStorage()) return { added: 0, total: 0 };
+export function readCuratedCacheMetadata() {
+  if (!hasStorage()) return { updatedAt: null, history: [], excludedLog: [] };
   try {
-    const existing = readCuratedEvidenceCache();
-    const byKey = new Map();
-    for (const item of existing) {
-      const k = item?.pmid ? `pmid:${item.pmid}` : (item?.doi ? `doi:${String(item.doi).toLowerCase()}` : item?.id);
-      if (k) byKey.set(k, item);
-    }
-    let added = 0;
-    for (const rec of approvedRecords) {
-      const k = rec?.pmid ? `pmid:${rec.pmid}` : (rec?.doi ? `doi:${String(rec.doi).toLowerCase()}` : rec?.id);
-      if (!k || byKey.has(k)) continue;
-      byKey.set(k, {
-        ...rec,
-        cachedFromQuery: queryInfo?.conditionLabel || queryInfo?.pubmedQuery || "",
-        cachedAt: new Date().toISOString(),
-      });
-      added++;
-    }
-    const merged = Array.from(byKey.values()).slice(-CURATED_CACHE_MAX_ITEMS);
+    const raw = localStorage.getItem(CURATED_CACHE_KEY);
+    if (!raw) return { updatedAt: null, history: [], excludedLog: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      updatedAt: parsed?.updatedAt || null,
+      libraryVersion: parsed?.libraryVersion || null,
+      history: Array.isArray(parsed?.history) ? parsed.history : [],
+      excludedLog: Array.isArray(parsed?.excludedLog) ? parsed.excludedLog : [],
+    };
+  } catch {
+    return { updatedAt: null, history: [], excludedLog: [] };
+  }
+}
+
+export function rollbackCuratedCache() {
+  if (!hasStorage()) return { ok: false, recordsCount: 0 };
+  try {
+    const raw = localStorage.getItem(CURATED_CACHE_KEY);
+    if (!raw) return { ok: false, recordsCount: 0 };
+    const parsed = JSON.parse(raw);
+    const history = Array.isArray(parsed?.history) ? parsed.history : [];
+    const previous = history.pop();
+    if (!previous) return { ok: false, recordsCount: (parsed?.records || []).length };
     localStorage.setItem(
       CURATED_CACHE_KEY,
       JSON.stringify({
         updatedAt: new Date().toISOString(),
-        lastExcludedCount: excludedRecords.length,
+        libraryVersion: previous.libraryVersion || parsed?.libraryVersion,
+        records: previous.records || [],
+        excludedLog: previous.excludedLog || [],
+        history,
+      })
+    );
+    return { ok: true, recordsCount: (previous.records || []).length };
+  } catch {
+    return { ok: false, recordsCount: 0 };
+  }
+}
+
+export function saveApprovedRecordsToCuratedCache({
+  queryInfo,
+  approvedRecords = [],
+  excludedRecords = [],
+  libraryVersion = "2026.12.29-v3",
+} = {}) {
+  if (!hasStorage()) return { added: 0, total: 0 };
+  try {
+    const rawExisting = localStorage.getItem(CURATED_CACHE_KEY);
+    const parsedExisting = rawExisting ? JSON.parse(rawExisting) : {};
+    const existing = Array.isArray(parsedExisting?.records) ? parsedExisting.records : [];
+    const history = Array.isArray(parsedExisting?.history) ? parsedExisting.history : [];
+
+    const byKey = new Map();
+    const seenTitles = new Set();
+    for (const item of existing) {
+      const k = item?.pmid ? `pmid:${item.pmid}` : (item?.doi ? `doi:${String(item.doi).toLowerCase()}` : item?.id);
+      if (k) byKey.set(k, item);
+      const nt = normalizeTitleKey(item?.title);
+      if (nt) seenTitles.add(nt);
+    }
+
+    let added = 0;
+    for (const rec of approvedRecords) {
+      // Validação de contexto antes de aprovar para reuso no cache
+      if (!rec || rec.status !== "approved" || (!rec.pmid && !rec.doi)) continue;
+      if (queryInfo?.moduleId && Array.isArray(rec.sasyraModules) && !rec.sasyraModules.includes(queryInfo.moduleId)) {
+        continue;
+      }
+      const k = rec.pmid ? `pmid:${rec.pmid}` : `doi:${String(rec.doi).toLowerCase()}`;
+      const nt = normalizeTitleKey(rec.title);
+      if (byKey.has(k) || (nt && seenTitles.has(nt))) continue;
+
+      byKey.set(k, {
+        ...rec,
+        origin: rec.base || "Live",
+        cachedFromQuery: queryInfo?.conditionLabel || queryInfo?.pubmedQuery || "",
+        conditionKey: queryInfo?.conditionKey || rec.conditionKeys?.[0] || null,
+        criteria: "gold_standard_filter (SR/MA/CPG/RCT + DOI/PMID)",
+        libraryVersion,
+        normalizedTitle: nt,
+        cachedAt: new Date().toISOString(),
+      });
+      if (nt) seenTitles.add(nt);
+      added++;
+    }
+
+    const nextSnapshot = {
+      libraryVersion: parsedExisting?.libraryVersion || libraryVersion,
+      records: existing,
+      excludedLog: Array.isArray(parsedExisting?.excludedLog) ? parsedExisting.excludedLog : [],
+    };
+    const nextHistory = added > 0 ? [...history.slice(-4), nextSnapshot] : history;
+    const merged = Array.from(byKey.values()).slice(-CURATED_CACHE_MAX_ITEMS);
+    const prevExcluded = Array.isArray(parsedExisting?.excludedLog) ? parsedExisting.excludedLog : [];
+    const nextExcluded = [
+      ...prevExcluded,
+      ...(excludedRecords || []).slice(0, 20).map((ex) => ({
+        ...ex,
+        query: queryInfo?.conditionLabel || "",
+        at: new Date().toISOString(),
+      })),
+    ].slice(-60);
+
+    localStorage.setItem(
+      CURATED_CACHE_KEY,
+      JSON.stringify({
+        updatedAt: new Date().toISOString(),
+        libraryVersion,
+        lastExcludedCount: nextExcluded.length,
+        excludedLog: nextExcluded,
+        history: nextHistory,
         records: merged,
       })
     );
@@ -518,13 +680,16 @@ export function saveApprovedRecordsToCuratedCache({ queryInfo, approvedRecords =
 }
 
 export function mergeAndDeduplicateEvidence({ liveRecords = [], cachedRecords = [], conditionText = "", conditionKey = null, limit = 6 } = {}) {
-  const seen = new Set();
+  const seenIds = new Set();
+  const seenTitles = new Set();
   const merged = [];
   for (const r of [...(liveRecords || []), ...(cachedRecords || [])]) {
     if (!r) continue;
     const key = r.pmid ? `pmid:${r.pmid}` : (r.doi ? `doi:${String(r.doi).toLowerCase()}` : `id:${r.id}`);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const nt = normalizeTitleKey(r.title);
+    if (seenIds.has(key) || (nt && seenTitles.has(nt))) continue;
+    seenIds.add(key);
+    if (nt) seenTitles.add(nt);
     merged.push(r);
   }
   return rankEvidenceRecords(merged, { conditionText, conditionKey }).slice(0, limit);
