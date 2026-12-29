@@ -7,7 +7,7 @@ import {
   isApprovedEvidence,
   getEvidenceLibraryStatus,
 } from "../core/evidence/evidenceLibrary";
-import { saveApprovedRecordsToCuratedCache } from "../core/evidence/liveEvidenceSearch";
+import { saveApprovedRecordsToCuratedCache, rollbackCuratedCache } from "../core/evidence/liveEvidenceSearch";
 
 const C = {
   bg:"var(--bg)",surface:"var(--surface)",card:"var(--card)",cardAlt:"var(--cardAlt)",
@@ -155,8 +155,8 @@ export default function EvidencePanel({ evidence, kb }) {
             </div>
             <div style={{ fontSize:11.5, color:C.textSub, marginTop:3 }}>
               {isEnglish
-                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} approved (${libStatus.dynamicCacheCount || 0} dynamic cache) / ${libStatus.excludedCount} excluded (PEDro < 8, weak design, or retracted)`
-                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} aprovadas (${libStatus.dynamicCacheCount || 0} cache dinâmico) / ${libStatus.excludedCount} excluídas (PEDro < 8, desenho fraco ou retratada)`}
+                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.curatedBaseCount || libStatus.approvedCount} curated + ${libStatus.dynamicCacheCount || 0} dynamic cache / ${libStatus.excludedCount} excluded`
+                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.curatedBaseCount || libStatus.approvedCount} curadas + ${libStatus.dynamicCacheCount || 0} cache dinâmico / ${libStatus.excludedCount} excluídas`}
             </div>
           </div>
           <button
@@ -209,10 +209,21 @@ export default function EvidencePanel({ evidence, kb }) {
                 </div>
               </div>
             )}
-            <div style={{ fontSize:10.5, color:C.textMuted }}>
-              <strong>{isEnglish ? "Rollback version:" : "Versão de rollback:"}</strong> {libStatus.previousVersion} ·{" "}
-              <strong>{isEnglish ? "Excluded controls:" : "Controles excluídos:"}</strong>{" "}
-              {excludedControls.map((c) => `${c.id} (${c.status})`).join(", ")}
+            <div style={{ fontSize:10.5, color:C.textMuted, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
+              <span>
+                <strong>{isEnglish ? "Rollback version:" : "Versão de rollback:"}</strong> {libStatus.previousVersion} ·{" "}
+                <strong>{isEnglish ? "Excluded controls:" : "Controles excluídos:"}</strong>{" "}
+                {excludedControls.map((c) => `${c.id} (${c.status})`).join(", ")}
+              </span>
+              {libStatus.canRollbackCache && (
+                <button
+                  type="button"
+                  onClick={() => { rollbackCuratedCache(); setLiveResult((prev) => ({ ...(prev || {}), rolledBackAt: Date.now() })); }}
+                  style={{ background:C.amberBg, border:`1px solid ${C.amber}50`, color:C.amber, borderRadius:6, padding:"3px 8px", fontSize:10.5, fontWeight:700, cursor:"pointer", fontFamily:F }}
+                >
+                  {isEnglish ? "Rollback dynamic cache" : "Rollback cache dinâmico"}
+                </button>
+              )}
             </div>
           </div>
         )}

@@ -475,19 +475,39 @@ export async function analyzeClinicalSnapshot({
     basesUsed: Array.from(new Set(mergedApprovedRecords.map((r) => r.base))),
   };
 
-  const evidencePromptBlock = retrieval.approvedRecords.length > 0
+  emitProgress(
+    "building_package",
+    isEnglish ? "Building lean evidence package..." : "Montando pacote enxuto de evidências...",
+    retrieval.basesUsed
+  );
+
+  const formatLeanEvidenceChunk = (r) => {
+    const scoreTag = r.pedroScore != null ? `PEDro ${r.pedroScore}/10` : (r.grade || "Verificada");
+    const inclusion = r.inclusionCriteria || `Padrão-ouro ${r.base} (${r.studyType}) compatível com ${structuredQuery.conditionLabel}`;
+    const effect = r.effectDirection || r.summarySnippet || "Ver achado principal";
+    return [
+      `- [${r.id}] ${r.title} (${r.authors || "Autores indexados"}, ${r.year})`,
+      `  Fonte: ${r.base} | Tipo: ${r.studyType} | ${scoreTag} | DOI:${r.doi || "N/A"} | PMID:${r.pmid || "N/A"} | Link:${r.url || "N/A"}`,
+      `  População: ${r.population || "Compatível"} | Intervenção: ${r.intervention || "Fisioterapêutica"} | Comparador: ${r.comparator || "Controle"}`,
+      `  Desfecho: ${r.outcomes || "Dor/Função"} | Direção do efeito: ${effect}`,
+      `  Limitações: ${r.limitations || "Verificar aplicabilidade individual"} | Inclusão: ${inclusion}`,
+    ].join("\n");
+  };
+
+  const insufficientEvidenceSignal = retrieval.approvedRecords.length === 0;
+  const evidencePromptBlock = !insufficientEvidenceSignal
     ? (isEnglish
-        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE CHUNKS (Library v${retrieval.libraryVersion} — cite ONLY [EV-xxx] IDs from this list; separate Clinical Facts, Clinical Inference, and External Evidence [EV-xxx]; NEVER invent DOIs/PMIDs):\n` +
-          retrieval.approvedRecords.map((r) => `- [${r.id}] ${r.base} (${r.studyType}, ${r.year}) | ${r.title} | DOI:${r.doi || "N/A"} | PMID:${r.pmid || "N/A"} | ${r.pedroScore != null ? `PEDro ${r.pedroScore}/10` : (r.grade || "Verified")} | ${r.summarySnippet}`).join("\n")
-        : `\n\nEVIDÊNCIAS CIENTÍFICAS APROVADAS (Biblioteca v${retrieval.libraryVersion} — cite EXCLUSIVAMENTE os IDs [EV-xxx] desta lista; separe Fatos da Avaliação, Inferência Clínica e Evidência Externa [EV-xxx]; PROIBIDO inventar estudos, DOIs ou PMIDs):\n` +
-          retrieval.approvedRecords.map((r) => `- [${r.id}] ${r.base} (${r.studyType}, ${r.year}) | ${r.title} | DOI:${r.doi || "N/A"} | PMID:${r.pmid || "N/A"} | ${r.pedroScore != null ? `PEDro ${r.pedroScore}/10` : (r.grade || "Verificada")} | ${r.summarySnippet}`).join("\n"))
+        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE PACKAGE (Library v${retrieval.libraryVersion} — cite ONLY [EV-xxx] IDs below; PROHIBITED to cite outside this package, invent DOIs/PMIDs, overstate weak evidence, or promise cure):\n` +
+          retrieval.approvedRecords.map(formatLeanEvidenceChunk).join("\n")
+        : `\n\nPACOTE ENXUTO DE EVIDÊNCIAS APROVADAS (Biblioteca v${retrieval.libraryVersion} — cite EXCLUSIVAMENTE os IDs [EV-xxx] abaixo; PROIBIDO citar estudo fora deste pacote, inventar referência, transformar evidência fraca em certeza ou prometer melhora):\n` +
+          retrieval.approvedRecords.map(formatLeanEvidenceChunk).join("\n"))
     : (isEnglish
-        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE CHUNKS (Library v${retrieval.libraryVersion}): NONE FOUND for this condition. You MUST explicitly state "Insufficient approved evidence in the library for this condition/intervention" in # Scientific evidence, and MUST NOT invent studies, DOIs, PMIDs, or unverified recommendations.`
-        : `\n\nEVIDÊNCIAS CIENTÍFICAS APROVADAS (Biblioteca v${retrieval.libraryVersion}): NENHUMA evidência aprovada recuperada para esta condição. Declare explicitamente "Evidência aprovada insuficiente na biblioteca para esta condição/intervenção." em # Evidência científica e NÃO invente estudos, DOIs, PMIDs nem recomendações não fundamentadas.`);
+        ? `\n\nAPPROVED SCIENTIFIC EVIDENCE PACKAGE (Library v${retrieval.libraryVersion}): INSUFFICIENT APPROVED EVIDENCE for this condition. Declare explicitly "Insufficient approved evidence in the library for this condition/intervention", use conservative clinical reasoning, and DO NOT invent studies, DOIs, or PMIDs.`
+        : `\n\nPACOTE ENXUTO DE EVIDÊNCIAS APROVADAS (Biblioteca v${retrieval.libraryVersion}): NENHUMA evidência aprovada recuperada para esta condição. Declare explicitamente "Evidência aprovada insuficiente na biblioteca para esta condição/intervenção.", use raciocínio clínico conservador e NÃO invente estudos, DOIs ou PMIDs.`);
 
   emitProgress(
     "generating",
-    isEnglish ? "Generating clinical reasoning..." : "Gerando raciocínio clínico...",
+    isEnglish ? "Generating internal clinical reasoning..." : "Gerando sugestão interna...",
     retrieval.basesUsed
   );
 
@@ -606,10 +626,17 @@ export async function analyzeClinicalSnapshot({
       structuredQuery: {
         conditionKey: structuredQuery.conditionKey,
         conditionLabel: structuredQuery.conditionLabel,
+        bodyRegion: structuredQuery.bodyRegion,
+        symptomDuration: structuredQuery.symptomDuration,
+        painIntensity: structuredQuery.painIntensity,
+        irritability: structuredQuery.irritability,
+        candidateIntervention: structuredQuery.candidateIntervention,
+        desiredOutcome: structuredQuery.desiredOutcome,
         meshTerms: structuredQuery.meshTerms,
         pubmedQuery: structuredQuery.pubmedQuery,
         europePmcQuery: structuredQuery.europePmcQuery,
       },
+      insufficientEvidenceSignal,
       liveSearchAttempted: liveRetrieval.liveAttempted,
       liveSearchSucceeded: liveRetrieval.liveSucceeded,
       liveBasesQueried: liveRetrieval.basesQueried,

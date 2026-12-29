@@ -11,14 +11,23 @@
  * - Evidências retratadas, substituídas ou sem fonte verificável ficam fora da recuperação ativa.
  */
 
-import { readCuratedEvidenceCache, TRACKED_FREQUENT_CONDITIONS } from "./liveEvidenceSearch.js";
+import { readCuratedEvidenceCache, readCuratedCacheMetadata, TRACKED_FREQUENT_CONDITIONS } from "./liveEvidenceSearch.js";
+import { CURATED_EXPANDED_RECORDS } from "./curatedEvidenceExpanded.js";
 
-export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v2";
-export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.29-v1";
-export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T09:00:00Z";
+export const EVIDENCE_LIBRARY_VERSION = "2026.12.29-v3";
+export const EVIDENCE_LIBRARY_PREVIOUS_VERSION = "2026.12.29-v2";
+export const EVIDENCE_LIBRARY_UPDATED_AT = "2026-12-29T09:40:00Z";
 export const EVIDENCE_STALE_DAYS = 90;
 
 export const EVIDENCE_LIBRARY_CHANGELOG = Object.freeze([
+  {
+    version: "2026.12.29-v3",
+    date: "2026-12-29",
+    added: 216,
+    removed: 0,
+    changed: 3,
+    notes: "Expansão curada verificada via PubMed E-utilities e Europe PMC cobrindo 18 condições frequentes (meta 10-20), cache dinâmico governado com rollback e pacote enxuto de evidências.",
+  },
   {
     version: "2026.12.29-v2",
     date: "2026-12-29",
@@ -86,7 +95,7 @@ const STRONG_STUDY_TYPES = new Set([
   "Clinical Practice Guideline",
 ]);
 
-export const EVIDENCE_RECORDS = Object.freeze([
+const BASE_EVIDENCE_RECORDS = [
   // ── ORTOPEDIA: OMBRO / MANGUITO ROTADOR ──────────────────────────────────
   {
     id: "EV-ORTHO-001",
@@ -655,7 +664,21 @@ export const EVIDENCE_RECORDS = Object.freeze([
     status: "retracted",
     summarySnippet: "",
   },
-]);
+];
+
+export const EVIDENCE_RECORDS = Object.freeze((() => {
+  const seen = new Set();
+  const out = [];
+  for (const r of [...BASE_EVIDENCE_RECORDS, ...CURATED_EXPANDED_RECORDS]) {
+    const key = r.pmid && !String(r.pmid).startsWith("0000")
+      ? `pmid:${r.pmid}`
+      : (r.doi && !String(r.doi).startsWith("10.0000/") ? `doi:${String(r.doi).toLowerCase()}` : `id:${r.id}`);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+  }
+  return out;
+})());
 
 export function isApprovedEvidence(record) {
   if (!record || typeof record !== "object") return false;
@@ -665,7 +688,7 @@ export function isApprovedEvidence(record) {
     const score = Number(record.pedroScore);
     if (!Number.isFinite(score) || score < 8) return false;
   }
-  if (record.base === "PubMed") {
+  if (record.base === "PubMed" || record.base === "EuropePMC") {
     if (!STRONG_STUDY_TYPES.has(record.studyType)) return false;
   }
   return true;
@@ -807,6 +830,7 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
   const updatedMs = Date.parse(EVIDENCE_LIBRARY_UPDATED_AT);
   const ageDays = Number.isFinite(updatedMs) ? Math.floor((now.getTime() - updatedMs) / 86400000) : 999;
   const dynamicCache = records === EVIDENCE_RECORDS ? readCuratedEvidenceCache() : [];
+  const cacheMeta = records === EVIDENCE_RECORDS ? readCuratedCacheMetadata() : { history: [], excludedLog: [] };
   const combined = [...(records || []), ...dynamicCache];
   const byBase = {};
   let approved = 0;
@@ -851,7 +875,10 @@ export function getEvidenceLibraryStatus({ now = new Date(), records = EVIDENCE_
     isStale: ageDays > EVIDENCE_STALE_DAYS,
     staleThresholdDays: EVIDENCE_STALE_DAYS,
     totalRecords: combined.length,
+    curatedBaseCount: (records || []).filter((r) => isApprovedEvidence(r)).length,
     dynamicCacheCount: dynamicCache.length,
+    dynamicExcludedCount: (cacheMeta.excludedLog || []).length,
+    canRollbackCache: (cacheMeta.history || []).length > 0,
     approvedCount: approved,
     excludedCount: excluded,
     byBase,
