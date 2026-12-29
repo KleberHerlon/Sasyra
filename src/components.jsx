@@ -987,6 +987,15 @@ const PEDIATRIC_LABEL_POS = {
   "Pé E":        { F:[450,1310], B:[970,1310] },
 };
 
+export const BODYMAP_ACCESSIBLE_REGIONS = [
+  "Cabeça", "Cervical", "Torácica", "Lombar", "Sacroilíaca",
+  "Ombro D", "Ombro E", "Cotovelo D", "Cotovelo E", "Punho D", "Punho E", "Mão D", "Mão E",
+  "Peitoral D", "Peitoral E", "Abdômen",
+  "Quadril D", "Quadril E", "Glúteo D", "Glúteo E",
+  "Coxa D", "Coxa E", "Joelho D", "Joelho E", "Perna D", "Perna E",
+  "Tornozelo D", "Tornozelo E", "Pé D", "Pé E",
+];
+
 function initialBodyMapView(value, slugMap = PART_SLUG) {
   const list = Array.isArray(value) ? value : [];
   let backOnly = 0;
@@ -1012,6 +1021,7 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
   }, [value]);
   const kv = view === "front" ? "F" : "B";
   const isMobile = useMediaQuery("(max-width:767px)");
+  const [showAccessibleRegions, setShowAccessibleRegions] = useState(false);
   const isTiny = useMediaQuery("(max-width:400px)");
   const bodyScale = pediatric
     ? (isTiny ? 0.75 : isMobile ? 0.95 : 1.5)
@@ -1211,6 +1221,72 @@ export function BodyMap({ value, onChange, sex, pediatric, colors }) {
           })}
         </div>
       )}
+      <div style={{ marginTop: 8 }}>
+        <button
+          type="button"
+          onClick={() => setShowAccessibleRegions((prev) => !prev)}
+          aria-expanded={showAccessibleRegions}
+          aria-controls="bodymap-accessible-regions"
+          style={{
+            background: "transparent",
+            border: "1px solid var(--borderLight)",
+            borderRadius: 6,
+            padding: "4px 8px",
+            fontSize: 10.5,
+            fontWeight: 600,
+            color: "var(--textSub)",
+            cursor: "pointer",
+          }}
+        >
+          {showAccessibleRegions ? "Ocultar seleção por botão" : "Selecionar por botão (teclado)"}
+        </button>
+        {showAccessibleRegions && (
+          <div
+            id="bodymap-accessible-regions"
+            role="group"
+            aria-label="Regiões do mapa corporal"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 4,
+              marginTop: 6,
+              padding: 8,
+              background: "var(--bg)",
+              borderRadius: 8,
+              border: "1px solid var(--borderLight)",
+            }}
+          >
+            {(pediatric ? PEDIATRIC_PARTS : BODYMAP_ACCESSIBLE_REGIONS).map((regionId) => {
+              const isSelected = safeValue.includes(regionId);
+              return (
+                <button
+                  key={`a11y-region-${regionId}`}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    const next = isSelected
+                      ? safeValue.filter((x) => x !== regionId)
+                      : [...safeValue, regionId];
+                    onChange?.(next);
+                  }}
+                  style={{
+                    padding: "3px 8px",
+                    borderRadius: 999,
+                    fontSize: 10.5,
+                    fontWeight: isSelected ? 700 : 500,
+                    cursor: "pointer",
+                    border: `1px solid ${isSelected ? "var(--green)" : "var(--borderLight)"}`,
+                    background: isSelected ? "var(--greenBg)" : "var(--surface)",
+                    color: isSelected ? "var(--green)" : "var(--textSub)",
+                  }}
+                >
+                  {regionId}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
       <div style={{ fontSize: isTiny ? 9 : 10, color: C_BODY.textMuted, marginTop: isTiny ? 4 : 6, lineHeight:1.4 }}> {pediatric ? "Toque nas áreas para marcar onde a criança sente dor" : "Clique nas áreas do corpo para adicionar/remover"}
       </div>
     </div>

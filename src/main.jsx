@@ -56,6 +56,9 @@ if ('serviceWorker' in navigator) {
   })
 }
 
+import { installChunkRecovery, attemptChunkRecovery } from './utils/chunkRecovery'
+installChunkRecovery()
+
 // PWA — detecta prompt de instalação
 let deferredPrompt = null
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -77,7 +80,10 @@ window.__sasyraInstallPWA = async () => {
 class RootBoundary extends React.Component {
   constructor(props) { super(props); this.state = { hasError: false, error: null } }
   static getDerivedStateFromError(e) { return { hasError: true, error: e } }
-  componentDidCatch(e, info) { console.error('[SASYRA] Root error:', e, info) }
+  componentDidCatch(e, info) {
+    console.error('[SASYRA] Root error:', e, info)
+    attemptChunkRecovery(e)
+  }
   render() {
     if (!this.state.hasError) return this.props.children
     return (

@@ -35,7 +35,8 @@ import {
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel } from "../reports/reportSanitizer.js";
-import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, PART_SLUG, EvaSlider } from "../../components.jsx";
+import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, BODYMAP_ACCESSIBLE_REGIONS, PART_SLUG, EvaSlider } from "../../components.jsx";
+import { isChunkLoadError, attemptChunkRecovery } from "../../utils/chunkRecovery.js";
 import SCALES from "../../scales.js";
 import { buildScalesCatalog } from "../../data/scalesCatalog.js";
 
@@ -630,5 +631,75 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     expect(PART_SLUG["Sacroilíaca"].F).toBeUndefined();
     expect(PART_SLUG["Sacroilíaca"].B).toBe("sacral-overlay");
     expect(formatEvaWithLabel(7, "pt-BR")).toBe("7/10 — Dor intensa");
+  });
+
+  it("13. Limpeza pós-v59: classifica todas as 116 escalas no módulo correto, mantém 25/91 honesto, protege chunk/cache contra tela branca e expõe botões nomeados no BodyMap", () => {
+    const catalog = buildScalesCatalog(SCALES);
+    expect(catalog.reconciliation.totalPublicCount).toBe(116);
+    expect(catalog.reconciliation.validatedCount).toBe(25);
+    expect(catalog.reconciliation.notValidatedCount).toBe(91);
+
+    const byKey = Object.fromEntries(catalog.items.map((item) => [item.key, item.module]));
+    expect(byKey["KOOS (Knee injury and Osteoarthritis Outcome Score)"]).toBe("Ortopedia");
+    expect(byKey["WOMAC (Western Ontario and McMaster Universities Osteoarthritis Index)"]).toBe("Ortopedia");
+    expect(byKey["HOOS (Hip disability and Osteoarthritis Outcome Score)"]).toBe("Ortopedia");
+    expect(byKey["AOS (Ankle Osteoarthritis Scale)"]).toBe("Ortopedia");
+    expect(byKey["Oxford Shoulder Score"]).toBe("Ortopedia");
+    expect(byKey["Oxford Knee Score"]).toBe("Ortopedia");
+    expect(byKey["Oxford Hip Score"]).toBe("Ortopedia");
+    expect(byKey["AKPS (Anterior Knee Pain Scale)"]).toBe("Ortopedia");
+
+    expect(byKey["Oxford Grading System (Assoalho Pélvico)"]).toBe("Uroginecologia");
+    expect(byKey["PFIQ-7 (Pelvic Floor Impact Questionnaire)"]).toBe("Uroginecologia");
+    expect(byKey["OAB-q (Overactive Bladder Questionnaire)"]).toBe("Uroginecologia");
+
+    expect(byKey["BASDAI (Bath Ankylosing Spondylitis Disease Activity Index)"]).toBe("Reumatologia");
+    expect(byKey["BASFI (Bath Ankylosing Spondylitis Functional Index)"]).toBe("Reumatologia");
+    expect(byKey["SLEDAI (Systemic Lupus Erythematosus Disease Activity Index)"]).toBe("Reumatologia");
+
+    expect(byKey["FACT-F (Functional Assessment of Cancer Therapy - Fatigue)"]).toBe("Oncologia");
+    expect(byKey["PALLIA-10"]).toBe("Oncologia");
+    expect(byKey["Distress Thermometer"]).toBe("Oncologia");
+    expect(byKey["Karnofsky Performance Status (KPS)"]).toBe("Oncologia");
+
+    expect(byKey["SCIM (Spinal Cord Independence Measure)"]).toBe("Neurofuncional");
+    expect(byKey["FAC (Functional Ambulation Categories)"]).toBe("Neurofuncional");
+    expect(byKey["DN4 (Douleur Neuropathique 4)"]).toBe("Neurofuncional");
+    expect(byKey["Vignos Scale (Muscular Dystrophy)"]).toBe("Neurofuncional");
+
+    expect(byKey["TUG Pediátrico"]).toBe("Pediatria");
+    expect(byKey["GMFM (Gross Motor Function Measure)"]).toBe("Pediatria");
+    expect(byKey["MACS (Manual Ability Classification System)"]).toBe("Pediatria");
+    expect(byKey["MABC-2 (Motor Assessment Battery for Children)"]).toBe("Pediatria");
+    expect(byKey["DENVER II"]).toBe("Pediatria");
+
+    expect(byKey["MNA (Mini Nutritional Assessment)"]).toBe("Geriatria");
+    expect(byKey["Clinical Frailty Scale (CFS)"]).toBe("Geriatria");
+    expect(byKey["POSAS (Patient and Observer Scar Assessment Scale)"]).toBe("Dermatofuncional");
+    expect(byKey["6 Minute Walk Test (6MWT)"]).toBe("Cardiorrespiratória");
+
+    // Proteção contra tela branca por chunk velho pós-deploy
+    expect(isChunkLoadError(new Error("Failed to fetch dynamically imported module: /assets/index-old.js"))).toBe(true);
+    expect(isChunkLoadError(new Error("ChunkLoadError: Loading chunk 42 failed"))).toBe(true);
+    expect(isChunkLoadError(new Error("Erro comum de validação"))).toBe(false);
+
+    const mem = new Map();
+    const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+    let reloads = 0;
+    expect(attemptChunkRecovery(new Error("Failed to fetch dynamically imported module"), {
+      storage, cachesApi: null, reloadFn: () => { reloads += 1; }, now: 100_000,
+    })).toBe(true);
+    expect(reloads).toBe(1);
+    // Anti-loop dentro da janela de 30s
+    expect(attemptChunkRecovery(new Error("Failed to fetch dynamically imported module"), {
+      storage, cachesApi: null, reloadFn: () => { reloads += 1; }, now: 110_000,
+    })).toBe(false);
+    expect(reloads).toBe(1);
+
+    // Cobertura de botões nomeados/teclado no BodyMap mantendo lateralidade
+    expect(BODYMAP_ACCESSIBLE_REGIONS).toEqual(
+      expect.arrayContaining(["Lombar", "Perna D", "Joelho D", "Ombro D", "Ombro E", "Quadril D", "Quadril E"])
+    );
+    expect(BODYMAP_ACCESSIBLE_REGIONS.every((r) => Boolean(PART_SLUG[r]))).toBe(true);
   });
 });
