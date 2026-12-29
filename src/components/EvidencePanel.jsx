@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useMediaQuery } from "../components";
 import { SCIENTIFIC_PORTALS } from "../core/ai/promptRegistry";
+import {
+  EVIDENCE_RECORDS,
+  isApprovedEvidence,
+  getEvidenceLibraryStatus,
+} from "../core/evidence/evidenceLibrary";
 
 const C = {
   bg:"var(--bg)",surface:"var(--surface)",card:"var(--card)",cardAlt:"var(--cardAlt)",
@@ -91,11 +96,125 @@ export default function EvidencePanel({ evidence, kb }) {
   const isMobile = useMediaQuery("(max-width:767px)");
   const [expanded, setExpanded] = useState("");
   const [activeTab, setActiveTab] = useState({});
+  const [moduleFilter, setModuleFilter] = useState("all");
+  const [showAdminStatus, setShowAdminStatus] = useState(false);
+
+  const libStatus = useMemo(() => getEvidenceLibraryStatus(), []);
+  const approvedStudies = useMemo(() => {
+    return EVIDENCE_RECORDS.filter((r) => {
+      if (!isApprovedEvidence(r)) return false;
+      if (moduleFilter === "all") return true;
+      return Array.isArray(r.sasyraModules) && r.sasyraModules.includes(moduleFilter);
+    });
+  }, [moduleFilter]);
+  const excludedControls = useMemo(() => EVIDENCE_RECORDS.filter((r) => !isApprovedEvidence(r)), []);
 
   const toggle = (key) => setExpanded(p => p === key ? "" : key);
 
   return (
     <div style={{ maxWidth:800, margin:"0 auto" }}>
+      {/* Status & Governança da Biblioteca Científica (Admin / Auditoria) */}
+      <div style={{ marginBottom:14, padding:"14px 16px", background:C.card, border:`1px solid ${libStatus.isStale ? C.amber : C.green}40`, borderRadius:12 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <div>
+            <div style={{ fontSize:11, fontWeight:800, color:libStatus.isStale ? C.amber : C.green, textTransform:"uppercase", letterSpacing:"0.08em" }}>
+              {isEnglish ? `Versioned Evidence Library · v${libStatus.version}` : `Biblioteca Científica Versionada · v${libStatus.version}`}
+            </div>
+            <div style={{ fontSize:11.5, color:C.textSub, marginTop:3 }}>
+              {isEnglish
+                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} approved / ${libStatus.excludedCount} excluded (PEDro <= 8, weak design, or retracted)`
+                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} aprovadas / ${libStatus.excludedCount} excluídas (PEDro ≤ 8, desenho fraco ou retratada)`}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAdminStatus((s) => !s)}
+            style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"6px 12px", fontSize:11, fontWeight:700, color:C.text, cursor:"pointer", fontFamily:F }}
+          >
+            {showAdminStatus ? (isEnglish ? "Hide governance" : "Ocultar governança") : (isEnglish ? "Library status & criteria" : "Status e critérios")}
+          </button>
+        </div>
+
+        {libStatus.isStale && (
+          <div style={{ marginTop:8, padding:"6px 10px", borderRadius:8, background:C.amberBg, color:C.amber, fontSize:11, fontWeight:700 }}>
+            {isEnglish
+              ? `Staleness alert: ${libStatus.ageDays} days since last verification (limit ${libStatus.staleThresholdDays}d). Run scripts/updateEvidenceLibrary.mjs.`
+              : `Alerta de desatualização: ${libStatus.ageDays} dias desde a última verificação (limite ${libStatus.staleThresholdDays}d). Execute scripts/updateEvidenceLibrary.mjs.`}
+          </div>
+        )}
+
+        {showAdminStatus && (
+          <div style={{ marginTop:12, paddingTop:12, borderTop:`1px solid ${C.borderLight}`, fontSize:11.5, color:C.textSub, lineHeight:1.6 }}>
+            <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap:8, marginBottom:10 }}>
+              {Object.entries(libStatus.sourcePolicies || {}).map(([key, pol]) => (
+                <div key={key} style={{ background:C.surface, border:`1px solid ${C.borderLight}`, borderRadius:8, padding:"8px 10px" }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:6, marginBottom:3 }}>
+                    <strong style={{ fontSize:11, color:C.text }}>{pol.name}</strong>
+                    <Badge label={pol.autoUpdateSupported ? "API OK" : "Curadoria Manual"} color={pol.autoUpdateSupported ? C.green : C.amber} />
+                  </div>
+                  <div style={{ fontSize:10.5, color:C.textSub }}>{pol.criterion}</div>
+                  <div style={{ fontSize:10, color:C.textMuted, marginTop:3 }}>{pol.reason}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize:10.5, color:C.textMuted }}>
+              <strong>{isEnglish ? "Rollback version:" : "Versão de rollback:"}</strong> {libStatus.previousVersion} ·{" "}
+              <strong>{isEnglish ? "Excluded controls:" : "Controles excluídos:"}</strong>{" "}
+              {excludedControls.map((c) => `${c.id} (${c.status})`).join(", ")}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Estudos Aprovados e Verificados (DOI/PMID) */}
+      <div style={{ marginBottom:14, padding:"14px 16px", background:C.card, border:`1px solid ${C.border}`, borderRadius:12 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
+          <div style={{ fontSize:11, fontWeight:800, color:C.text, textTransform:"uppercase", letterSpacing:"0.08em" }}>
+            {isEnglish ? `Approved Evidence Library (${approvedStudies.length})` : `Estudos Aprovados na Biblioteca (${approvedStudies.length})`}
+          </div>
+          <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
+            {[
+              { id: "all", label: isEnglish ? "All" : "Todos" },
+              { id: "ortopedica", label: "Ortopedia" },
+              { id: "neurologica", label: "Neurofuncional" },
+              { id: "cardioRespiratoria", label: "Cardio" },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setModuleFilter(m.id)}
+                style={{
+                  background: moduleFilter === m.id ? `${C.green}18` : C.surface,
+                  border: `1px solid ${moduleFilter === m.id ? C.green : C.border}`,
+                  color: moduleFilter === m.id ? C.green : C.textMuted,
+                  borderRadius: 99, padding: "4px 10px", fontSize: 10.5, fontWeight: 700, cursor: "pointer", fontFamily: F,
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {approvedStudies.map((st) => (
+          <div key={st.id} style={{ background:C.surface, border:`1px solid ${C.borderLight}`, borderRadius:8, padding:"10px 12px", marginBottom:8 }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8, flexWrap:"wrap", marginBottom:4 }}>
+              <div style={{ fontSize:12, fontWeight:700, color:C.text, flex:1 }}>{st.title}</div>
+              <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
+                <Badge label={st.id} color={C.blue} />
+                <Badge label={st.pedroScore != null ? `PEDro ${st.pedroScore}/10` : (st.grade || st.base)} color={C.green} />
+              </div>
+            </div>
+            <div style={{ fontSize:11, color:C.textSub, lineHeight:1.5, marginBottom:5 }}>{st.summarySnippet}</div>
+            <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center", fontSize:10, color:C.textMuted }}>
+              <span>{st.journal} ({st.year})</span>
+              <span>· {st.studyType}</span>
+              {st.pmid && <ExtLink href={`https://pubmed.ncbi.nlm.nih.gov/${st.pmid}/`} label={`PMID ${st.pmid}`} />}
+              {st.doi && <ExtLink href={`https://doi.org/${st.doi}`} label={`DOI ${st.doi}`} />}
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div style={{ marginBottom:14, padding:"14px 16px", background:C.blueBg, border:`1px solid ${C.blue}40`, borderRadius:12, fontSize:12, color:C.textSub, lineHeight:1.65 }}>
         <div style={{ fontWeight:800, fontSize:11, color:C.blue, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>
           {isEnglish

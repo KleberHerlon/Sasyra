@@ -330,6 +330,7 @@ export default function Orthopedics({
   const [obs, setObs] = useState("");
   const [aiLoad, setAiLoad] = useState(false);
   const [aiRecovering, setAiRecovering] = useState(false);
+  const [aiProgress, setAiProgress] = useState(null);
   const [aiRes, setAiRes] = useState("");
   const [aiError, setAiError] = useState(null);
   const [aiFallback, setAiFallback] = useState(false);
@@ -541,7 +542,7 @@ export default function Orthopedics({
     setGonio([{ id: 1, joint: "", movement: "", value: "" }]);
     setTests({}); setObs(""); setRegiao("Centro-Oeste");
     setDiagnosticoCinesio(""); setAiRes(""); setImpressaoClinica("");
-    setAiError(null); setAiFallback(false); setAiLoad(false); setAiRecovering(false);
+    setAiError(null); setAiFallback(false); setAiLoad(false); setAiRecovering(false); setAiProgress(null);
     setAssessmentScales([]); setSelectedCif([]);
     setDf({ data: todayBR(), eva: "", procedimentos: [], resposta: "", evolucao: "", metas: "", escalas: "", escalaData: null, sessionScales: [], pa: "", adms: [], mrcs: [] });
     setSavedAssessmentFp(calcAssessmentFp({}));
@@ -968,6 +969,7 @@ export default function Orthopedics({
           return { allowed: true };
         },
         onRecovering: (v) => setAiRecovering(v),
+        onProgress: (info) => setAiProgress(info),
       });
       const text = result && typeof result.text === "string" ? result.text : "";
       setAiRes(text);
@@ -1006,6 +1008,7 @@ export default function Orthopedics({
     } finally {
       setAiLoad(false);
       setAiRecovering(false);
+      setAiProgress(null);
     }
   };
 
@@ -1741,7 +1744,7 @@ export default function Orthopedics({
               gonio={gonio} addG={addG} updG={updG} remG={remG}
               tests={tests} setTests={setTests}
               obs={obs} setObs={setObs}
-              aiLoad={aiLoad} aiRecovering={aiRecovering} runAI={runAI} aiRes={aiRes} aiError={aiError} aiFallback={aiFallback}
+              aiLoad={aiLoad} aiRecovering={aiRecovering} aiProgress={aiProgress} runAI={runAI} aiRes={aiRes} aiError={aiError} aiFallback={aiFallback}
               kb={kb} kbList={kbList} queixaKeys={queixaKeys}
               evidence={evidence} cifSuggestions={cifSuggestions} autoCIF={autoCIF} imc={imc}
               selectedCif={selectedCif} toggleCif={toggleCif}

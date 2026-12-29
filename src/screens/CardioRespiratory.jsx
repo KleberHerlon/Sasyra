@@ -1061,6 +1061,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
               )}
             </CollapsibleSection>
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI} fallback={enhancer.aiFallback}
+              recovering={enhancer.aiRecovering} progressStage={enhancer.aiProgress}
               summaryText={cardioSummary}
               patientName={student?.nome || ""} moduleLabel="Fisioterapia Cardiorrespiratória"
               colors={cardioColors} />
@@ -1112,6 +1113,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
             />
             <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} onDirtyChange={setLogDirty} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ scales: savedScales }} />
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI} fallback={enhancer.aiFallback}
+              recovering={enhancer.aiRecovering} progressStage={enhancer.aiProgress}
               summaryText={cardioSummary}
               colors={cardioColors} />
             <StickySaveBar

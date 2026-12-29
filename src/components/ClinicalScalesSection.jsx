@@ -2,6 +2,7 @@ import { useState, useRef, useImperativeHandle, forwardRef } from "react";
 import { Ruler, Plus, X, Check, TrendingDown, TrendingUp } from "lucide-react";
 import ScaleModal from "../ScaleModal";
 import ScalePickerDropdown, { resolveScale } from "./ScalePickerDropdown";
+import ScalesLibraryModal from "./ScalesLibraryModal";
 import { formatScaleScore, resolveScaleInterpretation } from "../core/reports/reportSanitizer";
 
 const F = "'Inter','Segoe UI',system-ui,-apple-system,sans-serif";
@@ -45,6 +46,7 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
   ref
 ) {
   const [open, setOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [modal, setModal] = useState({ open: false, scale: null, key: null });
   const rootRef = useRef(null);
 
@@ -247,8 +249,27 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
           )}
 
           <div>
-            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted, marginBottom: 6 }}>
-              + Adicionar outra escala
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, gap: 8, flexWrap: "wrap" }}>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: C.textMuted }}>
+                + Adicionar outra escala
+              </div>
+              <button
+                type="button"
+                onClick={() => setLibraryOpen(true)}
+                style={{
+                  background: "transparent",
+                  color: C.blue,
+                  border: `1px solid ${C.blue}45`,
+                  borderRadius: 6,
+                  padding: "4px 10px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  fontFamily: F,
+                }}
+              >
+                Biblioteca de Escalas (116)
+              </button>
             </div>
             <ScalePickerDropdown
               value=""
@@ -262,6 +283,16 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
           </div>
         </div>
       )}
+
+      <ScalesLibraryModal
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        onSelectScale={(name) => {
+          setLibraryOpen(false);
+          const s = resolveScale(name);
+          if (s) setModal({ open: true, scale: s, key: name });
+        }}
+      />
 
       <ScaleModal
         scale={modal.scale}
