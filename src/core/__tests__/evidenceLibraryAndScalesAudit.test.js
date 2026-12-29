@@ -19,6 +19,11 @@ import {
   validateCitationsInAnalysis,
   getEvidenceLibraryStatus,
 } from "../evidence/evidenceLibrary.js";
+import {
+  buildStructuredClinicalQuery,
+  executeLiveEvidenceSearch,
+  readCuratedEvidenceCache,
+} from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
 import { sanitizeAiForReport } from "../reports/reportSanitizer.js";
 import SCALES from "../../scales.js";
@@ -43,15 +48,17 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     vi.restoreAllMocks();
   });
 
-  it("1. Critério PEDro > 8: exclui escore 8 e inclui escores 9 e 10", () => {
-    const pedro8 = EVIDENCE_RECORDS.find((r) => r.id === "EV-EXCL-PEDRO8");
+  it("1. Critério PEDro >= 8: exclui escore < 8 e inclui escores >= 8", () => {
+    const pedro7 = EVIDENCE_RECORDS.find((r) => r.id === "EV-EXCL-PEDRO7");
+    const pedro8Approved = { ...EVIDENCE_RECORDS.find((r) => r.id === "EV-ORTHO-002"), id: "EV-PEDRO-8-OK", pedroScore: 8 };
     const pedro9 = EVIDENCE_RECORDS.find((r) => r.id === "EV-ORTHO-002");
-    expect(pedro8).toBeDefined();
-    expect(pedro8.pedroScore).toBe(8);
-    expect(isApprovedEvidence(pedro8)).toBe(false);
+    expect(pedro7).toBeDefined();
+    expect(pedro7.pedroScore).toBe(7);
+    expect(isApprovedEvidence(pedro7)).toBe(false);
 
+    expect(isApprovedEvidence(pedro8Approved)).toBe(true);
     expect(pedro9).toBeDefined();
-    expect(pedro9.pedroScore).toBeGreaterThanOrEqual(9);
+    expect(pedro9.pedroScore).toBeGreaterThanOrEqual(8);
     expect(isApprovedEvidence(pedro9)).toBe(true);
   });
 
@@ -66,39 +73,70 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
       conditionText: "ombro manguito rotador exercício fisioterapia",
     });
     const ids = searchRes.approvedRecords.map((r) => r.id);
-    expect(ids).not.toContain("EV-EXCL-PEDRO8");
+    expect(ids).not.toContain("EV-EXCL-PEDRO7");
     expect(ids).not.toContain("EV-EXCL-PUBMED-WEAK");
     expect(ids).not.toContain("EV-RETR-001");
     expect(ids.length).toBeGreaterThan(0);
   });
 
-  it("3. Status e governança da biblioteca reportam versão, contagens, políticas e staleness", () => {
+  it("3. Status e governança da biblioteca reportam versão, cobertura de 12 condições, fontes ao vivo vs manuais e staleness", () => {
     const fresh = getEvidenceLibraryStatus({ now: new Date("2026-12-30T00:00:00Z") });
     expect(fresh.version).toBe(EVIDENCE_LIBRARY_VERSION);
-    expect(fresh.approvedCount).toBeGreaterThanOrEqual(10);
+    expect(fresh.approvedCount).toBeGreaterThanOrEqual(14);
     expect(fresh.excludedCount).toBeGreaterThanOrEqual(3);
     expect(fresh.isStale).toBe(false);
     expect(fresh.sourcePolicies.PEDro.autoUpdateSupported).toBe(false);
     expect(fresh.sourcePolicies.PubMed.autoUpdateSupported).toBe(true);
+    expect(fresh.sourcePolicies.EuropePMC.autoUpdateSupported).toBe(true);
+    expect(fresh.conditionCoverage.length).toBe(12);
+    expect(fresh.hasInsufficientCoverage).toBe(true);
 
     const stale = getEvidenceLibraryStatus({ now: new Date("2027-06-01T00:00:00Z") });
     expect(stale.isStale).toBe(true);
   });
 
-  it("4. Pipeline condicionado: recupera [EV-xxx], emite estágios reais de loading, audita e consome 1 crédito", async () => {
+  it("4. Pipeline condicionado + busca ao vivo: emite estágios reais, cresce cache curado e audita", async () => {
     let capturedPrompt = "";
     vi.stubGlobal("fetch", vi.fn(async (url, opts) => {
+      if (String(url).includes("/api/evidence/search")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            basesQueried: ["PubMed (NCBI E-utilities)", "Europe PMC"],
+            approvedRecords: [
+              {
+                id: "EV-LIVE-PMID-99887766",
+                base: "PubMed",
+                title: "Heavy slow resistance vs eccentric training in patellar tendinopathy: systematic review",
+                authors: "Beyer R et al.",
+                year: 2024,
+                journal: "Br J Sports Med",
+                doi: "10.1136/bjsports-2024-patellar",
+                pmid: "99887766",
+                studyType: "Systematic Review",
+                sasyraModules: ["ortopedica"],
+                conditionKeys: ["tendinopatia"],
+                status: "approved",
+                summarySnippet: "Carga progressiva (HSR e excêntrica) reduz dor e melhora VISA-P na tendinopatia patelar.",
+              },
+            ],
+            excludedRecords: [{ title: "Case report", reason: "excluded_design_or_retracted_or_animal" }],
+            errors: [],
+          }),
+        };
+      }
       if (String(url).includes("/api/anthropic")) {
         const body = JSON.parse(opts.body);
         capturedPrompt = body.messages?.[0]?.content || JSON.stringify(body);
         return makeProxyResponse(
-          "# Resumo do caso\n- Dor no ombro direito (manguito rotador).\n\n" +
-          "# Achados principais\n- EVA 7/10, Neer positivo.\n\n" +
+          "# Resumo do caso\n- Tendinopatia patelar direita.\n\n" +
+          "# Achados principais\n- Dor à carga EVA 7/10.\n\n" +
           "# Alertas de segurança\n- Sem red flags.\n\n" +
-          "# Evidência científica\n- Baseado em [EV-ORTHO-001] e [EV-ORTHO-002].\n\n" +
-          "# Conduta e plano de tratamento\n- Fase 1: Exercício terapêutico progressivo [EV-ORTHO-001].\n\n" +
+          "# Evidência científica\n- Baseado em [EV-LIVE-PMID-99887766] e [EV-ORTHO-009].\n\n" +
+          "# Conduta e plano de tratamento\n- Fase 1: Programa de carga progressiva HSR [EV-LIVE-PMID-99887766].\n\n" +
           "# Prognóstico e pontos de atenção\n- Favorável.\n\n" +
-          "# Próximos passos\n- Reavaliar em 4 semanas."
+          "# Próximos passos\n- Reavaliar VISA-P em 4 semanas."
         );
       }
       return { ok: false, status: 500, json: async () => ({}) };
@@ -111,8 +149,8 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
       specialty: "ortopedica",
       patientId: "pat-ev-1",
       patientName: "Ana Teste",
-      queixa: "Dor no ombro direito ao elevar o braço, suspeita de síndrome do manguito rotador",
-      summaryText: "Queixa: dor no ombro direito e manguito rotador. EVA 7/10.",
+      queixa: "Tendinopatia patelar em joelho direito ao saltar",
+      summaryText: "Queixa: tendinopatia patelar joelho direito. EVA 7/10.",
       recoveryPollTimeoutMs: 0,
       strictCitationEnforcement: true,
       onProgress: (info) => stages.push(info.stage),
@@ -125,18 +163,95 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
 
     expect(stages).toEqual([
       "reading_assessment",
+      "building_query",
       "querying_library",
       "filtering_quality",
       "generating",
       "validating_citations",
       "done",
     ]);
-    expect(capturedPrompt).toContain("[EV-ORTHO-001]");
+    expect(capturedPrompt).toContain("[EV-LIVE-PMID-99887766]");
     expect(res.fallback).toBeFalsy();
     expect(committed).toBe(1);
     expect(res.evidenceAudit.libraryVersion).toBe(EVIDENCE_LIBRARY_VERSION);
+    expect(res.evidenceAudit.liveSearchAttempted).toBe(true);
+    expect(res.evidenceAudit.liveSearchSucceeded).toBe(true);
+    expect(res.evidenceAudit.liveRetrievedCount).toBe(1);
+    expect(res.evidenceAudit.structuredQuery.conditionKey).toBe("tendinopatia");
     expect(res.evidenceAudit.citationValid).toBe(true);
-    expect(res.evidenceAudit.validCitedIds).toContain("EV-ORTHO-001");
+    expect(res.evidenceAudit.validCitedIds).toContain("EV-LIVE-PMID-99887766");
+    expect(readCuratedEvidenceCache().some((c) => c.pmid === "99887766")).toBe(true);
+  });
+
+  it("4b. Query estruturada e busca ao vivo (PubMed + Europe PMC) filtram fracos/retratados/sem ID e rankeiam padrão-ouro", async () => {
+    const qDpoc = buildStructuredClinicalQuery({ moduleId: "cardioRespiratoria", queixa: "DPOC com dispneia aos esforços" });
+    expect(qDpoc.conditionKey).toBe("dpoc");
+    expect(qDpoc.pubmedQuery).toContain("pulmonary disease, chronic obstructive");
+
+    const qAvc = buildStructuredClinicalQuery({ moduleId: "neurologica", queixa: "AVC isquêmico com hemiparesia" });
+    expect(qAvc.conditionKey).toBe("avc");
+    expect(qAvc.pubmedQuery).toContain("stroke");
+
+    const mockFetch = vi.fn(async (url) => {
+      if (String(url).includes("esearch.fcgi")) {
+        return { ok: true, json: async () => ({ esearchresult: { idlist: ["11111", "22222", "33333"] } }) };
+      }
+      if (String(url).includes("esummary.fcgi")) {
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              "11111": {
+                title: "Pulmonary rehabilitation in COPD: updated guideline",
+                fulljournalname: "European Respiratory Journal",
+                pubdate: "2024",
+                pubtype: ["Practice Guideline"],
+                articleids: [{ idtype: "doi", value: "10.1183/copd-2024" }],
+              },
+              "22222": {
+                title: "Case report of COPD breathing",
+                fulljournalname: "Case Reports",
+                pubdate: "2024",
+                pubtype: ["Case Reports"],
+                articleids: [{ idtype: "doi", value: "10.1000/case-copd" }],
+              },
+              "33333": {
+                title: "Retracted COPD trial",
+                fulljournalname: "Journal",
+                pubdate: "2023",
+                pubtype: ["Randomized Controlled Trial", "Retracted Publication"],
+                articleids: [{ idtype: "doi", value: "10.1000/retr-copd" }],
+              },
+            },
+          }),
+        };
+      }
+      if (String(url).includes("europepmc")) {
+        return {
+          ok: true,
+          json: async () => ({
+            resultList: {
+              result: [
+                { pmid: "44444", doi: "10.1000/epmc-preprint", title: "COPD preprint", pubType: "Preprint", pubYear: "2025" },
+                { pmid: null, doi: null, title: "Study without verifiable ID", pubType: "Systematic Review", pubYear: "2024" },
+                { pmid: "55555", doi: "10.1002/cochrane-copd", title: "Inspiratory muscle training in COPD", journalTitle: "Cochrane Database of Systematic Reviews", pubType: "Systematic Review", pubYear: "2023", isOpenAccess: "Y" },
+              ],
+            },
+          }),
+        };
+      }
+      return { ok: false, status: 404 };
+    });
+
+    const liveRes = await executeLiveEvidenceSearch({
+      moduleId: "cardioRespiratoria",
+      queixa: "DPOC com dispneia",
+      fetchFn: mockFetch,
+    });
+    expect(liveRes.approvedRecords.length).toBe(2);
+    expect(liveRes.approvedRecords[0].studyType).toBe("Clinical Practice Guideline");
+    expect(liveRes.approvedRecords[1].studyType).toBe("Cochrane Systematic Review");
+    expect(liveRes.excludedRecords.length).toBe(4);
   });
 
   it("5. Citação inventada ([EV-FAKE-999] ou DOI fabricado) é bloqueada sem consumir crédito", async () => {

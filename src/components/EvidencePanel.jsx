@@ -7,6 +7,7 @@ import {
   isApprovedEvidence,
   getEvidenceLibraryStatus,
 } from "../core/evidence/evidenceLibrary";
+import { saveApprovedRecordsToCuratedCache } from "../core/evidence/liveEvidenceSearch";
 
 const C = {
   bg:"var(--bg)",surface:"var(--surface)",card:"var(--card)",cardAlt:"var(--cardAlt)",
@@ -98,8 +99,11 @@ export default function EvidencePanel({ evidence, kb }) {
   const [activeTab, setActiveTab] = useState({});
   const [moduleFilter, setModuleFilter] = useState("all");
   const [showAdminStatus, setShowAdminStatus] = useState(false);
+  const [liveQuery, setLiveQuery] = useState("");
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveResult, setLiveResult] = useState(null);
 
-  const libStatus = useMemo(() => getEvidenceLibraryStatus(), []);
+  const libStatus = useMemo(() => getEvidenceLibraryStatus(), [liveResult]);
   const approvedStudies = useMemo(() => {
     return EVIDENCE_RECORDS.filter((r) => {
       if (!isApprovedEvidence(r)) return false;
@@ -108,6 +112,35 @@ export default function EvidencePanel({ evidence, kb }) {
     });
   }, [moduleFilter]);
   const excludedControls = useMemo(() => EVIDENCE_RECORDS.filter((r) => !isApprovedEvidence(r)), []);
+
+  const runLiveSearch = async () => {
+    const q = liveQuery.trim();
+    if (!q || liveLoading) return;
+    setLiveLoading(true);
+    try {
+      const res = await fetch("/api/evidence/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          moduleId: moduleFilter === "all" ? "ortopedica" : moduleFilter,
+          queixa: q,
+        }),
+      });
+      const data = await res.json();
+      if (Array.isArray(data?.approvedRecords) && data.approvedRecords.length > 0) {
+        saveApprovedRecordsToCuratedCache({
+          queryInfo: data.queryInfo,
+          approvedRecords: data.approvedRecords,
+          excludedRecords: data.excludedRecords || [],
+        });
+      }
+      setLiveResult(data);
+    } catch {
+      setLiveResult({ approvedRecords: [], excludedRecords: [], basesQueried: [], errors: ["Falha de rede na consulta ao vivo."] });
+    } finally {
+      setLiveLoading(false);
+    }
+  };
 
   const toggle = (key) => setExpanded(p => p === key ? "" : key);
 
@@ -122,8 +155,8 @@ export default function EvidencePanel({ evidence, kb }) {
             </div>
             <div style={{ fontSize:11.5, color:C.textSub, marginTop:3 }}>
               {isEnglish
-                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} approved / ${libStatus.excludedCount} excluded (PEDro <= 8, weak design, or retracted)`
-                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} aprovadas / ${libStatus.excludedCount} excluídas (PEDro ≤ 8, desenho fraco ou retratada)`}
+                ? `Updated ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} approved (${libStatus.dynamicCacheCount || 0} dynamic cache) / ${libStatus.excludedCount} excluded (PEDro < 8, weak design, or retracted)`
+                : `Atualizada em ${libStatus.updatedAt.slice(0, 10)} · ${libStatus.approvedCount} aprovadas (${libStatus.dynamicCacheCount || 0} cache dinâmico) / ${libStatus.excludedCount} excluídas (PEDro < 8, desenho fraco ou retratada)`}
             </div>
           </div>
           <button
@@ -157,11 +190,72 @@ export default function EvidencePanel({ evidence, kb }) {
                 </div>
               ))}
             </div>
+            <div style={{ fontSize:10.5, color:C.textMuted, marginBottom:10 }}>
+              <strong>{isEnglish ? "Live sources:" : "Fontes consultadas ao vivo:"}</strong> {(libStatus.liveSources || []).join(", ")} ·{" "}
+              <strong>{isEnglish ? "Manual curation:" : "Curadoria manual:"}</strong> {(libStatus.manualSources || []).join(", ")}
+            </div>
+            {Array.isArray(libStatus.conditionCoverage) && (
+              <div style={{ marginBottom:10 }}>
+                <div style={{ fontSize:10.5, fontWeight:700, color:C.text, marginBottom:6 }}>
+                  {isEnglish ? "Coverage by frequent condition (target: 10–20 strong refs):" : "Cobertura por condição frequente (meta: 10–20 refs fortes):"}
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap:6 }}>
+                  {libStatus.conditionCoverage.map((cc) => (
+                    <div key={cc.key} style={{ background:C.surface, border:`1px solid ${cc.insufficient ? C.amber + "50" : C.green + "50"}`, borderRadius:6, padding:"5px 8px", fontSize:10.5 }}>
+                      <span style={{ fontWeight:700, color:C.text }}>{cc.label}:</span>{" "}
+                      <span style={{ color: cc.insufficient ? C.amber : C.green, fontWeight:700 }}>{cc.count}/{cc.targetMin}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div style={{ fontSize:10.5, color:C.textMuted }}>
               <strong>{isEnglish ? "Rollback version:" : "Versão de rollback:"}</strong> {libStatus.previousVersion} ·{" "}
               <strong>{isEnglish ? "Excluded controls:" : "Controles excluídos:"}</strong>{" "}
               {excludedControls.map((c) => `${c.id} (${c.status})`).join(", ")}
             </div>
+          </div>
+        )}
+
+        {/* Busca ao vivo complementar (PubMed + Europe PMC) */}
+        <div style={{ marginTop:12, paddingTop:10, borderTop:`1px solid ${C.borderLight}`, display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
+          <input
+            type="text"
+            value={liveQuery}
+            onChange={(e) => setLiveQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") runLiveSearch(); }}
+            placeholder={isEnglish ? "Live search PubMed + Europe PMC (e.g. patellar tendinopathy, COPD, stroke)..." : "Buscar ao vivo em PubMed + Europe PMC (ex.: tendinopatia patelar, DPOC, AVC)..."}
+            style={{ flex:1, minWidth:220, background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"7px 10px", fontSize:12, color:C.text, fontFamily:F }}
+          />
+          <button
+            type="button"
+            onClick={runLiveSearch}
+            disabled={liveLoading || !liveQuery.trim()}
+            style={{ background:C.green, color:"#fff", border:"none", borderRadius:8, padding:"7px 14px", fontSize:11.5, fontWeight:700, cursor:"pointer", fontFamily:F, opacity: liveLoading || !liveQuery.trim() ? 0.6 : 1 }}
+          >
+            {liveLoading ? (isEnglish ? "Querying..." : "Consultando...") : (isEnglish ? "Search live" : "Consultar ao vivo")}
+          </button>
+        </div>
+
+        {liveResult && (
+          <div style={{ marginTop:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px" }}>
+            <div style={{ fontSize:11, fontWeight:700, color:C.text, marginBottom:6 }}>
+              {isEnglish
+                ? `Live results: ${liveResult.approvedRecords?.length || 0} approved · ${liveResult.excludedRecords?.length || 0} filtered out`
+                : `Resultado ao vivo: ${liveResult.approvedRecords?.length || 0} aprovadas · ${liveResult.excludedRecords?.length || 0} filtradas fora`}
+              {liveResult.edgeCached ? " (cache de borda)" : ""}
+            </div>
+            {(liveResult.approvedRecords || []).map((st) => (
+              <div key={st.id} style={{ padding:"6px 0", borderTop:`1px solid ${C.borderLight}`, fontSize:11.5 }}>
+                <div style={{ fontWeight:700, color:C.text }}>{st.title}</div>
+                <div style={{ fontSize:10.5, color:C.textMuted, display:"flex", gap:8, flexWrap:"wrap", marginTop:2 }}>
+                  <span>{st.studyType}</span>
+                  <span>· {st.journal} ({st.year})</span>
+                  {st.pmid && <ExtLink href={`https://pubmed.ncbi.nlm.nih.gov/${st.pmid}/`} label={`PMID ${st.pmid}`} />}
+                  {st.doi && <ExtLink href={`https://doi.org/${st.doi}`} label={`DOI ${st.doi}`} />}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

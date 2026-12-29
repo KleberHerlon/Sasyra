@@ -15,6 +15,10 @@ import {
   activateModuleServer,
   deactivateModuleServer,
 } from "../server/moduleEntitlementService.js";
+import { executeLiveEvidenceSearch } from "../src/core/evidence/liveEvidenceSearch.js";
+
+const LIVE_EVIDENCE_EDGE_CACHE = new Map();
+const LIVE_EVIDENCE_TTL_MS = 15 * 60 * 1000;
 
 function isValidKey(val) {
   return Boolean(val && String(val).trim() && !/placeholder|cole_sua/i.test(String(val)));
@@ -386,6 +390,54 @@ export async function handleWorkerRequest(request, env = {}, _ctx = null, deps =
         200,
         { ...corsHeaders, "Cache-Control": "no-store" }
       );
+    }
+
+    if (method === "POST" && path === "/api/evidence/search") {
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok || !parsed.body) {
+        return jsonResponse({ error: "Corpo JSON inválido." }, 400, corsHeaders);
+      }
+      const {
+        moduleId = "ortopedica",
+        queixa = "",
+        contextText = "",
+        appliedScales = [],
+        redFlags = [],
+      } = parsed.body;
+      const cacheKey = `${moduleId}::${String(queixa || "").trim().toLowerCase().slice(0, 120)}`;
+      const cached = LIVE_EVIDENCE_EDGE_CACHE.get(cacheKey);
+      if (cached && Date.now() - cached.ts < LIVE_EVIDENCE_TTL_MS) {
+        return jsonResponse({ ...cached.data, edgeCached: true }, 200, corsHeaders);
+      }
+      try {
+        const result = await executeLiveEvidenceSearch({
+          moduleId,
+          queixa,
+          contextText,
+          appliedScales,
+          redFlags,
+          timeoutMs: 4200,
+          maxPerSource: 5,
+        });
+        if (LIVE_EVIDENCE_EDGE_CACHE.size > 100) {
+          const oldest = LIVE_EVIDENCE_EDGE_CACHE.keys().next().value;
+          if (oldest) LIVE_EVIDENCE_EDGE_CACHE.delete(oldest);
+        }
+        LIVE_EVIDENCE_EDGE_CACHE.set(cacheKey, { ts: Date.now(), data: result });
+        return jsonResponse({ ...result, edgeCached: false }, 200, corsHeaders);
+      } catch (err) {
+        return jsonResponse(
+          {
+            queryInfo: null,
+            approvedRecords: [],
+            excludedRecords: [],
+            basesQueried: [],
+            errors: [String(err?.message || "live_search_error")],
+          },
+          200,
+          corsHeaders
+        );
+      }
     }
 
     if (method === "POST" && path === "/api/anthropic") {
