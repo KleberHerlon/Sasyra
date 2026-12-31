@@ -1281,7 +1281,7 @@ export default function Orthopedics({
     const lines = [];
     lines.push(en ? "SASYRA — PHYSICAL THERAPY EVALUATION REPORT (ORTHOPEDICS)" : "SASYRA — RELATÓRIO DE AVALIAÇÃO FISIOTERAPÊUTICA (ORTOPEDIA)");
     lines.push(`${en ? "Patient" : "Paciente"}: ${safeText(pt?.nome)}`);
-    lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(user?.nome)}${user?.crefito ? ` (${user?.crefito})` : ""}`);
+    lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(user?.nome)}${sanitizeCrefitoDisplay(user?.crefito) ? ` (${sanitizeCrefitoDisplay(user?.crefito)})` : ""}`);
     lines.push(`${en ? "Date" : "Data"}: ${new Date().toLocaleDateString(locale)}`);
     lines.push("=".repeat(60));
     const { orderedLogs, summaryItems, nextStepsItems } = buildExecutiveSummaryAndNextSteps({
@@ -2114,7 +2114,7 @@ export default function Orthopedics({
                       </div>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
-                      {recordedLabel && <span style={{ fontSize: 10, color: C.textDim }}>Registrado em {recordedLabel}{log.recordedBy?.crefito ? ` · ${log.recordedBy.crefito}` : ""}</span>}
+                      {recordedLabel && <span style={{ fontSize: 10, color: C.textDim }}>Registrado em {recordedLabel}{sanitizeCrefitoDisplay(log.recordedBy?.crefito) ? ` · ${sanitizeCrefitoDisplay(log.recordedBy.crefito)}` : ""}</span>}
                       {log.contentHash && (
                         <span title={`SHA-256: ${log.contentHash}`} style={{ fontSize: 9.5, fontWeight: 700, color: "#0F766E", background: "#CCFBF1", borderRadius: 5, padding: "1px 6px" }}>
                           Imutável · {formatShortHash(log.contentHash, 8)}
@@ -2152,7 +2152,7 @@ export default function Orthopedics({
                     {log.metas && <p style={{ margin: "6px 0 0", fontSize: 11, color: C.textMuted }}>→ Próxima: {log.metas}</p>}
                     {retifs.map((r, ri) => (
                       <div key={ri} style={{ marginTop: 8, background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 8, padding: "10px 12px" }}>
-                        <div style={{ fontSize: 10, fontWeight: 800, color: C.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Retificado · {formatDateBR(r.at)} {r.at && !Number.isNaN(new Date(r.at).getTime()) ? `às ${new Date(r.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}{r.crefito ? ` · ${r.crefito}` : ""}</div>
+                        <div style={{ fontSize: 10, fontWeight: 800, color: C.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Retificado · {formatDateBR(r.at)} {r.at && !Number.isNaN(new Date(r.at).getTime()) ? `às ${new Date(r.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}{r.crefito && sanitizeCrefitoDisplay(r.crefito) ? ` · ${sanitizeCrefitoDisplay(r.crefito)}` : ""}</div>
                         {r.justificativa && <div style={{ fontSize: 11, color: C.textSub, marginBottom: 4 }}><strong>Justificativa:</strong> {r.justificativa}</div>}
                         <div style={{ fontSize: 12, color: C.text, lineHeight: 1.6 }}>{r.texto}</div>
                       </div>
@@ -2439,7 +2439,7 @@ export default function Orthopedics({
                     <div key={l.id} style={{ borderLeft: "3px solid #4ADE80", paddingLeft: 12, marginBottom: 12 }}>
                       <div style={{ fontSize: 11, color: "#7C8FA6", marginBottom: 2 }}><strong>{en ? "Session" : "Sessão"} {sessaoNum}</strong> · {formatDateBR(l.data || l.date, lang)} · {en ? "VAS/NPRS" : "EVA"} <strong style={{ color: (Number(l.eva) || 0) <= 3 ? "#16A34A" : (Number(l.eva) || 0) <= 6 ? "#CA8A04" : "#DC2626" }}>{formatEva(l.eva)}</strong>{l.resposta ? ` · ${translateClinicalTerm(l.resposta, lang)}` : ""}</div>
                       {l.recordedAt && !Number.isNaN(new Date(l.recordedAt).getTime()) && (
-                        <div style={{ fontSize: 10, color: "#94A3B8", marginBottom: 4 }}>{en ? "Recorded on" : "Registrado em"} {new Date(l.recordedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}{l.recordedBy?.nome ? ` · ${l.recordedBy.nome}${l.recordedBy.crefito ? ` (${l.recordedBy.crefito})` : ""}` : ""}</div>
+                        <div style={{ fontSize: 10, color: "#94A3B8", marginBottom: 4 }}>{en ? "Recorded on" : "Registrado em"} {new Date(l.recordedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}{l.recordedBy?.nome ? ` · ${l.recordedBy.nome}${sanitizeCrefitoDisplay(l.recordedBy.crefito) ? ` (${sanitizeCrefitoDisplay(l.recordedBy.crefito)})` : ""}` : ""}</div>
                       )}
                       {structuredRows.map(([fieldLabel, fieldVal], rIdx) => (
                         <div key={`${fieldLabel}-${rIdx}`} style={{ fontSize: 11.5, color: "#374151", marginBottom: 3, lineHeight: 1.45 }}>

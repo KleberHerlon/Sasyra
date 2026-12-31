@@ -13,6 +13,7 @@ import {
 import { computeMetricDelta, buildModuleReassessmentSummary } from "../evolution/reassessmentDelta";
 import { saveAIAnalysisResult, readOrExtractStructuredPlan } from "../ai/aiService";
 import {
+  buildExecutiveSummaryAndNextSteps,
   buildModuleReportHTML,
   buildSessionFieldRows,
   stripInternalAiMarkersFromClinicalOutput,
@@ -496,15 +497,18 @@ describe("Evolução Guiada, Plano Estruturado, Delta e Regra Absoluta (Zero IA 
     })).toBe(true);
 
     // 6) v40: relatório limpa markdown cru "_Red Flag_" e pontuação quebrada "Critérios de alta:.,"
-    const cleanRows = buildSessionFieldRows({
+    const sampleCleanLog = {
       eva: 4,
       structuredDetails: {
         criteriosAvancoAltaEncaminhamento: "Critérios de alta:., EVA <= 2",
         redFlagsItemizados: "_Red Flag_: dor noturna progressiva",
       },
-    }, "pt-BR");
-    const critRow = cleanRows.find(([k]) => k.includes("Critérios"));
+    };
+    const cleanRows = buildSessionFieldRows(sampleCleanLog, "pt-BR");
+    const { nextStepsItems } = buildExecutiveSummaryAndNextSteps({ logs: [sampleCleanLog], language: "pt-BR" });
+    const critRow = nextStepsItems.find(([k]) => k.includes("Critérios"));
     const rfRow = cleanRows.find(([k]) => k.includes("Red flags"));
+    expect(cleanRows.some(([k]) => k.includes("Critérios"))).toBe(false);
     expect(critRow?.[1]).toBe("Critérios de alta: EVA <= 2");
     expect(rfRow?.[1]).toBe("Red Flag: dor noturna progressiva");
     expect(rfRow?.[1]).not.toContain("_Red Flag_");

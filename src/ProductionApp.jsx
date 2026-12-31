@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense, startTransition, lazy } from "react";
+import { sanitizeCrefitoDisplay } from "./core/reports/reportSanitizer";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -326,7 +327,7 @@ function PatientList({
         <div style={{ marginBottom: 24 }}>
           <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", color: C.text, marginBottom: 3 }}> {t("dashboard.greeting", { name: formatDisplayName(user) })}
           </div>
-          <div style={{ fontSize: 13, color: C.textMuted }}> {PROF_LABELS[user.prof] || user.prof}{user.crefito ? ` · ${user.crefito}` : ""}
+          <div style={{ fontSize: 13, color: C.textMuted }}> {PROF_LABELS[user.prof] || user.prof}{sanitizeCrefitoDisplay(user?.crefito) ? ` · ${sanitizeCrefitoDisplay(user.crefito)}` : ""}
           </div>
         </div> {(plan === "start" || plan === "evidencia") && showClinicasUpsell && (
           <div style={{ ...cardStyle({ background: C.cardAlt, borderColor: C.borderLight }), position: "relative" }}>
@@ -817,14 +818,19 @@ function FisioSubModulePicker({
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
             <h1 style={{ fontSize: isMobile ? 22 : 26, fontWeight: 700, letterSpacing: "-0.02em", margin: 0, color: C.text }}>
               {t("dashboard.greeting", { name: displayName })}
-            </h1> {user?.crefito && (
+            </h1> {sanitizeCrefitoDisplay(user?.crefito) && (
               <span style={{
                 fontSize: 11, fontWeight: 600, color: C.textSub,
                 background: C.surface, border: `1px solid ${C.border}`,
                 borderRadius: 999, padding: "3px 10px",
-              }}> {user.crefito}
+              }}> {sanitizeCrefitoDisplay(user.crefito)}
               </span>
             )}
+            <span data-testid="app-build-version" style={{
+              fontSize: 10, fontWeight: 700, color: C.textMuted,
+              background: C.surface, border: `1px solid ${C.border}`,
+              borderRadius: 999, padding: "2px 8px",
+            }}>v64</span>
           </div>
           <p style={{ fontSize: 14, color: C.textSub, margin: 0 }}>
             {t("dashboard.clinicalSubtitle")}
@@ -1606,7 +1612,7 @@ export default function Sasyra() {
         id: Date.now() + 1, patientId: pid, moduleId: "ortopedica",
         data: new Date().toISOString().slice(0, 10),
         recordedAt: new Date().toISOString(),
-        recordedBy: { nome: user?.nome || "Fisioterapeuta", crefito: user?.crefito || "" },
+        recordedBy: { nome: user?.nome || "Fisioterapeuta", crefito: sanitizeCrefitoDisplay(user?.crefito) },
         eva: null, procedimentos: [], resposta: "", evolucao: "",
         metas: "", escalas: "", escalaData: null,
         pa: vs.bpSystolic && vs.bpDiastolic ? `${vs.bpSystolic}/${vs.bpDiastolic}` : "",

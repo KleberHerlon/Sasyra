@@ -1,4 +1,5 @@
 import { SASYRA_LOGO_PRINT_SVG } from "../components/SasyraLogo";
+import { sanitizeCrefitoDisplay } from "../core/reports/reportSanitizer";
 
 export function gerarPDFPerformance({
   student,
@@ -154,7 +155,7 @@ export function gerarPDFPerformance({
   // Footer
   html += `<div class="footer">
     <p>Relatório gerado pelo SASYRA em ${dataStr}</p>
-    <p style="margin-top:4px;">Profissional responsável: ${professional?.nome || "Fisioterapeuta / Profissional Sasyra"}${professional?.crefito ? ` · ${professional.crefito}` : ""} · Sistema de Apoio à Decisão Clínica Baseado em Evidências</p>
+    <p style="margin-top:4px;">Profissional responsável: ${professional?.nome || "Fisioterapeuta / Profissional Sasyra"}${sanitizeCrefitoDisplay(professional?.crefito) ? ` · ${sanitizeCrefitoDisplay(professional.crefito)}` : ""} · Sistema de Apoio à Decisão Clínica Baseado em Evidências</p>
   </div>`;
 
   html += `</body></html>`;

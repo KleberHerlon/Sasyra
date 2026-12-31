@@ -34,7 +34,7 @@ import {
   saveApprovedRecordsToCuratedCache,
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
-import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel, sanitizeCrefitoDisplay } from "../reports/reportSanitizer.js";
+import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel, sanitizeCrefitoDisplay, buildSessionFieldRows, buildExecutiveSummaryAndNextSteps } from "../reports/reportSanitizer.js";
 import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, BODYMAP_ACCESSIBLE_REGIONS, PART_SLUG, EvaSlider, PlanCard, isOutOfRange, getRef } from "../../components.jsx";
 import { PLANS } from "../../data/plans.js";
 import { isChunkLoadError, attemptChunkRecovery } from "../../utils/chunkRecovery.js";
@@ -757,5 +757,41 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     });
     expect(summaryBruno.writtenText).toContain("Dor atual (EVA): 1/10");
     expect(summaryBruno.writtenText).not.toContain("..");
+  });
+
+  it("17. Correções v64: CREFITO 000000-f/F omitido, BASDAI = espondiloartrite, metas/critérios só em Próximos Passos", () => {
+    expect(sanitizeCrefitoDisplay("000000-f")).toBe("");
+    expect(sanitizeCrefitoDisplay("000000-F")).toBe("");
+
+    const catalog = buildScalesCatalog();
+    const basdai = catalog.items.find((i) => i.key.includes("BASDAI"));
+    expect(basdai.condition).toBe("Atividade da espondiloartrite");
+
+    const sampleLog = {
+      id: 1,
+      data: "2026-12-30",
+      eva: 4,
+      evolucao: "Boa resposta ao treino.",
+      metas: "Progredir carga em 10%.",
+      structuredDetails: {
+        criteriosAvancoAltaEncaminhamento: "Sem dor > 3/10 por 48h",
+        proximosPassos: "Reavaliar ADM na sessão seguinte",
+      },
+    };
+    const rows = buildSessionFieldRows(sampleLog, "pt-BR");
+    const labels = rows.map(([k]) => k);
+    expect(labels).not.toContain("Meta próxima sessão");
+    expect(labels).not.toContain("Critérios de avanço / alta / encaminhamento");
+    expect(labels).not.toContain("Próximos passos e Critérios");
+
+    const exec = buildExecutiveSummaryAndNextSteps({
+      queixa: "Dor no ombro",
+      logs: [sampleLog],
+      evaMov: 7,
+      language: "pt-BR",
+    });
+    const nextLabels = exec.nextStepsItems.map(([k]) => k);
+    expect(nextLabels).toContain("Meta da próxima sessão");
+    expect(nextLabels).toContain("Critérios de avanço / alta");
   });
 });
