@@ -12,6 +12,12 @@ export function isEnglishLang(language = "pt-BR") {
   return String(language || "pt-BR").toLowerCase().startsWith("en");
 }
 
+export function sanitizeCrefitoDisplay(val) {
+  const s = String(val || "").trim();
+  if (!s || /^(?:crefito[-/\s\d]*)?0{4,}-?[a-z]?$/i.test(s)) return "";
+  return s;
+}
+
 const NEURO_TEST_NAME_PT = {
   minimental: "Mini Exame do Estado Mental (MEEM)",
   tinel: "Teste de Tinel",

@@ -215,21 +215,10 @@ export default function EvidencePanel({ evidence, kb }) {
                 </div>
               </div>
             )}
-            <div style={{ fontSize:10.5, color:C.textMuted, display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:8 }}>
-              <span>
-                <strong>{isEnglish ? "Rollback version:" : "Versão de rollback:"}</strong> {libStatus.previousVersion} ·{" "}
-                <strong>{isEnglish ? "Excluded controls:" : "Controles excluídos:"}</strong>{" "}
-                {excludedControls.map((c) => `${c.id} (${c.status})`).join(", ")}
-              </span>
-              {libStatus.canRollbackCache && (
-                <button
-                  type="button"
-                  onClick={() => { rollbackCuratedCache(); setLiveResult((prev) => ({ ...(prev || {}), rolledBackAt: Date.now() })); }}
-                  style={{ background:C.amberBg, border:`1px solid ${C.amber}50`, color:C.amber, borderRadius:6, padding:"3px 8px", fontSize:10.5, fontWeight:700, cursor:"pointer", fontFamily:F }}
-                >
-                  {isEnglish ? "Rollback dynamic cache" : "Rollback cache dinâmico"}
-                </button>
-              )}
+            <div style={{ fontSize:11, color:C.textMuted, lineHeight:1.5 }}>
+              {isEnglish
+                ? "Curated library with primary clinical guidelines and trials. Live search queries PubMed and Europe PMC in real time; PEDro and Cochrane remain curated references."
+                : "Biblioteca curada com diretrizes e ensaios clínicos selecionados. A consulta ao vivo busca em PubMed e Europe PMC em tempo real; PEDro e Cochrane são referências curadas."}
             </div>
           </div>
         )}
@@ -258,12 +247,13 @@ export default function EvidencePanel({ evidence, kb }) {
           <div style={{ marginTop:10, background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px" }}>
             <div style={{ fontSize:11, fontWeight:700, color:C.text, marginBottom:6 }}>
               {isEnglish
-                ? `Live results: ${liveResult.approvedRecords?.length || 0} approved · ${liveResult.excludedRecords?.length || 0} filtered out`
-                : `Resultado ao vivo: ${liveResult.approvedRecords?.length || 0} aprovadas · ${liveResult.excludedRecords?.length || 0} filtradas fora`}
-              {liveResult._cacheSaveInfo
-                ? ` (+${liveResult._cacheSaveInfo.added} novas no cache · ${liveResult._cacheSaveInfo.skippedExistingInBase} já na curadoria · ${liveResult._cacheSaveInfo.skippedAlreadyInDynamicCache || 0} já no cache)`
+                ? `Live search found ${liveResult.approvedRecords?.length || 0} eligible studies (${liveResult.excludedRecords?.length || 0} excluded by quality filter)`
+                : `Busca ao vivo encontrou ${liveResult.approvedRecords?.length || 0} estudo(s) elegível(is) (${liveResult.excludedRecords?.length || 0} filtrado(s) fora por qualidade)`}
+              {liveResult._cacheSaveInfo?.added > 0
+                ? (isEnglish
+                  ? ` — +${liveResult._cacheSaveInfo.added} added to your session library.`
+                  : ` — +${liveResult._cacheSaveInfo.added} novo(s) adicionado(s) ao total desta biblioteca.`)
                 : ""}
-              {liveResult.edgeCached ? " (cache de borda)" : ""}
             </div>
             {(liveResult.approvedRecords || []).map((st) => (
               <div key={st.id} style={{ padding:"6px 0", borderTop:`1px solid ${C.borderLight}`, fontSize:11.5 }}>
@@ -279,8 +269,9 @@ export default function EvidencePanel({ evidence, kb }) {
             ))}
             {Array.isArray(liveResult.excludedRecords) && liveResult.excludedRecords.length > 0 && (
               <div style={{ marginTop:8, paddingTop:6, borderTop:`1px dashed ${C.borderLight}`, fontSize:10.5, color:C.textMuted }}>
-                <strong>{isEnglish ? "Filtered out:" : "Filtradas fora:"}</strong>{" "}
-                {liveResult.excludedRecords.slice(0, 5).map((ex, idx) => `${ex.source || "Live"} (${ex.reason})`).join(" · ")}
+                {isEnglish
+                  ? `${liveResult.excludedRecords.length} lower-evidence, outdated, or retracted record(s) were filtered out.`
+                  : `${liveResult.excludedRecords.length} registro(s) com menor nível de evidência, desatualizado(s) ou retratado(s) foram filtrados fora.`}
               </div>
             )}
           </div>

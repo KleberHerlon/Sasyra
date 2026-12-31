@@ -362,17 +362,22 @@ export default function CardioRespiratory({ user, student, students, allPatients
   const gasoVentResumo = useMemo(() => {
     const g = gasometryVentilation?.gasometria || {};
     const vm = gasometryVentilation?.ventilacao || {};
-    const pf = calcPaO2FiO2(g.paO2, g.fio2);
-    const aa = calcAaGradient(g.paO2, g.paCO2, g.fio2);
-    const gap = calcAnionGap(g.sodio, g.cloro, g.hco3);
-    const acidBase = interpretAcidBase({ pH: g.ph, paCO2: g.paCO2, hco3: g.hco3 });
-    const pbw = calcPredictedBodyWeight(student?.altura, student?.sexo);
-    const vtPerKg = calcVtPerKg(vm.volumeCorrente, pbw);
-    const driving = calcDrivingPressure(vm.pplat, vm.peep);
-    const complacencia = calcComplacency(vm.volumeCorrente, vm.pplat, vm.peep);
-    const tobin = calcTobinIndex(vm.frequencia, vm.volumeCorrente);
+    const hasAnyGaso = [g.tipo, g.fio2, g.ph, g.paO2, g.paCO2, g.hco3, g.be, g.sao2, g.lactato, g.sodio, g.cloro]
+      .some((v) => v !== "" && v !== null && v !== undefined);
+    const hasAnyVm = [vm.suporte, vm.modo, vm.fio2, vm.peep, vm.volumeCorrente, vm.frequencia, vm.ppico, vm.pplat, vm.sbt, vm.extubacao, vm.traqueostomia, vm.camIcu, vm.pimax, vm.pemax, vm.picoFluxoTosse]
+      .some((v) => v !== "" && v !== null && v !== undefined);
 
-    const gasometria = [
+    const pf = hasAnyGaso ? calcPaO2FiO2(g.paO2, g.fio2) : null;
+    const aa = hasAnyGaso ? calcAaGradient(g.paO2, g.paCO2, g.fio2) : null;
+    const gap = hasAnyGaso ? calcAnionGap(g.sodio, g.cloro, g.hco3) : null;
+    const acidBase = hasAnyGaso ? interpretAcidBase({ pH: g.ph, paCO2: g.paCO2, hco3: g.hco3 }) : null;
+    const pbw = hasAnyVm ? calcPredictedBodyWeight(student?.altura, student?.sexo) : null;
+    const vtPerKg = hasAnyVm ? calcVtPerKg(vm.volumeCorrente, pbw) : null;
+    const driving = hasAnyVm ? calcDrivingPressure(vm.pplat, vm.peep) : null;
+    const complacencia = hasAnyVm ? calcComplacency(vm.volumeCorrente, vm.pplat, vm.peep) : null;
+    const tobin = hasAnyVm ? calcTobinIndex(vm.frequencia, vm.volumeCorrente) : null;
+
+    const gasometria = !hasAnyGaso ? [] : [
       g.tipo ? ["Tipo de amostra", g.tipo === "arterial" ? "Arterial" : "Venosa"] : null,
       g.fio2 ? ["FiO₂ da coleta", `${g.fio2}%`] : null,
       g.ph ? ["pH", formatDecimalBR(g.ph, 2)] : null,
@@ -388,7 +393,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
       acidBase ? ["Distúrbio ácido-base", `${acidBase.primary} — ${acidBase.compensation}`] : null,
     ].filter(Boolean);
 
-    const ventilacao = [
+    const ventilacao = !hasAnyVm ? [] : [
       vm.suporte ? ["Suporte atual", SUPORTE_LABELS[vm.suporte] || vm.suporte] : null,
       vm.modo ? ["Modo ventilatório", MODO_LABELS[vm.modo] || vm.modo] : null,
       vm.fio2 ? ["FiO₂", `${vm.fio2}%`] : null,
@@ -1042,8 +1047,14 @@ export default function CardioRespiratory({ user, student, students, allPatients
               })()}
             </CollapsibleSection>
 
-            <CollapsibleSection title="Gasometria e Ventilação Mecânica" status={(gasometryVentilation && (gasometryVentilation.gasometria || gasometryVentilation.ventilacao)) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("gasometria")} onToggle={()=>toggleSection("gasometria")}>
-              <div style={{ fontSize:12, color:C.textMuted, marginBottom:10, lineHeight:1.5 }}> Seções opcionais para pacientes críticos ou em suporte ventilatório. Preencha apenas quando aplicável.
+            <CollapsibleSection title="Gasometria e Ventilação Mecânica" badge={(gasoVentResumo.gasometria.length > 0 || gasoVentResumo.ventilacao.length > 0) ? "Preenchida (ver antes do laudo)" : null} status={(gasoVentResumo.gasometria.length > 0 || gasoVentResumo.ventilacao.length > 0) ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("gasometria")} onToggle={()=>toggleSection("gasometria")}>
+              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
+                <div style={{ fontSize:12, color:C.textMuted, lineHeight:1.5 }}>Seções opcionais para pacientes críticos ou em suporte ventilatório. Em atendimento ambulatorial, mantenha vazio.</div>
+                {(gasoVentResumo.gasometria.length > 0 || gasoVentResumo.ventilacao.length > 0) && (
+                  <button type="button" onClick={() => setGasometryVentilation({})} style={{ background:"transparent", border:`1px solid ${C.red}50`, color:C.red, borderRadius:8, padding:"4px 10px", fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:F }}>
+                    Limpar Gasometria e VM
+                  </button>
+                )}
               </div>
               <GasometryVentilation C={C} value={gasometryVentilation} onChange={setGasometryVentilation} alturaCm={student?.altura} sexo={student?.sexo} />
             </CollapsibleSection>
@@ -1082,7 +1093,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
             {/*  Escalas Padronizadas */}
             <CollapsibleSection title="Escalas Padronizadas" status={savedScales.length > 0 ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
+                             <ScaleSelector scaleNames={["6 Minute Walk Test (6MWT)","BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)","CAT (COPD Assessment Test)","SGRQ (St. George's Respiratory Questionnaire)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
                   <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
                   <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
@@ -1207,7 +1218,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
                       opacity: active ? 1 : 0.6,
                       cursor:"pointer"
                     }}>
-                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.red, background:C.redBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada </span>}
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}> {active && <span style={{ fontSize:10, fontWeight:800, color:C.red, background:C.redBg, padding:"2px 8px", borderRadius:6 }}>Condição identificada: </span>}
                         <span style={{ fontWeight:700, fontSize:14, color:C.text }}>{condition.label}</span>
                       </div>
                       <div style={{ fontSize:12, color:C.textSub, lineHeight:1.7, marginBottom:8 }}>{condition.goldStandard}</div> {condition.escalas && (

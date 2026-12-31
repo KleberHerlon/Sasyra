@@ -276,7 +276,7 @@ const NEURO_KB = [
     testes:["romberg","fingerToNose","marchaTandem","timedUpAndGo"],
   },
   {
-    key:"esclerose_multipla",pattern:/esclerose múltipla|esclerose multipla|em |neurite óptica|desmielinizante/i,
+    key:"esclerose_multipla",pattern:/esclerose\s+m[úu]ltipla|esclerose\s+multipla|neurite\s+[óo]ptica|desmielinizante/i,
     label:"Esclerose Múltipla",
     goldStandard:"Exercício aeróbio moderado (caminhada, bicicleta, hidroterapia). Fortalecimento progressivo de MMII para marcha. Alongamento para espasticidade. Treino de equilíbrio e propriocepção. Estratégias de conservação de energia para fadiga. Evitar superaquecimento. Exercício é seguro e melhora qualidade de vida (Cochrane 2021 - Evidência A).",
     escalas:["EDSS","MSFC","Berg Balance Scale","HAQ","MIF"],
@@ -1052,6 +1052,20 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
       notifyTrialReadOnlyBlocked();
       return false;
     }
+    const hasClinicalContent = Boolean(
+      String(queixa || "").trim() ||
+      String(diagnosticoMedico || "").trim() ||
+      Number(evaMov) > 0 ||
+      savedScales.length > 0 ||
+      String(tono || "").trim() ||
+      String(obs || "").trim()
+    );
+    if (!hasClinicalContent) {
+      if (typeof window !== "undefined") {
+        window.alert?.("Preencha ao menos a queixa, diagnóstico, dor ou uma escala antes de salvar a avaliação.");
+      }
+      return false;
+    }
     const nowIso = new Date().toISOString();
     const todayStr = nowIso.slice(0, 10);
     const coreFields = {
@@ -1103,6 +1117,23 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
     if (saved) hydrateNeuroState(saved);
   };
   const [generalResetSignal, setGeneralResetSignal] = useState(0);
+  const confirmResetAssessment = () => {
+    const hasData = Boolean(
+      String(queixa || "").trim() ||
+      String(diagnosticoMedico || "").trim() ||
+      Number(evaMov) > 0 ||
+      savedScales.length > 0 ||
+      String(tono || "").trim() ||
+      String(obs || "").trim()
+    );
+    if (hasData && typeof window !== "undefined" && typeof window.confirm === "function") {
+      if (!window.confirm("Existem dados preenchidos na avaliação atual. Deseja descartá-los e iniciar uma nova avaliação?")) {
+        return false;
+      }
+    }
+    resetAssessment();
+    return true;
+  };
   const resetAssessment = () => {
     editingAssessmentIdRef.current = null;
     setGeneralResetSignal(s => s + 1);
@@ -1448,7 +1479,7 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
                 <option value="">Selecionar avaliação anterior...</option> {assessmentHistory.map((a,i)=><option key={a.id} value={i}>{formatDateBR(a.date)} — {(a.queixa||"").slice(0,50)}</option>)}
               </select>
               <button onClick={saveAssessment} style={primaryBtn({padding:"7px 16px",fontSize:12})}> Salvar avaliação</button>
-              <button onClick={resetAssessment} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button>
+              <button onClick={confirmResetAssessment} style={{...ghostBtn({padding:"7px 16px",fontSize:12}),color:C.amber,borderColor:`${C.amber}50`}}> Nova avaliação</button>
               <button type="button" onClick={()=>setVideoLibraryOpen(true)} style={{...ghostBtn({padding:"7px 14px",fontSize:12}),color:C.purple,borderColor:`${C.purple}50`}}>Biblioteca de Manobras</button>
               {assessmentHistory.length > 0 && <span style={{fontSize:10,color:C.textMuted}}>{assessmentHistory.length} avaliação(ões) salva(s)</span>}
             </div>

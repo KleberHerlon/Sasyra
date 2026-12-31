@@ -200,18 +200,30 @@ export default function EvolutionCharts({ logs = [], assessments = [], language 
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
-        {model.hasEvaChart && (
-          <LineSvgChart
-            title={isEn ? "Pain Progression (VAS 0–10)" : "Evolução da Dor (EVA 0–10)"}
-            points={model.evaSeries}
-            minY={0}
-            maxY={10}
-            unit="/10"
-            direction="lower_better"
-            strokeColor="var(--green)"
-            isEn={isEn}
-          />
-        )}
+        {model.hasEvaChart && (() => {
+          const latestAssess = Array.isArray(assessments) && assessments.length > 0 ? assessments[0] : null;
+          const evalMov = latestAssess?.evaMov ?? null;
+          const evalRep = latestAssess?.evaRep ?? null;
+          const firstSess = model.evaSeries[0];
+          const originNote = (evalMov != null || evalRep != null)
+            ? (isEn
+              ? `Eval: Mov ${evalMov ?? "—"}/10 · Rest ${evalRep ?? "—"}/10 · First plotted point = Session 1 (${firstSess?.value}/10)`
+              : `Avaliação: Mov ${evalMov ?? "—"}/10 · Rep ${evalRep ?? "—"}/10 · 1º ponto = Sessão 1 (${firstSess?.value}/10)`)
+            : null;
+          return (
+            <LineSvgChart
+              title={isEn ? "Pain Progression (VAS 0–10)" : "Evolução da Dor (EVA 0–10)"}
+              subtitle={originNote}
+              points={model.evaSeries}
+              minY={0}
+              maxY={10}
+              unit="/10"
+              direction="lower_better"
+              strokeColor="var(--green)"
+              isEn={isEn}
+            />
+          );
+        })()}
         {model.scaleSeries.map((sc) => (
           <BarSvgChart
             key={sc.key}
