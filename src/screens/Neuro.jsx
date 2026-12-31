@@ -1882,7 +1882,10 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
           </CollapsibleSection> {/*  Escalas Padronizadas */}
           <CollapsibleSection title="Escalas Padronizadas" status={escalasDone ? "completed" : "pending"} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-             <ScaleSelector scaleNames={
+             <ScaleSelector
+              moduleId="neurologica"
+              clinicalContext={`${queixa} ${diagnosticoMedico} ${(comorbidadesNeuro || []).join(" ")}`}
+              scaleNames={
               (/esclerose\s*m[úu]ltipla|desmielinizante/i.test(`${queixa} ${diagnosticoMedico} ${(comorbidadesNeuro || []).join(" ")}`) || detected?.key === "esclerose_multipla")
                 ? ["Fugl-Meyer Assessment","NIH Stroke Scale (NIHSS)","SCIM III","EDSS","Barthel Index","Glasgow Coma Scale (GCS)","Trunk Impairment Scale (TIS)"]
                 : ["Fugl-Meyer Assessment","NIH Stroke Scale (NIHSS)","SCIM III","Barthel Index","Glasgow Coma Scale (GCS)","Trunk Impairment Scale (TIS)"]
