@@ -252,7 +252,7 @@ const NEURO_KB = [
     key:"avc",pattern:/avc|acidente vascular|hemiparesia|hemiplegia|derrame/i,
     label:"Acidente Vascular Cerebral / Hemiparesia",
     goldStandard:"Marcha com suporte parcial de peso corporal (Evidência A). CIMT para membro superior: 200-600 reps/sessão. FES para drop foot. Treino orientado a tarefa repetitiva. Reabilitação intensiva precoce <48h melhora desfecho funcional (AVERT Trial 2015, Lancet). PNF para controle motor.",
-    escalas:["MIF","NIHSS","Berg Balance Scale","MAS","Fugl-Meyer","Barthel Index","HAQ"],
+    escalas:["MIF","NIHSS","Berg Balance Scale","MAS","Fugl-Meyer","Barthel Index"],
     redFlags:["Déficit motor focal súbito","Perda de consciência","Cefaleia súbita intensa","Disfagia progressiva"],
     cifCodes:["b7300","b7350","b755","b770","s110","d450","d540","d510","e120","e310","e355"],
     testes:["romberg","mingazzini","barré","babinski","fingerToNose","marchaTandem"],
@@ -261,7 +261,7 @@ const NEURO_KB = [
     key:"lesao_medular",pattern:/lesão medular|lesao medular|paraplégi|tetraplégi|paraplegi|tetraplegi|lesao vertebral|trauma raquimedular/i,
     label:"Lesão Medular",
     goldStandard:"Treino de transferências e mobilidade funcional. Fortalecimento de MMSS para cadeira de rodas. FES para membro superior (C6-C7). Treino de marcha com suporte parcial (lesão incompleta). Cuidados com integridade cutânea. Reabilitação respiratória (C1-C4). Órteses para punho e mão. AVDs adaptadas com tecnologia assistiva (Cochrane 2021 - Evidência A).",
-    escalas:["MIF","SCIM","HAQ","Barthel Index","DASH","Berg Balance Scale"],
+    escalas:["MIF","SCIM","Barthel Index","DASH","Berg Balance Scale"],
     redFlags:["Perda de força súbita","Disfagia progressiva","Piora progressiva"],
     cifCodes:["b7300","b7350","s120","d420","d465","e120","e355"],
     testes:["romberg","schober","lasègue","babinski","fingerToNose"],
@@ -270,7 +270,7 @@ const NEURO_KB = [
     key:"parkinson",pattern:/parkinson|doença de parkinson|mal de parkinson/i,
     label:"Doença de Parkinson",
     goldStandard:"LSVT BIG — treino de amplitude de movimento, Evidência A. Marcha com pistas rítmicas auditivas/visuais. Exercício aeróbio para condicionamento. Dupla tarefa para prevenção de quedas. Alongamento global para rigidez. Treino de equilíbrio e coordenação reversa. Atividade física regular retarda progressão (BJSM 2022 - Evidência A).",
-    escalas:["UPDRS","Berg Balance Scale","Timed Up and Go (TUG)","HAQ"],
+    escalas:["UPDRS","Berg Balance Scale","Timed Up and Go (TUG)"],
     redFlags:["Piora progressiva","Disfagia progressiva"],
     cifCodes:["b735","b770","d450","b755","d540"],
     testes:["romberg","fingerToNose","marchaTandem","timedUpAndGo"],
@@ -288,7 +288,7 @@ const NEURO_KB = [
     key:"tce",pattern:/tce|traumatismo cranio|trauma cranio|traumatismo cranioencefálico|concussão|concussao|lesão cerebral traumática|lesao cerebral traumatica/i,
     label:"Traumatismo Cranioencefálico",
     goldStandard:"Reabilitação vestibular para tontura/desequilíbrio. Treino de equilíbrio e marcha. Integração sensorial. Terapia cognitiva para atenção e memória. Treino de AVDs com adaptações. Abordagem multidisciplinar (TO, fono, neuropsicologia). Estimulação precoce na fase aguda. (Brain Injury Medicine 2022 - Evidência A).",
-    escalas:["MIF","Berg Balance Scale","DASH","HAQ","Rancho Los Amigos","Glasgow Outcome Scale"],
+    escalas:["MIF","Berg Balance Scale","DASH","Rancho Los Amigos","Glasgow Outcome Scale"],
     redFlags:["Perda de consciência","Cefaleia súbita intensa","Trauma craniano recente","Piora progressiva"],
     cifCodes:["b144","b164","b7300","d540","s110"],
     testes:["romberg","fingerToNose","marchaTandem","babinski","minimental"],
@@ -306,7 +306,7 @@ const NEURO_KB = [
     key:"ataxia",pattern:/ataxia|cerebelar|disfunção cerebelar|disfuncao cerebelar|frenkel|dismetria/i,
     label:"Ataxia / Disfunção Cerebelar",
     goldStandard:"Exercícios de Frenkel (coordenação progressiva). Fortalecimento proximal para estabilização. Marcha com base alargada. Pistas visuais para coordenação. Equilíbrio em superfícies instáveis. Pesos nos tornozelos pode reduzir tremor intencional. Treino funcional de AVDs com adaptações (Cochrane 2021 - Evidência B).",
-    escalas:["SARA","Berg Balance Scale","Timed Up and Go (TUG)","HAQ"],
+    escalas:["SARA","Berg Balance Scale","Timed Up and Go (TUG)"],
     redFlags:["Piora progressiva","Perda de consciência"],
     cifCodes:["b760","b755","b770","d450"],
     testes:["fingerToNose","marchaTandem","romberg","diadococinesia"],
@@ -315,7 +315,7 @@ const NEURO_KB = [
     key:"neuropatia",pattern:/neuropatia|polineuropatia|síndrome do túnel|sindrome do tunel|carpal|charcot|marie-tooth/i,
     label:"Neuropatia Periférica",
     goldStandard:"Treino de equilíbrio e propriocepção para prevenção de quedas. Fortalecimento de MMII (dorsiflexores, eversores). Órtese ankle-foot (AFO) se pé caído. Dessensibilização para dor neuropática. TENS para alívio sintomático. Exercício aeróbio moderado melhora circulação e regeneração nervosa.",
-    escalas:["MIF","Berg Balance Scale","HAQ","DN4 (dor neuropática)"],
+    escalas:["MIF","Berg Balance Scale","DN4 (dor neuropática)"],
     redFlags:["Perda de força súbita","Piora progressiva"],
     cifCodes:["b28015","b7300","d450","b780"],
     testes:["romberg","tinel","phalen","monofilamento"],
@@ -363,7 +363,7 @@ const NEURO_EVIDENCE = {
   lesao_medular: {
     label:"Lesão Medular",
     goldStandard:"Treino de transferências e mobilidade funcional. Fortalecimento de MMSS para cadeira de rodas. FES para membro superior. Treino de marcha com suporte parcial (lesão incompleta). Cuidados com integridade cutânea e reabilitação respiratória (C1-C4). Órteses e tecnologia assistiva para AVDs (Cochrane 2021 Evidência A).",
-    escalas:["MIF","SCIM","HAQ","Barthel Index","DASH"],
+    escalas:["MIF","SCIM","Barthel Index","DASH"],
     referencias:[
       { id:"Cochrane 2021", title:"Functional electrical stimulation for walking after spinal cord injury", url:"https://www.cochranelibrary.com/cdsr/doi/10.1002/14651858.CD012676.pub2/" },
       { id:"Consortium SCIM 2022", title:"Spinal Cord Injury Rehabilitation Evidence (SCIRE)", url:"https://scireproject.com/" },
@@ -372,7 +372,7 @@ const NEURO_EVIDENCE = {
   parkinson: {
     label:"Doença de Parkinson",
     goldStandard:"LSVT BIG — treino de amplitude de movimento (Evidência A). Marcha com pistas rítmicas auditivas/visuais. Exercício aeróbio para condicionamento. Dupla tarefa para prevenção de quedas. Alongamento global para rigidez. Atividade física regular retarda progressão (BJSM 2022).",
-    escalas:["UPDRS","Berg Balance Scale","Timed Up and Go (TUG)","HAQ"],
+    escalas:["UPDRS","Berg Balance Scale","Timed Up and Go (TUG)"],
     referencias:[
       { id:"BJSM 2022", title:"Physical activity and Parkinson's disease progression", url:"https://pubmed.ncbi.nlm.nih.gov/35396304/" },
       { id:"LSVT Global", title:"LSVT BIG — Amplitude-based exercise for Parkinson's", url:"https://www.lsvtglobal.com/" },
@@ -389,7 +389,7 @@ const NEURO_EVIDENCE = {
   tce: {
     label:"Traumatismo Cranioencefálico",
     goldStandard:"Reabilitação vestibular para tontura/desequilíbrio. Treino de equilíbrio e marcha. Integração sensorial. Terapia cognitiva para atenção e memória. Treino de AVDs com adaptações. Abordagem multidisciplinar (TO, fono, neuropsicologia). Estimulação precoce na fase aguda (Brain Injury Medicine 2022).",
-    escalas:["MIF","Berg Balance Scale","DASH","HAQ","Rancho Los Amigos"],
+    escalas:["MIF","Berg Balance Scale","DASH","Rancho Los Amigos"],
     referencias:[
       { id:"Brain Inj Med 2022", title:"Guidelines for the rehabilitation of traumatic brain injury", url:"https://pubmed.ncbi.nlm.nih.gov/35768934/" },
     ],
@@ -405,7 +405,7 @@ const NEURO_EVIDENCE = {
   ataxia: {
     label:"Ataxia / Disfunção Cerebelar",
     goldStandard:"Exercícios de Frenkel (coordenação progressiva). Fortalecimento proximal. Marcha com base alargada. Pistas visuais para coordenação. Equilíbrio em superfícies instáveis. Pesos nos tornozelos reduz tremor intencional. Treino funcional de AVDs (Cochrane 2021 Evidência B).",
-    escalas:["SARA","Berg Balance Scale","Timed Up and Go (TUG)","HAQ"],
+    escalas:["SARA","Berg Balance Scale","Timed Up and Go (TUG)"],
     referencias:[
       { id:"Cochrane 2021", title:"Rehabilitation for cerebellar ataxia", url:"https://www.cochranelibrary.com/cdsr/doi/10.1002/14651858.CD013597.pub2/" },
     ],
@@ -413,7 +413,7 @@ const NEURO_EVIDENCE = {
   neuropatia: {
     label:"Neuropatia Periférica",
     goldStandard:"Treino de equilíbrio e propriocepção para prevenção de quedas. Fortalecimento de MMII (dorsiflexores, eversores). Órtese AFO se pé caído. Dessensibilização para dor neuropática. TENS para alívio sintomático. Exercício aeróbio moderado melhora circulação e regeneração nervosa.",
-    escalas:["MIF","Berg Balance Scale","HAQ","DN4 (dor neuropática)"],
+    escalas:["MIF","Berg Balance Scale","DN4 (dor neuropática)"],
     referencias:[
       { id:"Cochrane 2017", title:"Exercise for diabetic peripheral neuropathy", url:"https://www.cochranelibrary.com/cdsr/doi/10.1002/14651858.CD010274.pub2/" },
     ],
@@ -1882,7 +1882,11 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
           </CollapsibleSection> {/*  Escalas Padronizadas */}
           <CollapsibleSection title="Escalas Padronizadas" status={escalasDone ? "completed" : "pending"} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
             <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-             <ScaleSelector scaleNames={["Fugl-Meyer Assessment","NIH Stroke Scale (NIHSS)","SCIM III","EDSS","Barthel Index","Glasgow Coma Scale (GCS)","Trunk Impairment Scale (TIS)"]}
+             <ScaleSelector scaleNames={
+              (/esclerose\s*m[úu]ltipla|desmielinizante/i.test(`${queixa} ${diagnosticoMedico} ${(comorbidadesNeuro || []).join(" ")}`) || detected?.key === "esclerose_multipla")
+                ? ["Fugl-Meyer Assessment","NIH Stroke Scale (NIHSS)","SCIM III","EDSS","Barthel Index","Glasgow Coma Scale (GCS)","Trunk Impairment Scale (TIS)"]
+                : ["Fugl-Meyer Assessment","NIH Stroke Scale (NIHSS)","SCIM III","Barthel Index","Glasgow Coma Scale (GCS)","Trunk Impairment Scale (TIS)"]
+            }
               onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
               <div style={{marginTop:12}}>
                 <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>

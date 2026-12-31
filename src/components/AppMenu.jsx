@@ -171,8 +171,9 @@ export default function AppMenu({
                   <LogOut size={16} strokeWidth={1.75} /> Sair
                 </button>
               )}
-              <div style={{ padding: "0 4px" }}>
+              <div style={{ padding: "0 4px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <InstagramLink variant="text" />
+                <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted }}>v64</span>
               </div>
             </div>
           </div>

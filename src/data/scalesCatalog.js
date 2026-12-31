@@ -349,7 +349,7 @@ function inferConditionFromKey(key = "", scale = {}) {
   if (/y-balance|sebt/i.test(txt)) return "Equilíbrio dinâmico e simetria de MMII";
   if (/return to sport|\brts\b/i.test(txt)) return "Critérios de retorno ao esporte";
   if (/\bhaq\b/i.test(txt)) return "Capacidade funcional em doenças reumáticas";
-  if (/das28|sdai|cdai/i.test(txt)) return "Atividade da artrite reumatoide";
+  if (/\b(das28|sdai|cdai)\b/i.test(txt)) return "Atividade da artrite reumatoide";
   if (/sledai/i.test(txt)) return "Atividade do lúpus eritematoso sistêmico";
   if (/basdai/i.test(txt)) return "Atividade da espondiloartrite";
   if (/basfi/i.test(txt)) return "Capacidade funcional na espondiloartrite";

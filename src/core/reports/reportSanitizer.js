@@ -869,7 +869,6 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   if (d.manualTecnicaGrauDose) rows.push([en ? "Manual therapy (technique/grade/dose)" : "Terapia manual (técnica/grau/dose)", sd(d.manualTecnicaGrauDose)]);
   if (d.eletroTermoParametros) rows.push([en ? "Electro / Thermotherapy parameters" : "Parâmetros Eletro/Termoterapia", sd(d.eletroTermoParametros)]);
   if (d.programaDomiciliarDetalhado) rows.push([en ? "Home program (freq./dose)" : "Programa domiciliar (freq./dose)", sd(d.programaDomiciliarDetalhado)]);
-  if (d.criteriosAvancoAltaEncaminhamento) rows.push([en ? "Progression / Discharge / Referral criteria" : "Critérios de avanço / alta / encaminhamento", sd(d.criteriosAvancoAltaEncaminhamento)]);
   if (d.redFlagsItemizados) rows.push([en ? "Itemized red flags" : "Red flags itemizados", sd(d.redFlagsItemizados)]);
 
   const scales = (Array.isArray(log.sessionScales) && log.sessionScales.length > 0)
@@ -914,8 +913,7 @@ export function buildSessionFieldRows(log = {}, language = "pt-BR", gcsScore = n
   if (d.reassessment?.neuroRedFlags) rows.push([en ? "Safety / Red Flags" : "Segurança / Red Flags", sd(d.reassessment.neuroRedFlags)]);
   if (d.educacaoIntercorrencias) rows.push([en ? "Education & Events" : "Orientações e Intercorrências", sd(d.educacaoIntercorrencias)]);
   if (log.evolucao) rows.push([en ? "Progress" : "Evolução", sd(sanitizeGlasgowInText(log.evolucao, gcsScore))]);
-  if (d.proximosPassos) rows.push([en ? "Next steps & Criteria" : "Próximos passos e Critérios", sd(d.proximosPassos)]);
-  if (log.metas) rows.push([en ? "Next session goal" : "Meta próxima sessão", sd(sanitizeGlasgowInText(log.metas, gcsScore))]);
+  // Próximos passos, Critérios de avanço e Meta da próxima sessão ficam exclusivamente em "Próximos Passos e Critérios".
   if (d.proximaReavaliacao) rows.push([en ? "Next reassessment" : "Próxima reavaliação", sd(d.proximaReavaliacao)]);
   return rows;
 }
@@ -944,7 +942,11 @@ export function buildExecutiveSummaryAndNextSteps({
   gcsScore = null,
 } = {}) {
   const en = isEnglishLang(language);
-  const cleanStr = (v) => cleanMarkdownAndLatex(stripInternalAiMarkersFromClinicalOutput(sanitizeGlasgowInText(String(v || "").trim(), gcsScore)));
+  const cleanStr = (v) => cleanMarkdownAndLatex(stripInternalAiMarkersFromClinicalOutput(sanitizeGlasgowInText(String(v || "").trim(), gcsScore)))
+    .replace(/([:;!?])\s*\.,?\s*/g, "$1 ")
+    .replace(/\s*\.,\s*/g, ", ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   const ordered = sortLogsChronological(logs);
   const lastLog = ordered.length > 0 ? ordered[ordered.length - 1] : null;
   const objText = Array.isArray(objTrat) && objTrat.length > 0

@@ -9,7 +9,7 @@ import { useClinicalEnhancer } from "../core/ehr/useClinicalEnhancer";
 import { useClinicalAI } from "../core/ai/useClinicalAI";
 import { getModuleProtocol } from "../core/protocols/protocolRegistry";
 import { normalizeEHRModuleKey } from "../core/ehr/clinicalRecordStore";
-import { buildExecutiveSummaryAndNextSteps, buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildExecutiveSummaryAndNextSteps, buildModuleReportHTML, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDateBR, formatDecimalBR, formatEnNumericText, formatEva, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeCrefitoDisplay, sanitizeGlasgowInText, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import GuidedEvolutionPanel from "./GuidedEvolutionPanel";
 import EvolutionStructuredFields from "./EvolutionStructuredFields";
 import BeforeAfterPhotosSection from "./BeforeAfterPhotosSection";
@@ -765,7 +765,7 @@ export function SessionLogSection({ logs, addLog, updateLog = null, setLogs = nu
                   {log.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime()) && (
                     <span style={{ fontSize: 10, color: colors.textDim }}>
                       · Reg. {new Date(log.recordedAt).toLocaleString("pt-BR")}
-                      {log.recordedBy?.crefito ? ` · ${log.recordedBy.crefito}` : ""}
+                      {log.recordedBy?.crefito && sanitizeCrefitoDisplay(log.recordedBy.crefito) ? ` · ${sanitizeCrefitoDisplay(log.recordedBy.crefito)}` : ""}
                     </span>
                   )}
                   {log.contentHash && (
@@ -1209,7 +1209,7 @@ export function ReportSection({
           </div>
           <div style={{ textAlign: "right", fontSize: 11, color: "#475569" }}>
             <div><strong>{en ? "Physical Therapist" : "Fisioterapeuta"}:</strong> {safeText(resolvedProfessional.nome, en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável")}</div>
-            {resolvedProfessional.crefito && <div>{en ? "License" : "CREFITO"}: {resolvedProfessional.crefito}</div>}
+            <div>{en ? "License" : "CREFITO"}: {sanitizeCrefitoDisplay(resolvedProfessional.crefito) || (en ? "Pending (fill in profile)" : "Pendente (preencher no perfil)")}</div>
           </div>
         </div>
         {(() => {
@@ -1425,7 +1425,7 @@ export function ReportSection({
           );
         })()}
         <div className="report-block" style={{ borderTop: "1px solid #e2e8f0", marginTop: 16, paddingTop: 10, fontSize: 11, color: "#64748b", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-          <span><strong>{en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável"}:</strong> {safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}{resolvedProfessional.crefito ? ` · ${resolvedProfessional.crefito}` : ""}</span>
+          <span><strong>{en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável"}:</strong> {safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")} · {sanitizeCrefitoDisplay(resolvedProfessional.crefito) || (en ? "License pending" : "CREFITO pendente")}</span>
           <span>SASYRA · {new Date().toLocaleDateString(locale)}</span>
         </div>
       </div>
@@ -1441,7 +1441,7 @@ export function ReportSection({
           const lines = [];
           lines.push(`SASYRA — ${en ? "PHYSICAL THERAPY REPORT" : "RELATÓRIO FISIOTERAPÊUTICO"} (${safeText(moduleLabel, en ? "Clinical" : "Clínico").toUpperCase()})`);
           lines.push(`${en ? "Patient" : "Paciente"}: ${safeText(patientName)}`);
-          lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}`);
+          lines.push(`${en ? "Physical Therapist" : "Fisioterapeuta"}: ${safeText(resolvedProfessional.nome, en ? "Professional" : "Profissional")}${sanitizeCrefitoDisplay(resolvedProfessional.crefito) ? ` (${sanitizeCrefitoDisplay(resolvedProfessional.crefito)})` : ""}`);
           lines.push(`${en ? "Date" : "Data"}: ${new Date().toLocaleDateString(locale)}`);
           lines.push("=".repeat(60));
           const { orderedLogs, summaryItems, nextStepsItems } = buildExecutiveSummaryAndNextSteps({
@@ -1517,8 +1517,8 @@ export function ReportSection({
             : `${en ? "Sessions" : "Sessões"}: ${safeLogs.length}\n`;
           const locs = (safePain.localDor || []).map(l => translateClinicalTerm(l, language));
           const txt = en
-            ? `SASYRA ${safeText(moduleLabel, "CLINICAL").toUpperCase()} REPORT\nPatient: ${safeText(pt.nome || patientName)}\nPhysical Therapist: ${safeText(resolvedProfessional.nome, "Professional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nDate: ${new Date().toLocaleDateString("en-US")}\n\n${cd.queixa ? `Chief Complaint: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HPI: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}VAS/NPRS Mov: ${formatEva(safePain.evaMov)} | VAS/NPRS Rest: ${formatEva(safePain.evaRep)}\nLocation: ${safeList(locs)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "None"}\n${sessionsTxt}\n\nSASYRA — Health Assistance and Analysis System`
-            : `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${resolvedProfessional.crefito ? ` (${resolvedProfessional.crefito})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HDA: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
+            ? `SASYRA ${safeText(moduleLabel, "CLINICAL").toUpperCase()} REPORT\nPatient: ${safeText(pt.nome || patientName)}\nPhysical Therapist: ${safeText(resolvedProfessional.nome, "Professional")}${sanitizeCrefitoDisplay(resolvedProfessional.crefito) ? ` (${sanitizeCrefitoDisplay(resolvedProfessional.crefito)})` : ""}\nDate: ${new Date().toLocaleDateString("en-US")}\n\n${cd.queixa ? `Chief Complaint: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HPI: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}VAS/NPRS Mov: ${formatEva(safePain.evaMov)} | VAS/NPRS Rest: ${formatEva(safePain.evaRep)}\nLocation: ${safeList(locs)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "None"}\n${sessionsTxt}\n\nSASYRA — Health Assistance and Analysis System`
+            : `RELATÓRIO ${safeText(moduleLabel, "CLÍNICO").toUpperCase()} — SASYRA\nPaciente: ${safeText(pt.nome || patientName)}\nFisioterapeuta: ${safeText(resolvedProfessional.nome, "Profissional")}${sanitizeCrefitoDisplay(resolvedProfessional.crefito) ? ` (${sanitizeCrefitoDisplay(resolvedProfessional.crefito)})` : ""}\nData: ${new Date().toLocaleDateString("pt-BR")}\n\n${cd.queixa ? `Queixa: ${sanitizeGlasgowInText(cd.queixa, resolvedGcs)}\n` : ""}${cd.hda ? `HDA: ${sanitizeGlasgowInText(cd.hda, resolvedGcs)}\n` : ""}EVA Mov: ${formatEva(safePain.evaMov)} | EVA Rep: ${formatEva(safePain.evaRep)}\nLocal: ${safeList(safePain.localDor)}\n${scalesTxt}Red Flags: ${safeFlags.length > 0 ? safeFlags.join(", ") : "Nenhum"}\n${sessionsTxt}\n\nSASYRA — Sistema de Assistência e Análise em ${safeText(moduleLabel, "Saúde")}`;
           navigator.clipboard?.writeText(txt).then(() => {
             setCopiedReport(true);
             setTimeout(() => setCopiedReport(false), 2000);

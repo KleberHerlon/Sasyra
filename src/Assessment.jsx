@@ -485,7 +485,7 @@ export default function Assessment({
               <div style={{ background: C.surface, borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>CIF identificados automaticamente (4 domínios + qualificadores OMS)</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ fontSize: 10, color: C.textMuted }}>Toque nos códigos para escolher quais entrarão no relatório. Sem seleção, todos os sugeridos são impressos.</div>
+                  <div style={{ fontSize: 10, color: C.textMuted }}>Sugestões automáticas (rascunho). Toque nos códigos para confirmar quais entrarão no relatório; sugestões não confirmadas não são impressas.</div>
                   {groupCifByDomain(autoCIF, { maxTotal: 100 }).map(group => (
                     <div key={group.domain}>
                       <div style={{ fontSize: 10, fontWeight: 700, color: C.textMuted, marginBottom: 4 }}>{group.heading}</div>

@@ -1,6 +1,6 @@
 import { groupCifByDomain } from "../data/cifEngine.js";
 import { AI_CLINICAL_DISCLAIMER_EN, AI_CLINICAL_DISCLAIMER_PT } from "../config/site.js";
-import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, isEnglishLang, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeGlasgowInText, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer.js";
+import { buildSessionFieldRows, extractSpecialTestsRows, escapeHtml, formatDateBR, formatEva, formatScaleScore, isEnglishLang, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeCrefitoDisplay, sanitizeGlasgowInText, sessaoLabel, stripInternalAiMarkersFromClinicalOutput, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer.js";
 
 /**
  * Formata telefone brasileiro para link oficial `wa.me/` (apenas dígitos com DDI 55).
@@ -37,7 +37,7 @@ export function buildEvolutionWhatsAppText({
   professional = null,
 } = {}) {
   const profName = safeText(professional?.nome, "Fisioterapeuta Responsável");
-  const profCrefito = professional?.crefito ? ` · ${professional.crefito}` : "";
+  const profCrefito = sanitizeCrefitoDisplay(professional?.crefito) ? ` · ${sanitizeCrefitoDisplay(professional.crefito)}` : "";
   const procs = safeList(log?.procedimentos, "");
   const recordedLabel = log?.recordedAt && !Number.isNaN(new Date(log.recordedAt).getTime())
     ? new Date(log.recordedAt).toLocaleString("pt-BR")
@@ -117,7 +117,7 @@ export function buildEvolutionReportHtml({
   generatedAt = new Date(),
 } = {}) {
   const profName = safeText(professional?.nome, "Fisioterapeuta Responsável");
-  const profCrefito = professional?.crefito ? ` · CREFITO ${professional.crefito}` : " · CREFITO não informado";
+  const profCrefito = sanitizeCrefitoDisplay(professional?.crefito) ? ` · CREFITO ${sanitizeCrefitoDisplay(professional.crefito)}` : " · CREFITO pendente";
   const procs = Array.isArray(log?.procedimentos) ? log.procedimentos.filter(Boolean) : [];
   const scales = (Array.isArray(log?.sessionScales) && log.sessionScales.length > 0) ? log.sessionScales : (log?.escalaData ? [log.escalaData] : []);
   const adms = Array.isArray(log?.adms) ? log.adms.filter(a => a?.value) : [];
@@ -135,7 +135,7 @@ export function buildEvolutionReportHtml({
 
   const retifHtml = retifs.map((r, i) => `
     <div class="retif">
-      <div class="retif-head">Retificado em ${escapeHtml(formatDateBR(r.at))}${r.at && !Number.isNaN(new Date(r.at).getTime()) ? ` às ${escapeHtml(new Date(r.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))}` : ""}${r.crefito ? ` · ${escapeHtml(r.crefito)}` : ""}</div>
+      <div class="retif-head">Retificado em ${escapeHtml(formatDateBR(r.at))}${r.at && !Number.isNaN(new Date(r.at).getTime()) ? ` às ${escapeHtml(new Date(r.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))}` : ""}${sanitizeCrefitoDisplay(r.crefito) ? ` · ${escapeHtml(sanitizeCrefitoDisplay(r.crefito))}` : ""}</div>
       ${r.justificativa ? `<div><strong>Justificativa:</strong> ${escapeHtml(r.justificativa)}</div>` : ""}
       <div>${escapeHtml(r.texto)}</div>
     </div>`).join("");
@@ -220,8 +220,8 @@ export function buildReportWhatsAppText({
   const locale = en ? "en-US" : "pt-BR";
   const cd = clinicalData || {};
   const profName = safeText(professional?.nome, en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável");
-  const profCrefito = professional?.crefito
-    ? ` · ${professional.crefito}`
+  const profCrefito = sanitizeCrefitoDisplay(professional?.crefito)
+    ? ` · ${sanitizeCrefitoDisplay(professional.crefito)}`
     : (en ? " · License not provided" : " · CREFITO não informado");
 
   const safeScales = Array.isArray(scales) ? scales.filter(Boolean) : [];
