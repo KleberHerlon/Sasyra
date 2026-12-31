@@ -37,15 +37,50 @@ function resolvePatientObject(patientOrId) {
   };
 }
 
+function toComparableIsoDate(raw) {
+  if (!raw) return "";
+  const s = String(raw).trim();
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return s;
+}
+
+function isNonEmptyAssessment(a) {
+  if (!a || typeof a !== "object") return false;
+  return Boolean(
+    String(a.queixa || "").trim() ||
+    a.evaMov != null ||
+    a.evaRep != null ||
+    (Array.isArray(a.localDor) && a.localDor.length > 0) ||
+    (Array.isArray(a.scales) && a.scales.length > 0) ||
+    (Array.isArray(a.recommendedScales) && a.recommendedScales.length > 0) ||
+    String(a.diagnosticoCinesio || "").trim() ||
+    String(a.impressaoClinica || "").trim()
+  );
+}
+
 function readOrthoModule(patientId, mod) {
   const allAssessments = safeReadJSON("sasyra_assessments", []) || [];
   const allLogs = safeReadJSON("sasyra_logs", []) || [];
+  const seenAssess = new Set();
   const assessments = allAssessments
-    .filter(a => a.patientId === patientId)
+    .filter(a => a.patientId === patientId && isNonEmptyAssessment(a))
+    .filter(a => {
+      const k = a.id != null ? `id:${a.id}` : `h:${a.contentHash || a.date || ""}:${a.queixa || ""}`;
+      if (seenAssess.has(k)) return false;
+      seenAssess.add(k);
+      return true;
+    })
     .sort((a, b) => (b.id || 0) - (a.id || 0));
+  const todayIso = new Date().toISOString().slice(0, 10);
   const logs = allLogs
     .filter(l => l.patientId === patientId)
-    .sort((a, b) => String(b.data || b.date || "").localeCompare(String(a.data || a.date || "")));
+    .sort((a, b) => toComparableIsoDate(b.data || b.date).localeCompare(toComparableIsoDate(a.data || a.date)));
+  const realizedLogs = logs.filter(l => {
+    const d = toComparableIsoDate(l.data || l.date);
+    return !d || d <= todayIso;
+  });
 
   if (assessments.length === 0 && logs.length === 0) return null;
 
@@ -53,7 +88,7 @@ function readOrthoModule(patientId, mod) {
   const evaMov = latest.evaMov ?? null;
   const evaRep = latest.evaRep ?? null;
   const redFlags = toArray(latest.selectedRedFlags || latest.redFlags);
-  const lastLog = logs[0] || null;
+  const lastLog = realizedLogs[0] || logs[0] || null;
 
   return {
     moduleId: mod.id,
@@ -290,12 +325,29 @@ export function getUnifiedPatientRecord(patientOrId) {
   const { conditions, activeRedFlags } = collectConditionsAndFlags(specialties);
   const timeline = buildTimeline(specialties, centralEvents);
 
-  const totalSessions = specialties.reduce((sum, s) => sum + (s.logs?.length || 0), 0);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const totalSessions = specialties.reduce((sum, s) => {
+    const realized = (s.logs || []).filter(l => {
+      const d = toComparableIsoDate(l.data || l.date);
+      return !d || d <= todayIso;
+    });
+    return sum + realized.length;
+  }, 0);
   const totalRedFlags = activeRedFlags.length;
+  const sessionEvas = specialties.flatMap(s =>
+    (s.logs || [])
+      .filter(l => {
+        const d = toComparableIsoDate(l.data || l.date);
+        return (!d || d <= todayIso) && l.eva != null && l.eva !== "" && Number.isFinite(Number(l.eva));
+      })
+      .map(l => Number(l.eva))
+  );
   const evaModules = specialties.filter(s => typeof s.evaMov === "number" && !Number.isNaN(s.evaMov));
-  const avgEvaMov = evaModules.length > 0
-    ? +(evaModules.reduce((sum, s) => sum + s.evaMov, 0) / evaModules.length).toFixed(1)
-    : null;
+  const avgEvaMov = sessionEvas.length > 0
+    ? +(sessionEvas.reduce((sum, v) => sum + v, 0) / sessionEvas.length).toFixed(1)
+    : (evaModules.length > 0
+      ? +(evaModules.reduce((sum, s) => sum + s.evaMov, 0) / evaModules.length).toFixed(1)
+      : null);
 
   return {
     schemaVersion: 2,

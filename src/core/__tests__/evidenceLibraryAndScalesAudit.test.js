@@ -34,8 +34,8 @@ import {
   saveApprovedRecordsToCuratedCache,
 } from "../evidence/liveEvidenceSearch.js";
 import { analyzeClinicalSnapshot } from "../ai/aiService.js";
-import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel } from "../reports/reportSanitizer.js";
-import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, BODYMAP_ACCESSIBLE_REGIONS, PART_SLUG, EvaSlider, PlanCard } from "../../components.jsx";
+import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel, sanitizeCrefitoDisplay } from "../reports/reportSanitizer.js";
+import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, BODYMAP_ACCESSIBLE_REGIONS, PART_SLUG, EvaSlider, PlanCard, isOutOfRange, getRef } from "../../components.jsx";
 import { PLANS } from "../../data/plans.js";
 import { isChunkLoadError, attemptChunkRecovery } from "../../utils/chunkRecovery.js";
 import SCALES from "../../scales.js";
@@ -550,7 +550,8 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
       logs: [{ data: "29/12/2026", eva: 5, evolucao: "Boa tolerância", metas: "Progressão de carga", recordedAt: "2026-12-29T11:00:00Z" }],
       summaryGeneratedAt: "2026-12-29T09:00:00Z",
     });
-    expect(summary.writtenText).toContain("EVA): 7/10 — Dor intensa");
+    expect(summary.writtenText).toContain("Dor atual (EVA): 5/10 — Dor moderada");
+    expect(summary.writtenText).toContain("Redução de 2 pontos na EVA (7 → 5)");
     expect(summary.writtenText).not.toMatch(/\bIA\b|Inteligência Artificial|sugestão da IA/i);
     expect(summary.spokenScript.split(/\s+/).length).toBeGreaterThanOrEqual(25);
     expect(summary.isOutdated).toBe(true);
@@ -733,5 +734,28 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     }
     expect(PLANS.trial.badge).toBe("GRÁTIS · 7 DIAS");
     expect(PLANS.all_access.badge).toBe("Mais Completo");
+  });
+
+  it("16. Hardening geral (Principais 1–5 + Itens 6–16): goniometria na faixa, CREFITO placeholder, resumo sem futuro/ponto duplo", () => {
+    expect(isOutOfRange(120, getRef("Flexão", "Ombro D"))).toBe(false);
+    expect(isOutOfRange(185, getRef("Flexão", "Ombro D"))).toBe(true);
+    expect(isOutOfRange(-5, getRef("Flexão", "Ombro D"))).toBe(true);
+
+    expect(sanitizeCrefitoDisplay("000000-F")).toBe("");
+    expect(sanitizeCrefitoDisplay("CREFITO-3/000000-F")).toBe("");
+    expect(sanitizeCrefitoDisplay("CREFITO-3/123456-F")).toBe("CREFITO-3/123456-F");
+
+    const summaryBruno = buildPatientClinicalSummary({
+      patient: { id: "bruno-1", nome: "Bruno M." },
+      moduleId: "ortopedica",
+      assessment: { queixa: "Dor no ombro direito.", evaMov: 7, objTrat: "Ganhar ADM." },
+      logs: [
+        { data: "2026-12-20", eva: 5, evolucao: "Boa tolerância." },
+        { data: "2026-12-29", eva: 1, evolucao: "Evolução excelente." },
+        { data: "2027-01-08", eva: 9, evolucao: "Sessão futura agendada" },
+      ],
+    });
+    expect(summaryBruno.writtenText).toContain("Dor atual (EVA): 1/10");
+    expect(summaryBruno.writtenText).not.toContain("..");
   });
 });

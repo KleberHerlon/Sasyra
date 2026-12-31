@@ -534,7 +534,7 @@ export default function SubscriptionSettings({ onNavigate, patients = null, asse
                 <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, background:C.surface, borderRadius:8, padding:"8px 12px", border:`1px solid ${C.borderLight}` }}>
                   <div style={{ minWidth:0, flex:1 }}>
                     <div style={{ fontSize:12, color:C.text }}>{formatDateBR(inv.date)}</div>
-                    {inv.desc && <div style={{ fontSize:10, color:C.textDim, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{inv.desc}</div>}
+                    {inv.desc && <div style={{ fontSize:10, color:C.textDim, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{String(inv.desc).replace(/\(monthly\)/gi, "(mensal)").replace(/\(yearly\)/gi, "(anual)").replace(/\(quarterly\)/gi, "(trimestral)")}</div>}
                   </div>
                   <div style={{ fontSize:12, fontWeight:700, color:C.green, whiteSpace:"nowrap" }}>R$ {formatMoneyBR(inv.amount)}</div>
                   <div style={{ fontSize:11, color:C.textMuted, whiteSpace:"nowrap" }}>{inv.status || "Pago"}</div>

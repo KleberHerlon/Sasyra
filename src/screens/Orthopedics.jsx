@@ -49,7 +49,7 @@ import { fetchLatestSavedAnalysis } from "../lib/aiClient";
 import { trackActivationEvent } from "../data/activationEvents";
 import { evaluateRedFlags } from "../core/clinical/flagsEngine";
 import { classifyEvaPain } from "../core/scales/evaStandard";
-import { buildExecutiveSummaryAndNextSteps, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatEvaWithLabel, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
+import { buildExecutiveSummaryAndNextSteps, buildSessionFieldRows, escapeHtml, extractSpecialTestsRows, formatDecimalBR, formatEnNumericText, formatEva, formatEvaWithLabel, formatDateBR, formatScaleScore, isEnglishLang, renderClinicalAiToHtml, resolveScaleInterpretation, safeList, safeText, sanitizeAiForReport, sanitizeCrefitoDisplay, sessaoLabel, sortLogsChronological, stripInternalAiMarkersFromClinicalOutput, todayBR, translateCifHeading, translateClinicalTerm } from "../core/reports/reportSanitizer";
 import { StickySaveBar, UnsavedChangesModal, useUnsavedChangesGuard } from "../components/StickySaveBar";
 import GuidedEvolutionPanel from "../components/GuidedEvolutionPanel";
 import EvolutionStructuredFields from "../components/EvolutionStructuredFields";
@@ -549,6 +549,25 @@ export default function Orthopedics({
     setSavedAssessmentFp(calcAssessmentFp({}));
   };
 
+  const confirmResetAssessment = () => {
+    const hasFilled = Boolean(
+      String(queixa || "").trim() ||
+      (Array.isArray(localDor) && localDor.length > 0) ||
+      isEvaValid ||
+      (Array.isArray(gonio) && gonio.some(g => g?.value !== "" && g?.value !== null && g?.value !== undefined)) ||
+      hasFilledTests ||
+      (Array.isArray(assessmentScales) && assessmentScales.length > 0) ||
+      String(impressaoClinica || "").trim()
+    );
+    if (hasFilled && typeof window !== "undefined" && typeof window.confirm === "function") {
+      if (!window.confirm("Existem dados preenchidos na avaliação atual. Deseja descartá-los e iniciar uma nova avaliação?")) {
+        return false;
+      }
+    }
+    resetAssessment();
+    return true;
+  };
+
   const lastPidRef = useRef(null);
   const hydratedPidsRef = useRef(new Set());
   const saveGuardRef = useRef(false);
@@ -752,13 +771,22 @@ export default function Orthopedics({
   const imc = useMemo(() => calcIMC(pt?.peso, pt?.altura), [pt?.peso, pt?.altura]);
 
   const cifForReport = useMemo(() => {
-    if (!Array.isArray(autoCIF) || autoCIF.length === 0) return [];
-    const normalized = autoCIF.map(item => {
+    // Somente códigos CIF confirmados explicitamente pelo fisioterapeuta entram no relatório.
+    // Sugestões automáticas (ex.: clique no BodyMap) ficam apenas como rascunho/sugestão.
+    if (!Array.isArray(selectedCif) || selectedCif.length === 0) return [];
+    const normalized = (Array.isArray(autoCIF) ? autoCIF : []).map(item => {
       if (typeof item === "string") return { code: item, formatted: item };
       return { ...item, formatted: item?.formatted || `${item?.code}.${item?.qualifier}` || item?.code };
     });
-    if (!Array.isArray(selectedCif) || selectedCif.length === 0) return normalized;
-    return normalized.filter(item => selectedCif.includes(item.formatted) || selectedCif.includes(item.code));
+    const matched = normalized.filter(item => selectedCif.includes(item.formatted) || selectedCif.includes(item.code));
+    const seen = new Set(matched.map(m => m.formatted || m.code));
+    for (const selCode of selectedCif) {
+      if (!seen.has(selCode)) {
+        const base = String(selCode).split(".")[0];
+        matched.push({ code: base, formatted: selCode });
+      }
+    }
+    return matched;
   }, [autoCIF, selectedCif]);
 
   const isEvaValid = evaMov !== null && evaMov !== undefined && evaMov !== "";
@@ -770,6 +798,22 @@ export default function Orthopedics({
     if (!pid) return false;
     if (isTrialReadOnly()) {
       if (!opts?.silent) notifyTrialReadOnlyBlocked();
+      return false;
+    }
+    const hasMinClinicalContent = Boolean(
+      String(queixa || "").trim() ||
+      (Array.isArray(localDor) && localDor.length > 0) ||
+      isEvaValid ||
+      (Array.isArray(gonio) && gonio.some(g => g?.value !== "" && g?.value !== null && g?.value !== undefined)) ||
+      hasFilledTests ||
+      (Array.isArray(assessmentScales) && assessmentScales.length > 0) ||
+      String(impressaoClinica || "").trim()
+    );
+    if (!hasMinClinicalContent) {
+      if (!opts?.silent) {
+        setAiToast("Preencha ao menos a queixa, dor, mapa corporal ou exame antes de salvar.");
+        setTimeout(() => setAiToast(null), 5000);
+      }
       return false;
     }
     if (saveGuardRef.current) return false;
@@ -1756,7 +1800,7 @@ export default function Orthopedics({
               progSteps={progSteps} detectKB={detectKB}
               diagnosticoCinesio={diagnosticoCinesio} setDiagnosticoCinesio={setDiagnosticoCinesio}
               assessmentHistory={assessmentHistory} saveAssessment={saveAssessment}
-              loadAssessment={loadAssessment} resetAssessment={resetAssessment}
+              loadAssessment={loadAssessment} resetAssessment={confirmResetAssessment}
               patientId={pid}
               focusedSection={focusedSection}
               tryFeature={tryFeature} plan={plan} canUseFeature={canUseFeature}
@@ -2179,7 +2223,7 @@ export default function Orthopedics({
           });
           return (
           <Section title={en ? "Orthopedic Clinical Report" : "Relatório Clínico Ortopédico"} icon={<BarChart3 size={15} strokeWidth={1.75} />}>
-            {!user?.crefito && (
+            {!sanitizeCrefitoDisplay(user?.crefito) && (
               <div className="no-print" style={{ background: C.amberBg, border: `1px solid ${C.amber}40`, borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                 {en ? (
                   <span><strong>Professional License:</strong> Fill in your license/CREFITO number in Signature / Profile so it appears on report headers and footers.</span>
@@ -2195,7 +2239,7 @@ export default function Orthopedics({
                   <div style={{ fontWeight: 700, fontSize: 13, color: "#0F766E", letterSpacing: "0.04em", textTransform: "uppercase" }}>{en ? "Physical Therapy Evaluation Report" : "Relatório de Avaliação Fisioterapêutica"}</div>
                   <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>{new Date().toLocaleDateString(locale)} · {en ? "Orthopedic Physical Therapy" : "Fisioterapia Ortopédica"}</div>
                   <div style={{ fontSize: 11, color: "#475569", marginTop: 1 }}>
-                    <strong>{safeText(user?.nome)}</strong> — {profRole} · {user?.crefito ? user.crefito : (en ? "License pending (fill in profile)" : "CREFITO pendente (preencher no perfil)")}
+                    <strong>{safeText(user?.nome)}</strong> — {profRole} · {sanitizeCrefitoDisplay(user?.crefito) || (en ? "License pending (fill in profile)" : "CREFITO pendente (preencher no perfil)")}
                   </div>
                 </div>
               </div>
@@ -2434,7 +2478,7 @@ export default function Orthopedics({
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 20 }}>
                   <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: "#374151", marginBottom: 4 }}>{en ? "Responsible Physical Therapist" : "Fisioterapeuta Responsável"}</div>
-                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(user?.nome)}</strong> · {user?.crefito ? user.crefito : (en ? "License pending (fill in profile)" : "CREFITO pendente (preencher no perfil)")}</div>
+                    <div style={{ fontSize: 12, marginBottom: 8 }}><strong>{safeText(user?.nome)}</strong> · {sanitizeCrefitoDisplay(user?.crefito) || (en ? "License pending (fill in profile)" : "CREFITO pendente (preencher no perfil)")}</div>
                     <SignaturePad label={en ? "Clinician signature" : "Assinatura do profissional"} value={signatures[`fisio_${pid}`]} onChange={dataUrl => saveSignatures({ ...signatures, [`fisio_${pid}`]: dataUrl })} />
                   </div>
                   <div style={{ background: "#F8FAFC", borderRadius: 10, padding: 14, border: "1px solid #E2E8F0" }}>

@@ -23,6 +23,19 @@ function shortDate(iso) {
   return s;
 }
 
+function stripTrailingDot(str) {
+  return String(str || "").trim().replace(/\.+$/, "");
+}
+
+function toIsoDate(raw) {
+  if (!raw) return "";
+  const s = String(raw).trim();
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return s;
+}
+
 export function buildPatientClinicalSummary({
   patient = {},
   moduleId = "ortopedica",
@@ -57,15 +70,24 @@ export function buildPatientClinicalSummary({
     .filter(Boolean)
     .join(" · ");
 
-  const sortedLogs = [...(Array.isArray(logs) ? logs : [])].sort((a, b) =>
-    String(a?.recordedAt || a?.data || "").localeCompare(String(b?.recordedAt || b?.data || ""))
-  );
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const sortedLogs = [...(Array.isArray(logs) ? logs : [])]
+    .filter((l) => {
+      const d = toIsoDate(l?.data || l?.date || l?.recordedAt);
+      return !d || d <= todayIso;
+    })
+    .sort((a, b) =>
+      toIsoDate(a?.data || a?.date || a?.recordedAt).localeCompare(toIsoDate(b?.data || b?.date || b?.recordedAt))
+    );
   const lastLog = sortedLogs.length > 0 ? sortedLogs[sortedLogs.length - 1] : null;
   const firstLog = sortedLogs.length > 1 ? sortedLogs[0] : null;
 
   let deltaText = "";
   const baseEva = assessment?.evaMov ?? firstLog?.eva ?? null;
-  const currentEva = lastLog?.eva ?? evaMov;
+  const currentEva = (lastLog?.eva !== undefined && lastLog?.eva !== null && lastLog?.eva !== "")
+    ? lastLog.eva
+    : evaMov;
+  const currentEvaInfo = currentEva != null && currentEva !== "" ? classifyEvaPain(currentEva, "pt-BR") : evaInfo;
   if (baseEva != null && currentEva != null && Number.isFinite(Number(baseEva)) && Number.isFinite(Number(currentEva))) {
     const diff = Number(currentEva) - Number(baseEva);
     if (diff < 0) deltaText = `Redução de ${Math.abs(diff)} pontos na EVA (${baseEva} → ${currentEva})`;
@@ -84,29 +106,29 @@ export function buildPatientClinicalSummary({
 
   const lines = [
     `${nome} (${modLabel})`,
-    queixa ? `Queixa principal: ${queixa}${tempoDor ? ` (${tempoDor})` : ""}.` : "Queixa principal ainda não registrada.",
-    evaInfo ? `Dor atual (EVA): ${evaInfo.value}/10 — ${evaInfo.level}.` : null,
-    limitacoes ? `Limitações funcionais: ${limitacoes}.` : null,
+    queixa ? `Queixa principal: ${stripTrailingDot(queixa)}${tempoDor ? ` (${stripTrailingDot(tempoDor)})` : ""}.` : null,
+    currentEvaInfo ? `Dor atual (EVA): ${currentEvaInfo.value}/10 — ${currentEvaInfo.level}.` : null,
+    limitacoes ? `Limitações funcionais: ${stripTrailingDot(limitacoes)}.` : null,
     scalesSummary ? `Escalas: ${scalesSummary}.` : null,
     comorbidades.length > 0 ? `Comorbidades: ${comorbidades.join(", ")}.` : null,
     redFlags.length > 0 ? `Alertas clínicos: ${redFlags.join(", ")}.` : null,
     lastLog
-      ? `Última sessão (${shortDate(lastLog.data || lastLog.recordedAt)}): ${lastLog.evolucao || lastLog.resposta || "registrada"}.`
+      ? `Última sessão (${shortDate(lastLog.data || lastLog.recordedAt)}): ${stripTrailingDot(lastLog.evolucao || lastLog.resposta || "registrada")}.`
       : "Nenhuma sessão de evolução registrada ainda.",
-    deltaText ? `Evolução: ${deltaText}.` : null,
-    objTrat ? `Objetivo atual: ${objTrat}.` : null,
-    nextStep ? `Próximo passo planejado: ${nextStep}.` : null,
+    deltaText ? `Evolução: ${stripTrailingDot(deltaText)}.` : null,
+    objTrat ? `Objetivo atual: ${stripTrailingDot(objTrat)}.` : null,
+    nextStep ? `Próximo passo planejado: ${stripTrailingDot(nextStep)}.` : null,
   ].filter(Boolean);
 
   // Roteiro falado curto (~25–40s em português claro, ~65–105 palavras)
   const spokenParts = [
     `Resumo pré-atendimento de ${nome}, módulo ${modLabel}.`,
-    queixa ? `Queixa principal: ${queixa}${tempoDor ? `, há ${tempoDor}` : ""}.` : "Avaliação inicial em andamento.",
-    evaInfo ? `Dor atual pela EVA em ${evaInfo.value} de 10, classificada como ${evaInfo.level.toLowerCase()}.` : null,
+    queixa ? `Queixa principal: ${stripTrailingDot(queixa)}${tempoDor ? `, há ${stripTrailingDot(tempoDor)}` : ""}.` : "Avaliação inicial em andamento.",
+    currentEvaInfo ? `Dor atual pela EVA em ${currentEvaInfo.value} de 10, classificada como ${currentEvaInfo.level.toLowerCase()}.` : null,
     scalesSummary ? `Escalas registradas: ${scalesSummary}.` : null,
     redFlags.length > 0 ? `Atenção para alertas clínicos: ${redFlags.slice(0, 2).join(" e ")}.` : null,
-    lastLog ? `Última sessão em ${shortDate(lastLog.data || lastLog.recordedAt)}${deltaText ? `, com ${deltaText.toLowerCase()}` : ""}.` : null,
-    nextStep ? `Próximo passo planejado: ${nextStep}.` : (objTrat ? `Objetivo atual: ${objTrat}.` : null),
+    lastLog ? `Última sessão em ${shortDate(lastLog.data || lastLog.recordedAt)}${deltaText ? `, com ${stripTrailingDot(deltaText).toLowerCase()}` : ""}.` : null,
+    nextStep ? `Próximo passo planejado: ${stripTrailingDot(nextStep)}.` : (objTrat ? `Objetivo atual: ${stripTrailingDot(objTrat)}.` : null),
   ].filter(Boolean);
 
   const spokenScript = spokenParts.join(" ").replace(/\s+/g, " ").trim();

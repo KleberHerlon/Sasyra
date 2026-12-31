@@ -277,7 +277,15 @@ function PatientList({
   const [summaryModal, setSummaryModal] = useState({ open: false, summary: null, autoPlay: false });
 
   const handleAdd = () => {
-    if (!f.nome.trim()) return;
+    const trimmedName = f.nome.trim();
+    if (!trimmedName) return;
+    const norm = (v) => String(v || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const targetNorm = norm(trimmedName);
+    const hasDuplicate = (patients || []).some((p) => !p?.archivedAt && norm(p?.nome) === targetNorm);
+    if (hasDuplicate && typeof window !== "undefined" && typeof window.confirm === "function") {
+      const ok = window.confirm(`Já existe um paciente cadastrado com o nome "${trimmedName}". Deseja cadastrar mesmo assim (homônimo)?`);
+      if (!ok) return;
+    }
     const newPatient = {
       ...normalizePatientAnthropometrics(f),
       id: Date.now(),
@@ -1290,8 +1298,14 @@ export default function Sasyra() {
   const setModule = useCallback((v) => {
     startTransition(() => setModuleState(v));
   }, []);
-  const [subModule, setSubModuleState] = useState(null);
+  const [subModule, setSubModuleState] = useState(() => {
+    try { return sessionStorage.getItem("sasyra_active_sub_module") || null; } catch { return null; }
+  });
   const setSubModule = useCallback((v) => {
+    try {
+      if (v) sessionStorage.setItem("sasyra_active_sub_module", v);
+      else sessionStorage.removeItem("sasyra_active_sub_module");
+    } catch { /* ignore */ }
     startTransition(() => setSubModuleState(v));
   }, []);
 

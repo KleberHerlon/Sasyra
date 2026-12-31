@@ -218,7 +218,10 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
     return Object.values(map).sort((a, b) => b.sessions - a.sessions);
   }, [logsInPeriod, patients, convenioValores]);
 
-  const totalSessoes = logsInPeriod.length;
+  const totalSessoes = useMemo(
+    () => patientSummary.reduce((acc, p) => acc + (p.sessions || 0), 0),
+    [patientSummary]
+  );
   const totalFaturado = useMemo(() => patientSummary.reduce((acc, p) => acc + p.sessions * calcSessionValue(p.convenio, p.patientId), 0),
     [patientSummary, valoresPaciente]
   );
@@ -332,11 +335,13 @@ export default function Financeiro({ onNavigateToPatient, onNavigate }) {
             <button onClick={() => monthNav(-1)} style={ghostBtn({ padding: "4px 8px", fontSize: 13 })}>◀</button>
             <span style={{ fontWeight: 700, fontSize: 14, minWidth: 160, textAlign: "center" }}>{monthLabel}</span>
             <button onClick={() => monthNav(1)} style={ghostBtn({ padding: "4px 8px", fontSize: 13 })}>▶</button>
-            <input type="month" value={month} onChange={e => setMonth(e.target.value)}
-              style={{ ...inp({ width: 140, fontSize: 11, padding: "5px 8px" }) }} />
           </div>
-          <button onClick={() => setShowYear(s => !s)} style={smallBtn(showYear, C.blue)}> {showYear ? " Anual" : " Mensal"}
+          <button onClick={() => setShowYear(s => !s)} style={smallBtn(showYear, C.blue)} title="Alterna o escopo entre mês selecionado e ano inteiro">
+            {showYear ? "Visão: Anual (ver Mensal)" : "Visão: Mensal (ver Anual)"}
           </button>
+        </div>
+        <div style={{ fontSize: 11, color: C.textMuted, marginTop: 6 }}>
+          Escopo: {monthLabel} · {sessaoLabel(totalSessoes)} vinculadas a pacientes cadastrados
         </div>
       </div>
 

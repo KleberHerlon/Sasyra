@@ -107,12 +107,14 @@ const REF = {
 };
 export function getRef(mv, jt) { return REF[`${mv}|${jt}`] || ""; }
 export function isOutOfRange(val, refStr) {
-  if (!refStr||!val) return false;
+  if (!refStr || val === "" || val === null || val === undefined) return false;
   const m = refStr.match(/(\d+)[–-](\d+)/);
   if (!m) return false;
   const v = Number(val);
+  if (!Number.isFinite(v)) return false;
+  const min = Number(m[1]);
   const max = Number(m[2]);
-  return v > max || v < max * 0.9;
+  return v < min || v > max;
 }
 
 export function NumericDrum({ value, onChange, min, max, step=1, unit, label: lbl2 }) {
