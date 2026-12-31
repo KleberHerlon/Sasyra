@@ -8,7 +8,7 @@ const C = {
   text:"var(--text)",textMuted:"var(--textMuted)",surface:"var(--surface)",
 };
 
-export default function ScaleSelector({ scaleNames, onSave, savedResults = [] }) {
+export default function ScaleSelector({ scaleNames, onSave, savedResults = [], moduleId = null, clinicalContext = "" }) {
   const [modal, setModal] = useState({ open: false, scale: null });
 
   const handleOpen = (name) => {
@@ -70,6 +70,8 @@ export default function ScaleSelector({ scaleNames, onSave, savedResults = [] })
         </div>
         <ScalePickerDropdown
           value=""
+          moduleId={moduleId}
+          clinicalContext={clinicalContext}
           placeholder="Selecionar escala…"
           onSelect={(name) => handleOpen(name)}
         />

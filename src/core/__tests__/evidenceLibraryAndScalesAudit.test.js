@@ -824,4 +824,33 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     });
     expect(rheumList.some((n) => /\bHAQ\b|Health Assessment Questionnaire/i.test(n))).toBe(true);
   });
+
+  it("19. Neuro AVC e Cardio DPOC no Adicionar outra escala não vazam escalas de outros módulos", () => {
+    const neuroAvc = filterScaleNamesByContext({
+      moduleId: "neurologica",
+      clinicalContext: "AVC isquêmico com hemiparesia",
+    });
+    expect(neuroAvc.length).toBeLessThan(35);
+    expect(neuroAvc).toEqual(expect.arrayContaining([
+      "Fugl-Meyer Assessment",
+      "NIH Stroke Scale (NIHSS)",
+      "Barthel Index",
+      "Glasgow Coma Scale (GCS)",
+      "Trunk Impairment Scale (TIS)",
+    ]));
+    expect(neuroAvc.some((n) => /HAQ|EDSS|KOOS|Oxford|MLHFQ|ICIQ|PISQ/i.test(n))).toBe(false);
+
+    const cardioDpoc = filterScaleNamesByContext({
+      moduleId: "cardioRespiratoria",
+      clinicalContext: "DPOC estável",
+    });
+    expect(cardioDpoc.length).toBeLessThan(25);
+    expect(cardioDpoc).toEqual(expect.arrayContaining([
+      "6 Minute Walk Test (6MWT)",
+      "BODE Index",
+      "Borg CR10 Scale",
+      "mMRC Dyspnea Scale",
+    ]));
+    expect(cardioDpoc.some((n) => /HAQ|EDSS|Fugl-Meyer|KOOS|Oxford|ICIQ|PISQ/i.test(n))).toBe(false);
+  });
 });

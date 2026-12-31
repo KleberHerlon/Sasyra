@@ -830,7 +830,7 @@ function FisioSubModulePicker({
               fontSize: 10, fontWeight: 700, color: C.textMuted,
               background: C.surface, border: `1px solid ${C.border}`,
               borderRadius: 999, padding: "2px 8px",
-            }}>v65</span>
+            }}>v66</span>
           </div>
           <p style={{ fontSize: 14, color: C.textSub, margin: 0 }}>
             {t("dashboard.clinicalSubtitle")}

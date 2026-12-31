@@ -1093,7 +1093,7 @@ export default function CardioRespiratory({ user, student, students, allPatients
             {/*  Escalas Padronizadas */}
             <CollapsibleSection title="Escalas Padronizadas" status={savedScales.length > 0 ? "completed" : "pending"} accent={C.red} expanded={expandedSections.includes("escalas")} onToggle={()=>toggleSection("escalas")}>
               <div style={{fontSize:12,color:C.textMuted,marginBottom:12,lineHeight:1.5}}>Selecione uma escala validada para aplicar ao paciente. Os resultados ficam salvos neste módulo.</div>
-                             <ScaleSelector scaleNames={["6 Minute Walk Test (6MWT)","BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)","CAT (COPD Assessment Test)","SGRQ (St. George's Respiratory Questionnaire)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
+                             <ScaleSelector moduleId="cardioRespiratoria" clinicalContext={`${queixaCardio} ${(comorbidadesCardio || []).join(" ")}`} scaleNames={["6 Minute Walk Test (6MWT)","BODE Index","London Chest Activity of Daily Living (LCADL)","Duke Activity Status Index (DASI)","CAT (COPD Assessment Test)","SGRQ (St. George's Respiratory Questionnaire)"]} onSave={handleScaleSave} savedResults={savedScales} /> {savedScales.length > 0 && (
                 <div style={{marginTop:12}}>
                   <span style={{fontSize:9,fontWeight:700,color:C.green,textTransform:"uppercase",letterSpacing:"0.08em"}}>Resultados Salvos: {savedScales.length}</span>
                   <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:6}}> {savedScales.slice().reverse().map((r,i) => (
