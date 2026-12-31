@@ -173,7 +173,7 @@ export default function AppMenu({
               )}
               <div style={{ padding: "0 4px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <InstagramLink variant="text" />
-                <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted }}>v64</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: C.textMuted }}>v65</span>
               </div>
             </div>
           </div>

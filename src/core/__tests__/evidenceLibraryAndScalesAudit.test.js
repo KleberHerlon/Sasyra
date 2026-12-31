@@ -38,6 +38,7 @@ import { sanitizeAiForReport, resolveScaleInterpretation, formatEvaWithLabel, sa
 import { resolveBodyMapPartPress, BODYMAP_OVERLAY_ZONES, BODYMAP_ACCESSIBLE_REGIONS, PART_SLUG, EvaSlider, PlanCard, isOutOfRange, getRef } from "../../components.jsx";
 import { PLANS } from "../../data/plans.js";
 import { isChunkLoadError, attemptChunkRecovery } from "../../utils/chunkRecovery.js";
+import { filterScaleNamesByContext } from "../../components/ScalePickerDropdown.jsx";
 import SCALES from "../../scales.js";
 import { buildScalesCatalog } from "../../data/scalesCatalog.js";
 
@@ -793,5 +794,34 @@ describe("Auditoria e Renovação da Biblioteca Científica & Escalas", () => {
     const nextLabels = exec.nextStepsItems.map(([k]) => k);
     expect(nextLabels).toContain("Meta da próxima sessão");
     expect(nextLabels).toContain("Critérios de avanço / alta");
+  });
+
+  it("18. Filtro contextual v65 em Adicionar outra escala: AVC/hemiparesia sem HAQ/EDSS; EDSS só em EM; HAQ só em Reumatologia", () => {
+    const avcList = filterScaleNamesByContext({
+      moduleId: "neurologica",
+      clinicalContext: "AVC isquêmico com hemiparesia direita",
+    });
+    expect(avcList).toEqual(expect.arrayContaining([
+      "Fugl-Meyer Assessment",
+      "NIH Stroke Scale (NIHSS)",
+      "Barthel Index",
+      "Glasgow Coma Scale (GCS)",
+      "Trunk Impairment Scale (TIS)",
+    ]));
+    expect(avcList.some((n) => /\bHAQ\b|Health Assessment Questionnaire/i.test(n))).toBe(false);
+    expect(avcList.some((n) => /\bEDSS\b|Expanded Disability Status/i.test(n))).toBe(false);
+
+    const msList = filterScaleNamesByContext({
+      moduleId: "neurologica",
+      clinicalContext: "Esclerose Múltipla remitente-recorrente",
+    });
+    expect(msList.some((n) => /\bEDSS\b|Expanded Disability Status/i.test(n))).toBe(true);
+    expect(msList.some((n) => /\bHAQ\b|Health Assessment Questionnaire/i.test(n))).toBe(false);
+
+    const rheumList = filterScaleNamesByContext({
+      moduleId: "reumatologia",
+      clinicalContext: "Artrite reumatoide",
+    });
+    expect(rheumList.some((n) => /\bHAQ\b|Health Assessment Questionnaire/i.test(n))).toBe(true);
   });
 });
