@@ -42,7 +42,7 @@ function findIn(list, nameOrAlias) {
  * `compareTo` (baseline) enables longitudinal comparison (Inicial → Atual).
  */
 const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
-  { value = [], onChange, recommended = [], compareTo = [], accent = "var(--green)", mode = "avaliacao" },
+  { value = [], onChange, recommended = [], compareTo = [], accent = "var(--green)", mode = "avaliacao", moduleId = null, clinicalContext = "" },
   ref
 ) {
   const [open, setOpen] = useState(false);
@@ -274,6 +274,8 @@ const ClinicalScalesSection = forwardRef(function ClinicalScalesSection(
             <ScalePickerDropdown
               value=""
               accent={accent}
+              moduleId={moduleId}
+              clinicalContext={clinicalContext}
               placeholder="Selecionar escala…"
               onSelect={(name) => {
                 const s = resolveScale(name);

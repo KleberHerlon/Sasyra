@@ -1821,6 +1821,8 @@ export default function Orthopedics({
             recommended={mergedEscalas}
             accent={C.green}
             mode="avaliacao"
+            moduleId="ortopedica"
+            clinicalContext={`${queixa} ${diagnosticoCinesio}`}
           />
         )}
 
@@ -1838,6 +1840,8 @@ export default function Orthopedics({
             compareTo={assessmentScales}
             accent={C.green}
             mode="evolucao"
+            moduleId="ortopedica"
+            clinicalContext={`${queixa} ${diagnosticoCinesio}`}
           />
           {pt.sessoesAuth && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 14 }}> {[

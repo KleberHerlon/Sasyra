@@ -1991,6 +1991,8 @@ export default function Neuro({ user, student, students, logs, onSelectStudent, 
             compareTo={savedScales}
             accent={C.purple}
             mode="evolucao"
+            moduleId="neurologica"
+            clinicalContext={`${queixa} ${diagnosticoMedico} ${(comorbidadesNeuro || []).join(" ")}`}
           />
           <SessionLogSection logs={allLogs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} onDirtyChange={setLogDirty} colors={neuroColors} sessionLabel="Evolução" specialty="neuro" proceduresCategories={PROCEDIMENTOS_CATEGORIES_NEURO} defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Neurofuncional" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ tono, tipoMarcha, orteses, scales: appliedScales }} />
           <StickySaveBar

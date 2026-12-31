@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Search, ChevronDown, X } from "lucide-react";
 import SCALES from "../scales";
+import { buildScalesCatalog } from "../data/scalesCatalog";
 
 const F = "'Inter','Segoe UI',system-ui,-apple-system,sans-serif";
 
@@ -27,11 +28,68 @@ export function resolveScale(nameOrAlias) {
 
 const SCALE_NAMES = Object.keys(SCALES);
 
+const MODULE_ID_TO_CATALOG_MODULE = {
+  ortopedica: "Ortopedia",
+  orthopedics: "Ortopedia",
+  neurologica: "Neurofuncional",
+  neuro: "Neurofuncional",
+  cardiorespiratoria: "Cardiorrespiratória",
+  cardio: "Cardiorrespiratória",
+  geriatria: "Geriatria",
+  pediatria: "Pediatria",
+  oncologia: "Oncologia",
+  reumatologia: "Reumatologia",
+  uroginecologia: "Uroginecologia",
+  dermatofuncional: "Dermatofuncional",
+  esportiva: "Esportiva",
+};
+
+const UNIVERSAL_SCALE_KEYS = new Set([
+  "Numeric Pain Rating Scale (NPRS)",
+  "Global Rating of Change (GRC)",
+  "Patient Global Impression of Change (PGIC)",
+  "Patient-Specific Functional Scale (PSFS)",
+]);
+
+export function filterScaleNamesByContext({ scaleNames = SCALE_NAMES, moduleId = null, clinicalContext = "" } = {}) {
+  const catalog = buildScalesCatalog();
+  const moduleByKey = new Map(catalog.items.map((it) => [it.key, it.module]));
+  const targetModule = moduleId ? MODULE_ID_TO_CATALOG_MODULE[String(moduleId).toLowerCase()] || null : null;
+  const ctx = String(clinicalContext || "").toLowerCase();
+
+  const hasMsContext = /esclerose\s*m[úu]ltipla|desmielinizante|\bmsfc\b|\bedss\b/i.test(ctx);
+  const hasRheumContext = /artrite|reumat|espondil|l[úu]pus|fibromialgia|\bhaq\b/i.test(ctx);
+  const hasStrokeContext = /\bavc\b|\bave\b|hemiparesia|hemiplegia|acidente vascular/i.test(ctx);
+
+  return scaleNames.filter((name) => {
+    const scaleModule = moduleByKey.get(name) || "Ortopedia";
+    const upper = name.toUpperCase();
+
+    // EDSS somente com contexto explícito de Esclerose Múltipla / doença desmielinizante
+    if (/\bEDSS\b|EXPANDED DISABILITY STATUS/i.test(upper) && !hasMsContext) {
+      return false;
+    }
+
+    // HAQ somente em contexto reumatológico (nunca em AVC/Neuro geral)
+    if (/\bHAQ\b|HEALTH ASSESSMENT QUESTIONNAIRE/i.test(upper)) {
+      if (targetModule && targetModule !== "Reumatologia" && !hasRheumContext) return false;
+      if (hasStrokeContext && !hasRheumContext) return false;
+    }
+
+    if (!targetModule) return true;
+    if (scaleModule === targetModule) return true;
+    if (UNIVERSAL_SCALE_KEYS.has(name)) return true;
+    return false;
+  });
+}
+
 export default function ScalePickerDropdown({
   value,
   onSelect,
   placeholder = "Selecionar escala…",
   accent = "var(--green)",
+  moduleId = null,
+  clinicalContext = "",
   style,
 }) {
   const [open, setOpen] = useState(false);
@@ -98,15 +156,20 @@ export default function ScalePickerDropdown({
     setOpen((o) => !o);
   };
 
+  const contextNames = useMemo(
+    () => filterScaleNamesByContext({ scaleNames: SCALE_NAMES, moduleId, clinicalContext }),
+    [moduleId, clinicalContext]
+  );
+
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
-    if (!query) return SCALE_NAMES;
-    return SCALE_NAMES.filter((name) => {
+    if (!query) return contextNames;
+    return contextNames.filter((name) => {
       const s = SCALES[name];
       const hay = `${name} ${(s?.aliases || []).join(" ")} ${s?.shortName || ""}`.toLowerCase();
       return hay.includes(query);
     });
-  }, [q]);
+  }, [q, contextNames]);
 
   const selected = value ? resolveScale(value) : null;
 

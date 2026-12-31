@@ -1156,6 +1156,8 @@ export default function CardioRespiratory({ user, student, students, allPatients
               compareTo={savedScales}
               accent={C.red}
               mode="evolucao"
+              moduleId="cardioRespiratoria"
+              clinicalContext={`${queixaCardio} ${(comorbidadesCardio || []).join(" ")}`}
             />
             <SessionLogSection logs={enhancer.logs} addLog={enhancer.addLog} updateLog={enhancer.updateLog} setLogs={enhancer.setLogs} onDirtyChange={setLogDirty} colors={cardioColors} sessionLabel="Evolução" specialty="cardiorespiratorio" defaultExpanded={true} pain={enhancer.pain} setPain={enhancer.setPain} patientName={student?.nome || ""} patientPhone={student?.telefone || ""} moduleLabel="Fisioterapia Cardiorrespiratória" canExportFullReport={canExportFullReport} onPaywallExport={onPaywallExport} patientId={student?.id || student?.nome || null} aiRes={enhancer.aiRes} baselineAssessment={{ scales: savedScales }} />
             <AIAnalysisSection aiRes={enhancer.aiRes} runAI={enhancer.runAI} fallback={enhancer.aiFallback}
